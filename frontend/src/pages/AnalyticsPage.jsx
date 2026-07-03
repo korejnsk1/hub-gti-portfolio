@@ -246,7 +246,15 @@ function buildPdfHelpers(doc, autoTable) {
       alternateRowStyles: { fillColor: LIGHT },
       footStyles:         { fillColor: [226, 232, 240], textColor: DARK, fontSize: 8, fontStyle: "bold" },
       styles:             { cellPadding: 1.8, font: "helvetica" },
-      columnStyles:       { 0: { cellWidth: 58 }, 1: { cellWidth: 30 }, 2: { cellWidth: 34 }, 3: { cellWidth: 34 }, 4: { cellWidth: 30 } },
+      columnStyles:       (() => {
+        // Primeira coluna (mês) com largura fixa; as demais dividem o restante —
+        // suporta qualquer número de colunas (chamados tem uma a mais que OS: Cancelados)
+        const monthCol = 50;
+        const rest = (CW - monthCol) / (cols.head.length - 1);
+        const styles = { 0: { cellWidth: monthCol } };
+        for (let i = 1; i < cols.head.length; i++) styles[i] = { cellWidth: rest };
+        return styles;
+      })(),
       didParseCell: (data) => { if (data.column.index > 0) data.cell.styles.halign = "right"; },
     });
     curY = doc.lastAutoTable.finalY + 6;
@@ -291,13 +299,14 @@ function pdfHeader(doc, subtitle, range) {
 // ── Ticket PDF section ────────────────────────────────────────────────────────
 function renderTicketSection(h, data, monthly) {
   h.addMonthlyTable(monthly, {
-    head: ["Mês", "Abertos", "Em Atend.", "Concluídos", "Total"],
-    rows: (m) => m.map((r) => [ascii(fmtMonthLong(r.month)), r.open, r.inProgress, r.completed, r.total]),
+    head: ["Mês", "Abertos", "Em Atend.", "Concluídos", "Cancelados", "Total"],
+    rows: (m) => m.map((r) => [ascii(fmtMonthLong(r.month)), r.open, r.inProgress, r.completed, r.cancelled, r.total]),
     foot: (m) => [
       ascii("Total"),
       m.reduce((s, r) => s + (r.open       || 0), 0),
       m.reduce((s, r) => s + (r.inProgress || 0), 0),
       m.reduce((s, r) => s + (r.completed  || 0), 0),
+      m.reduce((s, r) => s + (r.cancelled  || 0), 0),
       m.reduce((s, r) => s + (r.total      || 0), 0),
     ],
   });
@@ -318,8 +327,9 @@ function renderTicketSection(h, data, monthly) {
     })(),
     null, true, 2,
   );
-  h.fullTable("Chamados por Setor",     ["Setor",     "Total", "%"], pctRows(data.byDept         || [], (r) => r.department),  null, true, 1);
-  h.fullTable("Mais Solicitantes",      ["Nome",      "Total", "%"], pctRows(data.topRequesters  || [], (r) => r.name),        null, true, 1);
+  // Setor e Usuário mais solicitantes: só os 10 maiores (a % continua sobre o total geral)
+  h.fullTable("Chamados por Setor (Top 10)",   ["Setor", "Total", "%"], pctRows(data.byDept        || [], (r) => r.department).slice(0, 10), null, true, 1);
+  h.fullTable("Mais Solicitantes (Top 10)",    ["Nome",  "Total", "%"], pctRows(data.topRequesters || [], (r) => r.name).slice(0, 10),       null, true, 1);
   h.fullTable(
     "Tempo Médio de Resolução por Núcleo (min)", ["Núcleo", "Média (min)"],
     [...(data.avgByUnit || [])].sort((a, b) => b.avgMinutes - a.avgMinutes).map((r) => [ascii(r.unit), r.avgMinutes]),
@@ -333,9 +343,9 @@ function renderTicketSection(h, data, monthly) {
     { title: "Por Categoria", rows: data.byCat   || [], lk: "category",   vk: "total" },
   );
   h.chartRow(
-    { title: "Por Setor",         rows: data.byDept        || [], lk: "department", vk: "total"      },
-    { title: "Mais Solicitantes", rows: data.topRequesters || [], lk: "name",       vk: "total"      },
-    { title: "Tempo Médio (min)", rows: data.avgByUnit     || [], lk: "unit",       vk: "avgMinutes" },
+    { title: "Por Setor (Top 10)",         rows: (data.byDept        || []).slice(0, 10), lk: "department", vk: "total"      },
+    { title: "Mais Solicitantes (Top 10)", rows: (data.topRequesters || []).slice(0, 10), lk: "name",       vk: "total"      },
+    { title: "Tempo Médio (min)",          rows: data.avgByUnit      || [],               lk: "unit",       vk: "avgMinutes" },
   );
   h.chartRow(
     { title: "Subcategorias", rows: data.bySubcat || [], lk: "subcategory", vk: "total" },
@@ -402,6 +412,7 @@ function renderSlaSection(h, sla) {
     ["Concluídos fora do prazo",         sla.completedLate],
     ["Em aberto e já vencidos",          sla.openBreached],
     ["Em aberto dentro do prazo",        sla.openWithinDeadline],
+    ["Cancelados",                       sla.cancelled ?? 0],
     ["% de cumprimento (concluídos)",    sla.onTimePct != null ? `${sla.onTimePct}%` : "—"],
     ["Atraso médio quando estourado (min)", sla.avgOverrunMinutes],
   ];
@@ -439,9 +450,9 @@ function renderSlaByUnitSection(h, slaByUnit) {
   if (!slaByUnit || slaByUnit.length === 0) return;
   h.fullTable(
     "SLA por Núcleo",
-    ["Núcleo", "No prazo", "Fora do prazo", "Vencidos (em aberto)", "% cumprimento"],
+    ["Núcleo", "No prazo", "Fora do prazo", "Vencidos (em aberto)", "Cancelados", "% cumprimento"],
     [...slaByUnit].sort((a, b) => b.withSla - a.withSla).map((r) => [
-      ascii(r.unit), r.completedOnTime, r.completedLate, r.openBreached,
+      ascii(r.unit), r.completedOnTime, r.completedLate, r.openBreached, r.cancelled ?? 0,
       r.onTimePct != null ? `${r.onTimePct}%` : "—",
     ]),
     null, false,
@@ -812,19 +823,20 @@ function MonthlyChart({ data, loading, title = "Volume mensal de chamados" }) {
             <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: tick }} tickLine={false} axisLine={false} />
             <Tooltip contentStyle={tooltip} cursor={false} labelFormatter={fmtMonthLong}
               formatter={(v, name) => {
-                const labels = { completed: "Concluídos", inProgress: "Em Atendimento", open: "Abertos",
+                const labels = { completed: "Concluídos", inProgress: "Em Atendimento", open: "Abertos", cancelled: "Cancelados",
                                  concluida: "Concluídas", emAndamento: "Em Andamento", aberta: "Abertas", cancelada: "Canceladas" };
                 return [v, labels[name] ?? name];
               }} />
             <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11 }}
               formatter={(v) => ({
-                completed: "Concluídos", inProgress: "Em Atend.", open: "Abertos",
+                completed: "Concluídos", inProgress: "Em Atend.", open: "Abertos", cancelled: "Cancelados",
                 concluida: "Concluídas", emAndamento: "Em Andamento", aberta: "Abertas", cancelada: "Canceladas",
               }[v] ?? v)} />
             {/* Ticket keys */}
             {data[0]?.completed   !== undefined && <Bar dataKey="completed"   name="completed"   stackId="a" fill="#059669" />}
             {data[0]?.inProgress  !== undefined && <Bar dataKey="inProgress"  name="inProgress"  stackId="a" fill="#d97706" />}
-            {data[0]?.open        !== undefined && <Bar dataKey="open"        name="open"        stackId="a" fill="#2563eb" radius={[4,4,0,0]} />}
+            {data[0]?.open        !== undefined && <Bar dataKey="open"        name="open"        stackId="a" fill="#2563eb" />}
+            {data[0]?.cancelled   !== undefined && <Bar dataKey="cancelled"   name="cancelled"   stackId="a" fill="#94a3b8" radius={[4,4,0,0]} />}
             {/* OS keys */}
             {data[0]?.concluida   !== undefined && <Bar dataKey="concluida"   name="concluida"   stackId="a" fill="#059669" />}
             {data[0]?.emAndamento !== undefined && <Bar dataKey="emAndamento" name="emAndamento" stackId="a" fill="#d97706" />}
@@ -1153,10 +1165,10 @@ export default function AnalyticsPage() {
             <div className="grid md:grid-cols-2 gap-5">
               <ChartCard title="Chamados por Núcleo"           data={data.byUnit  || []} xKey="unit"        loading={loading} />
               <ChartCard title="Chamados por técnico"           data={data.byTech  || []} xKey="technician"  loading={loading} />
-              <ChartCard title="Setores mais solicitantes"      data={data.byDept  || []} xKey="department"  loading={loading} />
+              <ChartCard title="Setores mais solicitantes (Top 10)"  data={(data.byDept || []).slice(0, 10)} xKey="department"  loading={loading} />
               <ChartCard title="Categorias mais solicitadas"    data={data.byCat   || []} xKey="category"    loading={loading} />
               <ChartCard title="Subcategorias mais utilizadas"  data={data.bySubcat || []} xKey="subcategory" loading={loading} />
-              <ChartCard title="Usuários mais solicitantes"     data={data.topRequesters || []} xKey="name"  loading={loading} />
+              <ChartCard title="Usuários mais solicitantes (Top 10)" data={(data.topRequesters || []).slice(0, 10)} xKey="name"  loading={loading} />
             </div>
             <ChartCard
               title="Tempo médio de resolução por núcleo (minutos)"

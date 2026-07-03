@@ -621,12 +621,13 @@ export default function DashboardPage() {
     api.get("/departments").then((r) => setDepartments(r.data));
     api.get("/categories").then((r) => setCategories(r.data));
     api.get("/units").then((r) => setUnits(r.data));
+    api.get("/technicians").then((r) => setTechnicians(r.data));
   }, []);
 
   // Carrega histórico ao trocar para essa aba ou mudar o período/filtros
   useEffect(() => {
     if (filter === "history") { setHistory([]); setHistCursor(null); loadHistory(false, null); }
-  }, [filter, loadHistory, histRange, dateFilter, unitFilter, categoryFilter, deptFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [filter, loadHistory, histRange, dateFrom, dateTo, unitFilter, categoryFilter, deptFilter, techFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Carrega tickets e escuta socket (sem polling)
   useEffect(() => {
@@ -685,14 +686,19 @@ export default function DashboardPage() {
     if (categoryFilter) base = base.filter((t) => String(t.category?.id) === categoryFilter);
     if (deptFilter)      base = base.filter((t) => t.department === deptFilter);
     if (unitFilter)      base = base.filter((t) => String(t.unit?.id) === unitFilter);
-    if (dateFilter) {
-      const from = new Date(dateFilter + "T00:00:00");
-      const to   = new Date(dateFilter + "T23:59:59");
-      base = base.filter((t) => { const d = new Date(t.openedAt); return d >= from && d <= to; });
+    if (techFilter)      base = base.filter((t) => String(t.technician?.id) === techFilter);
+    if (dateFrom) {
+      const from = new Date(dateFrom + "T00:00:00");
+      base = base.filter((t) => new Date(t.openedAt) >= from);
+    }
+    if (dateTo) {
+      const to = new Date(dateTo + "T23:59:59");
+      base = base.filter((t) => new Date(t.openedAt) <= to);
     }
     if (priorityFilter)  base = base.filter((t) => t.priority === priorityFilter);
+    if (slaFilter)       base = base.filter((t) => slaFilter === "atrasado" ? isSlaBreached(t) : (t.slaDeadline && !isSlaBreached(t)));
     return base;
-  }, [tickets, categoryFilter, deptFilter, unitFilter, dateFilter, priorityFilter]);
+  }, [tickets, categoryFilter, deptFilter, unitFilter, techFilter, dateFrom, dateTo, priorityFilter, slaFilter]);
   const active    = useMemo(() => kpiBase.filter((t) => ACTIVE_STATUSES.includes(t.status)), [kpiBase]);
   const completed = useMemo(() => kpiBase.filter((t) => t.status === "COMPLETED"), [kpiBase]);
   const cancelled = useMemo(() => kpiBase.filter((t) => t.status === "CANCELADO"), [kpiBase]);
@@ -713,12 +719,17 @@ export default function DashboardPage() {
     if (categoryFilter && filter !== "history") result = result.filter((t) => String(t.category?.id) === categoryFilter);
     if (deptFilter && filter !== "history") result = result.filter((t) => t.department === deptFilter);
     if (unitFilter && filter !== "history") result = result.filter((t) => String(t.unit?.id) === unitFilter);
-    if (dateFilter) {
-      const from = new Date(dateFilter + "T00:00:00");
-      const to   = new Date(dateFilter + "T23:59:59");
-      result = result.filter((t) => { const d = new Date(t.openedAt); return d >= from && d <= to; });
+    if (techFilter && filter !== "history") result = result.filter((t) => String(t.technician?.id) === techFilter);
+    if (dateFrom) {
+      const from = new Date(dateFrom + "T00:00:00");
+      result = result.filter((t) => new Date(t.openedAt) >= from);
+    }
+    if (dateTo) {
+      const to = new Date(dateTo + "T23:59:59");
+      result = result.filter((t) => new Date(t.openedAt) <= to);
     }
     if (priorityFilter) result = result.filter((t) => t.priority === priorityFilter);
+    if (slaFilter) result = result.filter((t) => slaFilter === "atrasado" ? isSlaBreached(t) : (t.slaDeadline && !isSlaBreached(t)));
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       result = result.filter((t) =>
@@ -736,7 +747,7 @@ export default function DashboardPage() {
       });
     }
     return result;
-  }, [filter, active, completed, history, tickets, categoryFilter, deptFilter, unitFilter, dateFilter, priorityFilter, searchQuery]);
+  }, [filter, active, completed, history, tickets, categoryFilter, deptFilter, unitFilter, techFilter, dateFrom, dateTo, priorityFilter, slaFilter, searchQuery]);
 
   // Agrupar por unidade
   const byUnit = useMemo(() => visible.reduce((acc, t) => {
@@ -751,7 +762,7 @@ export default function DashboardPage() {
 
   const now = new Date();
   const dateLabel = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
-  const hasFilters = deptFilter || categoryFilter || priorityFilter || dateFilter || unitFilter;
+  const hasFilters = deptFilter || categoryFilter || priorityFilter || dateFrom || dateTo || unitFilter || techFilter || slaFilter;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
@@ -941,22 +952,38 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* Busca textual */}
-          <div className="relative">
-            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por número, solicitante, setor ou categoria..."
-              className="field-input pl-8 py-2 text-xs w-full"
-            />
-            {searchQuery && (
+          {/* Busca textual + atalho "Meus chamados" */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar por número, solicitante, setor ou categoria..."
+                className="field-input pl-8 py-2 text-xs w-full"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+            {(isTechnician || isAdmin) && user?.id && (
               <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 transition"
+                type="button"
+                onClick={() => setTechFilter((prev) => prev === String(user.id) ? "" : String(user.id))}
+                title="Mostrar só os chamados atribuídos a mim"
+                className={`shrink-0 flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                  techFilter === String(user.id)
+                    ? "bg-brand-600 text-white"
+                    : "border border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-800"
+                }`}
               >
-                <X size={13} />
+                <Filter size={13} /> Meus chamados
               </button>
             )}
           </div>
@@ -1021,7 +1048,28 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Linha: Setor + Núcleo + Data + ações */}
+            {/* Linha: SLA */}
+            <div className="flex items-center gap-3 px-3 py-2.5">
+              <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide w-16 shrink-0">SLA</span>
+              <div className="flex flex-wrap gap-1">
+                {[
+                  { value: "",         label: "Todos",     on: "bg-slate-600 dark:bg-gray-300 text-white dark:text-gray-900 border-slate-600", off: "border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-800" },
+                  { value: "atrasado", label: "Atrasados", on: "bg-red-500   text-white border-red-500",   off: "border-red-200   dark:border-red-800/60   text-red-600   dark:text-red-400   hover:bg-red-50   dark:hover:bg-red-900/20"   },
+                  { value: "no_prazo", label: "No prazo",  on: "bg-emerald-500 text-white border-emerald-500", off: "border-emerald-200 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20" },
+                ].map(({ value, label, on, off }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setSlaFilter(value)}
+                    className={`text-xs px-2.5 py-1 rounded-full border font-medium transition ${slaFilter === value ? on : off}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Linha: Setor + Núcleo + Técnico */}
             <div className="flex items-center gap-2 px-3 py-2.5 flex-wrap">
               <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide w-16 shrink-0">Setor</span>
               <select
@@ -1045,16 +1093,43 @@ export default function DashboardPage() {
                   <option key={u.id} value={String(u.id)}>{u.name}</option>
                 ))}
               </select>
+              <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide shrink-0">Técnico</span>
+              <select
+                value={techFilter}
+                onChange={(e) => setTechFilter(e.target.value)}
+                className="field-input py-1.5 text-xs w-auto min-w-0 max-w-[180px]"
+              >
+                <option value="">Todos</option>
+                {technicians.map((t) => (
+                  <option key={t.id} value={String(t.id)}>{t.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Linha: Data + ações */}
+            <div className="flex items-center gap-2 px-3 py-2.5 flex-wrap">
+              <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide w-16 shrink-0">Aberto</span>
+              <span className="text-[10px] text-slate-400 dark:text-gray-500 shrink-0">De</span>
               <input
                 type="date"
-                value={dateFilter}
-                onChange={(e) => setDateFilter(e.target.value)}
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(e) => setDateFrom(e.target.value)}
                 className="field-input py-1.5 text-xs w-auto"
-                title="Filtrar por data de abertura"
+                title="Data de abertura — a partir de"
+              />
+              <span className="text-[10px] text-slate-400 dark:text-gray-500 shrink-0">Até</span>
+              <input
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="field-input py-1.5 text-xs w-auto"
+                title="Data de abertura — até"
               />
               {(hasFilters || searchQuery) && (
                 <button
-                  onClick={() => { setDeptFilter(""); setCategoryFilter(""); setPriorityFilter(""); setDateFilter(""); setUnitFilter(""); setSearchQuery(""); }}
+                  onClick={() => { setDeptFilter(""); setCategoryFilter(""); setPriorityFilter(""); setDateFrom(""); setDateTo(""); setUnitFilter(""); setTechFilter(""); setSlaFilter(""); setSearchQuery(""); }}
                   className="flex items-center gap-1 text-xs text-slate-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 transition"
                 >
                   <X size={11} /> Limpar filtros
@@ -1081,7 +1156,7 @@ export default function DashboardPage() {
 
         {/* Empty state */}
         {!(loading || (filter === "history" && histLoading)) && visible.length === 0 && (() => {
-          const hasActiveFilters = deptFilter || categoryFilter || unitFilter || priorityFilter || dateFilter || searchQuery;
+          const hasActiveFilters = deptFilter || categoryFilter || unitFilter || techFilter || priorityFilter || slaFilter || dateFrom || dateTo || searchQuery;
           const EmptyIcon = hasActiveFilters ? Search
             : filter === "completed" ? CheckCircle2
             : filter === "history"   ? History
@@ -1104,10 +1179,12 @@ export default function DashboardPage() {
                   <div className="space-y-1">
                     {deptFilter && <p>Setor: <strong className="text-slate-600 dark:text-gray-300">{deptFilter}</strong></p>}
                     {unitFilter && <p>Núcleo: <strong className="text-slate-600 dark:text-gray-300">{units.find((u) => String(u.id) === unitFilter)?.name}</strong></p>}
+                    {techFilter && <p>Técnico: <strong className="text-slate-600 dark:text-gray-300">{technicians.find((t) => String(t.id) === techFilter)?.name}</strong></p>}
                     {categoryFilter && <p>Categoria: <strong className="text-slate-600 dark:text-gray-300">{categories.find((c) => String(c.id) === categoryFilter)?.name}</strong></p>}
+                    {slaFilter && <p>SLA: <strong className="text-slate-600 dark:text-gray-300">{slaFilter === "atrasado" ? "Atrasados" : "No prazo"}</strong></p>}
                     {searchQuery && <p>Busca: <strong className="text-slate-600 dark:text-gray-300">"{searchQuery}"</strong></p>}
                     <button
-                      onClick={() => { setDeptFilter(""); setCategoryFilter(""); setPriorityFilter(""); setDateFilter(""); setUnitFilter(""); setSearchQuery(""); }}
+                      onClick={() => { setDeptFilter(""); setCategoryFilter(""); setPriorityFilter(""); setDateFrom(""); setDateTo(""); setUnitFilter(""); setTechFilter(""); setSlaFilter(""); setSearchQuery(""); }}
                       className="mt-2 text-brand-600 dark:text-brand-400 hover:underline font-medium"
                     >
                       Limpar filtros

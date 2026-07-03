@@ -248,6 +248,10 @@ export async function ticketsByMonth(req, res) {
   start.setHours(0, 0, 0, 0);
   end.setHours(23, 59, 59, 999);
 
+  // Status válidos: OPEN, VIEWED, EN_ROUTE, IN_SERVICE, COMPLETED, CANCELADO
+  // (o valor "IN_PROGRESS" nunca existiu no enum — o filtro antigo sempre dava 0
+  // e chamados em atendimento/cancelados ficavam de fora do detalhamento mensal,
+  // aparecendo só somados no "Total")
   const isTech = req.user.role === "TECHNICIAN" && req.user.unitId;
   const rows = isTech
     ? await prisma.$queryRaw`
@@ -256,7 +260,8 @@ export async function ticketsByMonth(req, res) {
           COUNT(*) AS total,
           SUM(status = 'COMPLETED') AS completed,
           SUM(status = 'OPEN') AS open_count,
-          SUM(status = 'IN_PROGRESS') AS in_progress
+          SUM(status IN ('VIEWED', 'EN_ROUTE', 'IN_SERVICE')) AS in_progress,
+          SUM(status = 'CANCELADO') AS cancelled
         FROM Ticket
         WHERE openedAt >= ${start} AND openedAt <= ${end} AND unitId = ${req.user.unitId}
         GROUP BY DATE_FORMAT(openedAt, '%Y-%m')
@@ -268,7 +273,8 @@ export async function ticketsByMonth(req, res) {
           COUNT(*) AS total,
           SUM(status = 'COMPLETED') AS completed,
           SUM(status = 'OPEN') AS open_count,
-          SUM(status = 'IN_PROGRESS') AS in_progress
+          SUM(status IN ('VIEWED', 'EN_ROUTE', 'IN_SERVICE')) AS in_progress,
+          SUM(status = 'CANCELADO') AS cancelled
         FROM Ticket
         WHERE openedAt >= ${start} AND openedAt <= ${end}
         GROUP BY DATE_FORMAT(openedAt, '%Y-%m')
@@ -281,6 +287,7 @@ export async function ticketsByMonth(req, res) {
     completed:  Number(r.completed),
     open:       Number(r.open_count),
     inProgress: Number(r.in_progress),
+    cancelled:  Number(r.cancelled),
   })));
 }
 
@@ -339,11 +346,13 @@ export async function ticketsSla(req, res) {
   });
 
   const now = new Date();
-  let completedOnTime = 0, completedLate = 0, openBreached = 0, openWithinDeadline = 0;
+  let completedOnTime = 0, completedLate = 0, openBreached = 0, openWithinDeadline = 0, cancelled = 0;
   let overrunMinutesSum = 0, overrunSamples = 0;
 
   for (const t of tickets) {
-    if (t.status === "COMPLETED" && t.completedAt) {
+    if (t.status === "CANCELADO") {
+      cancelled++;
+    } else if (t.status === "COMPLETED" && t.completedAt) {
       if (t.completedAt <= t.slaDeadline) {
         completedOnTime++;
       } else {
@@ -351,7 +360,7 @@ export async function ticketsSla(req, res) {
         overrunMinutesSum += (t.completedAt - t.slaDeadline) / 60000;
         overrunSamples++;
       }
-    } else if (t.status !== "CANCELADO") {
+    } else {
       if (t.slaDeadline < now) {
         openBreached++;
         overrunMinutesSum += (now - t.slaDeadline) / 60000;
@@ -369,6 +378,7 @@ export async function ticketsSla(req, res) {
     completedLate,
     openBreached,
     openWithinDeadline,
+    cancelled,
     onTimePct:          completedTotal ? Math.round((completedOnTime / completedTotal) * 1000) / 10 : null,
     avgOverrunMinutes:  overrunSamples ? Math.round(overrunMinutesSum / overrunSamples) : 0,
   });
@@ -387,17 +397,19 @@ export async function ticketsSlaByUnit(req, res) {
   function bucket(unit) {
     const key = unit?.id ?? "none";
     if (!byUnit.has(key)) {
-      byUnit.set(key, { unit: unit?.name ?? "Sem núcleo", completedOnTime: 0, completedLate: 0, openBreached: 0, openWithinDeadline: 0 });
+      byUnit.set(key, { unit: unit?.name ?? "Sem núcleo", completedOnTime: 0, completedLate: 0, openBreached: 0, openWithinDeadline: 0, cancelled: 0 });
     }
     return byUnit.get(key);
   }
 
   for (const t of tickets) {
     const b = bucket(t.unit);
-    if (t.status === "COMPLETED" && t.completedAt) {
+    if (t.status === "CANCELADO") {
+      b.cancelled++;
+    } else if (t.status === "COMPLETED" && t.completedAt) {
       if (t.completedAt <= t.slaDeadline) b.completedOnTime++;
       else b.completedLate++;
-    } else if (t.status !== "CANCELADO") {
+    } else {
       if (t.slaDeadline < now) b.openBreached++;
       else b.openWithinDeadline++;
     }
@@ -409,7 +421,7 @@ export async function ticketsSlaByUnit(req, res) {
         const completedTotal = b.completedOnTime + b.completedLate;
         return {
           ...b,
-          withSla:   b.completedOnTime + b.completedLate + b.openBreached + b.openWithinDeadline,
+          withSla:   b.completedOnTime + b.completedLate + b.openBreached + b.openWithinDeadline + b.cancelled,
           onTimePct: completedTotal ? Math.round((b.completedOnTime / completedTotal) * 1000) / 10 : null,
         };
       })
