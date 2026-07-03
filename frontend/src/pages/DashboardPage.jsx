@@ -38,6 +38,24 @@ function exportCsv(tickets) {
 
 const ACTIVE_STATUSES = ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE"];
 
+// ── Persistência dos filtros avançados entre sessões ──────────────────────────
+const FILTERS_KEY = "hd_dashboard_filters";
+function loadSavedFilters() {
+  try {
+    const raw = localStorage.getItem(FILTERS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch { return {}; }
+}
+
+// Um chamado está com SLA vencido se: concluído após o prazo, ou ainda aberto e o prazo já passou
+function isSlaBreached(t) {
+  if (!t.slaDeadline) return false;
+  const deadline = new Date(t.slaDeadline);
+  if (t.status === "COMPLETED") return t.completedAt ? new Date(t.completedAt) > deadline : false;
+  if (t.status === "CANCELADO") return false;
+  return deadline < new Date();
+}
+
 const FILTER_TABS = [
   { key: "active",    label: "Ativos" },
   { key: "completed", label: "Concluídos" },
@@ -508,11 +526,23 @@ export default function DashboardPage() {
   const [departments, setDepartments]     = useState([]);
   const [categories, setCategories]       = useState([]);
   const [units, setUnits]                 = useState([]);
-  const [deptFilter, setDeptFilter]         = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [priorityFilter, setPriorityFilter] = useState("");
-  const [dateFilter, setDateFilter]         = useState("");
-  const [unitFilter, setUnitFilter]         = useState("");
+  const [technicians, setTechnicians]     = useState([]);
+  const savedFilters = loadSavedFilters();
+  const [deptFilter, setDeptFilter]         = useState(savedFilters.deptFilter || "");
+  const [categoryFilter, setCategoryFilter] = useState(savedFilters.categoryFilter || "");
+  const [priorityFilter, setPriorityFilter] = useState(savedFilters.priorityFilter || "");
+  const [unitFilter, setUnitFilter]         = useState(savedFilters.unitFilter || "");
+  const [techFilter, setTechFilter]         = useState(savedFilters.techFilter || "");
+  const [slaFilter, setSlaFilter]           = useState(savedFilters.slaFilter || "");
+  const [dateFrom, setDateFrom]             = useState(savedFilters.dateFrom || "");
+  const [dateTo, setDateTo]                 = useState(savedFilters.dateTo || "");
+
+  // Persiste os filtros avançados (exceto busca e aba, que já persistem por outros meios)
+  useEffect(() => {
+    localStorage.setItem(FILTERS_KEY, JSON.stringify({
+      deptFilter, categoryFilter, priorityFilter, unitFilter, techFilter, slaFilter, dateFrom, dateTo,
+    }));
+  }, [deptFilter, categoryFilter, priorityFilter, unitFilter, techFilter, slaFilter, dateFrom, dateTo]);
 
   const load = useCallback(async () => {
     try {
@@ -547,11 +577,19 @@ export default function DashboardPage() {
     setHistLoading(true);
     try {
       const params = { status: "COMPLETED", limit: 50 };
-      if (histRange !== "0") {
+      if (dateFrom || dateTo) {
+        // Intervalo escolhido no filtro avançado tem prioridade sobre o range rápido (7/30/90/tudo)
+        if (dateFrom) params.from = new Date(dateFrom + "T00:00:00").toISOString();
+        if (dateTo)   params.to   = new Date(dateTo   + "T23:59:59").toISOString();
+      } else if (histRange !== "0") {
         const from = new Date(Date.now() - Number(histRange) * 86400000);
         from.setHours(0, 0, 0, 0);
         params.from = from.toISOString();
       }
+      if (unitFilter)     params.unitId       = unitFilter;
+      if (categoryFilter) params.categoryId   = categoryFilter;
+      if (deptFilter)     params.department   = deptFilter;
+      if (techFilter)     params.technicianId = techFilter;
       if (cursor) params.cursor = cursor;
       const res = await api.get("/tickets", { params });
       const { tickets: rows, nextCursor } = res.data;
@@ -561,7 +599,7 @@ export default function DashboardPage() {
     } finally {
       setHistLoading(false);
     }
-  }, [histRange]);
+  }, [histRange, dateFrom, dateTo, unitFilter, categoryFilter, deptFilter, techFilter]);
 
   // Persiste a aba selecionada na URL (permite voltar com o botão do browser e usar nav(-1))
   function changeFilter(newFilter) {
@@ -585,10 +623,10 @@ export default function DashboardPage() {
     api.get("/units").then((r) => setUnits(r.data));
   }, []);
 
-  // Carrega histórico ao trocar para essa aba ou mudar o período
+  // Carrega histórico ao trocar para essa aba ou mudar o período/filtros
   useEffect(() => {
     if (filter === "history") { setHistory([]); setHistCursor(null); loadHistory(false, null); }
-  }, [filter, loadHistory, histRange]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [filter, loadHistory, histRange, dateFilter, unitFilter, categoryFilter, deptFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Carrega tickets e escuta socket (sem polling)
   useEffect(() => {

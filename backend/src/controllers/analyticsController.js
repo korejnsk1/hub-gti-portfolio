@@ -93,6 +93,34 @@ export async function ticketsByCategory(req, res) {
   );
 }
 
+export async function ticketsBySubcategory(req, res) {
+  const where = { ...parseRange(req.query), ...unitScope(req.user), subcategoryId: { not: null } };
+  const data = await prisma.ticket.groupBy({
+    by: ["subcategoryId"],
+    where,
+    _count: { _all: true },
+  });
+  const subIds = data.map((d) => d.subcategoryId).filter(Boolean);
+  const subs = subIds.length > 0
+    ? await prisma.subcategory.findMany({
+        where: { id: { in: subIds } },
+        select: { id: true, name: true, category: { select: { name: true } } },
+      })
+    : [];
+  const map = new Map(subs.map((s) => [s.id, s]));
+  res.json(
+    data.map((d) => {
+      const s = map.get(d.subcategoryId);
+      return {
+        subcategoryId: d.subcategoryId,
+        subcategory: s?.name || "-",
+        category: s?.category?.name || "-",
+        total: d._count._all,
+      };
+    }).sort((a, b) => b.total - a.total)
+  );
+}
+
 export async function avgResolutionByCategory(req, res) {
   const from   = req.query.from ? new Date(req.query.from) : null;
   const to     = req.query.to   ? new Date(req.query.to)   : null;

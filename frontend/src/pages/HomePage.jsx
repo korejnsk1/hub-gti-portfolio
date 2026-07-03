@@ -178,7 +178,7 @@ export default function HomePage() {
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-card-md mb-3">
               <Headset size={28} />
             </div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-gray-100">Central de Suporte TI</h1>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-gray-100">HUB GTI</h1>
             <p className="mt-1 text-slate-500 dark:text-gray-400 text-sm">ORGAO</p>
           </div>
 

@@ -31,7 +31,7 @@ import {
 import { getAdminFlags, setAdminFlags } from "../controllers/configController.js";
 import {
   ticketsByUnit, ticketsByTechnician, ticketsByDepartment,
-  ticketsByCategory, avgResolutionByCategory, avgResolutionByUnit, otherReclassified,
+  ticketsByCategory, ticketsBySubcategory, avgResolutionByCategory, avgResolutionByUnit, otherReclassified,
   topRequesters, ticketsByDay, ticketsByMonth,
   osByStatus, osByTipo, osByUnit, osByTecnico, osByMonth,
   feedbackSummary, feedbackByTechnician, feedbackByCategory, feedbackByDepartment, feedbackByMonth,
@@ -237,6 +237,7 @@ router.get("/analytics/by-unit",        ...analyticsAccess, ticketsByUnit);
 router.get("/analytics/by-technician",  ...analyticsAccess, ticketsByTechnician);
 router.get("/analytics/by-department",  ...analyticsAccess, ticketsByDepartment);
 router.get("/analytics/by-category",    ...analyticsAccess, ticketsByCategory);
+router.get("/analytics/by-subcategory", ...analyticsAccess, ticketsBySubcategory);
 router.get("/analytics/avg-resolution",          ...analyticsAccess, avgResolutionByCategory);
 router.get("/analytics/avg-resolution-by-unit",  ...analyticsAccess, avgResolutionByUnit);
 router.get("/analytics/other",          ...analyticsAccess, otherReclassified);

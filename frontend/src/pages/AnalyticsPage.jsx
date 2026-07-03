@@ -306,6 +306,18 @@ function renderTicketSection(h, data, monthly) {
   h.fullTable("Chamados por Núcleo",    ["Núcleo",    "Total", "%"], pctRows(data.byUnit         || [], (r) => r.unit),        null, true, 1);
   h.fullTable("Chamados por Técnico",   ["Técnico",   "Total", "%"], pctRows(data.byTech         || [], (r) => r.technician),  null, true, 1);
   h.fullTable("Chamados por Categoria", ["Categoria", "Total", "%"], pctRows(data.byCat          || [], (r) => r.category),    null, true, 1);
+  h.fullTable(
+    "Subcategorias mais utilizadas", ["Categoria", "Subcategoria", "Total", "%"],
+    (() => {
+      const sorted = [...(data.bySubcat || [])].sort((a, b) => (b.total || 0) - (a.total || 0));
+      const total = sorted.reduce((s, r) => s + (Number(r.total) || 0), 0);
+      return sorted.map((r) => {
+        const pct = total ? Math.round((r.total / total) * 1000) / 10 : 0;
+        return [ascii(r.category), ascii(r.subcategory), r.total, `${pct}%`];
+      });
+    })(),
+    null, true, 2,
+  );
   h.fullTable("Chamados por Setor",     ["Setor",     "Total", "%"], pctRows(data.byDept         || [], (r) => r.department),  null, true, 1);
   h.fullTable("Mais Solicitantes",      ["Nome",      "Total", "%"], pctRows(data.topRequesters  || [], (r) => r.name),        null, true, 1);
   h.fullTable(
@@ -324,6 +336,10 @@ function renderTicketSection(h, data, monthly) {
     { title: "Por Setor",         rows: data.byDept        || [], lk: "department", vk: "total"      },
     { title: "Mais Solicitantes", rows: data.topRequesters || [], lk: "name",       vk: "total"      },
     { title: "Tempo Médio (min)", rows: data.avgByUnit     || [], lk: "unit",       vk: "avgMinutes" },
+  );
+  h.chartRow(
+    { title: "Subcategorias", rows: data.bySubcat || [], lk: "subcategory", vk: "total" },
+    null, null,
   );
 }
 
@@ -879,6 +895,7 @@ export default function AnalyticsPage() {
       api.get(`/analytics/by-technician${q}`),
       api.get(`/analytics/by-department${q}`),
       api.get(`/analytics/by-category${q}`),
+      api.get(`/analytics/by-subcategory${q}`),
       api.get(`/analytics/avg-resolution${q}`),
       api.get(`/analytics/avg-resolution-by-unit${q}`),
       api.get(`/analytics/other${q}`),
@@ -888,12 +905,13 @@ export default function AnalyticsPage() {
       api.get(`/analytics/sla${q}`),
       api.get(`/analytics/totals${q}`),
       api.get(`/analytics/totals${prevQ}`),
-    ]).then(([u, t, d, c, a, au, o, r, day, mon, sla, tot, prevTot]) => {
+    ]).then(([u, t, d, c, sc, a, au, o, r, day, mon, sla, tot, prevTot]) => {
       setData({
         byUnit:        u.data,
         byTech:        t.data,
         byDept:        d.data,
         byCat:         c.data,
+        bySubcat:      sc.data,
         avg:           a.data,
         avgByUnit:     au.data,
         topRequesters: r.data.map((x) => ({ name: x.name, total: x.total })),
@@ -1137,6 +1155,7 @@ export default function AnalyticsPage() {
               <ChartCard title="Chamados por técnico"           data={data.byTech  || []} xKey="technician"  loading={loading} />
               <ChartCard title="Setores mais solicitantes"      data={data.byDept  || []} xKey="department"  loading={loading} />
               <ChartCard title="Categorias mais solicitadas"    data={data.byCat   || []} xKey="category"    loading={loading} />
+              <ChartCard title="Subcategorias mais utilizadas"  data={data.bySubcat || []} xKey="subcategory" loading={loading} />
               <ChartCard title="Usuários mais solicitantes"     data={data.topRequesters || []} xKey="name"  loading={loading} />
             </div>
             <ChartCard
