@@ -282,9 +282,14 @@ function ChefeDashboard() {
               Painel de aprovações — Chefe de Setor
             </p>
           </div>
-          <button onClick={load} className="flex items-center gap-1.5 text-sm text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition">
-            <RefreshCw size={14} /> Atualizar
-          </button>
+          <div className="flex items-center gap-3">
+            <button onClick={load} className="flex items-center gap-1.5 text-sm text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition">
+              <RefreshCw size={14} /> Atualizar
+            </button>
+            <Link to="/novo-chamado" className="btn-primary text-sm py-1.5 px-3">
+              + Abrir chamado
+            </Link>
+          </div>
         </div>
 
         {/* Painel GTI (quando chefe de setor também é chefe da GTI) */}

@@ -118,7 +118,9 @@ export function SocketProvider({ children }) {
 
       // Técnico / Admin: só som (comportamento existente)
       if (NOTIFY_ROLES.includes(u.role)) {
-        if (fromUserId != null && Number(fromUserId) === u.id) return;
+        // Mensagem enviada por outro técnico/admin ao solicitante não é dirigida à
+        // equipe — só a resposta do PRÓPRIO solicitante deve tocar som para a equipe
+        if (fromUserId != null) return;
 
         // Técnico com núcleo definido: filtra por núcleo, igual ticket:created
         if (
