@@ -36,7 +36,7 @@ export async function ticketsByUnit(req, res) {
       unitId: d.unitId,
       unit: d.unitId ? (map.get(d.unitId) || "Unidade removida") : "Sem unidade",
       total: d._count._all,
-    }))
+    })).sort((a, b) => b.total - a.total)
   );
 }
 
@@ -57,7 +57,7 @@ export async function ticketsByTechnician(req, res) {
       technicianId: d.assignedTechId,
       technician: d.assignedTechId ? (map.get(d.assignedTechId) || "Técnico removido") : "Não atribuído",
       total: d._count._all,
-    }))
+    })).sort((a, b) => b.total - a.total)
   );
 }
 
@@ -68,7 +68,6 @@ export async function ticketsByDepartment(req, res) {
     where,
     _count: { _all: true },
     orderBy: { _count: { department: "desc" } },
-    take: 20,
   });
   res.json(data.map((d) => ({ department: d.department, total: d._count._all })));
 }
@@ -90,7 +89,7 @@ export async function ticketsByCategory(req, res) {
       categoryId: d.categoryId,
       category: map.get(d.categoryId) || "-",
       total: d._count._all,
-    }))
+    })).sort((a, b) => b.total - a.total)
   );
 }
 
@@ -137,7 +136,7 @@ export async function avgResolutionByCategory(req, res) {
     category:   r.categoryName || "-",
     avgMinutes: Number(r.avgMinutes),
     samples:    Number(r.samples),
-  })));
+  })).sort((a, b) => b.avgMinutes - a.avgMinutes));
 }
 
 export async function topRequesters(req, res) {
@@ -147,7 +146,10 @@ export async function topRequesters(req, res) {
     where,
     _count: { _all: true },
     orderBy: { _count: { openedById: "desc" } },
-    take: Math.min(Number(req.query.limit) || 10, 50),
+    // Sem limite prático: "limit" no query só é respeitado para telas que
+    // deliberadamente pedem um recorte (ex: widget "Top 5"); o relatório completo
+    // não passa esse parâmetro e recebe todos os solicitantes do período.
+    ...(req.query.limit ? { take: Math.min(Number(req.query.limit), 2000) } : {}),
   });
   const ids = data.map((d) => d.openedById);
   const users = await prisma.user.findMany({
@@ -297,7 +299,186 @@ export async function avgResolutionByUnit(req, res) {
     unit:       r.unitName || "Sem unidade",
     avgMinutes: Number(r.avgMinutes),
     samples:    Number(r.samples),
+  })).sort((a, b) => b.avgMinutes - a.avgMinutes));
+}
+
+// ── SLA — cumprimento de prazo dos chamados ──────────────────────────────────
+export async function ticketsSla(req, res) {
+  const where = { ...parseRange(req.query), ...unitScope(req.user), slaDeadline: { not: null } };
+  const tickets = await prisma.ticket.findMany({
+    where,
+    select: { status: true, slaDeadline: true, completedAt: true },
+  });
+
+  const now = new Date();
+  let completedOnTime = 0, completedLate = 0, openBreached = 0, openWithinDeadline = 0;
+  let overrunMinutesSum = 0, overrunSamples = 0;
+
+  for (const t of tickets) {
+    if (t.status === "COMPLETED" && t.completedAt) {
+      if (t.completedAt <= t.slaDeadline) {
+        completedOnTime++;
+      } else {
+        completedLate++;
+        overrunMinutesSum += (t.completedAt - t.slaDeadline) / 60000;
+        overrunSamples++;
+      }
+    } else if (t.status !== "CANCELADO") {
+      if (t.slaDeadline < now) {
+        openBreached++;
+        overrunMinutesSum += (now - t.slaDeadline) / 60000;
+        overrunSamples++;
+      } else {
+        openWithinDeadline++;
+      }
+    }
+  }
+
+  const completedTotal = completedOnTime + completedLate;
+  res.json({
+    withSla:            tickets.length,
+    completedOnTime,
+    completedLate,
+    openBreached,
+    openWithinDeadline,
+    onTimePct:          completedTotal ? Math.round((completedOnTime / completedTotal) * 1000) / 10 : null,
+    avgOverrunMinutes:  overrunSamples ? Math.round(overrunMinutesSum / overrunSamples) : 0,
+  });
+}
+
+// ── SLA segmentado por núcleo ─────────────────────────────────────────────────
+export async function ticketsSlaByUnit(req, res) {
+  const where = { ...parseRange(req.query), ...unitScope(req.user), slaDeadline: { not: null } };
+  const tickets = await prisma.ticket.findMany({
+    where,
+    select: { status: true, slaDeadline: true, completedAt: true, unit: { select: { id: true, name: true } } },
+  });
+
+  const now = new Date();
+  const byUnit = new Map();
+  function bucket(unit) {
+    const key = unit?.id ?? "none";
+    if (!byUnit.has(key)) {
+      byUnit.set(key, { unit: unit?.name ?? "Sem núcleo", completedOnTime: 0, completedLate: 0, openBreached: 0, openWithinDeadline: 0 });
+    }
+    return byUnit.get(key);
+  }
+
+  for (const t of tickets) {
+    const b = bucket(t.unit);
+    if (t.status === "COMPLETED" && t.completedAt) {
+      if (t.completedAt <= t.slaDeadline) b.completedOnTime++;
+      else b.completedLate++;
+    } else if (t.status !== "CANCELADO") {
+      if (t.slaDeadline < now) b.openBreached++;
+      else b.openWithinDeadline++;
+    }
+  }
+
+  res.json(
+    Array.from(byUnit.values())
+      .map((b) => {
+        const completedTotal = b.completedOnTime + b.completedLate;
+        return {
+          ...b,
+          withSla:   b.completedOnTime + b.completedLate + b.openBreached + b.openWithinDeadline,
+          onTimePct: completedTotal ? Math.round((b.completedOnTime / completedTotal) * 1000) / 10 : null,
+        };
+      })
+      .sort((a, b) => b.withSla - a.withSla)
+  );
+}
+
+// ── Dados analíticos — listagem detalhada para anexo do relatório ───────────
+export async function ticketsDetail(req, res) {
+  const where = { ...parseRange(req.query), ...unitScope(req.user) };
+  const tickets = await prisma.ticket.findMany({
+    where,
+    select: {
+      ticketNumber:  true,
+      status:        true,
+      priority:      true,
+      department:    true,
+      openedAt:      true,
+      completedAt:   true,
+      slaDeadline:   true,
+      category:      { select: { name: true } },
+      subcategory:   { select: { name: true } },
+      assignedTech:  { select: { name: true } },
+      unit:          { select: { name: true } },
+    },
+    orderBy: { openedAt: "asc" },
+    take: 5000,
+  });
+
+  res.json(tickets.map((t) => {
+    const breached = t.status === "COMPLETED"
+      ? (t.slaDeadline && t.completedAt ? t.completedAt > t.slaDeadline : null)
+      : (t.slaDeadline ? t.slaDeadline < new Date() : null);
+    return {
+      ticketNumber: t.ticketNumber,
+      status:       t.status,
+      priority:     t.priority,
+      department:   t.department,
+      unit:         t.unit?.name ?? "Sem núcleo",
+      category:     t.category?.name    ?? "-",
+      subcategory:  t.subcategory?.name ?? "-",
+      technician:   t.assignedTech?.name ?? "Não atribuído",
+      openedAt:     t.openedAt,
+      completedAt:  t.completedAt,
+      slaBreached:  breached,
+    };
+  }));
+}
+
+export async function osDetail(req, res) {
+  const where = { ...parseOsRange(req.query), ...osUnitScope(req.user) };
+  const orders = await prisma.workOrder.findMany({
+    where,
+    select: {
+      osNumber:    true,
+      status:      true,
+      createdAt:   true,
+      concludedAt: true,
+      tipo:        { select: { name: true } },
+      unit:        { select: { name: true } },
+    },
+    orderBy: { createdAt: "asc" },
+    take: 5000,
+  });
+
+  res.json(orders.map((o) => ({
+    osNumber:    o.osNumber,
+    status:      o.status,
+    label:       OS_STATUS_LABELS[o.status] || o.status,
+    tipo:        o.tipo?.name ?? "-",
+    unit:        o.unit?.name ?? "Sem núcleo",
+    createdAt:   o.createdAt,
+    concludedAt: o.concludedAt,
   })));
+}
+
+// ── Totais do período — usado para comparação com período anterior ──────────
+export async function periodTotals(req, res) {
+  const ticketWhere = { ...parseRange(req.query), ...unitScope(req.user) };
+  const osWhere      = { ...parseOsRange(req.query), ...osUnitScope(req.user) };
+
+  const [ticketsTotal, ticketsCompleted, osTotal, osConcluida, completedTickets] = await Promise.all([
+    prisma.ticket.count({ where: ticketWhere }),
+    prisma.ticket.count({ where: { ...ticketWhere, status: "COMPLETED" } }),
+    prisma.workOrder.count({ where: osWhere }),
+    prisma.workOrder.count({ where: { ...osWhere, status: "CONCLUIDA" } }),
+    prisma.ticket.findMany({
+      where: { ...ticketWhere, status: "COMPLETED", completedAt: { not: null } },
+      select: { openedAt: true, completedAt: true },
+    }),
+  ]);
+
+  const avgResolutionMinutes = completedTickets.length
+    ? Math.round(completedTickets.reduce((s, t) => s + (t.completedAt - t.openedAt) / 60000, 0) / completedTickets.length)
+    : 0;
+
+  res.json({ ticketsTotal, ticketsCompleted, osTotal, osConcluida, avgResolutionMinutes });
 }
 
 export async function otherReclassified(req, res) {
@@ -314,7 +495,7 @@ export async function otherReclassified(req, res) {
       freeTextDescription: true,
       category: { select: { name: true } },
     },
-    take: 200,
+    take: 2000,
   });
   res.json(tickets);
 }
@@ -431,7 +612,7 @@ export async function feedbackByMonth(req, res) {
 }
 
 export async function feedbackComments(req, res) {
-  const { month, limit: lim = 30 } = req.query;
+  const { month, limit: lim } = req.query;
   const where = { comment: { not: null } };
   if (month) {
     const start = new Date(`${month}-01T00:00:00`);
@@ -442,7 +623,7 @@ export async function feedbackComments(req, res) {
   const rows = await prisma.feedback.findMany({
     where,
     orderBy: { createdAt: "desc" },
-    take: Math.min(Number(lim) || 30, 100),
+    take: Math.min(Number(lim) || 1000, 2000),
     include: {
       ticket: {
         select: {
@@ -496,7 +677,7 @@ export async function osByStatus(req, res) {
     status: d.status,
     label:  OS_STATUS_LABELS[d.status] || d.status,
     total:  d._count._all,
-  })));
+  })).sort((a, b) => b.total - a.total));
 }
 
 export async function osByTipo(req, res) {
@@ -536,7 +717,7 @@ export async function osByUnit(req, res) {
     unitId: d.unitId,
     unit:   d.unitId ? (map.get(d.unitId) || "Desconhecido") : "Sem núcleo",
     total:  d._count._all,
-  })));
+  })).sort((a, b) => b.total - a.total));
 }
 
 export async function osByTecnico(req, res) {

@@ -15,11 +15,12 @@ import {
 } from "lucide-react";
 
 function exportCsv(tickets) {
-  const header = ["Número","Solicitante","Setor","Categoria","Subcategoria","Status","Técnico","Aberto em","Concluído em"];
+  const header = ["Número","Solicitante","Setor","Núcleo","Categoria","Subcategoria","Status","Técnico","Aberto em","Concluído em"];
   const rows = tickets.map((t) => [
     t.ticketNumber,
     t.requesterName,
     t.department,
+    t.unit?.name ?? "",
     t.category?.name ?? "",
     t.subcategory?.name ?? "",
     t.status,
@@ -506,10 +507,12 @@ export default function DashboardPage() {
   // Filtros avançados
   const [departments, setDepartments]     = useState([]);
   const [categories, setCategories]       = useState([]);
+  const [units, setUnits]                 = useState([]);
   const [deptFilter, setDeptFilter]         = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
   const [dateFilter, setDateFilter]         = useState("");
+  const [unitFilter, setUnitFilter]         = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -579,6 +582,7 @@ export default function DashboardPage() {
   useEffect(() => {
     api.get("/departments").then((r) => setDepartments(r.data));
     api.get("/categories").then((r) => setCategories(r.data));
+    api.get("/units").then((r) => setUnits(r.data));
   }, []);
 
   // Carrega histórico ao trocar para essa aba ou mudar o período
@@ -642,6 +646,7 @@ export default function DashboardPage() {
     let base = tickets;
     if (categoryFilter) base = base.filter((t) => String(t.category?.id) === categoryFilter);
     if (deptFilter)      base = base.filter((t) => t.department === deptFilter);
+    if (unitFilter)      base = base.filter((t) => String(t.unit?.id) === unitFilter);
     if (dateFilter) {
       const from = new Date(dateFilter + "T00:00:00");
       const to   = new Date(dateFilter + "T23:59:59");
@@ -649,7 +654,7 @@ export default function DashboardPage() {
     }
     if (priorityFilter)  base = base.filter((t) => t.priority === priorityFilter);
     return base;
-  }, [tickets, categoryFilter, deptFilter, dateFilter, priorityFilter]);
+  }, [tickets, categoryFilter, deptFilter, unitFilter, dateFilter, priorityFilter]);
   const active    = useMemo(() => kpiBase.filter((t) => ACTIVE_STATUSES.includes(t.status)), [kpiBase]);
   const completed = useMemo(() => kpiBase.filter((t) => t.status === "COMPLETED"), [kpiBase]);
   const cancelled = useMemo(() => kpiBase.filter((t) => t.status === "CANCELADO"), [kpiBase]);
@@ -669,6 +674,7 @@ export default function DashboardPage() {
                : tickets;
     if (categoryFilter && filter !== "history") result = result.filter((t) => String(t.category?.id) === categoryFilter);
     if (deptFilter && filter !== "history") result = result.filter((t) => t.department === deptFilter);
+    if (unitFilter && filter !== "history") result = result.filter((t) => String(t.unit?.id) === unitFilter);
     if (dateFilter) {
       const from = new Date(dateFilter + "T00:00:00");
       const to   = new Date(dateFilter + "T23:59:59");
@@ -692,7 +698,7 @@ export default function DashboardPage() {
       });
     }
     return result;
-  }, [filter, active, completed, history, tickets, categoryFilter, deptFilter, dateFilter, priorityFilter, searchQuery]);
+  }, [filter, active, completed, history, tickets, categoryFilter, deptFilter, unitFilter, dateFilter, priorityFilter, searchQuery]);
 
   // Agrupar por unidade
   const byUnit = useMemo(() => visible.reduce((acc, t) => {
@@ -707,7 +713,7 @@ export default function DashboardPage() {
 
   const now = new Date();
   const dateLabel = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
-  const hasFilters = deptFilter || categoryFilter || priorityFilter || dateFilter;
+  const hasFilters = deptFilter || categoryFilter || priorityFilter || dateFilter || unitFilter;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
@@ -977,7 +983,7 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Linha: Setor + Data + ações */}
+            {/* Linha: Setor + Núcleo + Data + ações */}
             <div className="flex items-center gap-2 px-3 py-2.5 flex-wrap">
               <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide w-16 shrink-0">Setor</span>
               <select
@@ -990,6 +996,17 @@ export default function DashboardPage() {
                   <option key={d.id} value={d.name}>{d.name}</option>
                 ))}
               </select>
+              <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide shrink-0">Núcleo</span>
+              <select
+                value={unitFilter}
+                onChange={(e) => setUnitFilter(e.target.value)}
+                className="field-input py-1.5 text-xs w-auto min-w-0 max-w-[180px]"
+              >
+                <option value="">Todos</option>
+                {units.map((u) => (
+                  <option key={u.id} value={String(u.id)}>{u.name}</option>
+                ))}
+              </select>
               <input
                 type="date"
                 value={dateFilter}
@@ -999,7 +1016,7 @@ export default function DashboardPage() {
               />
               {(hasFilters || searchQuery) && (
                 <button
-                  onClick={() => { setDeptFilter(""); setCategoryFilter(""); setPriorityFilter(""); setDateFilter(""); setSearchQuery(""); }}
+                  onClick={() => { setDeptFilter(""); setCategoryFilter(""); setPriorityFilter(""); setDateFilter(""); setUnitFilter(""); setSearchQuery(""); }}
                   className="flex items-center gap-1 text-xs text-slate-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 transition"
                 >
                   <X size={11} /> Limpar filtros
@@ -1026,7 +1043,7 @@ export default function DashboardPage() {
 
         {/* Empty state */}
         {!(loading || (filter === "history" && histLoading)) && visible.length === 0 && (() => {
-          const hasActiveFilters = deptFilter || categoryFilter || searchQuery;
+          const hasActiveFilters = deptFilter || categoryFilter || unitFilter || priorityFilter || dateFilter || searchQuery;
           const EmptyIcon = hasActiveFilters ? Search
             : filter === "completed" ? CheckCircle2
             : filter === "history"   ? History
@@ -1048,10 +1065,11 @@ export default function DashboardPage() {
                 {hasActiveFilters ? (
                   <div className="space-y-1">
                     {deptFilter && <p>Setor: <strong className="text-slate-600 dark:text-gray-300">{deptFilter}</strong></p>}
+                    {unitFilter && <p>Núcleo: <strong className="text-slate-600 dark:text-gray-300">{units.find((u) => String(u.id) === unitFilter)?.name}</strong></p>}
                     {categoryFilter && <p>Categoria: <strong className="text-slate-600 dark:text-gray-300">{categories.find((c) => String(c.id) === categoryFilter)?.name}</strong></p>}
                     {searchQuery && <p>Busca: <strong className="text-slate-600 dark:text-gray-300">"{searchQuery}"</strong></p>}
                     <button
-                      onClick={() => { setDeptFilter(""); setCategoryFilter(""); setPriorityFilter(""); setSearchQuery(""); }}
+                      onClick={() => { setDeptFilter(""); setCategoryFilter(""); setPriorityFilter(""); setDateFilter(""); setUnitFilter(""); setSearchQuery(""); }}
                       className="mt-2 text-brand-600 dark:text-brand-400 hover:underline font-medium"
                     >
                       Limpar filtros

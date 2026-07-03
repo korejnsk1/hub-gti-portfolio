@@ -38,6 +38,27 @@ function fmtMonthLong(ym) {
 
 function ascii(s) { return String(s ?? ""); }
 
+function fmtDateTime(v) {
+  if (!v) return "—";
+  return new Date(v).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+// Período imediatamente anterior, com a mesma duração em dias (para comparação)
+function prevPeriod(range) {
+  const fromMs = new Date(range.from + "T00:00:00").getTime();
+  const toMs   = new Date(range.to   + "T00:00:00").getTime();
+  const spanMs = toMs - fromMs + 86400000;
+  return {
+    from: localDateStr(fromMs - spanMs),
+    to:   localDateStr(fromMs - 86400000),
+  };
+}
+
+function pctDelta(current, previous) {
+  if (!previous) return current > 0 ? null : 0;
+  return Math.round(((current - previous) / previous) * 1000) / 10;
+}
+
 // ── PDF shared helpers ────────────────────────────────────────────────────────
 const PDF_COLORS = [
   [37,99,235],[124,58,237],[5,150,105],[217,119,6],
@@ -65,10 +86,44 @@ function buildPdfHelpers(doc, autoTable) {
     if (curY + h > H - 12) { doc.addPage(); curY = 12; }
   }
 
-  function halfTable(startY, x, w, title, head, body, maxRows = 7) {
-    const rows     = body.slice(0, maxRows);
-    const colTotal = rows.reduce((s, row) => s + (Number(row[row.length - 1]) || 0), 0);
-    const footRow  = head[0].map((_, i) => i === 0 ? ascii("Total") : (i === head[0].length - 1 ? colTotal : ""));
+  // Tabela em largura cheia — usada para listas potencialmente longas (não trunca:
+  // o autoTable pagina automaticamente conforme o corpo cresce)
+  function fullTable(title, head, body, columnStyles, showFooter = true, footerCol = null) {
+    needPage(20);
+    let footRow = null;
+    if (showFooter) {
+      const idx = footerCol ?? (head.length - 1);
+      const colTotal = body.reduce((s, row) => s + (Number(row[idx]) || 0), 0);
+      footRow = head.map((_, i) => i === 0 ? ascii("Total") : (i === idx ? colTotal : ""));
+    }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(...BLUE);
+    doc.text(ascii(title), M, curY);
+    doc.setDrawColor(...BLUE); doc.setLineWidth(0.25);
+    doc.line(M, curY + 1.2, M + CW, curY + 1.2);
+    curY += 4;
+    autoTable(doc, {
+      startY: curY,
+      head: [head], body, ...(footRow ? { foot: [footRow] } : {}),
+      margin: { left: M, right: M, top: 12, bottom: 12 },
+      tableWidth: CW,
+      headStyles:          { fillColor: BLUE, textColor: 255, fontSize: 7.5, fontStyle: "bold" },
+      bodyStyles:          { textColor: DARK, fontSize: 7.5 },
+      alternateRowStyles:  { fillColor: LIGHT },
+      footStyles:          { fillColor: [226, 232, 240], textColor: DARK, fontSize: 7.5, fontStyle: "bold" },
+      styles:              { cellPadding: 1.5, font: "helvetica" },
+      columnStyles:        columnStyles || {},
+      didParseCell: (data) => { if (data.column.index > 0) data.cell.styles.halign = "right"; },
+    });
+    curY = doc.lastAutoTable.finalY + 6;
+  }
+
+  function halfTable(startY, x, w, title, head, body, maxRows = 500, showFooter = true) {
+    const rows = body.slice(0, maxRows);
+    let footRow = null;
+    if (showFooter) {
+      const colTotal = rows.reduce((s, row) => s + (Number(row[row.length - 1]) || 0), 0);
+      footRow = head[0].map((_, i) => i === 0 ? ascii("Total") : (i === head[0].length - 1 ? colTotal : ""));
+    }
 
     doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...BLUE);
     doc.text(ascii(title), x, startY);
@@ -77,7 +132,7 @@ function buildPdfHelpers(doc, autoTable) {
 
     autoTable(doc, {
       startY: startY + 4,
-      head, body: rows, foot: [footRow],
+      head, body: rows, ...(footRow ? { foot: [footRow] } : {}),
       margin: { left: x, right: W - x - w },
       tableWidth: w,
       headStyles:          { fillColor: BLUE, textColor: 255, fontSize: 7.5, fontStyle: "bold" },
@@ -91,19 +146,29 @@ function buildPdfHelpers(doc, autoTable) {
     return doc.lastAutoTable.finalY;
   }
 
-  function tableRow(lTitle, lHead, lBody, rTitle, rHead, rBody) {
+  function tableRow(lTitle, lHead, lBody, rTitle, rHead, rBody, lFooter = true, rFooter = true) {
     const needed = Math.max(lBody.length, rBody?.length ?? 0, 1) * 6 + 22;
     needPage(needed);
     const sy   = curY;
-    const lEnd = halfTable(sy, M,   COL2, lTitle, lHead, lBody);
-    const rEnd = rBody?.length > 0 ? halfTable(sy, RX2, COL2, rTitle, rHead, rBody) : sy;
+    const lEnd = halfTable(sy, M,   COL2, lTitle, lHead, lBody, lBody.length, lFooter);
+    const rEnd = rBody?.length > 0 ? halfTable(sy, RX2, COL2, rTitle, rHead, rBody, rBody.length, rFooter) : sy;
     curY = Math.max(lEnd, rEnd) + 5;
   }
 
+  // maxRows aqui é só um limite visual do gráfico (uma pizza com dezenas de fatias
+  // fica ilegível) — o excedente vira uma fatia "Outros" para o total continuar
+  // batendo com os 100% reais; os dados completos aparecem sempre na tabela ao lado.
   function pieChart(startY, colIdx, title, rows, labelKey, valueKey, maxRows = 6) {
     const x     = RX3[colIdx];
     const w     = COL3;
-    const slice = rows.slice(0, maxRows).filter((r) => (Number(r[valueKey]) || 0) > 0);
+    const sorted = [...rows]
+      .filter((r) => (Number(r[valueKey]) || 0) > 0)
+      .sort((a, b) => (Number(b[valueKey]) || 0) - (Number(a[valueKey]) || 0));
+    const top  = sorted.slice(0, maxRows);
+    const rest = sorted.slice(maxRows);
+    const slice = rest.length > 0
+      ? [...top, { [labelKey]: `Outros (${rest.length})`, [valueKey]: rest.reduce((s, r) => s + Number(r[valueKey] || 0), 0) }]
+      : top;
     if (slice.length === 0) return startY + 52;
     const total = slice.reduce((s, r) => s + Number(r[valueKey] || 0), 0);
 
@@ -196,7 +261,18 @@ function buildPdfHelpers(doc, autoTable) {
     }
   }
 
-  return { needPage, halfTable, tableRow, pieChart, chartRow, sectionHeader, addMonthlyTable, footer, get curY() { return curY; }, set curY(v) { curY = v; }, W, H, M, CW };
+  return { needPage, halfTable, fullTable, tableRow, pieChart, chartRow, sectionHeader, addMonthlyTable, footer, get curY() { return curY; }, set curY(v) { curY = v; }, W, H, M, CW };
+}
+
+// Ordena por valor decrescente e adiciona coluna de porcentagem sobre o total do grupo
+function pctRows(rows, labelFn, valueKey = "total") {
+  const sorted = [...rows].sort((a, b) => (Number(b[valueKey]) || 0) - (Number(a[valueKey]) || 0));
+  const total = sorted.reduce((s, r) => s + (Number(r[valueKey]) || 0), 0);
+  return sorted.map((r) => {
+    const v = Number(r[valueKey]) || 0;
+    const pct = total ? Math.round((v / total) * 1000) / 10 : 0;
+    return [ascii(labelFn(r)), v, `${pct}%`];
+  });
 }
 
 function pdfHeader(doc, subtitle, range) {
@@ -225,18 +301,19 @@ function renderTicketSection(h, data, monthly) {
       m.reduce((s, r) => s + (r.total      || 0), 0),
     ],
   });
-  h.tableRow(
-    "Chamados por Núcleo",    [["Núcleo",   "Total"]], (data.byUnit  || []).map((r) => [ascii(r.unit),       r.total]),
-    "Chamados por Técnico",   [["Técnico",  "Total"]], (data.byTech  || []).map((r) => [ascii(r.technician), r.total]),
+  // Tabelas em largura cheia — mostram 100% dos grupos, ordenados do maior para o
+  // menor, com percentual sobre o total do período (sem cortar nenhuma linha)
+  h.fullTable("Chamados por Núcleo",    ["Núcleo",    "Total", "%"], pctRows(data.byUnit         || [], (r) => r.unit),        null, true, 1);
+  h.fullTable("Chamados por Técnico",   ["Técnico",   "Total", "%"], pctRows(data.byTech         || [], (r) => r.technician),  null, true, 1);
+  h.fullTable("Chamados por Categoria", ["Categoria", "Total", "%"], pctRows(data.byCat          || [], (r) => r.category),    null, true, 1);
+  h.fullTable("Chamados por Setor",     ["Setor",     "Total", "%"], pctRows(data.byDept         || [], (r) => r.department),  null, true, 1);
+  h.fullTable("Mais Solicitantes",      ["Nome",      "Total", "%"], pctRows(data.topRequesters  || [], (r) => r.name),        null, true, 1);
+  h.fullTable(
+    "Tempo Médio de Resolução por Núcleo (min)", ["Núcleo", "Média (min)"],
+    [...(data.avgByUnit || [])].sort((a, b) => b.avgMinutes - a.avgMinutes).map((r) => [ascii(r.unit), r.avgMinutes]),
+    null, false,
   );
-  h.tableRow(
-    "Por Categoria",          [["Categoria","Total"]], (data.byCat   || []).map((r) => [ascii(r.category),   r.total]),
-    "Por Setor",              [["Setor",    "Total"]], (data.byDept  || []).map((r) => [ascii(r.department),  r.total]),
-  );
-  h.tableRow(
-    "Mais Solicitantes",                  [["Nome",   "Total"]], (data.topRequesters || []).map((r) => [ascii(r.name),  r.total]),
-    "Tempo Médio por Núcleo (min)",       [["Núcleo", "Média"]], (data.avgByUnit     || []).map((r) => [ascii(r.unit),  r.avgMinutes]),
-  );
+
   h.sectionHeader("Gráficos — Chamados");
   h.chartRow(
     { title: "Por Núcleo",    rows: data.byUnit  || [], lk: "unit",       vk: "total" },
@@ -263,14 +340,11 @@ function renderOsSection(h, osData, osMonthly) {
       m.reduce((s, r) => s + (r.total       || 0), 0),
     ],
   });
-  h.tableRow(
-    "OS por Status",    [["Status",  "Total"]], (osData.byStatus || []).map((r) => [ascii(r.label),   r.total]),
-    "OS por Tipo",      [["Tipo",    "Total"]], (osData.byTipo   || []).map((r) => [ascii(r.label),   r.total]),
-  );
-  h.tableRow(
-    "OS por Núcleo",    [["Núcleo",  "Total"]], (osData.byUnit   || []).map((r) => [ascii(r.unit),    r.total]),
-    "OS por Técnico",   [["Técnico", "Total"]], (osData.byTecnico|| []).map((r) => [ascii(r.tecnico), r.total]),
-  );
+  h.fullTable("OS por Status",  ["Status",  "Total", "%"], pctRows(osData.byStatus  || [], (r) => r.label),   null, true, 1);
+  h.fullTable("OS por Tipo",    ["Tipo",    "Total", "%"], pctRows(osData.byTipo    || [], (r) => r.label),   null, true, 1);
+  h.fullTable("OS por Núcleo",  ["Núcleo",  "Total", "%"], pctRows(osData.byUnit    || [], (r) => r.unit),    null, true, 1);
+  h.fullTable("OS por Técnico", ["Técnico", "Total", "%"], pctRows(osData.byTecnico || [], (r) => r.tecnico), null, true, 1);
+
   h.sectionHeader("Gráficos — Ordens de Serviço");
   h.chartRow(
     { title: "Por Status",  rows: osData.byStatus  || [], lk: "label",   vk: "total" },
@@ -283,14 +357,167 @@ function renderOsSection(h, osData, osMonthly) {
   );
 }
 
+// ── Comparação com período anterior ──────────────────────────────────────────
+function renderComparisonSection(h, totals, prevTotals, prevRange, scope = "all") {
+  if (!totals || !prevTotals) return;
+  h.sectionHeader(`Comparação com o período anterior (${prevRange.from} a ${prevRange.to})`);
+  const fmtDelta = (d) => d === null ? "—" : `${d > 0 ? "+" : ""}${d}%`;
+  const ticketRows = [
+    ["Chamados abertos",        totals.ticketsTotal,     prevTotals.ticketsTotal,     fmtDelta(pctDelta(totals.ticketsTotal,     prevTotals.ticketsTotal))],
+    ["Chamados concluídos",     totals.ticketsCompleted, prevTotals.ticketsCompleted, fmtDelta(pctDelta(totals.ticketsCompleted, prevTotals.ticketsCompleted))],
+    ["Tempo médio de resolução (min)", totals.avgResolutionMinutes, prevTotals.avgResolutionMinutes, fmtDelta(pctDelta(totals.avgResolutionMinutes, prevTotals.avgResolutionMinutes))],
+  ];
+  const osRows = [
+    ["OS abertas",              totals.osTotal,          prevTotals.osTotal,          fmtDelta(pctDelta(totals.osTotal,          prevTotals.osTotal))],
+    ["OS concluídas",           totals.osConcluida,      prevTotals.osConcluida,      fmtDelta(pctDelta(totals.osConcluida,      prevTotals.osConcluida))],
+  ];
+  const rows = scope === "chamados" ? ticketRows : scope === "os" ? osRows : [...ticketRows, ...osRows];
+  const endY = h.halfTable(h.curY, h.M, h.CW, "Métricas — atual vs. anterior", [["Métrica", "Atual", "Anterior", "Variação"]], rows.map((r) => [ascii(r[0]), r[1], r[2], r[3]]), 10, false);
+  h.curY = endY + 6;
+}
+
+// ── SLA — cumprimento de prazo ────────────────────────────────────────────────
+function renderSlaSection(h, sla) {
+  if (!sla) return;
+  h.sectionHeader("SLA — Cumprimento de Prazo (Chamados)");
+  const rows = [
+    ["Chamados com prazo definido",      sla.withSla],
+    ["Concluídos dentro do prazo",       sla.completedOnTime],
+    ["Concluídos fora do prazo",         sla.completedLate],
+    ["Em aberto e já vencidos",          sla.openBreached],
+    ["Em aberto dentro do prazo",        sla.openWithinDeadline],
+    ["% de cumprimento (concluídos)",    sla.onTimePct != null ? `${sla.onTimePct}%` : "—"],
+    ["Atraso médio quando estourado (min)", sla.avgOverrunMinutes],
+  ];
+  const endY = h.halfTable(h.curY, h.M, h.CW, "Resumo de SLA", [["Métrica", "Valor"]], rows.map((r) => [ascii(r[0]), r[1]]), 10, false);
+  h.curY = endY + 6;
+}
+
+// ── Avaliações (CSAT) ─────────────────────────────────────────────────────────
+function renderFeedbackSection(h, fbData, monthLabel) {
+  h.sectionHeader(`Avaliações dos Solicitantes — ${monthLabel}`);
+  const summary = fbData?.summary;
+  if (!summary || summary.total === 0) {
+    const endY = h.halfTable(h.curY, h.M, h.CW, "Resumo", [["Situação", ""]], [["Nenhuma avaliação registrada neste mês", ""]], 10, false);
+    h.curY = endY + 6;
+    return;
+  }
+  const distRows = (summary.dist || []).map((d) => [`${d.star} estrela${d.star > 1 ? "s" : ""}`, d.count]);
+  h.tableRow(
+    "Resumo Geral", [["Métrica", "Valor"]], [
+      ["Total de avaliações", summary.total],
+      ["Nota média",          summary.avgRating],
+    ],
+    "Distribuição de Notas", [["Nota", "Qtd."]], distRows,
+    false, true,
+  );
+  h.tableRow(
+    "Média por Técnico",  [["Técnico", "Média"]], (fbData.byTech || []).map((r) => [ascii(r.technician), r.avgRating]),
+    "Média por Categoria", [["Categoria", "Média"]], (fbData.byCat  || []).map((r) => [ascii(r.category),   r.avgRating]),
+    false, false,
+  );
+}
+
+// ── SLA segmentado por núcleo ─────────────────────────────────────────────────
+function renderSlaByUnitSection(h, slaByUnit) {
+  if (!slaByUnit || slaByUnit.length === 0) return;
+  h.fullTable(
+    "SLA por Núcleo",
+    ["Núcleo", "No prazo", "Fora do prazo", "Vencidos (em aberto)", "% cumprimento"],
+    [...slaByUnit].sort((a, b) => b.withSla - a.withSla).map((r) => [
+      ascii(r.unit), r.completedOnTime, r.completedLate, r.openBreached,
+      r.onTimePct != null ? `${r.onTimePct}%` : "—",
+    ]),
+    null, false,
+  );
+}
+
+// ── Dados Analíticos — listagem detalhada ────────────────────────────────────
+function renderDetailTable(doc, autoTable, h, title, head, body, columnStyles) {
+  if (!body || body.length === 0) return;
+  h.needPage(18);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(...BLUE);
+  doc.text(title, h.M, h.curY);
+  doc.setDrawColor(...BLUE); doc.setLineWidth(0.25);
+  doc.line(h.M, h.curY + 1.2, h.M + h.CW, h.curY + 1.2);
+  h.curY += 4;
+  autoTable(doc, {
+    startY: h.curY,
+    head: [head],
+    body,
+    margin: { left: h.M, right: h.M, top: 12, bottom: 14 },
+    headStyles:         { fillColor: BLUE, textColor: 255, fontSize: 6.5, fontStyle: "bold" },
+    bodyStyles:         { textColor: DARK, fontSize: 6 },
+    alternateRowStyles: { fillColor: LIGHT },
+    styles:             { cellPadding: 1, font: "helvetica", overflow: "ellipsize" },
+    columnStyles:       columnStyles || {},
+  });
+  h.curY = doc.lastAutoTable.finalY + 6;
+}
+
+function ticketDetailRows(rows) {
+  return (rows || []).map((t) => [
+    ascii(t.ticketNumber), ascii(t.unit), ascii(t.category), ascii(t.subcategory), ascii(t.technician),
+    ascii(t.status), fmtDateTime(t.openedAt), fmtDateTime(t.completedAt),
+    t.slaBreached === null ? "—" : t.slaBreached ? "Sim" : "Não",
+  ]);
+}
+
+function osDetailRows(rows) {
+  return (rows || []).map((o) => [
+    ascii(o.osNumber), ascii(o.tipo), ascii(o.unit), ascii(o.label), fmtDateTime(o.createdAt), fmtDateTime(o.concludedAt),
+  ]);
+}
+
+// Busca dados extras (SLA, comparação, dados analíticos) para um período
+async function fetchExtras(range, { tickets = true, os = true } = {}) {
+  const q = `?from=${range.from}&to=${range.to}T23:59:59`;
+  const prevRange = prevPeriod(range);
+  const prevQ = `?from=${prevRange.from}&to=${prevRange.to}T23:59:59`;
+
+  const [totalsRes, prevTotalsRes, slaRes, slaByUnitRes, ticketDetailRes, osDetailRes] = await Promise.all([
+    api.get(`/analytics/totals${q}`),
+    api.get(`/analytics/totals${prevQ}`),
+    tickets ? api.get(`/analytics/sla${q}`) : Promise.resolve({ data: null }),
+    tickets ? api.get(`/analytics/sla-by-unit${q}`) : Promise.resolve({ data: [] }),
+    tickets ? api.get(`/analytics/tickets-detail${q}`) : Promise.resolve({ data: [] }),
+    os      ? api.get(`/analytics/os/detail${q}`)      : Promise.resolve({ data: [] }),
+  ]);
+
+  return {
+    totals: totalsRes.data,
+    prevTotals: prevTotalsRes.data,
+    prevRange,
+    sla: slaRes.data,
+    slaByUnit: slaByUnitRes.data,
+    ticketDetail: ticketDetailRes.data,
+    osDetail: osDetailRes.data,
+  };
+}
+
+const TICKET_DETAIL_HEAD = ["Número", "Núcleo", "Categoria", "Subcategoria", "Técnico", "Status", "Aberto em", "Concluído em", "SLA estourado"];
+const TICKET_DETAIL_COLS = { 0: { cellWidth: 20 }, 1: { cellWidth: 18 }, 5: { cellWidth: 18 }, 6: { cellWidth: 20 }, 7: { cellWidth: 20 }, 8: { cellWidth: 16 } };
+const OS_DETAIL_HEAD = ["Número", "Tipo", "Núcleo", "Status", "Aberta em", "Concluída em"];
+const OS_DETAIL_COLS = { 0: { cellWidth: 26 } };
+
 // ── PDF exports ───────────────────────────────────────────────────────────────
 async function exportTicketsPdf(data, monthly, range) {
   const { jsPDF }     = await import("jspdf");
   const { autoTable } = await import("jspdf-autotable");
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const h   = buildPdfHelpers(doc, autoTable);
-  h.curY    = pdfHeader(doc, "Relatório de Chamados", range);
+  const extras = await fetchExtras(range, { os: false });
+
+  h.curY = pdfHeader(doc, "Relatório de Chamados", range);
   renderTicketSection(h, data, monthly);
+  renderComparisonSection(h, extras.totals, extras.prevTotals, extras.prevRange, "chamados");
+  renderSlaSection(h, extras.sla);
+  renderSlaByUnitSection(h, extras.slaByUnit);
+
+  doc.addPage();
+  h.curY = pdfHeader(doc, "Dados Analíticos — Chamados", range);
+  renderDetailTable(doc, autoTable, h, `Chamados no período (${extras.ticketDetail.length})`, TICKET_DETAIL_HEAD, ticketDetailRows(extras.ticketDetail), TICKET_DETAIL_COLS);
+
   h.footer();
   doc.save(`relatorio-chamados-${range.from}-${range.to}.pdf`);
 }
@@ -300,24 +527,48 @@ async function exportOsPdf(osData, osMonthly, range) {
   const { autoTable } = await import("jspdf-autotable");
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const h   = buildPdfHelpers(doc, autoTable);
-  h.curY    = pdfHeader(doc, "Relatório de Ordens de Serviço", range);
+  const extras = await fetchExtras(range, { tickets: false });
+
+  h.curY = pdfHeader(doc, "Relatório de Ordens de Serviço", range);
   renderOsSection(h, osData, osMonthly);
+  renderComparisonSection(h, extras.totals, extras.prevTotals, extras.prevRange, "os");
+
+  doc.addPage();
+  h.curY = pdfHeader(doc, "Dados Analíticos — Ordens de Serviço", range);
+  renderDetailTable(doc, autoTable, h, `Ordens de Serviço no período (${extras.osDetail.length})`, OS_DETAIL_HEAD, osDetailRows(extras.osDetail), OS_DETAIL_COLS);
+
   h.footer();
   doc.save(`relatorio-os-${range.from}-${range.to}.pdf`);
 }
 
-async function exportCombinedPdf(data, monthly, osData, osMonthly, range) {
+async function exportCombinedPdf(data, monthly, osData, osMonthly, range, fbData, fbMonthLabel) {
   const { jsPDF }     = await import("jspdf");
   const { autoTable } = await import("jspdf-autotable");
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const h   = buildPdfHelpers(doc, autoTable);
+  const extras = await fetchExtras(range);
 
   h.curY = pdfHeader(doc, "Relatório Completo — Chamados & Ordens de Serviço", range);
   renderTicketSection(h, data, monthly);
+  renderSlaSection(h, extras.sla);
+  renderSlaByUnitSection(h, extras.slaByUnit);
 
   doc.addPage();
   h.curY = pdfHeader(doc, "Ordens de Serviço", range);
   renderOsSection(h, osData, osMonthly);
+
+  doc.addPage();
+  h.curY = pdfHeader(doc, "Comparação e Avaliações", range);
+  renderComparisonSection(h, extras.totals, extras.prevTotals, extras.prevRange, "all");
+  if (fbData) renderFeedbackSection(h, fbData, fbMonthLabel);
+
+  doc.addPage();
+  h.curY = pdfHeader(doc, "Dados Analíticos — Chamados", range);
+  renderDetailTable(doc, autoTable, h, `Chamados no período (${extras.ticketDetail.length})`, TICKET_DETAIL_HEAD, ticketDetailRows(extras.ticketDetail), TICKET_DETAIL_COLS);
+
+  doc.addPage();
+  h.curY = pdfHeader(doc, "Dados Analíticos — Ordens de Serviço", range);
+  renderDetailTable(doc, autoTable, h, `Ordens de Serviço no período (${extras.osDetail.length})`, OS_DETAIL_HEAD, osDetailRows(extras.osDetail), OS_DETAIL_COLS);
 
   h.footer();
   doc.save(`relatorio-completo-${range.from}-${range.to}.pdf`);
@@ -338,6 +589,69 @@ function useChartTheme() {
       ? { background: "#1f2937", border: "none", borderRadius: "12px", boxShadow: "0 4px 12px rgb(0 0 0 / .4)", fontSize: "12px", color: "#f3f4f6" }
       : { background: "#ffffff", border: "none", borderRadius: "12px", boxShadow: "0 4px 12px rgb(0 0 0 / .08)", fontSize: "12px" },
   };
+}
+
+// ── KPI com comparação vs. período anterior ───────────────────────────────────
+function KpiCard({ label, value, delta, loading }) {
+  const positive = delta > 0;
+  const negative = delta < 0;
+  return (
+    <div className="card p-4">
+      <div className="text-xs text-slate-500 dark:text-gray-400">{label}</div>
+      {loading ? (
+        <div className="h-6 mt-1 flex items-center"><Spinner className="h-4 w-4" /></div>
+      ) : (
+        <>
+          <div className="text-xl font-semibold text-slate-900 dark:text-gray-100 mt-1">{value}</div>
+          <div className={`text-xs mt-1 flex items-center gap-1 ${
+            delta === null || delta === undefined ? "text-slate-400 dark:text-gray-500"
+              : positive ? "text-emerald-600 dark:text-emerald-400"
+              : negative ? "text-red-600 dark:text-red-400"
+              : "text-slate-400 dark:text-gray-500"
+          }`}>
+            {delta === null || delta === undefined ? "sem período anterior para comparar" : (
+              <>{positive ? "▲" : negative ? "▼" : "—"} {Math.abs(delta)}% vs. período anterior</>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ── Resumo de SLA ──────────────────────────────────────────────────────────────
+function SlaCard({ sla, loading }) {
+  return (
+    <div className="card p-5">
+      <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-100 mb-4">SLA — Cumprimento de Prazo</h2>
+      {loading ? (
+        <div className="flex items-center justify-center h-24"><Spinner /></div>
+      ) : !sla || sla.withSla === 0 ? (
+        <div className="flex items-center justify-center h-24 text-sm text-slate-400 dark:text-gray-500">Nenhum chamado com prazo definido no período</div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div>
+            <div className="text-xs text-slate-500 dark:text-gray-400">Cumprimento</div>
+            <div className="text-xl font-semibold text-slate-900 dark:text-gray-100 mt-0.5">
+              {sla.onTimePct != null ? `${sla.onTimePct}%` : "—"}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-slate-500 dark:text-gray-400">Concluídos no prazo</div>
+            <div className="text-xl font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{sla.completedOnTime}</div>
+          </div>
+          <div>
+            <div className="text-xs text-slate-500 dark:text-gray-400">Concluídos fora do prazo</div>
+            <div className="text-xl font-semibold text-red-600 dark:text-red-400 mt-0.5">{sla.completedLate}</div>
+          </div>
+          <div>
+            <div className="text-xs text-slate-500 dark:text-gray-400">Em aberto vencidos</div>
+            <div className="text-xl font-semibold text-amber-600 dark:text-amber-400 mt-0.5">{sla.openBreached}</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function TypeToggle({ type, onChange }) {
@@ -523,11 +837,14 @@ export default function AnalyticsPage() {
   const [range,    setRange]   = useState({ from: thirtyAgo, to: today });
 
   // Ticket data
-  const [data,     setData]    = useState({});
-  const [daily,    setDaily]   = useState([]);
-  const [monthly,  setMonthly] = useState([]);
-  const [others,   setOthers]  = useState([]);
-  const [loading,  setLoading] = useState(true);
+  const [data,       setData]       = useState({});
+  const [daily,      setDaily]      = useState([]);
+  const [monthly,    setMonthly]    = useState([]);
+  const [others,     setOthers]     = useState([]);
+  const [loading,    setLoading]    = useState(true);
+  const [sla,        setSla]        = useState(null);
+  const [totals,     setTotals]     = useState(null);
+  const [prevTotals, setPrevTotals] = useState(null);
 
   // OS data
   const [osData,    setOsData]    = useState({});
@@ -555,6 +872,8 @@ export default function AnalyticsPage() {
   const load = useCallback((from, to) => {
     setLoading(true);
     const q = `?from=${from}&to=${to}T23:59:59`;
+    const prev = prevPeriod({ from, to });
+    const prevQ = `?from=${prev.from}&to=${prev.to}T23:59:59`;
     Promise.all([
       api.get(`/analytics/by-unit${q}`),
       api.get(`/analytics/by-technician${q}`),
@@ -563,10 +882,13 @@ export default function AnalyticsPage() {
       api.get(`/analytics/avg-resolution${q}`),
       api.get(`/analytics/avg-resolution-by-unit${q}`),
       api.get(`/analytics/other${q}`),
-      api.get(`/analytics/top-requesters${q}&limit=10`),
+      api.get(`/analytics/top-requesters${q}`),
       api.get(`/analytics/by-day${q}`),
       api.get(`/analytics/by-month${q}`),
-    ]).then(([u, t, d, c, a, au, o, r, day, mon]) => {
+      api.get(`/analytics/sla${q}`),
+      api.get(`/analytics/totals${q}`),
+      api.get(`/analytics/totals${prevQ}`),
+    ]).then(([u, t, d, c, a, au, o, r, day, mon, sla, tot, prevTot]) => {
       setData({
         byUnit:        u.data,
         byTech:        t.data,
@@ -579,6 +901,9 @@ export default function AnalyticsPage() {
       setOthers(o.data);
       setDaily(day.data);
       setMonthly(mon.data);
+      setSla(sla.data);
+      setTotals(tot.data);
+      setPrevTotals({ data: prevTot.data, range: prev });
     }).finally(() => setLoading(false));
   }, []);
 
@@ -628,26 +953,37 @@ export default function AnalyticsPage() {
   async function handleCombinedPdf() {
     setPdfBusy(true); setPdfErr("");
     try {
-      // ensure OS data is loaded
+      // garante que os dados de OS estão carregados
+      let od = osData, om = osMonthly;
       if (!osLoaded) {
-        await new Promise((resolve) => {
-          const q = `?from=${range.from}&to=${range.to}T23:59:59`;
-          Promise.all([
-            api.get(`/analytics/os/by-status${q}`),
-            api.get(`/analytics/os/by-tipo${q}`),
-            api.get(`/analytics/os/by-unit${q}`),
-            api.get(`/analytics/os/by-tecnico${q}`),
-            api.get(`/analytics/os/by-month${q}`),
-          ]).then(([s, t, u, te, m]) => {
-            const od = { byStatus: s.data, byTipo: t.data, byUnit: u.data, byTecnico: te.data };
-            const om = m.data;
-            setOsData(od); setOsMonthly(om); setOsLoaded(true);
-            exportCombinedPdf(data, monthly, od, om, range).then(resolve);
-          });
-        });
-      } else {
-        await exportCombinedPdf(data, monthly, osData, osMonthly, range);
+        const q = `?from=${range.from}&to=${range.to}T23:59:59`;
+        const [s, t, u, te, m] = await Promise.all([
+          api.get(`/analytics/os/by-status${q}`),
+          api.get(`/analytics/os/by-tipo${q}`),
+          api.get(`/analytics/os/by-unit${q}`),
+          api.get(`/analytics/os/by-tecnico${q}`),
+          api.get(`/analytics/os/by-month${q}`),
+        ]);
+        od = { byStatus: s.data, byTipo: t.data, byUnit: u.data, byTecnico: te.data };
+        om = m.data;
+        setOsData(od); setOsMonthly(om); setOsLoaded(true);
       }
+
+      // garante que os dados de avaliação (mês atualmente selecionado) estão carregados
+      let fb = fbData;
+      if (isAdmin && !fbLoaded) {
+        const fq = `?month=${fbMonth}`;
+        const [s, t, c, d] = await Promise.all([
+          api.get(`/analytics/feedback/summary${fq}`),
+          api.get(`/analytics/feedback/by-technician${fq}`),
+          api.get(`/analytics/feedback/by-category${fq}`),
+          api.get(`/analytics/feedback/by-department${fq}`),
+        ]);
+        fb = { summary: s.data, byTech: t.data, byCat: c.data, byDept: d.data };
+        setFbData(fb); setFbLoaded(true);
+      }
+
+      await exportCombinedPdf(data, monthly, od, om, range, isAdmin ? fb : null, fmtMonthLong(fbMonth));
     } catch { setPdfErr("Não foi possível gerar o PDF."); }
     finally { setPdfBusy(false); }
   }
@@ -781,6 +1117,17 @@ export default function AnalyticsPage() {
         {/* ── CHAMADOS panel ── */}
         {panel === "chamados" && (
           <>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <KpiCard label="Chamados abertos"    loading={loading} value={totals?.ticketsTotal ?? "—"}
+                delta={totals && prevTotals ? pctDelta(totals.ticketsTotal, prevTotals.data.ticketsTotal) : null} />
+              <KpiCard label="Chamados concluídos" loading={loading} value={totals?.ticketsCompleted ?? "—"}
+                delta={totals && prevTotals ? pctDelta(totals.ticketsCompleted, prevTotals.data.ticketsCompleted) : null} />
+              <KpiCard label="Tempo médio de resolução (min)" loading={loading} value={totals?.avgResolutionMinutes ?? "—"}
+                delta={totals && prevTotals ? pctDelta(totals.avgResolutionMinutes, prevTotals.data.avgResolutionMinutes) : null} />
+              <KpiCard label="Cumprimento de SLA"  loading={loading} value={sla?.onTimePct != null ? `${sla.onTimePct}%` : "—"}
+                delta={null} />
+            </div>
+            <SlaCard sla={sla} loading={loading} />
             {(monthly.length > 1 || loading) && (
               <MonthlyChart data={monthly} loading={loading} />
             )}
@@ -828,6 +1175,12 @@ export default function AnalyticsPage() {
         {/* ── OS panel ── */}
         {panel === "os" && (
           <>
+            <div className="grid grid-cols-2 gap-4">
+              <KpiCard label="OS abertas"    loading={loading} value={totals?.osTotal ?? "—"}
+                delta={totals && prevTotals ? pctDelta(totals.osTotal, prevTotals.data.osTotal) : null} />
+              <KpiCard label="OS concluídas" loading={loading} value={totals?.osConcluida ?? "—"}
+                delta={totals && prevTotals ? pctDelta(totals.osConcluida, prevTotals.data.osConcluida) : null} />
+            </div>
             {(osMonthly.length > 1 || osLoading) && (
               <MonthlyChart data={osMonthly} loading={osLoading} title="Volume mensal de OS" />
             )}

@@ -36,6 +36,7 @@ import {
   osByStatus, osByTipo, osByUnit, osByTecnico, osByMonth,
   feedbackSummary, feedbackByTechnician, feedbackByCategory, feedbackByDepartment, feedbackByMonth,
   feedbackComments,
+  ticketsSla, ticketsSlaByUnit, ticketsDetail, osDetail, periodTotals,
 } from "../controllers/analyticsController.js";
 import {
   createWorkOrder, listWorkOrders, getWorkOrder, updateWorkOrder,
@@ -242,12 +243,17 @@ router.get("/analytics/other",          ...analyticsAccess, otherReclassified);
 router.get("/analytics/top-requesters", ...analyticsAccess, topRequesters);
 router.get("/analytics/by-day",         ...analyticsAccess, ticketsByDay);
 router.get("/analytics/by-month",       ...analyticsAccess, ticketsByMonth);
+router.get("/analytics/sla",            ...analyticsAccess, ticketsSla);
+router.get("/analytics/sla-by-unit",    ...analyticsAccess, ticketsSlaByUnit);
+router.get("/analytics/tickets-detail", ...analyticsAccess, ticketsDetail);
+router.get("/analytics/totals",         ...analyticsAccess, periodTotals);
 // OS analytics
 router.get("/analytics/os/by-status",  ...analyticsAccess, osByStatus);
 router.get("/analytics/os/by-tipo",    ...analyticsAccess, osByTipo);
 router.get("/analytics/os/by-unit",    ...analyticsAccess, osByUnit);
 router.get("/analytics/os/by-tecnico", ...analyticsAccess, osByTecnico);
 router.get("/analytics/os/by-month",   ...analyticsAccess, osByMonth);
+router.get("/analytics/os/detail",     ...analyticsAccess, osDetail);
 
 // ── Feedback analytics (ADMIN only) ────────────────────────────────────────────
 const feedbackAccess = [authRequired, requireRole("ADMIN")];
