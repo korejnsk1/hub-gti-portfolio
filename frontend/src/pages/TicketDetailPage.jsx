@@ -379,6 +379,10 @@ export default function TicketDetailPage() {
   const isAdmin       = user?.role === "ADMIN";
   const filteredTechs = techs;
 
+  // Técnico só pode conversar com o solicitante depois de colocar o chamado em atendimento
+  const PRE_SERVICE_STATUSES = ["OPEN", "VIEWED", "EN_ROUTE"];
+  const messagingLocked = user?.role === "TECHNICIAN" && PRE_SERVICE_STATUSES.includes(ticket.status);
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
       <AppHeader />
@@ -1402,39 +1406,49 @@ export default function TicketDetailPage() {
               </div>
             )}
 
-            <input ref={msgImgRef} type="file" accept="image/*" className="sr-only" onChange={handleMsgImage} />
-            <div className="flex gap-2 pt-1">
-              <textarea
-                rows={3}
-                className="field-input flex-1 text-sm resize-none"
-                placeholder="Escreva uma mensagem que o solicitante verá ao acompanhar o chamado..."
-                value={newMessage}
-                onChange={(e) => setNewMessage(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); doSendMessage(); } }}
-                onPaste={handleMsgPaste}
-              />
-              <div className="flex flex-col gap-1.5 self-end">
-                <button
-                  type="button"
-                  onClick={() => msgImgRef.current?.click()}
-                  disabled={msgSending}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-700 disabled:opacity-50 transition"
-                  title="Enviar imagem (máx. 3 MB)"
-                >
-                  <ImageIcon size={15} />
-                </button>
-                <button
-                  onClick={doSendMessage}
-                  disabled={!newMessage.trim() || msgSending}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 transition"
-                  title="Enviar (Enter)"
-                >
-                  {msgSending ? <Spinner className="h-4 w-4" /> : <Send size={15} />}
-                </button>
+            {messagingLocked ? (
+              <div className="rounded-xl border border-dashed border-slate-200 dark:border-gray-700 px-4 py-3 text-center">
+                <p className="text-xs text-slate-500 dark:text-gray-400">
+                  Coloque o chamado em atendimento para poder enviar mensagens ao solicitante.
+                </p>
               </div>
-            </div>
-            {msgErr && <p className="text-xs text-red-500 dark:text-red-400">{msgErr}</p>}
-            <p className="text-[10px] text-slate-400 dark:text-gray-500">Enter para enviar · Shift+Enter para nova linha</p>
+            ) : (
+              <>
+                <input ref={msgImgRef} type="file" accept="image/*" className="sr-only" onChange={handleMsgImage} />
+                <div className="flex gap-2 pt-1">
+                  <textarea
+                    rows={3}
+                    className="field-input flex-1 text-sm resize-none"
+                    placeholder="Escreva uma mensagem que o solicitante verá ao acompanhar o chamado..."
+                    value={newMessage}
+                    onChange={(e) => setNewMessage(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); doSendMessage(); } }}
+                    onPaste={handleMsgPaste}
+                  />
+                  <div className="flex flex-col gap-1.5 self-end">
+                    <button
+                      type="button"
+                      onClick={() => msgImgRef.current?.click()}
+                      disabled={msgSending}
+                      className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-700 disabled:opacity-50 transition"
+                      title="Enviar imagem (máx. 3 MB)"
+                    >
+                      <ImageIcon size={15} />
+                    </button>
+                    <button
+                      onClick={doSendMessage}
+                      disabled={!newMessage.trim() || msgSending}
+                      className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 transition"
+                      title="Enviar (Enter)"
+                    >
+                      {msgSending ? <Spinner className="h-4 w-4" /> : <Send size={15} />}
+                    </button>
+                  </div>
+                </div>
+                {msgErr && <p className="text-xs text-red-500 dark:text-red-400">{msgErr}</p>}
+                <p className="text-[10px] text-slate-400 dark:text-gray-500">Enter para enviar · Shift+Enter para nova linha</p>
+              </>
+            )}
           </div>
 
           {/* Comentários */}

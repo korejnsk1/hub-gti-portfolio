@@ -1000,13 +1000,20 @@ export async function listMessages(req, res) {
 // POST /tickets/:id/messages — staff envia mensagem ao solicitante
 const MAX_IMG_B64 = 4 * 1024 * 1024; // 4 MB base64 ≈ 3 MB de arquivo
 
+// Técnico só pode conversar com o solicitante depois de colocar o chamado em atendimento
+const PRE_SERVICE_STATUSES = ["OPEN", "VIEWED", "EN_ROUTE"];
+
 export async function sendMessage(req, res) {
   const id = Number(req.params.id);
   const { content } = req.body || {};
   if (!content?.trim()) return res.status(400).json({ error: "Mensagem vazia" });
 
-  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, openedById: true, nucleoResponsavel: true } });
+  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, openedById: true, nucleoResponsavel: true, status: true } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+
+  if (req.user.role === "TECHNICIAN" && PRE_SERVICE_STATUSES.includes(ticket.status)) {
+    return res.status(403).json({ error: "Coloque o chamado em atendimento antes de enviar mensagens" });
+  }
 
   const prepared = await prepareMessageContent(content, id);
   if (prepared.error) return res.status(400).json({ error: prepared.error });

@@ -165,7 +165,7 @@ export default function AppHeader() {
         </Link>
 
         {/* ── Nav ── */}
-        <nav className="flex items-center gap-0.5 flex-1 min-w-0">
+        <nav className="flex items-center gap-0.5 flex-1 min-w-0 overflow-x-auto">
 
           {/* USER */}
           {!isStaff && (
@@ -247,9 +247,12 @@ export default function AppHeader() {
               <span className="hidden sm:inline">Usuários</span>
             </Link>
           )}
+        </nav>
 
-          {isAdmin && (
-            <div className="relative" ref={configRef}>
+        {/* Config fica fora da nav rolável — o menu suspenso não pode ficar sujeito ao
+            overflow-x-auto da nav, senão o overflow-y implícito corta o dropdown */}
+        {isAdmin && (
+            <div className="relative shrink-0" ref={configRef}>
               <button
                 onClick={() => setConfigOpen((o) => !o)}
                 className={navCls(configActive)}
@@ -346,7 +349,6 @@ export default function AppHeader() {
               </div>
             </div>
           )}
-        </nav>
 
         {/* ── Lado direito ── */}
         <div className="flex items-center gap-2 shrink-0">
