@@ -10,13 +10,26 @@ const fieldSchema = z.object({
 });
 
 const typeSchema = z.object({
-  name:      z.string().min(2).max(100),
-  color:     z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#6366f1"),
-  active:    z.boolean().default(true),
-  sortOrder: z.number().int().default(0),
-  nucleos:   z.array(z.enum(["NMT", "NIR", "NSS"])).nullable().optional(),
-  fields:    z.array(fieldSchema).default([]),
+  name:              z.string().min(2).max(100),
+  color:             z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#6366f1"),
+  active:            z.boolean().default(true),
+  sortOrder:         z.number().int().default(0),
+  nucleos:           z.array(z.enum(["NMT", "NIR", "NSS"])).nullable().optional(),
+  fields:            z.array(fieldSchema).default([]),
+  calendarDateField: z.string().max(50).nullable().optional(),
 });
+
+// Confere que calendarDateField aponta pra um campo real do tipo, e que esse
+// campo é de data — usado tanto na criação quanto na edição do tipo de OS
+function validateCalendarDateField(calendarDateField, fields) {
+  if (!calendarDateField) return null;
+  const match = (fields || []).find((f) => f.key === calendarDateField);
+  if (!match) return `Campo de calendário "${calendarDateField}" não existe nos campos deste tipo`;
+  if (match.type !== "date" && match.type !== "datetime") {
+    return `Campo de calendário deve ser do tipo "Data" ou "Data e hora"`;
+  }
+  return null;
+}
 
 export async function listWorkOrderTypes(req, res) {
   const { includeInactive } = req.query;
@@ -38,14 +51,18 @@ export async function createWorkOrderType(req, res) {
     return res.status(400).json({ error: "Chaves de campo duplicadas" });
   }
 
+  const calendarFieldError = validateCalendarDateField(data.calendarDateField, data.fields);
+  if (calendarFieldError) return res.status(400).json({ error: calendarFieldError });
+
   const type = await prisma.workOrderType.create({
     data: {
-      name:      data.name,
-      color:     data.color,
-      active:    data.active,
-      sortOrder: data.sortOrder,
-      nucleos:   data.nucleos ?? null,
-      fields:    data.fields,
+      name:              data.name,
+      color:             data.color,
+      active:            data.active,
+      sortOrder:         data.sortOrder,
+      nucleos:           data.nucleos ?? null,
+      fields:            data.fields,
+      calendarDateField: data.calendarDateField ?? null,
     },
   });
   res.status(201).json(type);
@@ -67,6 +84,14 @@ export async function updateWorkOrderType(req, res) {
     if (new Set(keys).size !== keys.length) {
       return res.status(400).json({ error: "Chaves de campo duplicadas" });
     }
+  }
+
+  // Valida contra o conjunto de campos que efetivamente vai ficar salvo (o novo,
+  // se enviado nesta edição, senão o que já existia)
+  if (data.calendarDateField !== undefined) {
+    const effectiveFields = data.fields ?? existing.fields ?? [];
+    const calendarFieldError = validateCalendarDateField(data.calendarDateField, effectiveFields);
+    if (calendarFieldError) return res.status(400).json({ error: calendarFieldError });
   }
 
   const updated = await prisma.workOrderType.update({ where: { id }, data });

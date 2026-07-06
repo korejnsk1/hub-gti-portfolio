@@ -47,6 +47,7 @@ const CategoriesPage    = lazy(() => import("./pages/CategoriesPage"));
 const AuditPage         = lazy(() => import("./pages/AuditPage"));
 const SystemConfigPage  = lazy(() => import("./pages/SystemConfigPage"));
 const AdminOsTypesPage  = lazy(() => import("./pages/AdminOsTypesPage"));
+const CalendarPage      = lazy(() => import("./pages/CalendarPage"));
 
 // ── Hierarquia de roles ───────────────────────────────────────────────────────
 const STAFF_ROLES      = ["TECHNICIAN", "ADMIN", "CHEFE_SETOR"];
@@ -130,6 +131,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
 
                       {/* Staff (TECHNICIAN, ADMIN, CHEFE_SETOR) */}
                       <Route path="/painel" element={<Protected staffOnly><DashboardPage /></Protected>} />
+                      <Route path="/painel/calendario" element={<Protected staffOnly><CalendarPage /></Protected>} />
 
                       {/* Staff completo — CHEFE_SETOR é redirecionado para /painel */}
                       <Route path="/painel/chamado/:id" element={<Protected fullStaffOnly><TicketDetailPage /></Protected>} />

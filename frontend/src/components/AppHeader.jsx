@@ -6,7 +6,7 @@ import { useSocketConnected, useUnreadCount } from "../context/SocketContext";
 import { api } from "../lib/api";
 import {
   LayoutDashboard, BarChart2, LogOut, Users,
-  Crown, Sun, Moon, Building2, ChevronDown, UserCircle, Ticket, KeyRound, ClipboardList, Settings, Tag, Shield, Package, SlidersHorizontal, Monitor, Settings2, Search, X,
+  Crown, Sun, Moon, Building2, ChevronDown, UserCircle, Ticket, KeyRound, ClipboardList, Settings, Tag, Shield, Package, SlidersHorizontal, Monitor, Settings2, Search, X, Calendar,
 } from "lucide-react";
 import { STATUS_LABEL } from "../lib/statuses";
 
@@ -190,6 +190,14 @@ export default function AppHeader() {
               )}
               <LayoutDashboard size={15} />
               <span className="hidden sm:inline">Painel</span>
+            </Link>
+          )}
+
+          {/* Calendário — staff completo e chefe de setor */}
+          {isStaff && (
+            <Link to="/painel/calendario" className={navCls(isActive("/painel/calendario"))}>
+              <Calendar size={15} />
+              <span className="hidden sm:inline">Calendário</span>
             </Link>
           )}
 

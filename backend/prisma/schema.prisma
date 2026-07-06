@@ -392,14 +392,15 @@ model DailyCounter {
 }
 
 model WorkOrderType {
-  id         Int         @id @default(autoincrement())
-  name       String
-  color      String      @default("#6366f1")
-  active     Boolean     @default(true)
-  sortOrder  Int         @default(0)
-  nucleos    Json?
-  fields     Json        @default("[]")
-  createdAt  DateTime    @default(now())
+  id                Int         @id @default(autoincrement())
+  name              String
+  color             String      @default("#6366f1")
+  active            Boolean     @default(true)
+  sortOrder         Int         @default(0)
+  nucleos           Json?
+  fields            Json        @default("[]")
+  calendarDateField String?     // key de fields[] que representa a data do evento no calendário
+  createdAt         DateTime    @default(now())
   workOrders   WorkOrder[]
   subcategories Subcategory[] @relation("SubcategoryOsType")
 

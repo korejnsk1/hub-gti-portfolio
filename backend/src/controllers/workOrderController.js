@@ -250,6 +250,52 @@ export async function listWorkOrders(req, res) {
   }
 }
 
+// GET /work-orders/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD
+// Lista OS de tipos com calendarDateField configurado, cuja data (dentro de
+// formData, na key indicada pelo tipo) cai no intervalo pedido.
+// ADMIN vê tudo; demais papéis (TECHNICIAN/CHEFE_SETOR) só veem OS em que
+// estão na lista de técnicos atribuídos (OsTecnico).
+export async function listCalendarWorkOrders(req, res) {
+  try {
+    const { from, to } = req.query;
+    if (!from || !to) return res.status(400).json({ error: "Parâmetros 'from' e 'to' são obrigatórios" });
+
+    const calendarTypes = await prisma.workOrderType.findMany({
+      where: { calendarDateField: { not: null } },
+      select: { id: true, calendarDateField: true },
+    });
+    if (calendarTypes.length === 0) return res.json([]);
+
+    const dateFieldByTipo = new Map(calendarTypes.map((t) => [t.id, t.calendarDateField]));
+
+    const where = { tipoId: { in: calendarTypes.map((t) => t.id) } };
+    if (req.user.role !== "ADMIN") {
+      where.tecnicos = { some: { userId: req.user.id } };
+    }
+
+    const rows = await prisma.workOrder.findMany({ where, include: osListInclude });
+
+    const fromMs = new Date(`${from}T00:00:00`).getTime();
+    const toMs   = new Date(`${to}T23:59:59.999`).getTime();
+
+    const events = rows
+      .map((os) => {
+        const fieldKey = dateFieldByTipo.get(os.tipoId);
+        const raw = os.formData?.[fieldKey];
+        if (!raw) return null;
+        const ts = new Date(raw).getTime();
+        if (isNaN(ts) || ts < fromMs || ts > toMs) return null;
+        return { ...formatOs(os), eventDate: raw };
+      })
+      .filter(Boolean);
+
+    res.json(events);
+  } catch (e) {
+    console.error("listCalendarWorkOrders:", e);
+    res.status(500).json({ error: "Erro ao listar eventos do calendário" });
+  }
+}
+
 export async function getWorkOrder(req, res) {
   try {
     const id = Number(req.params.id);

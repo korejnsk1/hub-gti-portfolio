@@ -151,6 +151,7 @@ function TypeModal({ existing, onClose, onSaved }) {
   const [color,   setColor]   = useState(existing?.color   ?? "#6366f1");
   const [active,  setActive]  = useState(existing?.active  ?? true);
   const [fields,  setFields]  = useState(() => (existing?.fields ?? []).map((f, i) => ({ ...f, _keyEdited: true, _uid: String(i) })));
+  const [calendarDateField, setCalendarDateField] = useState(existing?.calendarDateField ?? "");
   const [saving,  setSaving]  = useState(false);
   const [err,     setErr]     = useState("");
   const [dragIdx, setDragIdx] = useState(null);
@@ -184,6 +185,8 @@ function TypeModal({ existing, onClose, onSaved }) {
     });
   }
 
+  const dateFieldOptions = fields.filter(f => f.type === "date" || f.type === "datetime");
+
   async function handleSubmit(e) {
     e.preventDefault();
     setSaving(true); setErr("");
@@ -198,8 +201,11 @@ function TypeModal({ existing, onClose, onSaved }) {
       setSaving(false);
       return;
     }
+    // Revalida a key escolhida contra o conjunto final de campos, caso o campo
+    // de data tenha sido removido/retipado nesta mesma edição
+    const validCalendarField = dateFieldOptions.some(f => f.key === calendarDateField) ? calendarDateField : null;
     try {
-      const payload = { name: name.trim(), color, active, fields: cleanFields };
+      const payload = { name: name.trim(), color, active, fields: cleanFields, calendarDateField: validCalendarField };
       const res = isEdit
         ? await api.patch(`/work-order-types/${existing.id}`, payload)
         : await api.post("/work-order-types", payload);
@@ -287,6 +293,26 @@ function TypeModal({ existing, onClose, onSaved }) {
                 />
               ))}
             </div>
+          </div>
+
+          {/* Campo de data para o calendário */}
+          <div>
+            <label className="field-label">Campo de data para o calendário</label>
+            <select
+              value={calendarDateField}
+              onChange={(e) => setCalendarDateField(e.target.value)}
+              className="field-input text-sm"
+            >
+              <option value="">Nenhum (não aparece no calendário)</option>
+              {dateFieldOptions.map(f => (
+                <option key={f._uid} value={f.key}>{f.label || f.key}</option>
+              ))}
+            </select>
+            {dateFieldOptions.length === 0 && (
+              <p className="text-xs text-slate-400 dark:text-gray-500 mt-1">
+                Adicione um campo do tipo "Data" ou "Data e hora" para poder exibir OS deste tipo no calendário.
+              </p>
+            )}
           </div>
 
           {err && (

@@ -39,7 +39,7 @@ import {
   ticketsSla, ticketsSlaByUnit, ticketsDetail, osDetail, periodTotals,
 } from "../controllers/analyticsController.js";
 import {
-  createWorkOrder, listWorkOrders, getWorkOrder, updateWorkOrder,
+  createWorkOrder, listWorkOrders, listCalendarWorkOrders, getWorkOrder, updateWorkOrder,
   transitionWorkOrder, addTecnico, removeTecnico, linkTicket, unlinkTicket,
   deleteWorkOrder, uploadMiddleware, uploadImages, deleteImage,
 } from "../controllers/workOrderController.js";
@@ -181,6 +181,7 @@ const staffAccess = [authRequired, requireRole("TECHNICIAN", "ADMIN")];
 const adminOnly   = [authRequired, requireRole("ADMIN")];
 router.get("/work-orders",                          ...staffAccess, listWorkOrders);
 router.post("/work-orders",                         ...staffAccess, createWorkOrder);
+router.get("/work-orders/calendar",                 authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), listCalendarWorkOrders);
 router.get("/work-orders/:id",                      ...staffAccess, getWorkOrder);
 router.patch("/work-orders/:id",                    ...staffAccess, updateWorkOrder);
 router.delete("/work-orders/:id",                   ...adminOnly,   deleteWorkOrder);
