@@ -262,11 +262,11 @@ export async function listCalendarWorkOrders(req, res) {
 
     const calendarTypes = await prisma.workOrderType.findMany({
       where: { calendarDateField: { not: null } },
-      select: { id: true, calendarDateField: true },
+      select: { id: true, calendarDateField: true, calendarEndDateField: true, calendarTitleField: true },
     });
     if (calendarTypes.length === 0) return res.json([]);
 
-    const dateFieldByTipo = new Map(calendarTypes.map((t) => [t.id, t.calendarDateField]));
+    const configByTipo = new Map(calendarTypes.map((t) => [t.id, t]));
 
     const where = { tipoId: { in: calendarTypes.map((t) => t.id) } };
     if (req.user.role !== "ADMIN") {
@@ -280,12 +280,23 @@ export async function listCalendarWorkOrders(req, res) {
 
     const events = rows
       .map((os) => {
-        const fieldKey = dateFieldByTipo.get(os.tipoId);
-        const raw = os.formData?.[fieldKey];
-        if (!raw) return null;
-        const ts = new Date(raw).getTime();
-        if (isNaN(ts) || ts < fromMs || ts > toMs) return null;
-        return { ...formatOs(os), eventDate: raw };
+        const config = configByTipo.get(os.tipoId);
+        const rawStart = os.formData?.[config.calendarDateField];
+        if (!rawStart) return null;
+        const startTs = new Date(rawStart).getTime();
+        if (isNaN(startTs)) return null;
+
+        const rawEnd = config.calendarEndDateField ? os.formData?.[config.calendarEndDateField] : null;
+        const endTs  = rawEnd ? new Date(rawEnd).getTime() : NaN;
+        const eventEndDate = !isNaN(endTs) && endTs >= startTs ? rawEnd : rawStart;
+        const endTsClamped = !isNaN(endTs) && endTs >= startTs ? endTs : startTs;
+
+        // Evento entra se o intervalo [início, término] cruzar o range pedido
+        if (endTsClamped < fromMs || startTs > toMs) return null;
+
+        const title = (config.calendarTitleField && os.formData?.[config.calendarTitleField]) || os.osNumber;
+
+        return { ...formatOs(os), eventDate: rawStart, eventEndDate, title };
       })
       .filter(Boolean);
 

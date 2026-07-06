@@ -152,6 +152,8 @@ function TypeModal({ existing, onClose, onSaved }) {
   const [active,  setActive]  = useState(existing?.active  ?? true);
   const [fields,  setFields]  = useState(() => (existing?.fields ?? []).map((f, i) => ({ ...f, _keyEdited: true, _uid: String(i) })));
   const [calendarDateField, setCalendarDateField] = useState(existing?.calendarDateField ?? "");
+  const [calendarEndDateField, setCalendarEndDateField] = useState(existing?.calendarEndDateField ?? "");
+  const [calendarTitleField, setCalendarTitleField] = useState(existing?.calendarTitleField ?? "");
   const [saving,  setSaving]  = useState(false);
   const [err,     setErr]     = useState("");
   const [dragIdx, setDragIdx] = useState(null);
@@ -185,7 +187,8 @@ function TypeModal({ existing, onClose, onSaved }) {
     });
   }
 
-  const dateFieldOptions = fields.filter(f => f.type === "date" || f.type === "datetime");
+  const dateFieldOptions  = fields.filter(f => f.type === "date" || f.type === "datetime");
+  const titleFieldOptions = fields.filter(f => f.type === "text" || f.type === "textarea");
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -201,11 +204,18 @@ function TypeModal({ existing, onClose, onSaved }) {
       setSaving(false);
       return;
     }
-    // Revalida a key escolhida contra o conjunto final de campos, caso o campo
-    // de data tenha sido removido/retipado nesta mesma edição
-    const validCalendarField = dateFieldOptions.some(f => f.key === calendarDateField) ? calendarDateField : null;
+    // Revalida as keys escolhidas contra o conjunto final de campos, caso algum
+    // campo referenciado tenha sido removido/retipado nesta mesma edição
+    const validCalendarField    = dateFieldOptions.some(f => f.key === calendarDateField)    ? calendarDateField    : null;
+    const validEndDateField     = dateFieldOptions.some(f => f.key === calendarEndDateField) ? calendarEndDateField : null;
+    const validTitleField       = titleFieldOptions.some(f => f.key === calendarTitleField)  ? calendarTitleField   : null;
     try {
-      const payload = { name: name.trim(), color, active, fields: cleanFields, calendarDateField: validCalendarField };
+      const payload = {
+        name: name.trim(), color, active, fields: cleanFields,
+        calendarDateField: validCalendarField,
+        calendarEndDateField: validEndDateField,
+        calendarTitleField: validTitleField,
+      };
       const res = isEdit
         ? await api.patch(`/work-order-types/${existing.id}`, payload)
         : await api.post("/work-order-types", payload);
@@ -314,6 +324,45 @@ function TypeModal({ existing, onClose, onSaved }) {
               </p>
             )}
           </div>
+
+          {/* Campo de data de término (opcional) */}
+          {!!calendarDateField && (
+            <div>
+              <label className="field-label">Campo de data de término (opcional)</label>
+              <select
+                value={calendarEndDateField}
+                onChange={(e) => setCalendarEndDateField(e.target.value)}
+                className="field-input text-sm"
+              >
+                <option value="">Nenhum (evento de um dia só)</option>
+                {dateFieldOptions.filter(f => f.key !== calendarDateField).map(f => (
+                  <option key={f._uid} value={f.key}>{f.label || f.key}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Campo de título para o calendário */}
+          {!!calendarDateField && (
+            <div>
+              <label className="field-label">Campo de título para o calendário</label>
+              <select
+                value={calendarTitleField}
+                onChange={(e) => setCalendarTitleField(e.target.value)}
+                className="field-input text-sm"
+              >
+                <option value="">Nenhum (usa o número da OS)</option>
+                {titleFieldOptions.map(f => (
+                  <option key={f._uid} value={f.key}>{f.label || f.key}</option>
+                ))}
+              </select>
+              {titleFieldOptions.length === 0 && (
+                <p className="text-xs text-slate-400 dark:text-gray-500 mt-1">
+                  Adicione um campo do tipo "Texto curto" ou "Texto longo" para usar como título do evento.
+                </p>
+              )}
+            </div>
+          )}
 
           {err && (
             <div className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400">

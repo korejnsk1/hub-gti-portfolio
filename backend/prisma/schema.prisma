@@ -399,7 +399,9 @@ model WorkOrderType {
   sortOrder         Int         @default(0)
   nucleos           Json?
   fields            Json        @default("[]")
-  calendarDateField String?     // key de fields[] que representa a data do evento no calendário
+  calendarDateField    String?  // key de fields[] que representa a data do evento no calendário
+  calendarEndDateField String?  // key de fields[] que representa a data de término (opcional; sem ela o evento é de um dia só)
+  calendarTitleField   String?  // key de fields[] usada como título do evento no calendário (sem ela, usa o número da OS)
   createdAt         DateTime    @default(now())
   workOrders   WorkOrder[]
   subcategories Subcategory[] @relation("SubcategoryOsType")

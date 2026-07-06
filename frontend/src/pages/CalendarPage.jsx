@@ -6,12 +6,54 @@ import AppHeader from "../components/AppHeader";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 
 const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const BAR_HEIGHT = 18;
+const BAR_ROW_STEP = 22;
+const BARS_TOP_OFFSET = 26;
 
 function pad(n) { return String(n).padStart(2, "0"); }
 function ymd(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 
+// Constrói uma data local à meia-noite a partir do prefixo YYYY-MM-DD, evitando
+// o parsing como UTC que `new Date("YYYY-MM-DD")` faz nativamente (causaria
+// deslocamento de um dia dependendo do fuso horário do navegador)
+function parseDay(raw) {
+  const [y, m, d] = raw.slice(0, 10).split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
 function localDateStr(ms = Date.now()) {
   return new Date(ms).toLocaleDateString("sv-SE", { timeZone: "America/Manaus" });
+}
+
+// Distribui os eventos que cruzam essa semana em barras (colunas 0-6 + linha
+// de empilhamento), no estilo de visão mensal de calendário
+function layoutWeekBars(week, events) {
+  const weekStart = week[0];
+  const weekEnd = week[6];
+
+  const items = events
+    .filter((ev) => ev.endDate >= weekStart && ev.startDate <= weekEnd)
+    .map((ev) => {
+      const s = ev.startDate < weekStart ? weekStart : ev.startDate;
+      const e = ev.endDate > weekEnd ? weekEnd : ev.endDate;
+      return {
+        ev,
+        startCol: Math.round((s - weekStart) / 86400000),
+        endCol: Math.round((e - weekStart) / 86400000),
+        clippedStart: ev.startDate < weekStart,
+        clippedEnd: ev.endDate > weekEnd,
+      };
+    })
+    .sort((a, b) => a.startCol - b.startCol || (b.endCol - b.startCol) - (a.endCol - a.startCol));
+
+  const rowEnds = [];
+  for (const item of items) {
+    let row = rowEnds.findIndex((end) => end < item.startCol);
+    if (row === -1) { row = rowEnds.length; rowEnds.push(item.endCol); }
+    else rowEnds[row] = item.endCol;
+    item.row = row;
+  }
+  return items;
 }
 
 // ── Página ────────────────────────────────────────────────────────────────
@@ -22,7 +64,7 @@ export default function CalendarPage() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const { gridDays, from, to } = useMemo(() => {
+  const { weeks, from, to } = useMemo(() => {
     const start = new Date(month);
     start.setDate(1 - start.getDay());
     const end = new Date(month.getFullYear(), month.getMonth() + 1, 0);
@@ -32,7 +74,10 @@ export default function CalendarPage() {
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
       days.push(new Date(d));
     }
-    return { gridDays: days, from: ymd(start), to: ymd(end) };
+    const weeks = [];
+    for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
+
+    return { weeks, from: ymd(start), to: ymd(end) };
   }, [month]);
 
   const load = useCallback(async () => {
@@ -47,14 +92,10 @@ export default function CalendarPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const eventsByDay = useMemo(() => {
-    const map = {};
-    for (const ev of events) {
-      const key = ev.eventDate.slice(0, 10);
-      (map[key] ??= []).push(ev);
-    }
-    return map;
-  }, [events]);
+  const parsedEvents = useMemo(
+    () => events.map((ev) => ({ ...ev, startDate: parseDay(ev.eventDate), endDate: parseDay(ev.eventEndDate || ev.eventDate) })),
+    [events]
+  );
 
   const today = localDateStr();
   const monthLabel = month.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
@@ -109,37 +150,57 @@ export default function CalendarPage() {
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7">
-              {gridDays.map((day) => {
-                const key = ymd(day);
-                const dayEvents = eventsByDay[key] ?? [];
-                const inMonth = day.getMonth() === month.getMonth();
-                const isToday = key === today;
+            <div className="divide-y divide-slate-100 dark:divide-gray-700/60">
+              {weeks.map((week, wi) => {
+                const bars = layoutWeekBars(week, parsedEvents);
+                const maxRow = bars.length ? Math.max(...bars.map((b) => b.row)) : -1;
+                const minHeight = Math.max(90, BARS_TOP_OFFSET + (maxRow + 1) * BAR_ROW_STEP + 8);
+
                 return (
-                  <div
-                    key={key}
-                    className={`min-h-[100px] border-b border-r border-slate-100 dark:border-gray-700/60 p-1.5 space-y-1 [&:nth-child(7n)]:border-r-0 ${
-                      inMonth ? "" : "bg-slate-50/60 dark:bg-gray-900/40"
-                    }`}
-                  >
-                    <div className={`text-xs font-medium ${
-                      isToday
-                        ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white"
-                        : inMonth ? "text-slate-600 dark:text-gray-300" : "text-slate-300 dark:text-gray-700"
-                    }`}>
-                      {day.getDate()}
+                  <div key={wi} className="relative grid grid-cols-7" style={{ minHeight }}>
+                    {week.map((day) => {
+                      const inMonth = day.getMonth() === month.getMonth();
+                      const isToday = ymd(day) === today;
+                      return (
+                        <div
+                          key={ymd(day)}
+                          className={`border-slate-100 dark:border-gray-700/60 p-1.5 [&:not(:nth-child(7n))]:border-r ${
+                            inMonth ? "" : "bg-slate-50/60 dark:bg-gray-900/40"
+                          }`}
+                        >
+                          <div className={`text-xs font-medium ${
+                            isToday
+                              ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white"
+                              : inMonth ? "text-slate-600 dark:text-gray-300" : "text-slate-300 dark:text-gray-700"
+                          }`}>
+                            {day.getDate()}
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    <div className="absolute left-0 right-0" style={{ top: BARS_TOP_OFFSET }}>
+                      {bars.map(({ ev, startCol, endCol, row, clippedStart, clippedEnd }) => (
+                        <button
+                          key={`${ev.id}-${wi}`}
+                          onClick={() => navigate(`/painel/os/${ev.id}`)}
+                          title={ev.title}
+                          className={`absolute truncate text-left text-[11px] font-medium px-1.5 transition hover:opacity-80 ${
+                            clippedStart ? "" : "rounded-l"
+                          } ${clippedEnd ? "" : "rounded-r"}`}
+                          style={{
+                            left: `calc(${(startCol / 7) * 100}% + ${clippedStart ? 0 : 2}px)`,
+                            width: `calc(${((endCol - startCol + 1) / 7) * 100}% - ${(clippedStart ? 0 : 2) + (clippedEnd ? 0 : 2)}px)`,
+                            top: row * BAR_ROW_STEP,
+                            height: BAR_HEIGHT,
+                            backgroundColor: (ev.tipo?.color || "#6366f1") + "22",
+                            color: ev.tipo?.color || "#6366f1",
+                          }}
+                        >
+                          {ev.title}
+                        </button>
+                      ))}
                     </div>
-                    {dayEvents.map((ev) => (
-                      <button
-                        key={ev.id}
-                        onClick={() => navigate(`/painel/os/${ev.id}`)}
-                        title={ev.osNumber}
-                        className="block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium transition hover:opacity-80"
-                        style={{ backgroundColor: (ev.tipo?.color || "#6366f1") + "22", color: ev.tipo?.color || "#6366f1" }}
-                      >
-                        {ev.osNumber}
-                      </button>
-                    ))}
                   </div>
                 );
               })}

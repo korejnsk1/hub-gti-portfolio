@@ -10,23 +10,36 @@ const fieldSchema = z.object({
 });
 
 const typeSchema = z.object({
-  name:              z.string().min(2).max(100),
-  color:             z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#6366f1"),
-  active:            z.boolean().default(true),
-  sortOrder:         z.number().int().default(0),
-  nucleos:           z.array(z.enum(["NMT", "NIR", "NSS"])).nullable().optional(),
-  fields:            z.array(fieldSchema).default([]),
-  calendarDateField: z.string().max(50).nullable().optional(),
+  name:                 z.string().min(2).max(100),
+  color:                z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#6366f1"),
+  active:               z.boolean().default(true),
+  sortOrder:            z.number().int().default(0),
+  nucleos:              z.array(z.enum(["NMT", "NIR", "NSS"])).nullable().optional(),
+  fields:               z.array(fieldSchema).default([]),
+  calendarDateField:    z.string().max(50).nullable().optional(),
+  calendarEndDateField: z.string().max(50).nullable().optional(),
+  calendarTitleField:   z.string().max(50).nullable().optional(),
 });
 
-// Confere que calendarDateField aponta pra um campo real do tipo, e que esse
-// campo é de data — usado tanto na criação quanto na edição do tipo de OS
-function validateCalendarDateField(calendarDateField, fields) {
-  if (!calendarDateField) return null;
-  const match = (fields || []).find((f) => f.key === calendarDateField);
-  if (!match) return `Campo de calendário "${calendarDateField}" não existe nos campos deste tipo`;
+// Confere que um campo de data (início ou término) aponta pra um campo real
+// do tipo e que esse campo é de data — usado tanto na criação quanto na edição
+function validateDateField(value, fields, label) {
+  if (!value) return null;
+  const match = (fields || []).find((f) => f.key === value);
+  if (!match) return `${label} "${value}" não existe nos campos deste tipo`;
   if (match.type !== "date" && match.type !== "datetime") {
-    return `Campo de calendário deve ser do tipo "Data" ou "Data e hora"`;
+    return `${label} deve ser do tipo "Data" ou "Data e hora"`;
+  }
+  return null;
+}
+
+// Confere que calendarTitleField aponta pra um campo real de texto do tipo
+function validateTitleField(value, fields) {
+  if (!value) return null;
+  const match = (fields || []).find((f) => f.key === value);
+  if (!match) return `Campo de título "${value}" não existe nos campos deste tipo`;
+  if (match.type !== "text" && match.type !== "textarea") {
+    return `Campo de título deve ser do tipo "Texto curto" ou "Texto longo"`;
   }
   return null;
 }
@@ -51,18 +64,23 @@ export async function createWorkOrderType(req, res) {
     return res.status(400).json({ error: "Chaves de campo duplicadas" });
   }
 
-  const calendarFieldError = validateCalendarDateField(data.calendarDateField, data.fields);
+  const calendarFieldError =
+    validateDateField(data.calendarDateField, data.fields, "Campo de data do calendário") ||
+    validateDateField(data.calendarEndDateField, data.fields, "Campo de data de término") ||
+    validateTitleField(data.calendarTitleField, data.fields);
   if (calendarFieldError) return res.status(400).json({ error: calendarFieldError });
 
   const type = await prisma.workOrderType.create({
     data: {
-      name:              data.name,
-      color:             data.color,
-      active:            data.active,
-      sortOrder:         data.sortOrder,
-      nucleos:           data.nucleos ?? null,
-      fields:            data.fields,
-      calendarDateField: data.calendarDateField ?? null,
+      name:                 data.name,
+      color:                data.color,
+      active:               data.active,
+      sortOrder:            data.sortOrder,
+      nucleos:              data.nucleos ?? null,
+      fields:               data.fields,
+      calendarDateField:    data.calendarDateField ?? null,
+      calendarEndDateField: data.calendarEndDateField ?? null,
+      calendarTitleField:   data.calendarTitleField ?? null,
     },
   });
   res.status(201).json(type);
@@ -88,9 +106,15 @@ export async function updateWorkOrderType(req, res) {
 
   // Valida contra o conjunto de campos que efetivamente vai ficar salvo (o novo,
   // se enviado nesta edição, senão o que já existia)
-  if (data.calendarDateField !== undefined) {
+  if (data.calendarDateField !== undefined || data.calendarEndDateField !== undefined || data.calendarTitleField !== undefined) {
     const effectiveFields = data.fields ?? existing.fields ?? [];
-    const calendarFieldError = validateCalendarDateField(data.calendarDateField, effectiveFields);
+    const calendarDateFieldValue    = data.calendarDateField    !== undefined ? data.calendarDateField    : existing.calendarDateField;
+    const calendarEndDateFieldValue = data.calendarEndDateField !== undefined ? data.calendarEndDateField : existing.calendarEndDateField;
+    const calendarTitleFieldValue   = data.calendarTitleField   !== undefined ? data.calendarTitleField   : existing.calendarTitleField;
+    const calendarFieldError =
+      validateDateField(calendarDateFieldValue, effectiveFields, "Campo de data do calendário") ||
+      validateDateField(calendarEndDateFieldValue, effectiveFields, "Campo de data de término") ||
+      validateTitleField(calendarTitleFieldValue, effectiveFields);
     if (calendarFieldError) return res.status(400).json({ error: calendarFieldError });
   }
 
