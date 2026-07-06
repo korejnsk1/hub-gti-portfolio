@@ -526,7 +526,7 @@ export default function InventoryPage() {
           <div>
             <h1 className="text-xl font-bold text-slate-800 dark:text-gray-100 flex items-center gap-2">
               <Package size={20} className="text-brand-600" />
-              Inventário
+              Estoque
             </h1>
             <p className="text-sm text-slate-500 dark:text-gray-400 mt-0.5">
               Gestão de equipamentos e materiais

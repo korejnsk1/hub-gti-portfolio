@@ -224,7 +224,7 @@ export default function AppHeader() {
           {isFullStaff && (
             <Link to="/painel/ativos" className={navCls(loc.pathname.startsWith("/painel/ativos"))}>
               <Monitor size={15} />
-              <span className="hidden sm:inline">Ativos</span>
+              <span className="hidden sm:inline">Parqueamento</span>
             </Link>
           )}
 
@@ -236,7 +236,7 @@ export default function AppHeader() {
                 </span>
               )}
               <Package size={15} />
-              <span className="hidden sm:inline">Inventário</span>
+              <span className="hidden sm:inline">Estoque</span>
             </Link>
           )}
 

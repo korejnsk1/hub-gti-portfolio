@@ -185,7 +185,7 @@ export default function AssetsPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Monitor size={20} className="text-brand-600" />
-            <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Ativos</h1>
+            <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Parqueamento</h1>
             {!loading && <span className="text-sm text-slate-400 dark:text-gray-500">({total})</span>}
           </div>
           <div className="flex items-center gap-2">

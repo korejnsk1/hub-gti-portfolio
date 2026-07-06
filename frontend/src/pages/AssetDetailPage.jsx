@@ -477,7 +477,7 @@ export default function AssetDetailPage() {
       <div className="bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-700">
         <div className="max-w-5xl mx-auto px-4 h-12 flex items-center gap-3 text-sm">
           <Link to="/painel/ativos" className="flex items-center gap-1.5 text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition">
-            <ArrowLeft size={14} /> Ativos
+            <ArrowLeft size={14} /> Parqueamento
           </Link>
           <ChevronRight size={14} className="text-slate-300 dark:text-gray-600" />
           <span className="font-mono text-slate-600 dark:text-gray-300">{asset.tombo ?? "—"}</span>

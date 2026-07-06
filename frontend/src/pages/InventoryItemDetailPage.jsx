@@ -457,7 +457,7 @@ export default function InventoryItemDetailPage() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <Link to="/painel/inventario" className="flex items-center gap-1.5 text-sm text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition">
             <ArrowLeft size={14} />
-            Inventário
+            Estoque
           </Link>
           <div className="flex items-center gap-2 flex-wrap">
             <button
