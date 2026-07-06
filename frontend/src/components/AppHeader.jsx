@@ -193,8 +193,8 @@ export default function AppHeader() {
             </Link>
           )}
 
-          {/* Calendário — staff completo e chefe de setor */}
-          {isStaff && (
+          {/* Calendário — apenas staff completo (TECHNICIAN/ADMIN); CHEFE_SETOR não tem OS atribuídas */}
+          {isFullStaff && (
             <Link to="/painel/calendario" className={navCls(isActive("/painel/calendario"))}>
               <Calendar size={15} />
               <span className="hidden sm:inline">Calendário</span>

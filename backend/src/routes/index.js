@@ -181,7 +181,7 @@ const staffAccess = [authRequired, requireRole("TECHNICIAN", "ADMIN")];
 const adminOnly   = [authRequired, requireRole("ADMIN")];
 router.get("/work-orders",                          ...staffAccess, listWorkOrders);
 router.post("/work-orders",                         ...staffAccess, createWorkOrder);
-router.get("/work-orders/calendar",                 authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), listCalendarWorkOrders);
+router.get("/work-orders/calendar",                 ...staffAccess, listCalendarWorkOrders);
 router.get("/work-orders/:id",                      ...staffAccess, getWorkOrder);
 router.patch("/work-orders/:id",                    ...staffAccess, updateWorkOrder);
 router.delete("/work-orders/:id",                   ...adminOnly,   deleteWorkOrder);

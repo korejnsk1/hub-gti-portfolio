@@ -131,9 +131,9 @@ ReactDOM.createRoot(document.getElementById("root")).render(
 
                       {/* Staff (TECHNICIAN, ADMIN, CHEFE_SETOR) */}
                       <Route path="/painel" element={<Protected staffOnly><DashboardPage /></Protected>} />
-                      <Route path="/painel/calendario" element={<Protected staffOnly><CalendarPage /></Protected>} />
 
                       {/* Staff completo — CHEFE_SETOR é redirecionado para /painel */}
+                      <Route path="/painel/calendario"  element={<Protected fullStaffOnly><CalendarPage /></Protected>} />
                       <Route path="/painel/chamado/:id" element={<Protected fullStaffOnly><TicketDetailPage /></Protected>} />
                       <Route path="/painel/relatorios"  element={<Protected fullStaffOnly><AnalyticsPage /></Protected>} />
                       <Route path="/painel/os"          element={<Protected fullStaffOnly><WorkOrdersPage /></Protected>} />
