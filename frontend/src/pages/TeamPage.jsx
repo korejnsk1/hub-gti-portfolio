@@ -20,14 +20,6 @@ const TEAM = [
     color:    "from-violet-500 to-violet-700",
     highlight: true,
   },
-  {
-    name:     "Risonaldo Maciel",
-    role:     "Coordenador do Projeto",
-    linkedin: "https://www.linkedin.com/in/risonaldo-maciel-66126871/",
-    avatar:   "https://unavatar.io/linkedin/risonaldo-maciel-66126871",
-    initials: "RM",
-    color:    "from-emerald-500 to-emerald-700",
-  },
 ];
 
 function Avatar({ member }) {

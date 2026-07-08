@@ -9,6 +9,21 @@ import { sendPushToUser, buildStatusPush } from "./pushController.js";
 
 const VALID_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
+// Um chefe de setor sempre tem alçada sobre o próprio setor (User.departmentId),
+// além de quaisquer setores adicionais atribuídos via DepartmentChief. Setores só
+// entram em DepartmentChief quando explicitamente atribuídos (troca de setor do chefe
+// ou edição da lista de setores sob chefia não recriam esse registro automaticamente),
+// então o setor "principal" precisa ser somado aqui em toda checagem de alçada.
+async function getChiefDeptIds(userId, ownDepartmentId) {
+  const extra = await prisma.departmentChief.findMany({
+    where: { userId },
+    select: { departmentId: true },
+  });
+  const ids = extra.map((c) => c.departmentId);
+  if (ownDepartmentId) ids.push(ownDepartmentId);
+  return [...new Set(ids)];
+}
+
 const createTicketSchema = z.object({
   departmentId:         z.number().int().positive().optional().nullable(),
   categoryId:           z.number().int().positive(),
@@ -103,15 +118,15 @@ export async function createTicket(req, res) {
   // Evento: sem auto-aprovação (requer deliberação explícita do setor + GTI)
   let selfApproval = false;
   if (requiresApproval && !isEvento) {
-    if (req.user.role === "ADMIN") {
-      selfApproval = req.user.departmentId === approvalDeptId;
-    } else if (req.user.role === "CHEFE_SETOR") {
-      // Chefe pode ser responsável por mais de um setor
-      const chiefMatch = await prisma.departmentChief.findFirst({
-        where: { userId: req.user.id, departmentId: approvalDeptId },
-        select: { id: true },
-      });
-      selfApproval = !!chiefMatch;
+    if (req.user.role === "ADMIN" || req.user.role === "CHEFE_SETOR") {
+      // req.user vem do JWT e não carrega departmentId — busca no banco
+      const actor = await prisma.user.findUnique({ where: { id: req.user.id }, select: { departmentId: true } });
+      if (req.user.role === "ADMIN") {
+        selfApproval = actor?.departmentId === approvalDeptId;
+      } else {
+        const chiefDeptIds = await getChiefDeptIds(req.user.id, actor?.departmentId);
+        selfApproval = chiefDeptIds.includes(approvalDeptId);
+      }
     }
   }
 
@@ -318,11 +333,8 @@ export async function listTickets(req, res) {
   // ── Filtros por role ────────────────────────────────────────────────────
   if (req.user.role === "CHEFE_SETOR") {
     // Chefe vê apenas chamados PENDENTES da aprovação dos setores sob sua chefia (pode ser mais de um)
-    const chiefDepts = await prisma.departmentChief.findMany({
-      where: { userId: req.user.id },
-      select: { departmentId: true },
-    });
-    const chiefDeptIds = chiefDepts.map((c) => c.departmentId);
+    const actor = await prisma.user.findUnique({ where: { id: req.user.id }, select: { departmentId: true } });
+    const chiefDeptIds = await getChiefDeptIds(req.user.id, actor?.departmentId);
     if (chiefDeptIds.length === 0) return res.json({ tickets: [], nextCursor: null });
 
     where.approvalStatus = "PENDING";
@@ -472,7 +484,7 @@ export async function approveTicket(req, res) {
   // Verifica permissão: CHEFE_SETOR, ADMIN ou Chefe da GTI
   const actorUser = await prisma.user.findUnique({
     where: { id: req.user.id },
-    select: { role: true, isGtiChief: true },
+    select: { role: true, isGtiChief: true, departmentId: true },
   });
   const canApprove = ["CHEFE_SETOR", "ADMIN"].includes(actorUser?.role) || actorUser?.isGtiChief;
   if (!canApprove) {
@@ -499,11 +511,7 @@ export async function approveTicket(req, res) {
     targetApproval = ticket.approvals.find((a) => a.isGtiApproval && a.status === "PENDING");
   } else {
     // Chefe de Setor: busca o registro de algum dos setores sob sua chefia
-    const chiefDepts = await prisma.departmentChief.findMany({
-      where: { userId: req.user.id },
-      select: { departmentId: true },
-    });
-    const chiefDeptIds = chiefDepts.map((c) => c.departmentId);
+    const chiefDeptIds = await getChiefDeptIds(req.user.id, actorUser.departmentId);
     if (chiefDeptIds.length === 0) {
       return res.status(403).json({ error: "Você não está associado a nenhum setor." });
     }
