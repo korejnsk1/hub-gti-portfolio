@@ -22,6 +22,14 @@ export function formatRelative(isoDate) {
   return new Date(isoDate).toLocaleDateString("pt-BR");
 }
 
+// Horário de envio de mensagem: só hora se for hoje, senão data + hora
+export function formatSentTime(isoDate) {
+  const d = new Date(isoDate);
+  const time = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === new Date().toDateString()) return time;
+  return `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${time}`;
+}
+
 export function formatElapsed(fromIso, toIso = null, nowMs = null) {
   const start = new Date(fromIso).getTime();
   // nowMs pode ser passado pelo chamador (usando serverNow()); fallback para Date.now()

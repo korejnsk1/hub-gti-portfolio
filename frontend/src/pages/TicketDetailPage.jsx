@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { StatusBadge, InfoItem, Alert, Spinner } from "../components/ui";
 import AppHeader from "../components/AppHeader";
-import { formatElapsed, formatRelative, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
+import { formatElapsed, formatSentTime, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { isImageMessage } from "../lib/messages";
 import { ArrowLeft, Clock, CheckCircle2, Circle, ChevronRight, Trash2, AlertTriangle, MonitorSmartphone, Copy, Check as CheckIcon, ClipboardList, Plus, ExternalLink, Shield, ShieldCheck, ShieldX, ThumbsUp, ThumbsDown, UserCheck, X, MessageSquare, ArrowRight, FileText, RotateCcw, Users2, Send, Timer, ImageIcon, Ban, Edit2, Star, Pin, PinOff } from "lucide-react";
@@ -1130,10 +1130,17 @@ export default function TicketDetailPage() {
 
             {canTransition && ticket.allowedNext.length === 0 && (
               <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl p-3">
-                  <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
-                  Chamado concluído
-                </div>
+                {ticket.status === "CANCELADO" ? (
+                  <div className="flex items-center gap-2 text-sm text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-xl p-3">
+                    <Ban size={16} className="text-red-500 shrink-0" />
+                    Chamado cancelado
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl p-3">
+                    <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
+                    Chamado concluído
+                  </div>
+                )}
                 <button
                   onClick={doReopen}
                   disabled={loading}
@@ -1388,7 +1395,7 @@ export default function TicketDetailPage() {
                           ? <img src={m.content} alt="imagem" className="max-w-[260px] max-h-64 rounded-lg object-contain cursor-zoom-in" onClick={() => setLightbox(m.content)} />
                           : m.content}
                       </div>
-                      {/* Timestamp relativo com data completa no hover */}
+                      {/* Horário de envio, com data completa no hover */}
                       <div
                         className="text-[10px] text-slate-400 dark:text-gray-500 mt-0.5 px-1 cursor-default"
                         title={new Date(m.createdAt).toLocaleString("pt-BR")}
@@ -1397,7 +1404,7 @@ export default function TicketDetailPage() {
                           ? (ticket.requesterName?.split(" ")[0] || "Solicitante")
                           : (m.author?.name?.split(" ")[0] || "Técnico")}
                         {" · "}
-                        {formatRelative(m.createdAt)}
+                        {formatSentTime(m.createdAt)}
                       </div>
                     </div>
                   </div>

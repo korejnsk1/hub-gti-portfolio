@@ -165,6 +165,15 @@ export async function deleteInventoryItem(req, res) {
   const item = await prisma.inventoryItem.findUnique({ where: { id } });
   if (!item) return res.status(404).json({ error: "Item não encontrado" });
 
+  // As unidades são excluídas em cascata, mas uma unidade vinculada a um checklist
+  // bloqueia essa cascata no banco (FK sem onDelete) — barra antes com uma mensagem clara
+  const linkedChecklistItem = await prisma.inventoryChecklistItem.findFirst({
+    where: { unit: { itemId: id } },
+  });
+  if (linkedChecklistItem) {
+    return res.status(400).json({ error: "Não é possível excluir um item com unidades vinculadas a um checklist" });
+  }
+
   await prisma.inventoryItem.delete({ where: { id } });
 
   await prisma.auditLog.create({

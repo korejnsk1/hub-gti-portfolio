@@ -27,7 +27,7 @@ const TRANSITIONS = {
 
 // Reabrir é uma transição especial — não aparece em allowedNext (para técnicos)
 export function canReopen(status) {
-  return status === "COMPLETED";
+  return status === "COMPLETED" || status === "CANCELADO";
 }
 
 export function canTransition(from, to) {

@@ -356,7 +356,7 @@ export default function InventoryItemDetailPage() {
   const { id }       = useParams();
   const navigate     = useNavigate();
   const { user }     = useAuth();
-  const { addToast } = useToast();
+  const addToast     = useToast();
 
   const [item,       setItem]       = useState(null);
   const [loading,    setLoading]    = useState(true);
@@ -373,7 +373,7 @@ export default function InventoryItemDetailPage() {
       const res = await api.get(`/inventory/${id}`);
       setItem(res.data);
     } catch {
-      addToast("Item não encontrado.", "error");
+      addToast({ message: "Item não encontrado.", type: "error" });
       navigate("/painel/inventario");
     } finally {
       setLoading(false);
@@ -388,7 +388,7 @@ export default function InventoryItemDetailPage() {
 
   function handleUnitAdded(unit) {
     setShowAddUnit(false);
-    addToast("Unidade adicionada!", "success");
+    addToast({ message: "Unidade adicionada!", type: "success" });
     setItem((prev) => ({ ...prev, units: [...(prev.units || []), unit] }));
   }
 
@@ -400,7 +400,7 @@ export default function InventoryItemDetailPage() {
   }
 
   function handleUnitDeleted(unitId) {
-    addToast("Unidade removida.", "success");
+    addToast({ message: "Unidade removida.", type: "success" });
     setItem((prev) => ({
       ...prev,
       units: prev.units.filter((u) => u.id !== unitId),
@@ -409,7 +409,7 @@ export default function InventoryItemDetailPage() {
 
   function handleSaved(updated) {
     setShowEdit(false);
-    addToast("Item atualizado!", "success");
+    addToast({ message: "Item atualizado!", type: "success" });
     setItem((prev) => ({ ...prev, ...updated }));
   }
 
@@ -418,10 +418,10 @@ export default function InventoryItemDetailPage() {
     setDeleting(true);
     try {
       await api.delete(`/inventory/${item.id}`);
-      addToast("Item excluído.", "success");
+      addToast({ message: "Item excluído.", type: "success" });
       navigate("/painel/inventario");
     } catch (e) {
-      addToast(e.response?.data?.error || "Erro ao excluir.", "error");
+      addToast({ message: e.response?.data?.error || "Erro ao excluir.", type: "error" });
       setDeleting(false);
     }
   }

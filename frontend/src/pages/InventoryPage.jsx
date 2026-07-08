@@ -412,7 +412,7 @@ export default function InventoryPage() {
   const [filterCLStatus, setFilterCLStatus] = useState("");
   const [showCreateCL, setShowCreateCL]     = useState(false);
 
-  const { addToast } = useToast();
+  const addToast = useToast();
   const { user }     = useAuth();
   const navigate     = useNavigate();
 
@@ -428,7 +428,7 @@ export default function InventoryPage() {
       setItems(res.data.items);
       setTotal(res.data.total);
     } catch {
-      addToast("Erro ao carregar inventário", "error");
+      addToast({ message: "Erro ao carregar inventário", type: "error" });
     } finally {
       setLoadingItems(false);
     }
@@ -444,7 +444,7 @@ export default function InventoryPage() {
       const res = await api.get(`/inventory/checklists?${params}`);
       setChecklists(res.data);
     } catch {
-      addToast("Erro ao carregar checklists", "error");
+      addToast({ message: "Erro ao carregar checklists", type: "error" });
     } finally {
       setLoadingCL(false);
     }
@@ -474,7 +474,7 @@ export default function InventoryPage() {
 
   function handleItemCreated(item) {
     setShowCreateItem(false);
-    addToast("Item criado! Agora adicione os tombos/SNs na página do item.", "success");
+    addToast({ message: "Item criado! Agora adicione os tombos/SNs na página do item.", type: "success" });
     loadItems();
     if (item.category && !categories.includes(item.category)) {
       setCategories((c) => [...c, item.category].sort());
@@ -483,12 +483,12 @@ export default function InventoryPage() {
 
   function handleChecklistCreated(checklist) {
     setShowCreateCL(false);
-    addToast(
-      checklist.status === "APROVADO"
+    addToast({
+      message: checklist.status === "APROVADO"
         ? "Checklist criado e aprovado automaticamente!"
         : "Checklist criado! Aguardando autorização do responsável.",
-      "success",
-    );
+      type: "success",
+    });
     loadChecklists();
     if (checklist.status === "APROVADO") loadItems();
   }
@@ -498,11 +498,11 @@ export default function InventoryPage() {
   async function handleReturn(checklist) {
     try {
       await api.post(`/inventory/checklists/${checklist.id}/return`);
-      addToast("Itens devolvidos ao estoque com sucesso!", "success");
+      addToast({ message: "Itens devolvidos ao estoque com sucesso!", type: "success" });
       loadChecklists();
       loadItems();
     } catch (e) {
-      addToast(e.response?.data?.error || "Erro ao devolver itens", "error");
+      addToast({ message: e.response?.data?.error || "Erro ao devolver itens", type: "error" });
     } finally {
       setConfirmReturn(null);
     }

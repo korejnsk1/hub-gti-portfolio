@@ -33,7 +33,7 @@ function CreateChecklistModal({ onClose, onCreate }) {
   const [search,  setSearch]  = useState("");
   const [saving,  setSaving]  = useState(false);
   const [err,     setErr]     = useState("");
-  const { addToast } = useToast();
+  const addToast = useToast();
 
   useEffect(() => {
     if (step === 2) {
@@ -258,7 +258,7 @@ export default function ChecklistPage() {
   const [filterNucleo, setFilterNucleo] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [showCreate, setShowCreate] = useState(false);
-  const { addToast } = useToast();
+  const addToast = useToast();
   const { user }     = useAuth();
   const navigate     = useNavigate();
 
@@ -271,7 +271,7 @@ export default function ChecklistPage() {
       const res = await api.get(`/inventory/checklists?${params}`);
       setChecklists(res.data);
     } catch {
-      addToast("Erro ao carregar checklists", "error");
+      addToast({ message: "Erro ao carregar checklists", type: "error" });
     } finally {
       setLoading(false);
     }
@@ -283,12 +283,12 @@ export default function ChecklistPage() {
 
   function handleCreated(checklist) {
     setShowCreate(false);
-    addToast(
-      checklist.status === "APROVADO"
+    addToast({
+      message: checklist.status === "APROVADO"
         ? "Checklist criado e aprovado automaticamente!"
         : "Checklist criado! Aguardando autorização do responsável.",
-      "success",
-    );
+      type: "success",
+    });
     load();
   }
 

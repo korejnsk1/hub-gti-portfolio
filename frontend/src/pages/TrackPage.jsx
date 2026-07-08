@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
-import { STATUS_ORDER, STATUS_LABEL, statusIndex, formatElapsed, formatRelative } from "../lib/statuses";
+import { STATUS_ORDER, STATUS_LABEL, statusIndex, formatElapsed, formatSentTime } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { StatusBadge, InfoItem, Spinner } from "../components/ui";
 import { isImageMessage } from "../lib/messages";
@@ -621,7 +621,7 @@ export default function TrackPage() {
                               ? <img src={m.content} alt="imagem" className="max-w-[220px] max-h-60 rounded-lg object-contain cursor-zoom-in" onClick={() => setLightbox(m.content)} />
                               : m.content}
                           </div>
-                          {/* Timestamp relativo com data completa no hover */}
+                          {/* Horário de envio, com data completa no hover */}
                           <div
                             className="text-[10px] text-slate-400 dark:text-gray-500 mt-0.5 px-1 cursor-default"
                             title={new Date(m.createdAt).toLocaleString("pt-BR")}
@@ -630,7 +630,7 @@ export default function TrackPage() {
                               ? ticket.requesterName.split(" ")[0]
                               : (m.author?.name?.split(" ")[0] || "Técnico GTI")}
                             {" · "}
-                            {formatRelative(m.createdAt)}
+                            {formatSentTime(m.createdAt)}
                           </div>
                         </div>
                       </div>

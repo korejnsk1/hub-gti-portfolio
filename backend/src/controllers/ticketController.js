@@ -419,7 +419,9 @@ export async function listTickets(req, res) {
         },
       },
     },
-    orderBy: { openedAt: "asc" },
+    // Mais recentes primeiro — evita que chamados novos "somam" da primeira
+    // página quando o total de chamados ativos ultrapassa o limite de busca
+    orderBy: { openedAt: "desc" },
     take:    take + 1,
     ...cursorClause,
   });
@@ -738,7 +740,7 @@ export async function reopenTicket(req, res) {
   const ticket = await prisma.ticket.findUnique({ where: { id } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
   if (!canReopen(ticket.status)) {
-    return res.status(400).json({ error: "Apenas chamados concluídos podem ser reabertos" });
+    return res.status(400).json({ error: "Apenas chamados concluídos ou cancelados podem ser reabertos" });
   }
 
   // Usuário comum só pode reabrir o próprio chamado
@@ -751,13 +753,15 @@ export async function reopenTicket(req, res) {
   await prisma.ticket.update({
     where: { id },
     data: {
-      status:      STATUS.OPEN,
-      completedAt: null,
-      cause:       null,
-      solution:    null,
+      status:           STATUS.OPEN,
+      completedAt:      null,
+      cause:            null,
+      solution:         null,
+      cancelNote:       null,
+      cancelNotePublic: false,
       history: {
         create: {
-          fromStatus:   STATUS.COMPLETED,
+          fromStatus:   ticket.status,
           toStatus:     STATUS.OPEN,
           actorId:      req.user.id,
           internalNote: reason ? `Reaberto: ${reason}` : "Chamado reaberto",

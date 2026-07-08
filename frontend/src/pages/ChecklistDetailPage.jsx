@@ -30,7 +30,7 @@ export default function ChecklistDetailPage() {
   const { id }       = useParams();
   const navigate     = useNavigate();
   const { user }     = useAuth();
-  const { addToast } = useToast();
+  const addToast     = useToast();
 
   const [checklist, setChecklist] = useState(null);
   const [loading,   setLoading]   = useState(true);
@@ -50,7 +50,7 @@ export default function ChecklistDetailPage() {
       const res = await api.get(`/inventory/checklists/${id}`);
       setChecklist(res.data);
     } catch {
-      addToast("Checklist não encontrado.", "error");
+      addToast({ message: "Checklist não encontrado.", type: "error" });
       navigate("/painel/inventario");
     } finally {
       setLoading(false);
@@ -63,10 +63,10 @@ export default function ChecklistDetailPage() {
     setActing(true);
     try {
       await api.post(`/inventory/checklists/${id}/approve`);
-      addToast("Checklist aprovado! Estoque atualizado.", "success");
+      addToast({ message: "Checklist aprovado! Estoque atualizado.", type: "success" });
       load();
     } catch (e) {
-      addToast(e.response?.data?.error || "Erro ao aprovar.", "error");
+      addToast({ message: e.response?.data?.error || "Erro ao aprovar.", type: "error" });
     } finally {
       setActing(false);
     }
@@ -76,11 +76,11 @@ export default function ChecklistDetailPage() {
     setActing(true);
     try {
       await api.post(`/inventory/checklists/${id}/reject`, { note: rejectNote });
-      addToast("Checklist rejeitado.", "success");
+      addToast({ message: "Checklist rejeitado.", type: "success" });
       setShowRejectModal(false);
       load();
     } catch (e) {
-      addToast(e.response?.data?.error || "Erro ao rejeitar.", "error");
+      addToast({ message: e.response?.data?.error || "Erro ao rejeitar.", type: "error" });
     } finally {
       setActing(false);
     }
@@ -97,7 +97,7 @@ export default function ChecklistDetailPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      addToast("Erro ao gerar documento.", "error");
+      addToast({ message: "Erro ao gerar documento.", type: "error" });
     } finally {
       setDownloading(false);
     }
@@ -108,10 +108,10 @@ export default function ChecklistDetailPage() {
     setDeleting(true);
     try {
       await api.delete(`/inventory/checklists/${id}`);
-      addToast("Checklist excluído.", "success");
+      addToast({ message: "Checklist excluído.", type: "success" });
       navigate("/painel/inventario");
     } catch (e) {
-      addToast(e.response?.data?.error || "Erro ao excluir.", "error");
+      addToast({ message: e.response?.data?.error || "Erro ao excluir.", type: "error" });
     } finally {
       setDeleting(false);
     }
