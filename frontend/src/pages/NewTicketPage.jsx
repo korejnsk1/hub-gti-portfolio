@@ -890,7 +890,7 @@ export default function NewTicketPage() {
                   return (
                     <button
                       key={c.id}
-                      onClick={() => setForm({ ...form, categoryId: c.id, subcategoryId: null, anyDeskCode: "" })}
+                      onClick={() => { setForm({ ...form, categoryId: c.id, subcategoryId: null, anyDeskCode: "" }); setForOther(false); setBeneficiary({ name: "", matricula: "", email: "", dept: "", deptId: null }); }}
                       className={`w-full flex items-center gap-4 rounded-xl border-2 p-4 text-left transition duration-150 ${
                         selected
                           ? "border-brand-500 dark:border-brand-400 bg-brand-50 dark:bg-brand-900/25 ring-2 ring-brand-500/20"
@@ -930,7 +930,7 @@ export default function NewTicketPage() {
                   return (
                     <button
                       key={c.id}
-                      onClick={() => setForm({ ...form, categoryId: c.id, subcategoryId: null, anyDeskCode: "" })}
+                      onClick={() => { setForm({ ...form, categoryId: c.id, subcategoryId: null, anyDeskCode: "" }); setForOther(false); setBeneficiary({ name: "", matricula: "", email: "", dept: "", deptId: null }); }}
                       className={`w-full flex items-center gap-4 rounded-xl border-2 p-4 text-left transition duration-150 ${
                         selected
                           ? "border-cyan-500 bg-cyan-950/20 dark:bg-cyan-900/20 ring-2 ring-cyan-500/20"
@@ -1257,6 +1257,7 @@ export default function NewTicketPage() {
               )}
 
               {/* ── Abrir para outra pessoa ── */}
+              {(selectedCategory?.allowsBeneficiary ?? true) && (
               <div className="rounded-xl border border-slate-200 dark:border-gray-700">
                 <button
                   type="button"
@@ -1323,6 +1324,7 @@ export default function NewTicketPage() {
                   </div>
                 )}
               </div>
+              )}
 
               <Alert message={error} />
 

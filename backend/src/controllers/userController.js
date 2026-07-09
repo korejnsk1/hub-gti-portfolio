@@ -370,6 +370,43 @@ export async function myTickets(req, res) {
   })));
 }
 
+// GET /api/users/me/authorizations — OS de recolhimento/entrega aguardando a autorização do usuário logado
+export async function myAuthorizations(req, res) {
+  const orders = await prisma.workOrder.findMany({
+    where: { authorizerId: req.user.id, authorizationStatus: "PENDING" },
+    include: {
+      tipo: { select: { id: true, name: true, color: true } },
+      createdBy: { select: { id: true, name: true } },
+      unit: { select: { id: true, name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  res.json(orders.map((os) => ({
+    id: os.id,
+    osNumber: os.osNumber,
+    tipo: os.tipo,
+    formData: os.formData,
+    createdBy: os.createdBy,
+    unit: os.unit,
+    createdAt: os.createdAt,
+  })));
+}
+
+// GET /api/users/search?q=&limit= — busca leve de usuários ativos por nome (sem CPF/telefone/e-mail)
+export async function searchUsers(req, res) {
+  const q = (req.query.q || "").toString().trim();
+  const limit = Math.min(Number(req.query.limit) || 10, 20);
+  if (!q) return res.json([]);
+
+  const users = await prisma.user.findMany({
+    where: { active: true, name: { contains: q } },
+    select: { id: true, name: true, role: true },
+    take: limit,
+    orderBy: { name: "asc" },
+  });
+  res.json(users);
+}
+
 // POST /api/users/me/notification-sound — técnico/admin envia áudio customizado (substitui o anterior)
 export async function uploadNotificationSound(req, res) {
   const { audio } = req.body || {};

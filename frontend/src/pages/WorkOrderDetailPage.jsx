@@ -9,7 +9,7 @@ import {
   ArrowLeft, ChevronRight, Users, Wrench, Edit2, Check, X,
   Plus, Trash2, Link2, Unlink, AlertTriangle, CheckCircle2,
   Play, XCircle, Package, ClipboardCheck, ExternalLink, Monitor,
-  ImageIcon, Upload, ZoomIn,
+  ImageIcon, Upload, ZoomIn, UserCheck,
 } from "lucide-react";
 
 const STATUS_STYLE = OS_STATUS_STYLE;
@@ -29,6 +29,13 @@ const CHECKLIST_STATUS_STYLE = {
   REJEITADO: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
 };
 const CHECKLIST_STATUS_LABEL = { PENDENTE: "Pendente", APROVADO: "Aprovado", REJEITADO: "Rejeitado" };
+
+const AUTH_STATUS_LABEL = { PENDING: "Aguardando autorização", APPROVED: "Autorizada", REJECTED: "Recusada" };
+const AUTH_STATUS_STYLE = {
+  PENDING:  "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
+  APPROVED: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
+  REJECTED: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+};
 
 const TRANSITION_CONFIG = {
   EM_ANDAMENTO: { label: "Iniciar",  icon: Play,         cls: "bg-blue-600 hover:bg-blue-700 text-white" },
@@ -710,13 +717,22 @@ export default function WorkOrderDetailPage() {
             const cfg = TRANSITION_CONFIG[next];
             if (!cfg) return null;
             const Icon = cfg.icon;
-            const blocked = next === "EM_ANDAMENTO" && os.preVisita && os.preVisita.status !== "CONCLUIDA";
+            const pvBlocked   = next === "EM_ANDAMENTO" && os.preVisita && os.preVisita.status !== "CONCLUIDA";
+            const authBlocked = next === "EM_ANDAMENTO" && ["PENDING", "REJECTED"].includes(os.authorizationStatus);
+            const blocked = pvBlocked || authBlocked;
+            const blockedReason = pvBlocked
+              ? "Conclua a OS pré-requisito primeiro"
+              : authBlocked
+                ? (os.authorizationStatus === "REJECTED"
+                    ? "A autorização desta OS foi recusada"
+                    : "Aguardando autorização do responsável")
+                : undefined;
             return (
               <button
                 key={next}
                 onClick={() => !blocked && setTrans(next)}
                 disabled={blocked}
-                title={blocked ? "Conclua a OS pré-requisito primeiro" : undefined}
+                title={blockedReason}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition ${
                   blocked ? "opacity-40 cursor-not-allowed bg-slate-200 dark:bg-gray-700 text-slate-500 dark:text-gray-400" : cfg.cls
                 }`}
@@ -1200,6 +1216,36 @@ export default function WorkOrderDetailPage() {
                 </div>
               )}
             </div>
+
+            {/* Autorização do destinatário/responsável */}
+            {os.authorizationStatus && os.authorizationStatus !== "NOT_REQUIRED" && (
+              <div className="card p-4 space-y-2">
+                <h2 className="text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
+                  <UserCheck size={12} /> Autorização
+                </h2>
+                <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${AUTH_STATUS_STYLE[os.authorizationStatus] || "bg-slate-100 text-slate-600"}`}>
+                  {AUTH_STATUS_LABEL[os.authorizationStatus] || os.authorizationStatus}
+                </span>
+                {os.authorizer && (
+                  <div className="flex justify-between text-xs pt-1">
+                    <span className="text-slate-400 dark:text-gray-500">Responsável</span>
+                    <span className="text-slate-700 dark:text-gray-300">{os.authorizer.name}</span>
+                  </div>
+                )}
+                {os.authorizationDecidedAt && (
+                  <div className="flex justify-between text-xs">
+                    <span className="text-slate-400 dark:text-gray-500">Decidido em</span>
+                    <span className="text-slate-700 dark:text-gray-300 font-medium">{fmtDate(os.authorizationDecidedAt)}</span>
+                  </div>
+                )}
+                {os.authorizationStatus === "REJECTED" && os.authorizationNote && (
+                  <div className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-2.5 py-2 text-xs text-red-700 dark:text-red-300">
+                    <AlertTriangle size={13} className="shrink-0 mt-0.5" />
+                    {os.authorizationNote}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Técnicos */}
             <div className="card p-4 space-y-3">

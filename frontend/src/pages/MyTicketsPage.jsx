@@ -2,9 +2,10 @@ import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { useSocket } from "../context/SocketContext";
 import { StatusBadge, Spinner } from "../components/ui";
 import AppHeader from "../components/AppHeader";
-import { Ticket, Search, X, ChevronRight, RefreshCw, AlertCircle } from "lucide-react";
+import { Ticket, Search, X, ChevronRight, RefreshCw, AlertCircle, UserCheck, ThumbsUp, ThumbsDown, ClipboardList } from "lucide-react";
 import { STATUS_LABEL, formatRelative } from "../lib/statuses";
 
 const TABS = [
@@ -19,12 +20,20 @@ function isActive(status) {
 
 export default function MyTicketsPage() {
   const { user } = useAuth();
+  const socket = useSocket();
   const [tickets,     setTickets]     = useState([]);
   const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState("");
   const [tab,         setTab]         = useState("");
   const [search,      setSearch]      = useState("");
   const [refreshing,  setRefreshing]  = useState(false);
+
+  const [authorizations, setAuthorizations] = useState([]);
+  const [authLoading,    setAuthLoading]    = useState(true);
+  const [rejectId,   setRejectId]   = useState(null);
+  const [rejectNote, setRejectNote] = useState("");
+  const [acting,     setActing]     = useState(false);
+  const [authErr,    setAuthErr]    = useState("");
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -41,7 +50,41 @@ export default function MyTicketsPage() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  const loadAuthorizations = useCallback(async () => {
+    try {
+      const r = await api.get("/users/me/authorizations");
+      setAuthorizations(r.data);
+    } catch {}
+    finally { setAuthLoading(false); }
+  }, []);
+
+  useEffect(() => { load(); loadAuthorizations(); }, [load, loadAuthorizations]);
+
+  useEffect(() => {
+    const s = socket?.current;
+    if (!s) return;
+    s.on("workorder:authorization-needed", loadAuthorizations);
+    s.on("workorder:updated", loadAuthorizations);
+    return () => {
+      s.off("workorder:authorization-needed", loadAuthorizations);
+      s.off("workorder:updated", loadAuthorizations);
+    };
+  }, [socket, loadAuthorizations]);
+
+  async function decideAuth(osId, status, note) {
+    setActing(true);
+    setAuthErr("");
+    try {
+      await api.post(`/work-orders/${osId}/authorize`, { status, note: note || undefined });
+      setRejectId(null);
+      setRejectNote("");
+      loadAuthorizations();
+    } catch (e) {
+      setAuthErr(e.response?.data?.error || "Erro ao processar autorização");
+    } finally {
+      setActing(false);
+    }
+  }
 
   const activeCount    = tickets.filter((t) => isActive(t.status)).length;
   const completedCount = tickets.filter((t) => t.status === "COMPLETED").length;
@@ -64,6 +107,105 @@ export default function MyTicketsPage() {
       <AppHeader />
 
       <main className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+
+        {/* Modal de recusa de autorização de OS */}
+        {rejectId !== null && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+            onClick={(e) => { if (e.target === e.currentTarget) setRejectId(null); }}
+          >
+            <div className="card w-full max-w-sm p-6 space-y-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400">
+                  <ThumbsDown size={18} />
+                </span>
+                <div>
+                  <h3 className="font-semibold text-slate-900 dark:text-gray-100">Recusar autorização</h3>
+                  <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Informe o motivo (opcional)</p>
+                </div>
+              </div>
+              <textarea
+                rows={3}
+                className="field-input resize-none w-full"
+                placeholder="Motivo da recusa..."
+                value={rejectNote}
+                onChange={(e) => setRejectNote(e.target.value)}
+                autoFocus
+              />
+              {authErr && <p className="text-sm text-red-600 dark:text-red-400">{authErr}</p>}
+              <div className="flex gap-2 justify-end">
+                <button onClick={() => { setRejectId(null); setAuthErr(""); }} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+                <button
+                  onClick={() => decideAuth(rejectId, "REJECTED", rejectNote)}
+                  disabled={acting}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-50"
+                >
+                  {acting ? <Spinner className="h-4 w-4" /> : <ThumbsDown size={14} />}
+                  Recusar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* OS aguardando sua autorização */}
+        {!authLoading && authorizations.length > 0 && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <UserCheck size={15} className="text-brand-500" />
+              <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-100">
+                OS aguardando sua autorização ({authorizations.length})
+              </h2>
+            </div>
+            {authorizations.map((os) => {
+              const local = os.formData?.local || os.formData?.nomeEvento || null;
+              return (
+                <div key={os.id} className="card overflow-hidden">
+                  <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-start gap-4">
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                        style={{ backgroundColor: (os.tipo?.color || "#6366f1") + "22", color: os.tipo?.color || "#6366f1" }}
+                      >
+                        <ClipboardList size={18} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{os.osNumber}</span>
+                          <span className="rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 text-xs font-medium">
+                            Aguardando autorização
+                          </span>
+                        </div>
+                        <p className="font-semibold text-slate-900 dark:text-gray-100 text-sm mt-0.5">{os.tipo?.name}</p>
+                        <p className="text-xs text-slate-500 dark:text-gray-400">
+                          Aberta por {os.createdBy?.name}{os.unit ? ` · ${os.unit.name}` : ""}{local ? ` · ${local}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2 shrink-0">
+                      <button
+                        onClick={() => decideAuth(os.id, "APPROVED")}
+                        disabled={acting}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-sm font-semibold transition disabled:opacity-50"
+                      >
+                        {acting ? <Spinner className="h-4 w-4" /> : <ThumbsUp size={14} />}
+                        Autorizar
+                      </button>
+                      <button
+                        onClick={() => { setRejectId(os.id); setRejectNote(""); setAuthErr(""); }}
+                        disabled={acting}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-800 px-3.5 py-2 text-sm font-semibold transition disabled:opacity-50"
+                      >
+                        <ThumbsDown size={14} />
+                        Recusar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Título */}
         <div className="flex items-center justify-between">

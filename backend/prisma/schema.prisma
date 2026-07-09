@@ -148,6 +148,7 @@ model User {
   comments           TicketComment[]
   resolvedRequests   PasswordResetRequest[] @relation("ResolvedRequests")
   createdWorkOrders  WorkOrder[]      @relation("OsCreator")
+  authorizedWorkOrders WorkOrder[]    @relation("OsAuthorizer")
   osTecnico          OsTecnico[]
   osHistory          OsHistory[]
   ticketApprovals    TicketApproval[] @relation("ApprovalChef")
@@ -201,6 +202,7 @@ model Category {
   color           String?
   sortOrder       Int           @default(0)
   allowsFreeText  Boolean       @default(false)
+  allowsBeneficiary Boolean     @default(true) // permite marcar "este chamado é para outra pessoa" ao abrir
   n1Tips          String?       @db.Text
   slaHours        Int?
   defaultPriority Priority      @default(MEDIUM)
@@ -402,6 +404,7 @@ model WorkOrderType {
   calendarDateField    String?  // key de fields[] que representa a data do evento no calendário
   calendarEndDateField String?  // key de fields[] que representa a data de término (opcional; sem ela o evento é de um dia só)
   calendarTitleField   String?  // key de fields[] usada como título do evento no calendário (sem ela, usa o número da OS)
+  requiresRecipientAuth Boolean @default(false) // exige que um usuário autorize a OS antes de poder iniciar (ex: recolhimento/entrega)
   createdAt         DateTime    @default(now())
   workOrders   WorkOrder[]
   subcategories Subcategory[] @relation("SubcategoryOsType")
@@ -423,6 +426,14 @@ model WorkOrder {
   unit          Unit?              @relation(fields: [unitId], references: [id])
   createdById   Int?
   createdBy     User?              @relation("OsCreator", fields: [createdById], references: [id])
+
+  // Autorização do destinatário/responsável (ex: recolhimento/entrega de equipamento)
+  authorizerId           Int?
+  authorizer              User?    @relation("OsAuthorizer", fields: [authorizerId], references: [id])
+  authorizationStatus     ApprovalStatus @default(NOT_REQUIRED)
+  authorizationNote       String?  @db.Text
+  authorizationDecidedAt  DateTime?
+
   tecnicos      OsTecnico[]
   tickets       TicketWorkOrder[]
   history       OsHistory[]
@@ -452,6 +463,7 @@ model WorkOrder {
   @@index([tipoId])
   @@index([assetId])
   @@index([preVisitaId])
+  @@index([authorizerId, authorizationStatus])
 }
 
 model OsTecnico {

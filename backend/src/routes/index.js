@@ -4,6 +4,7 @@ import { login, me, logout, forgotPassword, listResetRequests, resolveResetReque
 import {
   register, listUsers, updateUser, deleteUser,
   resetPassword, changePassword, myTickets,
+  myAuthorizations, searchUsers,
   uploadNotificationSound, removeNotificationSound, getNotificationSound,
 } from "../controllers/userController.js";
 import {
@@ -41,7 +42,7 @@ import {
 import {
   createWorkOrder, listWorkOrders, listCalendarWorkOrders, getWorkOrder, updateWorkOrder,
   transitionWorkOrder, addTecnico, removeTecnico, linkTicket, unlinkTicket,
-  deleteWorkOrder, uploadMiddleware, uploadImages, deleteImage,
+  deleteWorkOrder, uploadMiddleware, uploadImages, deleteImage, authorizeWorkOrder,
 } from "../controllers/workOrderController.js";
 import {
   listAssets, getAsset, createAsset, updateAsset, deleteAsset, allocateAsset,
@@ -135,6 +136,8 @@ router.post("/password-reset-requests/:id/resolve", authRequired, requireRole("A
 
 // ── Perfil do usuário logado ───────────────────────────────────────────────────
 router.get("/users/me/tickets", authRequired, myTickets);
+router.get("/users/me/authorizations", authRequired, myAuthorizations);
+router.get("/users/search", authRequired, requireRole("TECHNICIAN", "ADMIN"), searchUsers);
 router.get("/users/me/notification-sound",    authRequired, getNotificationSound);
 router.post("/users/me/notification-sound",   authRequired, requireRole("TECHNICIAN", "ADMIN"), uploadNotificationSound);
 router.delete("/users/me/notification-sound", authRequired, requireRole("TECHNICIAN", "ADMIN"), removeNotificationSound);
@@ -186,6 +189,7 @@ router.get("/work-orders/:id",                      ...staffAccess, getWorkOrder
 router.patch("/work-orders/:id",                    ...staffAccess, updateWorkOrder);
 router.delete("/work-orders/:id",                   ...adminOnly,   deleteWorkOrder);
 router.post("/work-orders/:id/transition",          ...staffAccess, transitionWorkOrder);
+router.post("/work-orders/:id/authorize",            authRequired,  authorizeWorkOrder);
 router.post("/work-orders/:id/tecnicos",            ...staffAccess, addTecnico);
 router.delete("/work-orders/:id/tecnicos/:userId",  ...staffAccess, removeTecnico);
 router.post("/work-orders/:id/tickets",             ...staffAccess, linkTicket);

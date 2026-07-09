@@ -150,6 +150,7 @@ function TypeModal({ existing, onClose, onSaved }) {
   const [name,    setName]    = useState(existing?.name    ?? "");
   const [color,   setColor]   = useState(existing?.color   ?? "#6366f1");
   const [active,  setActive]  = useState(existing?.active  ?? true);
+  const [requiresRecipientAuth, setRequiresRecipientAuth] = useState(existing?.requiresRecipientAuth ?? false);
   const [fields,  setFields]  = useState(() => (existing?.fields ?? []).map((f, i) => ({ ...f, _keyEdited: true, _uid: String(i) })));
   const [calendarDateField, setCalendarDateField] = useState(existing?.calendarDateField ?? "");
   const [calendarEndDateField, setCalendarEndDateField] = useState(existing?.calendarEndDateField ?? "");
@@ -215,6 +216,7 @@ function TypeModal({ existing, onClose, onSaved }) {
         calendarDateField: validCalendarField,
         calendarEndDateField: validEndDateField,
         calendarTitleField: validTitleField,
+        requiresRecipientAuth,
       };
       const res = isEdit
         ? await api.patch(`/work-order-types/${existing.id}`, payload)
@@ -265,6 +267,14 @@ function TypeModal({ existing, onClose, onSaved }) {
           <div className="flex items-center gap-2">
             <input type="checkbox" id="tipo-active" checked={active} onChange={(e) => setActive(e.target.checked)} className="h-4 w-4 rounded" />
             <label htmlFor="tipo-active" className="text-sm text-slate-700 dark:text-gray-300">Tipo ativo (disponível para criação de OS)</label>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input type="checkbox" id="tipo-requires-auth" checked={requiresRecipientAuth}
+              onChange={(e) => setRequiresRecipientAuth(e.target.checked)} className="h-4 w-4 rounded" />
+            <label htmlFor="tipo-requires-auth" className="text-sm text-slate-700 dark:text-gray-300">
+              Exige autorização de um destinatário/responsável antes de iniciar o atendimento
+            </label>
           </div>
 
           {/* Campos dinâmicos */}

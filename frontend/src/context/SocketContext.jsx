@@ -225,6 +225,23 @@ export function SocketProvider({ children }) {
       }
     });
 
+    socket.on("workorder:authorization-needed", (data) => {
+      const u = userRef.current;
+      if (!u || Number(data.authorizerId) !== u.id) return;
+
+      playApproval();
+      if (!document.hasFocus()) setUnread((n) => n + 1);
+
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        const notif = new Notification(`Autorização necessária — ${data.osNumber}`, {
+          body: data.tipoName || "",
+          icon: "/favicon.ico",
+          tag: `os-authorization-${data.osNumber}`,
+        });
+        notif.onclick = () => { window.focus(); notif.close(); };
+      }
+    });
+
     return () => {
       socket.disconnect();
       socketRef.current = null;

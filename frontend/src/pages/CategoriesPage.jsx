@@ -948,6 +948,15 @@ function CategoryCard({ cat, onUpdate, onDelete, onGripPointerDown, isDragging }
     }
   }
 
+  async function toggleBeneficiary(v) {
+    try {
+      const res = await api.patch(`/categories/${cat.id}`, { allowsBeneficiary: v });
+      onUpdate({ ...cat, allowsBeneficiary: res.data.allowsBeneficiary });
+    } catch (e) {
+      addToast({ message: "Erro ao atualizar", type: "error" });
+    }
+  }
+
   async function handleDeleteCat() {
     setDeleteErr("");
     try {
@@ -1125,6 +1134,13 @@ function CategoryCard({ cat, onUpdate, onDelete, onGripPointerDown, isDragging }
                 </button>
               )}
             </div>
+
+            <ToggleRow
+              label='Permitir "este chamado é para outra pessoa"'
+              description="Mostra a opção de abrir o chamado em nome de outra pessoa ao selecionar esta categoria"
+              checked={cat.allowsBeneficiary ?? true}
+              onChange={toggleBeneficiary}
+            />
 
             {cat.allowsFreeText && (
               <div className="flex items-center gap-3">

@@ -92,6 +92,10 @@ function formatOs(os) {
     } : null,
     unit:        os.unit ? { id: os.unit.id, name: os.unit.name } : null,
     createdBy:   os.createdBy ? { id: os.createdBy.id, name: os.createdBy.name } : null,
+    authorizer:             os.authorizer ? { id: os.authorizer.id, name: os.authorizer.name } : null,
+    authorizationStatus:    os.authorizationStatus ?? "NOT_REQUIRED",
+    authorizationNote:      os.authorizationNote ?? null,
+    authorizationDecidedAt: os.authorizationDecidedAt ?? null,
     tecnicos:    os.tecnicos?.map((t) => ({ id: t.user.id, name: t.user.name, unitId: t.user.unitId })) ?? [],
     tickets:     os.tickets?.map((tw) => ({
       id:            tw.ticket.id,
@@ -117,6 +121,7 @@ const osListInclude = {
   tipo:      { select: tipoSelect },
   unit:      { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
+  authorizer: { select: { id: true, name: true } },
   tecnicos:  { include: { user: { select: { id: true, name: true, unitId: true } } } },
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
   checklist: { select: { id: true, title: true, status: true, nucleo: true } },
@@ -133,6 +138,7 @@ const osInclude = {
   tipo:      true,
   unit:      true,
   createdBy: { select: { id: true, name: true } },
+  authorizer: { select: { id: true, name: true } },
   tecnicos:  { include: { user: { select: { id: true, name: true, unitId: true } } } },
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
   checklist: { include: { items: { include: { unit: { include: { item: { select: { id: true, name: true, unitMeasure: true } } } } } } } },
@@ -155,6 +161,7 @@ export async function createWorkOrder(req, res) {
     tecnicoIds:  z.array(z.number().int().positive()).optional(),
     preVisitaId: z.number().int().positive().optional().nullable(),
     assetId:     z.number().int().positive().optional().nullable(),
+    authorizerId: z.number().int().positive().optional().nullable(),
   });
 
   const parsed = schema.safeParse(req.body);
@@ -181,6 +188,21 @@ export async function createWorkOrder(req, res) {
     if (!asset) return res.status(400).json({ error: "Ativo não encontrado" });
   }
 
+  let authorizationStatus = "NOT_REQUIRED";
+  if (tipo.requiresRecipientAuth) {
+    if (!data.authorizerId) {
+      return res.status(400).json({ error: "Selecione o responsável que deve autorizar esta OS" });
+    }
+    const authorizer = await prisma.user.findUnique({ where: { id: data.authorizerId } });
+    if (!authorizer || !authorizer.active) {
+      return res.status(400).json({ error: "Autorizador não encontrado ou inativo" });
+    }
+    if (authorizer.id === req.user.id) {
+      return res.status(400).json({ error: "Você não pode se designar como autorizador da própria OS" });
+    }
+    authorizationStatus = "PENDING";
+  }
+
   const seq = await nextOsSeq();
   const osNumber = buildOsNumber(seq);
 
@@ -194,6 +216,8 @@ export async function createWorkOrder(req, res) {
         assetId:     data.assetId     ?? null,
         createdById: req.user.id,
         preVisitaId: data.preVisitaId ?? null,
+        authorizerId: tipo.requiresRecipientAuth ? data.authorizerId : null,
+        authorizationStatus,
         history:     { create: { toStatus: "ABERTA", actorId: req.user.id } },
         ...(data.ticketId ? { tickets: { create: { ticketId: data.ticketId } } } : {}),
         ...(data.tecnicoIds?.length
@@ -215,6 +239,14 @@ export async function createWorkOrder(req, res) {
   });
 
   req.app.get("io")?.emit("workorder:created", { osNumber: os.osNumber });
+  if (authorizationStatus === "PENDING") {
+    req.app.get("io")?.emit("workorder:authorization-needed", {
+      osId: os.id,
+      osNumber: os.osNumber,
+      authorizerId: data.authorizerId,
+      tipoName: tipo.name,
+    });
+  }
   res.status(201).json(formatOs(os));
 }
 
@@ -404,6 +436,15 @@ export async function transitionWorkOrder(req, res) {
       }
     }
 
+    // OS que exige autorização do destinatário só pode iniciar após aprovação
+    if (toStatus === "EM_ANDAMENTO" && ["PENDING", "REJECTED"].includes(os.authorizationStatus)) {
+      return res.status(400).json({
+        error: os.authorizationStatus === "REJECTED"
+          ? "A autorização desta OS foi recusada. Resolva a pendência antes de iniciar o atendimento."
+          : "Esta OS aguarda autorização do responsável antes de poder ser iniciada.",
+      });
+    }
+
     const now = new Date();
     const timeFields = {};
     if (toStatus === "EM_ANDAMENTO") timeFields.startedAt   = now;
@@ -443,6 +484,44 @@ export async function transitionWorkOrder(req, res) {
   } catch (e) {
     console.error("transitionWorkOrder:", e);
     res.status(500).json({ error: "Erro ao alterar status da OS" });
+  }
+}
+
+export async function authorizeWorkOrder(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+    const { status, note } = req.body || {};
+    if (!["APPROVED", "REJECTED"].includes(status)) {
+      return res.status(400).json({ error: "Status inválido. Use APPROVED ou REJECTED." });
+    }
+
+    const os = await prisma.workOrder.findUnique({ where: { id } });
+    if (!os) return res.status(404).json({ error: "OS não encontrada" });
+
+    if (os.authorizerId !== req.user.id) {
+      return res.status(403).json({ error: "Você não é o autorizador designado desta OS." });
+    }
+    if (os.authorizationStatus !== "PENDING") {
+      return res.status(400).json({ error: "Esta OS não está aguardando sua autorização." });
+    }
+
+    const updated = await prisma.workOrder.update({
+      where: { id },
+      data: {
+        authorizationStatus:    status,
+        authorizationNote:      note?.trim() || null,
+        authorizationDecidedAt: new Date(),
+      },
+      include: osInclude,
+    });
+
+    req.app.get("io")?.emit("workorder:authorization-decided", { osId: id, authorizationStatus: status, authorizerId: req.user.id });
+    req.app.get("io")?.emit("workorder:updated", { id });
+    res.json(formatOs(updated));
+  } catch (e) {
+    console.error("authorizeWorkOrder:", e);
+    res.status(500).json({ error: "Erro ao processar autorização" });
   }
 }
 
