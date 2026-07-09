@@ -18,6 +18,8 @@ const STATUS_DESC = {
   IN_SERVICE: "Atendimento em andamento",
   COMPLETED:  "Problema resolvido",
   CANCELADO:  "Chamado cancelado pelo Chefe de Setor",
+  PAUSADO:    "Chamado pausado temporariamente",
+  MANUTENCAO: "Aguardando manutenção",
 };
 
 const PRIORITY_LABEL = { LOW: "Baixa", MEDIUM: "Média", HIGH: "Alta", URGENT: "Urgente" };
@@ -199,7 +201,12 @@ export default function TrackPage() {
     );
   }
 
-  const currentIdx    = statusIndex(ticket.status);
+  const isCancelled   = ticket.status === "CANCELADO";
+  const isPaused      = ticket.status === "PAUSADO" || ticket.status === "MANUTENCAO";
+  // Pausado/em manutenção não têm posição própria na timeline linear — mostra o
+  // progresso real até o status em que o chamado estava antes de pausar.
+  const displayStatus = isPaused ? (ticket.previousStatus || ticket.status) : ticket.status;
+  const currentIdx    = statusIndex(displayStatus);
   const needsApproval = ticket.approvalStatus && ticket.approvalStatus !== "NOT_REQUIRED";
   const isRejected    = ticket.approvalStatus === "REJECTED";
 
@@ -372,7 +379,7 @@ export default function TrackPage() {
                 <InfoItem label="Subcategoria" value={ticket.subcategory} />
                 <InfoItem label="Unidade responsável" value={ticket.unit || "Aguardando atribuição..."} />
                 <InfoItem label="Técnico responsável" value={ticket.technician || "Aguardando atribuição..."} />
-                {ticket.slaDeadline && !["COMPLETED", "CANCELADO"].includes(ticket.status) && (() => {
+                {ticket.slaDeadline && !["COMPLETED", "CANCELADO", "PAUSADO", "MANUTENCAO"].includes(ticket.status) && (() => {
                   const remaining = new Date(ticket.slaDeadline) - serverNow();
                   const overdue   = remaining < 0;
                   const abs       = Math.abs(remaining);
@@ -408,7 +415,11 @@ export default function TrackPage() {
               <h2 className="text-sm font-semibold text-slate-900 dark:text-gray-100 mb-5">Acompanhamento</h2>
               <ol className="space-y-0">
                 {visibleStatuses.map((s, i) => {
-                  const done = !isRejected && i <= currentIdx;
+                  const done = !isRejected && (
+                    isCancelled
+                      ? (s === "CANCELADO" || s === "OPEN" || !!timestamps[s])
+                      : i <= currentIdx
+                  );
                   const isLast = i === visibleStatuses.length - 1;
                   const approvalInsert = needsApproval && s === "VIEWED";
                   const approvalDone   = ticket.approvalStatus === "APPROVED" || ticket.approvalStatus === "REJECTED";
@@ -521,6 +532,25 @@ export default function TrackPage() {
                   <div>
                     <div className="font-semibold text-orange-800 dark:text-orange-300 text-sm">Motivo do cancelamento</div>
                     <p className="text-sm text-orange-700 dark:text-orange-400 mt-1 leading-relaxed">{ticket.cancelNote}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Banner pausado / em manutenção */}
+            {isPaused && (
+              <div className="card p-5 border-l-4 border-amber-400 dark:border-amber-500">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400">
+                    <Clock size={20} />
+                  </span>
+                  <div>
+                    <div className="font-semibold text-amber-800 dark:text-amber-300 text-sm">
+                      {ticket.status === "PAUSADO" ? "Chamado pausado" : "Chamado em manutenção"}
+                    </div>
+                    {ticket.pauseNote && (
+                      <p className="text-sm text-amber-700 dark:text-amber-400 mt-1 leading-relaxed">{ticket.pauseNote}</p>
+                    )}
                   </div>
                 </div>
               </div>

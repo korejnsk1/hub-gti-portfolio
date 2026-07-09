@@ -36,6 +36,8 @@ const STATUS_PT = {
   IN_SERVICE: "Em atendimento",
   COMPLETED:  "Concluído",
   CANCELADO:  "Cancelado",
+  PAUSADO:    "Chamado pausado",
+  MANUTENCAO: "Em manutenção",
 };
 
 export async function sendPushToUser(userId, payload) {

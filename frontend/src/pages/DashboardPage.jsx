@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import { StatusBadge, KpiCard, Spinner, TicketSkeletonRow } from "../components/ui";
 import AppHeader from "../components/AppHeader";
 import { formatElapsed } from "../lib/statuses";
+import { isSlaBreached } from "../lib/sla";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import {
@@ -37,7 +38,7 @@ function exportCsv(tickets) {
   URL.revokeObjectURL(url);
 }
 
-const ACTIVE_STATUSES = ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE"];
+const ACTIVE_STATUSES = ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE", "PAUSADO", "MANUTENCAO"];
 
 // ── Persistência dos filtros avançados entre sessões ──────────────────────────
 const FILTERS_KEY = "hd_dashboard_filters";
@@ -46,15 +47,6 @@ function loadSavedFilters() {
     const raw = localStorage.getItem(FILTERS_KEY);
     return raw ? JSON.parse(raw) : {};
   } catch { return {}; }
-}
-
-// Um chamado está com SLA vencido se: concluído após o prazo, ou ainda aberto e o prazo já passou
-function isSlaBreached(t) {
-  if (!t.slaDeadline) return false;
-  const deadline = new Date(t.slaDeadline);
-  if (t.status === "COMPLETED") return t.completedAt ? new Date(t.completedAt) > deadline : false;
-  if (t.status === "CANCELADO") return false;
-  return deadline < new Date();
 }
 
 const FILTER_TABS = [

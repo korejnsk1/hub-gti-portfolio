@@ -13,6 +13,8 @@ const BADGE_STYLES = {
   IN_SERVICE: "bg-violet-50  text-violet-700 ring-violet-200 dark:bg-violet-900/40 dark:text-violet-300 dark:ring-violet-700",
   COMPLETED:  "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300 dark:ring-emerald-700",
   CANCELADO:  "bg-red-50 text-red-700 ring-red-200 dark:bg-red-900/40 dark:text-red-300 dark:ring-red-700",
+  PAUSADO:    "bg-zinc-100 text-zinc-700 ring-zinc-300 dark:bg-zinc-800/60 dark:text-zinc-300 dark:ring-zinc-600",
+  MANUTENCAO: "bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-900/40 dark:text-orange-300 dark:ring-orange-700",
 };
 
 export const STATUS_LABEL = {
@@ -22,6 +24,8 @@ export const STATUS_LABEL = {
   IN_SERVICE: "Em atendimento",
   COMPLETED:  "Concluído",
   CANCELADO:  "Cancelado",
+  PAUSADO:    "Pausado",
+  MANUTENCAO: "Em manutenção",
 };
 
 export function StatusBadge({ status }) {
@@ -68,11 +72,19 @@ export function Divider({ label }) {
 }
 
 // ── Info pair ─────────────────────────────────────────────────────────────
-export function InfoItem({ label, value }) {
+export function InfoItem({ label, value, onClick }) {
   return (
     <div className="min-w-0 rounded-xl bg-slate-50 dark:bg-gray-800/60 px-3 py-2.5">
       <dt className="text-xs font-medium text-slate-500 dark:text-gray-400 mb-0.5">{label}</dt>
-      <dd className="text-sm font-medium text-slate-800 dark:text-gray-100 break-words">{value || "—"}</dd>
+      <dd className="text-sm font-medium break-words">
+        {onClick ? (
+          <button type="button" onClick={onClick} className="text-brand-600 dark:text-brand-400 hover:underline text-left">
+            {value || "—"}
+          </button>
+        ) : (
+          <span className="text-slate-800 dark:text-gray-100">{value || "—"}</span>
+        )}
+      </dd>
     </div>
   );
 }

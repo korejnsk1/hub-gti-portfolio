@@ -1,5 +1,6 @@
 import { prisma } from "../config/prisma.js";
 import { maskCpf } from "../utils/cpf.js";
+import { isTicketSlaBreached } from "../utils/slaStatus.js";
 
 function parseRange(q) {
   const where = {};
@@ -346,12 +347,15 @@ export async function ticketsSla(req, res) {
   });
 
   const now = new Date();
-  let completedOnTime = 0, completedLate = 0, openBreached = 0, openWithinDeadline = 0, cancelled = 0;
+  let completedOnTime = 0, completedLate = 0, openBreached = 0, openWithinDeadline = 0, cancelled = 0, paused = 0;
   let overrunMinutesSum = 0, overrunSamples = 0;
 
   for (const t of tickets) {
     if (t.status === "CANCELADO") {
       cancelled++;
+    } else if (t.status === "PAUSADO" || t.status === "MANUTENCAO") {
+      // Prazo não corre enquanto pausado/em manutenção — não conta como atrasado nem no prazo
+      paused++;
     } else if (t.status === "COMPLETED" && t.completedAt) {
       if (t.completedAt <= t.slaDeadline) {
         completedOnTime++;
@@ -379,6 +383,7 @@ export async function ticketsSla(req, res) {
     openBreached,
     openWithinDeadline,
     cancelled,
+    paused,
     onTimePct:          completedTotal ? Math.round((completedOnTime / completedTotal) * 1000) / 10 : null,
     avgOverrunMinutes:  overrunSamples ? Math.round(overrunMinutesSum / overrunSamples) : 0,
   });
@@ -397,7 +402,7 @@ export async function ticketsSlaByUnit(req, res) {
   function bucket(unit) {
     const key = unit?.id ?? "none";
     if (!byUnit.has(key)) {
-      byUnit.set(key, { unit: unit?.name ?? "Sem núcleo", completedOnTime: 0, completedLate: 0, openBreached: 0, openWithinDeadline: 0, cancelled: 0 });
+      byUnit.set(key, { unit: unit?.name ?? "Sem núcleo", completedOnTime: 0, completedLate: 0, openBreached: 0, openWithinDeadline: 0, cancelled: 0, paused: 0 });
     }
     return byUnit.get(key);
   }
@@ -406,6 +411,8 @@ export async function ticketsSlaByUnit(req, res) {
     const b = bucket(t.unit);
     if (t.status === "CANCELADO") {
       b.cancelled++;
+    } else if (t.status === "PAUSADO" || t.status === "MANUTENCAO") {
+      b.paused++;
     } else if (t.status === "COMPLETED" && t.completedAt) {
       if (t.completedAt <= t.slaDeadline) b.completedOnTime++;
       else b.completedLate++;
@@ -421,7 +428,7 @@ export async function ticketsSlaByUnit(req, res) {
         const completedTotal = b.completedOnTime + b.completedLate;
         return {
           ...b,
-          withSla:   b.completedOnTime + b.completedLate + b.openBreached + b.openWithinDeadline + b.cancelled,
+          withSla:   b.completedOnTime + b.completedLate + b.openBreached + b.openWithinDeadline + b.cancelled + b.paused,
           onTimePct: completedTotal ? Math.round((b.completedOnTime / completedTotal) * 1000) / 10 : null,
         };
       })
@@ -452,9 +459,7 @@ export async function ticketsDetail(req, res) {
   });
 
   res.json(tickets.map((t) => {
-    const breached = t.status === "COMPLETED"
-      ? (t.slaDeadline && t.completedAt ? t.completedAt > t.slaDeadline : null)
-      : (t.slaDeadline ? t.slaDeadline < new Date() : null);
+    const breached = t.slaDeadline ? isTicketSlaBreached(t) : null;
     return {
       ticketNumber: t.ticketNumber,
       status:       t.status,

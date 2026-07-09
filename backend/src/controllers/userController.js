@@ -407,6 +407,33 @@ export async function searchUsers(req, res) {
   res.json(users);
 }
 
+// GET /api/users/:id — perfil de um usuário específico, para consulta por técnico/admin
+// (ex: dados do solicitante de um chamado) — sem CPF, mantendo o mesmo cuidado com PII de searchUsers
+export async function getUserById(req, res) {
+  const id = Number(req.params.id);
+  if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      active: true,
+      matricula: true,
+      prefixo: true,
+      email: true,
+      telefone: true,
+      nucleoResponsavel: true,
+      createdAt: true,
+      unit: { select: { id: true, name: true } },
+      department: { select: { id: true, name: true } },
+    },
+  });
+  if (!user) return res.status(404).json({ error: "Usuário não encontrado" });
+  res.json(user);
+}
+
 // POST /api/users/me/notification-sound — técnico/admin envia áudio customizado (substitui o anterior)
 export async function uploadNotificationSound(req, res) {
   const { audio } = req.body || {};

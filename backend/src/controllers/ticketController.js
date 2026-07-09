@@ -3,11 +3,20 @@ import { prisma } from "../config/prisma.js";
 import { maskCpf } from "../utils/cpf.js";
 import { buildTicketNumber } from "../utils/ticketNumber.js";
 import { nextTicketSeq, nextOsSeq } from "../utils/nextSequence.js";
-import { STATUS, canTransition, allowedNext, canReopen } from "../utils/ticketStateMachine.js";
+import { STATUS, canTransition, allowedNext, canReopen, canPause, canResume } from "../utils/ticketStateMachine.js";
 import { IMG_PREFIX, saveImageFromDataUrl, resolveImagePath, mimeForFilename, deleteTicketImages } from "../utils/messageImages.js";
 import { sendPushToUser, buildStatusPush } from "./pushController.js";
 
 const VALID_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
+
+// Deriva a unidade responsável a partir do núcleo (Unit.name segue a convenção de
+// nomear as unidades igual ao enum Nucleo — ex: unidade "NIR" para o núcleo NIR).
+// Evita chamados ficarem sem unidade quando a subcategoria já define o núcleo.
+async function resolveUnitIdForNucleo(nucleo) {
+  if (!nucleo) return null;
+  const unit = await prisma.unit.findFirst({ where: { name: nucleo } });
+  return unit?.id ?? null;
+}
 
 // Um chefe de setor sempre tem alçada sobre o próprio setor (User.departmentId),
 // além de quaisquer setores adicionais atribuídos via DepartmentChief. Setores só
@@ -149,6 +158,9 @@ export async function createTicket(req, res) {
     ? new Date(Date.now() + effectiveSlaHours * 60 * 60 * 1000)
     : null;
 
+  const nucleoResponsavel = selectedSub?.nucleoResponsavel ?? null;
+  const autoUnitId        = await resolveUnitIdForNucleo(nucleoResponsavel);
+
   const ticketPayload = {
     requesterName:       requester.name,
     requesterCpf:        requester.cpf,
@@ -161,7 +173,8 @@ export async function createTicket(req, res) {
     department:           dept.name,
     departmentId:        dept.id,
     priority:            (selectedSub?.defaultPriority ?? category.defaultPriority ?? "MEDIUM"),
-    nucleoResponsavel:   selectedSub?.nucleoResponsavel ?? null,
+    nucleoResponsavel,
+    unitId:              autoUnitId,
     slaDeadline,
     categoryId:          data.categoryId,
     subcategoryId:       (!isRemote && !category.allowsFreeText) ? data.subcategoryId : null,
@@ -260,6 +273,8 @@ export async function getTicketPublic(req, res) {
     presential:          ticket.presential,
     completionNote:      ticket.completionNote || null,
     cancelNote:          ticket.cancelNotePublic ? (ticket.cancelNote || null) : null,
+    previousStatus:      ticket.previousStatus || null,
+    pauseNote:           ticket.pauseNote || null,
     unit:                ticket.unit?.name || null,
     technician:          ticket.assignedTech?.name || null,
     openedAt:            ticket.openedAt,
@@ -648,8 +663,8 @@ export async function transitionTicket(req, res) {
       select: { unitId: true },
     });
     if (!tech) return res.status(400).json({ error: "Técnico inválido" });
-    // Unidade explícita tem precedência; senão herda a do técnico
-    updateData.unitId          = unitId ? Number(unitId) : tech.unitId;
+    // Unidade explícita tem precedência; senão herda a do técnico; senão deriva do núcleo do chamado
+    updateData.unitId = unitId ? Number(unitId) : (tech.unitId ?? await resolveUnitIdForNucleo(ticket.nucleoResponsavel));
     updateData.assignedTechId  = Number(assignedTechId);
     // auto-preenche ou sobrescreve o núcleo
     if (nucleoResponsavel !== undefined) {
@@ -838,12 +853,17 @@ export async function recategorizeTicket(req, res) {
     return res.status(400).json({ error: "Subcategoria é obrigatória para essa categoria" });
   }
 
+  const newNucleo = selectedSub?.nucleoResponsavel ?? ticket.nucleoResponsavel;
+  // Só backfila a unidade se o chamado ainda não tinha uma (não sobrescreve atribuição manual)
+  const backfillUnitId = !ticket.unitId ? await resolveUnitIdForNucleo(newNucleo) : null;
+
   const updated = await prisma.ticket.update({
     where: { id },
     data: {
       categoryId:       Number(categoryId),
       subcategoryId:    selectedSub?.id ?? null,
-      nucleoResponsavel: selectedSub?.nucleoResponsavel ?? ticket.nucleoResponsavel,
+      nucleoResponsavel: newNucleo,
+      ...(backfillUnitId ? { unitId: backfillUnitId } : {}),
       history: {
         create: {
           fromStatus:   ticket.status,
@@ -933,6 +953,7 @@ function formatTicket(t) {
   return {
     id:                  t.id,
     ticketNumber:        t.ticketNumber,
+    requesterId:          t.openedById            || null,
     requesterName:        t.requesterName,
     requesterMatricula:   t.requesterMatricula   || null,
     requesterEmail:       t.requesterEmail       || null,
@@ -966,6 +987,9 @@ function formatTicket(t) {
     unit:          t.unit        ? { id: t.unit.id,        name: t.unit.name }        : null,
     technician:    t.assignedTech || null,
     completionNote: t.completionNote || null,
+    previousStatus: t.previousStatus || null,
+    pauseNote:      t.pauseNote      || null,
+    pausedAt:       t.pausedAt       || null,
     slaDeadline:   t.slaDeadline,
     openedAt:      t.openedAt,
     viewedAt:      t.viewedAt,
@@ -1135,6 +1159,111 @@ export async function sendMessagePublic(req, res) {
     nucleoResponsavel: ticket.nucleoResponsavel ?? null,
   });
   res.status(201).json(withImageUrl(msg, `/api/tickets/track/${ticketNumber}/messages`));
+}
+
+// ── PAUSAR / MANUTENÇÃO / RETOMAR ──────────────────────────────────────────────
+export async function pauseTicket(req, res) {
+  const id = Number(req.params.id);
+  const { reason } = req.body || {};
+
+  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, status: true, openedById: true, ticketNumber: true } });
+  if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+  if (!canPause(ticket.status)) {
+    return res.status(400).json({ error: "Só é possível pausar chamados em andamento" });
+  }
+
+  await prisma.ticket.update({
+    where: { id },
+    data: {
+      status:         "PAUSADO",
+      previousStatus: ticket.status,
+      pauseNote:      reason?.trim() || null,
+      pausedAt:       new Date(),
+      history: {
+        create: {
+          fromStatus:   ticket.status,
+          toStatus:     "PAUSADO",
+          actorId:      req.user?.id ?? null,
+          internalNote: reason?.trim() || null,
+        },
+      },
+    },
+  });
+
+  req.app.get("io")?.emit("ticket:updated", { id });
+  if (ticket.openedById) sendPushToUser(ticket.openedById, buildStatusPush(ticket, "PAUSADO")).catch(() => {});
+  res.json({ ok: true });
+}
+
+export async function setTicketMaintenance(req, res) {
+  const id = Number(req.params.id);
+  const { reason } = req.body || {};
+
+  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, status: true, openedById: true, ticketNumber: true } });
+  if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+  if (!canPause(ticket.status)) {
+    return res.status(400).json({ error: "Só é possível colocar em manutenção chamados em andamento" });
+  }
+
+  await prisma.ticket.update({
+    where: { id },
+    data: {
+      status:         "MANUTENCAO",
+      previousStatus: ticket.status,
+      pauseNote:      reason?.trim() || null,
+      pausedAt:       new Date(),
+      history: {
+        create: {
+          fromStatus:   ticket.status,
+          toStatus:     "MANUTENCAO",
+          actorId:      req.user?.id ?? null,
+          internalNote: reason?.trim() || null,
+        },
+      },
+    },
+  });
+
+  req.app.get("io")?.emit("ticket:updated", { id });
+  if (ticket.openedById) sendPushToUser(ticket.openedById, buildStatusPush(ticket, "MANUTENCAO")).catch(() => {});
+  res.json({ ok: true });
+}
+
+export async function resumeTicket(req, res) {
+  const id = Number(req.params.id);
+
+  const ticket = await prisma.ticket.findUnique({ where: { id } });
+  if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+  if (!canResume(ticket.status)) {
+    return res.status(400).json({ error: "Chamado não está pausado nem em manutenção" });
+  }
+
+  const target = ticket.previousStatus || STATUS.OPEN;
+  const now = new Date();
+  const pausedMs = ticket.pausedAt ? now.getTime() - ticket.pausedAt.getTime() : 0;
+  const newSlaDeadline = ticket.slaDeadline ? new Date(ticket.slaDeadline.getTime() + pausedMs) : null;
+
+  await prisma.ticket.update({
+    where: { id },
+    data: {
+      status:         target,
+      previousStatus: null,
+      pauseNote:      null,
+      pausedAt:       null,
+      slaDeadline:    newSlaDeadline,
+      history: {
+        create: {
+          fromStatus:   ticket.status,
+          toStatus:     target,
+          actorId:      req.user?.id ?? null,
+          internalNote: "Chamado retomado",
+        },
+      },
+    },
+  });
+
+  req.app.get("io")?.emit("ticket:updated", { id });
+  if (ticket.openedById) sendPushToUser(ticket.openedById, buildStatusPush(ticket, target)).catch(() => {});
+  res.json({ ok: true, status: target });
 }
 
 // ── CANCEL ────────────────────────────────────────────────────────────────────

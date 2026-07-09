@@ -4,7 +4,7 @@ import { login, me, logout, forgotPassword, listResetRequests, resolveResetReque
 import {
   register, listUsers, updateUser, deleteUser,
   resetPassword, changePassword, myTickets,
-  myAuthorizations, searchUsers,
+  myAuthorizations, searchUsers, getUserById,
   uploadNotificationSound, removeNotificationSound, getNotificationSound,
 } from "../controllers/userController.js";
 import {
@@ -13,6 +13,7 @@ import {
   reopenTicket, assignTicket, recategorizeTicket, listComments, addComment, submitFeedbackAuth,
   listMessages, sendMessage, listMessagesPublic, sendMessagePublic,
   getMessageImage, getMessageImagePublic, cancelTicket,
+  pauseTicket, setTicketMaintenance, resumeTicket,
 } from "../controllers/ticketController.js";
 import {
   listCategories, listUnits, listTechnicians, getPublicConfig,
@@ -138,6 +139,7 @@ router.post("/password-reset-requests/:id/resolve", authRequired, requireRole("A
 router.get("/users/me/tickets", authRequired, myTickets);
 router.get("/users/me/authorizations", authRequired, myAuthorizations);
 router.get("/users/search", authRequired, requireRole("TECHNICIAN", "ADMIN"), searchUsers);
+router.get("/users/:id", authRequired, requireRole("TECHNICIAN", "ADMIN"), getUserById);
 router.get("/users/me/notification-sound",    authRequired, getNotificationSound);
 router.post("/users/me/notification-sound",   authRequired, requireRole("TECHNICIAN", "ADMIN"), uploadNotificationSound);
 router.delete("/users/me/notification-sound", authRequired, requireRole("TECHNICIAN", "ADMIN"), removeNotificationSound);
@@ -162,6 +164,9 @@ router.post("/tickets/:id/transition", authRequired, requireRole("TECHNICIAN", "
 router.post("/tickets/:id/approve",    authRequired, approveTicket);
 router.post("/tickets/:id/reopen",     authRequired, reopenTicket);
 router.post("/tickets/:id/cancel",     authRequired, requireRole("TECHNICIAN", "ADMIN"), cancelTicket);
+router.post("/tickets/:id/pause",       authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), pauseTicket);
+router.post("/tickets/:id/maintenance", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), setTicketMaintenance);
+router.post("/tickets/:id/resume",      authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), resumeTicket);
 router.patch("/tickets/:id/assign",       authRequired, requireRole("TECHNICIAN", "ADMIN"), assignTicket);
 router.patch("/tickets/:id/recategorize", authRequired, requireRole("TECHNICIAN", "ADMIN"), recategorizeTicket);
 router.get("/tickets/:id/comments",   authRequired, listComments);

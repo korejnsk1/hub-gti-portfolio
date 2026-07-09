@@ -8,7 +8,7 @@ import AppHeader from "../components/AppHeader";
 import { formatElapsed, formatSentTime, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { isImageMessage } from "../lib/messages";
-import { ArrowLeft, Clock, CheckCircle2, Circle, ChevronRight, Trash2, AlertTriangle, MonitorSmartphone, Copy, Check as CheckIcon, ClipboardList, Plus, ExternalLink, Shield, ShieldCheck, ShieldX, ThumbsUp, ThumbsDown, UserCheck, X, MessageSquare, ArrowRight, FileText, RotateCcw, Users2, Send, Timer, ImageIcon, Ban, Edit2, Star, Pin, PinOff } from "lucide-react";
+import { ArrowLeft, Clock, CheckCircle2, Circle, ChevronRight, Trash2, AlertTriangle, MonitorSmartphone, Copy, Check as CheckIcon, ClipboardList, Plus, ExternalLink, Shield, ShieldCheck, ShieldX, ThumbsUp, ThumbsDown, UserCheck, X, MessageSquare, ArrowRight, FileText, RotateCcw, Users2, Send, Timer, ImageIcon, Ban, Edit2, Star, Pin, PinOff, User, Mail, Phone, Building2, CalendarDays } from "lucide-react";
 
 const CHAT_STICKY_KEY = "hd_chat_sticky";
 
@@ -40,6 +40,8 @@ const PRIORITY_COLOR  = {
   URGENT: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 font-semibold",
 };
 
+const ROLE_LABEL = { ADMIN: "Admin", TECHNICIAN: "Técnico", CHEFE_SETOR: "Chefe de Setor", USER: "Usuário" };
+
 // Retorna 1-2 iniciais de um nome completo
 function getInitials(name) {
   if (!name) return "?";
@@ -55,6 +57,8 @@ const STATUS_DESC = {
   EN_ROUTE:   "Técnico a caminho do departamento",
   IN_SERVICE: "Atendimento em andamento",
   COMPLETED:  "Problema resolvido",
+  PAUSADO:    "Chamado pausado temporariamente",
+  MANUTENCAO: "Aguardando manutenção",
 };
 
 export default function TicketDetailPage() {
@@ -106,6 +110,25 @@ export default function TicketDetailPage() {
   const [cancelShowUser,   setCancelShowUser]   = useState(false);
   const [cancelErr,        setCancelErr]        = useState("");
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+  const [showPauseModal,       setShowPauseModal]       = useState(false);
+  const [pauseReason,          setPauseReason]          = useState("");
+  const [pauseErr,             setPauseErr]             = useState("");
+  const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+  const [maintenanceReason,    setMaintenanceReason]    = useState("");
+  const [maintenanceErr,       setMaintenanceErr]       = useState("");
+
+  const [userCard, setUserCard] = useState(null); // { loading, data, error } | null
+
+  async function openUserCard(userId) {
+    if (!userId) return;
+    setUserCard({ loading: true, data: null, error: "" });
+    try {
+      const { data } = await api.get(`/users/${userId}`);
+      setUserCard({ loading: false, data, error: "" });
+    } catch (e) {
+      setUserCard({ loading: false, data: null, error: e.response?.data?.error || "Erro ao carregar dados do usuário" });
+    }
+  }
 
   const [categories,        setCategories]        = useState([]);
   const [editCat,           setEditCat]           = useState(false);
@@ -234,6 +257,50 @@ export default function TicketDetailPage() {
       load();
     } catch (e) {
       setCancelErr(e.response?.data?.error || "Erro ao cancelar chamado");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function confirmPause() {
+    setLoading(true);
+    setPauseErr("");
+    try {
+      await api.post(`/tickets/${id}/pause`, { reason: pauseReason.trim() || undefined });
+      setShowPauseModal(false);
+      addToast({ message: "Chamado pausado", type: "success" });
+      load();
+    } catch (e) {
+      setPauseErr(e.response?.data?.error || "Erro ao pausar chamado");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function confirmMaintenance() {
+    setLoading(true);
+    setMaintenanceErr("");
+    try {
+      await api.post(`/tickets/${id}/maintenance`, { reason: maintenanceReason.trim() || undefined });
+      setShowMaintenanceModal(false);
+      addToast({ message: "Chamado colocado em manutenção", type: "success" });
+      load();
+    } catch (e) {
+      setMaintenanceErr(e.response?.data?.error || "Erro ao colocar chamado em manutenção");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function doResume() {
+    setLoading(true);
+    setErr("");
+    try {
+      await api.post(`/tickets/${id}/resume`);
+      addToast({ message: "Chamado retomado", type: "success" });
+      load();
+    } catch (e) {
+      addToast({ message: e.response?.data?.error || "Erro ao retomar chamado", type: "error" });
     } finally {
       setLoading(false);
     }
@@ -375,7 +442,8 @@ export default function TicketDetailPage() {
     </div>
   );
 
-  const canTransition = ["TECHNICIAN", "ADMIN"].includes(user?.role);
+  const canTransition   = ["TECHNICIAN", "ADMIN"].includes(user?.role);
+  const canPauseOrResume = ["TECHNICIAN", "ADMIN", "CHEFE_SETOR"].includes(user?.role);
   const isAdmin       = user?.role === "ADMIN";
   const filteredTechs = techs;
 
@@ -587,6 +655,172 @@ export default function TicketDetailPage() {
         </div>
       )}
 
+      {/* Modal pausar chamado */}
+      {showPauseModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowPauseModal(false); }}
+        >
+          <div className="card w-full max-w-sm p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-300">
+                <Clock size={20} />
+              </span>
+              <div>
+                <h3 className="font-semibold text-slate-900 dark:text-gray-100">Pausar chamado</h3>
+                <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Informe o motivo (opcional) — visível para o solicitante</p>
+              </div>
+            </div>
+            <textarea
+              autoFocus
+              rows={3}
+              className="field-input resize-none w-full"
+              placeholder="Ex: Aguardando retorno do solicitante..."
+              value={pauseReason}
+              onChange={(e) => setPauseReason(e.target.value)}
+            />
+            {pauseErr && (
+              <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl px-3 py-2">
+                {pauseErr}
+              </p>
+            )}
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setShowPauseModal(false)} className="btn-secondary text-sm py-2 px-4">
+                Voltar
+              </button>
+              <button
+                onClick={confirmPause}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-600 hover:bg-zinc-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-50"
+              >
+                {loading ? <Spinner className="h-4 w-4" /> : <Clock size={14} />}
+                Pausar chamado
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal colocar em manutenção */}
+      {showMaintenanceModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowMaintenanceModal(false); }}
+        >
+          <div className="card w-full max-w-sm p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-400">
+                <Clock size={20} />
+              </span>
+              <div>
+                <h3 className="font-semibold text-slate-900 dark:text-gray-100">Colocar em manutenção</h3>
+                <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Informe o motivo (opcional) — visível para o solicitante</p>
+              </div>
+            </div>
+            <textarea
+              autoFocus
+              rows={3}
+              className="field-input resize-none w-full"
+              placeholder="Ex: Equipamento enviado para manutenção externa..."
+              value={maintenanceReason}
+              onChange={(e) => setMaintenanceReason(e.target.value)}
+            />
+            {maintenanceErr && (
+              <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl px-3 py-2">
+                {maintenanceErr}
+              </p>
+            )}
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setShowMaintenanceModal(false)} className="btn-secondary text-sm py-2 px-4">
+                Voltar
+              </button>
+              <button
+                onClick={confirmMaintenance}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-50"
+              >
+                {loading ? <Spinner className="h-4 w-4" /> : <Clock size={14} />}
+                Colocar em manutenção
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Card do usuário — dados de quem abriu o chamado */}
+      {userCard && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setUserCard(null); }}
+        >
+          <div className="card w-full max-w-sm p-6 space-y-4">
+            {userCard.loading ? (
+              <div className="flex justify-center py-6"><Spinner className="h-6 w-6" /></div>
+            ) : userCard.error ? (
+              <>
+                <p className="text-sm text-red-600 dark:text-red-400">{userCard.error}</p>
+                <div className="flex justify-end">
+                  <button onClick={() => setUserCard(null)} className="btn-secondary text-sm py-2 px-4">Fechar</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400">
+                      <User size={20} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-900 dark:text-gray-100 truncate">{userCard.data.name}</div>
+                      <div className="text-xs text-slate-500 dark:text-gray-400">
+                        {ROLE_LABEL[userCard.data.role] || userCard.data.role}
+                        {!userCard.data.active && <span className="text-red-500 dark:text-red-400"> · Inativo</span>}
+                      </div>
+                    </div>
+                  </div>
+                  <button onClick={() => setUserCard(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-300 transition shrink-0">
+                    <X size={16} />
+                  </button>
+                </div>
+                <div className="space-y-2 text-sm">
+                  {userCard.data.department && (
+                    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
+                      <Building2 size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
+                      {userCard.data.department.name}
+                      {userCard.data.unit && <span className="text-slate-400 dark:text-gray-500"> · {userCard.data.unit.name}</span>}
+                    </div>
+                  )}
+                  {userCard.data.email && (
+                    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
+                      <Mail size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
+                      {userCard.data.email}
+                    </div>
+                  )}
+                  {userCard.data.telefone && (
+                    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
+                      <Phone size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
+                      {userCard.data.telefone}
+                    </div>
+                  )}
+                  {userCard.data.matricula && (
+                    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
+                      <UserCheck size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
+                      Matrícula {userCard.data.matricula}
+                    </div>
+                  )}
+                  {userCard.data.createdAt && (
+                    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
+                      <CalendarDays size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
+                      Cadastrado em {new Date(userCard.data.createdAt).toLocaleDateString("pt-BR")}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Modal criar e vincular OS */}
       {showCreateOs && (
         <CreateOsModal
@@ -612,6 +846,26 @@ export default function TicketDetailPage() {
           <span className="font-mono text-slate-600 dark:text-gray-300">{ticket.ticketNumber}</span>
           <div className="ml-auto flex items-center gap-2">
             <StatusBadge status={ticket.status} />
+            {canPauseOrResume && ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE"].includes(ticket.status) && (
+              <button
+                onClick={() => { setPauseReason(""); setPauseErr(""); setShowPauseModal(true); }}
+                className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition px-2 py-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800/60"
+                title="Pausar chamado"
+              >
+                <Clock size={13} />
+                <span className="hidden sm:inline">Pausar</span>
+              </button>
+            )}
+            {canPauseOrResume && ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE"].includes(ticket.status) && (
+              <button
+                onClick={() => { setMaintenanceReason(""); setMaintenanceErr(""); setShowMaintenanceModal(true); }}
+                className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500 hover:text-orange-600 dark:hover:text-orange-400 transition px-2 py-1 rounded-lg hover:bg-orange-50 dark:hover:bg-orange-900/20"
+                title="Colocar em manutenção"
+              >
+                <Clock size={13} />
+                <span className="hidden sm:inline">Manutenção</span>
+              </button>
+            )}
             {canTransition && ticket.status !== "CANCELADO" && ticket.status !== "COMPLETED" && (
               <button
                 onClick={() => { setCancelReason(""); setCancelShowUser(false); setCancelErr(""); setShowCancelModal(true); }}
@@ -668,7 +922,7 @@ export default function TicketDetailPage() {
                 </div>
               )}
             </div>
-            {ticket.slaDeadline && ticket.status !== "COMPLETED" && (() => {
+            {ticket.slaDeadline && !["COMPLETED", "PAUSADO", "MANUTENCAO"].includes(ticket.status) && (() => {
               const now = new Date();
               const deadline = new Date(ticket.slaDeadline);
               const breached = deadline < now;
@@ -700,11 +954,11 @@ export default function TicketDetailPage() {
                   <InfoItem label="Matrícula"          value={ticket.beneficiaryMatricula || "—"} />
                   <InfoItem label="E-mail"             value={ticket.beneficiaryEmail     || "—"} />
                   <InfoItem label="Setor"              value={ticket.beneficiaryDept || ticket.department} />
-                  <InfoItem label="Aberto por"         value={ticket.requesterName} />
+                  <InfoItem label="Aberto por"         value={ticket.requesterName} onClick={ticket.requesterId ? () => openUserCard(ticket.requesterId) : undefined} />
                 </>
               ) : (
                 <>
-                  <InfoItem label="Solicitante"  value={ticket.requesterName} />
+                  <InfoItem label="Solicitante"  value={ticket.requesterName} onClick={ticket.requesterId ? () => openUserCard(ticket.requesterId) : undefined} />
                   <InfoItem label="Matrícula"    value={ticket.requesterMatricula || "—"} />
                   <InfoItem label="E-mail"       value={ticket.requesterEmail     || "—"} />
                   <InfoItem label="Departamento" value={ticket.department} />
@@ -843,7 +1097,12 @@ export default function TicketDetailPage() {
 
           {/* Acompanhamento — timeline */}
           {(() => {
-            const currentIdx    = statusIndex(ticket.status);
+            const isCancelled   = ticket.status === "CANCELADO";
+            const isPaused      = ticket.status === "PAUSADO" || ticket.status === "MANUTENCAO";
+            // Pausado/em manutenção não têm posição própria na timeline linear — mostra o
+            // progresso real até o status em que o chamado estava antes de pausar.
+            const displayStatus = isPaused ? (ticket.previousStatus || ticket.status) : ticket.status;
+            const currentIdx    = statusIndex(displayStatus);
             const needsApproval = ticket.approvalStatus && ticket.approvalStatus !== "NOT_REQUIRED";
             const isRejected    = ticket.approvalStatus === "REJECTED";
             const visibleStatuses = STATUS_ORDER.filter(
@@ -881,7 +1140,11 @@ export default function TicketDetailPage() {
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-gray-100 mb-5">Acompanhamento</h3>
                 <ol className="space-y-0">
                   {visibleStatuses.map((s, i) => {
-                    const done   = !isRejected && i <= currentIdx;
+                    const done   = !isRejected && (
+                      isCancelled
+                        ? (s === "CANCELADO" || s === "OPEN" || !!timestamps[s])
+                        : i <= currentIdx
+                    );
                     const isLast = i === visibleStatuses.length - 1;
                     const approvalInsert = needsApproval && s === "VIEWED";
 
@@ -1128,7 +1391,7 @@ export default function TicketDetailPage() {
               </p>
             )}
 
-            {canTransition && ticket.allowedNext.length === 0 && (
+            {canTransition && (ticket.status === "CANCELADO" || ticket.status === "COMPLETED") && (
               <div className="space-y-2">
                 {ticket.status === "CANCELADO" ? (
                   <div className="flex items-center gap-2 text-sm text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-xl p-3">
@@ -1147,6 +1410,25 @@ export default function TicketDetailPage() {
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-slate-700 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-700 disabled:opacity-50 transition"
                 >
                   <RotateCcw size={14} /> Reabrir chamado
+                </button>
+              </div>
+            )}
+
+            {canPauseOrResume && (ticket.status === "PAUSADO" || ticket.status === "MANUTENCAO") && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded-xl p-3">
+                  <Clock size={16} className="text-amber-500 shrink-0" />
+                  {ticket.status === "PAUSADO" ? "Chamado pausado" : "Chamado em manutenção"}
+                </div>
+                {ticket.pauseNote && (
+                  <p className="text-xs text-slate-500 dark:text-gray-400 px-1">{ticket.pauseNote}</p>
+                )}
+                <button
+                  onClick={doResume}
+                  disabled={loading}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-slate-700 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-700 disabled:opacity-50 transition"
+                >
+                  <RotateCcw size={14} /> Retomar chamado
                 </button>
               </div>
             )}
@@ -1199,19 +1481,6 @@ export default function TicketDetailPage() {
                         {units.map((u) => (
                           <option key={u.id} value={u.id}>{u.name}</option>
                         ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="field-label">Núcleo responsável</label>
-                      <select
-                        className="field-input"
-                        value={form.nucleoResponsavel}
-                        onChange={(e) => setForm({ ...form, nucleoResponsavel: e.target.value, assignedTechId: "" })}
-                      >
-                        <option value="">— Não definido</option>
-                        <option value="NMT">NMT – Manutenção Técnica</option>
-                        <option value="NIR">NIR – Infraestrutura e Redes</option>
-                      <option value="NSS">NSS – Núcleo de Suporte e Sistemas</option>
                       </select>
                     </div>
                   </>

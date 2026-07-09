@@ -7,6 +7,8 @@ export const STATUS_LABEL = {
   IN_SERVICE: "Em atendimento",
   COMPLETED: "Concluído",
   CANCELADO: "Cancelado",
+  PAUSADO: "Pausado",
+  MANUTENCAO: "Em manutenção",
 };
 
 export function statusIndex(s) {

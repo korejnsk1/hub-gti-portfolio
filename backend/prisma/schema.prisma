@@ -27,6 +27,8 @@ enum TicketStatus {
   IN_SERVICE
   COMPLETED
   CANCELADO
+  PAUSADO
+  MANUTENCAO
 }
 
 enum ApprovalStatus {
@@ -273,6 +275,9 @@ model Ticket {
   completionNote      String?      @db.Text
   cancelNote          String?      @db.Text
   cancelNotePublic    Boolean      @default(false)
+  previousStatus      TicketStatus?
+  pauseNote           String?      @db.Text
+  pausedAt            DateTime?
   slaDeadline         DateTime?
   openedAt            DateTime     @default(now())
   viewedAt            DateTime?

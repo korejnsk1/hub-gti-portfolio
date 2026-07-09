@@ -15,7 +15,7 @@ const TABS = [
 ];
 
 function isActive(status) {
-  return ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE"].includes(status);
+  return ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE", "PAUSADO", "MANUTENCAO"].includes(status);
 }
 
 export default function MyTicketsPage() {
