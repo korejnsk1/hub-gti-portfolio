@@ -443,6 +443,8 @@ export default function WorkOrderDetailPage() {
   const [transition, setTrans]        = useState(null);
   const [showLinkTicket, setShowLink] = useState(false);
   const [showDelete, setShowDelete]   = useState(false);
+  const [confirmDeleteImage, setConfirmDeleteImage] = useState(null);
+  const [deletingImage, setDeletingImage] = useState(false);
   const [showCreateNext, setShowCreateNext] = useState(false);
   const [err, setErr]                 = useState("");
   const [editing, setEditing]         = useState(false);
@@ -578,11 +580,15 @@ export default function WorkOrderDetailPage() {
   }
 
   async function handleDeleteImage(imgId) {
+    setDeletingImage(true);
     try {
       await api.delete(`/work-orders/${id}/images/${imgId}`);
       setOs((prev) => ({ ...prev, images: prev.images.filter((i) => i.id !== imgId) }));
+      setConfirmDeleteImage(null);
     } catch (e) {
       setErr(e.response?.data?.error || "Erro ao excluir imagem");
+    } finally {
+      setDeletingImage(false);
     }
   }
 
@@ -1117,7 +1123,7 @@ export default function WorkOrderDetailPage() {
                         </button>
                         {isAdmin && (
                           <button
-                            onClick={() => handleDeleteImage(img.id)}
+                            onClick={() => setConfirmDeleteImage(img)}
                             className="flex h-7 w-7 items-center justify-center rounded-full bg-red-600/80 text-white hover:bg-red-600 transition"
                           >
                             <Trash2 size={13} />
@@ -1325,6 +1331,38 @@ export default function WorkOrderDetailPage() {
       )}
       {showDelete && (
         <DeleteOsModal osNumber={os.osNumber} onConfirm={deleteOs} onClose={() => setShowDelete(false)} />
+      )}
+
+      {confirmDeleteImage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setConfirmDeleteImage(null); }}
+        >
+          <div className="card w-full max-w-sm p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 dark:bg-red-900/40 text-red-600">
+                <Trash2 size={20} />
+              </span>
+              <div>
+                <h3 className="font-semibold text-slate-900 dark:text-gray-100">Excluir imagem</h3>
+                <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Esta ação não pode ser desfeita.</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-700 dark:text-gray-300">
+              Confirmar exclusão de <span className="font-medium">{confirmDeleteImage.originalName}</span>?
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setConfirmDeleteImage(null)} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+              <button
+                onClick={() => handleDeleteImage(confirmDeleteImage.id)} disabled={deletingImage}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"
+              >
+                {deletingImage ? <Spinner className="h-4 w-4" /> : <Trash2 size={14} />}
+                Excluir
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {lightbox && (
