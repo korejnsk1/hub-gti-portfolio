@@ -33,7 +33,7 @@ function fmtDate(d) {
 // ── Create Item Modal ─────────────────────────────────────────────────────────
 function CreateItemModal({ onClose, onCreate, categories }) {
   const [form, setForm] = useState({
-    name: "", description: "", unitMeasure: "un", category: "", nucleo: "",
+    name: "", description: "", unitMeasure: "un", quantity: "0", category: "", nucleo: "", requestable: true,
   });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
@@ -50,6 +50,8 @@ function CreateItemModal({ onClose, onCreate, categories }) {
         name:        form.name.trim(),
         description: form.description.trim() || null,
         unitMeasure: form.unitMeasure,
+        quantity:    Number(form.quantity) || 0,
+        requestable: form.requestable,
         category:    form.category.trim() || null,
         nucleo:      form.nucleo || null,
       };
@@ -124,15 +126,36 @@ function CreateItemModal({ onClose, onCreate, categories }) {
             </select>
           </div>
 
-          <div>
-            <label className={labelCls}>Unidade de medida</label>
-            <select className={inputCls} value={form.unitMeasure} onChange={(e) => set("unitMeasure", e.target.value)}>
-              {UNIT_OPTIONS.map((u) => <option key={u} value={u}>{u}</option>)}
-            </select>
-            <p className="mt-1 text-xs text-slate-400 dark:text-gray-500">
-              Tombos/SNs são adicionados individualmente após criar o item.
-            </p>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelCls}>Unidade de medida</label>
+              <select className={inputCls} value={form.unitMeasure} onChange={(e) => set("unitMeasure", e.target.value)}>
+                {UNIT_OPTIONS.map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>Quantidade em estoque</label>
+              <input type="number" min="0" className={inputCls} value={form.quantity} onChange={(e) => set("quantity", e.target.value)} />
+            </div>
           </div>
+          <p className="-mt-2 text-xs text-slate-400 dark:text-gray-500">
+            Tombos/SNs são adicionados individualmente após criar o item.
+          </p>
+
+          <label className="flex items-start gap-2 rounded-lg border border-slate-200 dark:border-gray-700 px-3 py-2 cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={form.requestable}
+              onChange={(e) => set("requestable", e.target.checked)}
+            />
+            <span className="text-sm text-slate-700 dark:text-gray-300">
+              Pode ser solicitado em chamados
+              <span className="block text-xs text-slate-400 dark:text-gray-500 font-normal">
+                Aparece na busca do campo "Item de inventário" ao abrir um chamado
+              </span>
+            </span>
+          </label>
 
           <div>
             <label className={labelCls}>Descrição <span className="text-slate-400">(opcional)</span></label>

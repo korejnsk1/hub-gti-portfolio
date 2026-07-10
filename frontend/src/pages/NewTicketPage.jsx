@@ -485,6 +485,90 @@ function isExtraValid(formType, fields) {
   return true;
 }
 
+// ── Seletor de item de inventário (busca + quantidade desejada) ──────────────
+function InventoryItemPicker({ value, onChange }) {
+  const [search,  setSearch]  = useState("");
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!search.trim()) { setResults([]); setLoading(false); return; }
+    setLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.get("/inventory/search-lite", { params: { q: search, limit: 10 } });
+        setResults(res.data ?? []);
+      } catch {} finally { setLoading(false); }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  function selectItem(item) {
+    onChange({ __type: "inventory_item", itemId: item.id, itemName: item.name, unitMeasure: item.unitMeasure, quantity: 1 });
+    setSearch("");
+    setResults([]);
+  }
+
+  if (value && value.itemId) {
+    return (
+      <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2 gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Package size={13} className="text-brand-500 shrink-0" />
+          <span className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate">{value.itemName}</span>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <input
+            type="number"
+            min="1"
+            className="field-input w-20 py-1 text-sm"
+            value={value.quantity ?? 1}
+            onChange={(e) => onChange({ ...value, quantity: Number(e.target.value) || 1 })}
+          />
+          <span className="text-xs text-slate-400 dark:text-gray-500">{value.unitMeasure}</span>
+          <button type="button" onClick={() => onChange(null)} className="text-slate-400 hover:text-red-500 transition">
+            <XIcon size={14} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative">
+      <input
+        type="text"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Buscar item do inventário..."
+        className="field-input pr-8"
+      />
+      {loading && (
+        <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+          <Spinner className="h-4 w-4" />
+        </div>
+      )}
+      {results.length > 0 && (
+        <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+          {results.map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              onClick={() => selectItem(item)}
+              className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition flex items-center justify-between gap-2"
+            >
+              <span className="text-sm text-slate-700 dark:text-gray-300">{item.name}</span>
+              <span className="text-xs text-slate-400 dark:text-gray-500 shrink-0">{item.quantity} {item.unitMeasure} disponíveis</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {!loading && search.trim() && results.length === 0 && (
+        <p className="mt-1.5 text-xs text-slate-400 dark:text-gray-500">Nenhum item encontrado.</p>
+      )}
+    </div>
+  );
+}
+
 // ── Constrói freeTextDescription e extraData a partir dos campos ──────────────
 function buildPayload(formType, fields) {
   let freeTextDescription = null;
@@ -694,6 +778,7 @@ export default function NewTicketPage() {
       const requiredFields = parsedCustomFields.filter(f => f.required);
       return requiredFields.every(f => {
         const val = extraFields[`custom_${f.key}`];
+        if (val && typeof val === "object") return !!val.itemId && Number(val.quantity) > 0;
         return val !== undefined && String(val).trim().length > 0;
       });
     }
@@ -724,11 +809,17 @@ export default function NewTicketPage() {
       } else if (formType === "custom") {
         const lines = parsedCustomFields.map(f => {
           const val = extraFields[`custom_${f.key}`];
+          if (val && typeof val === "object" && val.__type === "inventory_item") {
+            return `${f.label}: ${val.itemName} (Quantidade: ${val.quantity} ${val.unitMeasure || ""})`.trim();
+          }
           return `${f.label}: ${val ?? ""}`;
         }).filter(Boolean);
         payload.freeTextDescription = lines.join("\n") || null;
         payload.extraData = Object.fromEntries(
-          parsedCustomFields.map(f => [f.key, extraFields[`custom_${f.key}`] ?? ""])
+          parsedCustomFields.map(f => {
+            const val = extraFields[`custom_${f.key}`];
+            return [f.key, val && typeof val === "object" ? val : (val ?? "")];
+          })
         );
       } else if (formType) {
         const built = buildPayload(formType, extraFields);
@@ -1183,7 +1274,12 @@ export default function NewTicketPage() {
                               <label className="field-label">
                                 {field.label} {field.required && <span className="text-red-500">*</span>}
                               </label>
-                              {field.type === "select" ? (
+                              {field.type === "inventory_item" ? (
+                                <InventoryItemPicker
+                                  value={extraFields[fieldKey]}
+                                  onChange={(v) => setExtraFields(prev => ({ ...prev, [fieldKey]: v }))}
+                                />
+                              ) : field.type === "select" ? (
                                 <select
                                   className="field-input"
                                   value={val}

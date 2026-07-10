@@ -408,7 +408,7 @@ export async function searchUsers(req, res) {
 }
 
 // GET /api/users/:id — perfil de um usuário específico, para consulta por técnico/admin
-// (ex: dados do solicitante de um chamado) — sem CPF, mantendo o mesmo cuidado com PII de searchUsers
+// (ex: dados do solicitante de um chamado) — CPF mascarado, mesmo padrão de listUsers
 export async function getUserById(req, res) {
   const id = Number(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
@@ -420,6 +420,7 @@ export async function getUserById(req, res) {
       name: true,
       role: true,
       active: true,
+      cpf: true,
       matricula: true,
       prefixo: true,
       email: true,
@@ -431,7 +432,7 @@ export async function getUserById(req, res) {
     },
   });
   if (!user) return res.status(404).json({ error: "Usuário não encontrado" });
-  res.json(user);
+  res.json({ ...user, cpf: maskCpf(user.cpf) });
 }
 
 // POST /api/users/me/notification-sound — técnico/admin envia áudio customizado (substitui o anterior)

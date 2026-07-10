@@ -8,7 +8,7 @@ import AppHeader from "../components/AppHeader";
 import { formatElapsed, formatSentTime, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { isImageMessage } from "../lib/messages";
-import { ArrowLeft, Clock, CheckCircle2, Circle, ChevronRight, Trash2, AlertTriangle, MonitorSmartphone, Copy, Check as CheckIcon, ClipboardList, Plus, ExternalLink, Shield, ShieldCheck, ShieldX, ThumbsUp, ThumbsDown, UserCheck, X, MessageSquare, ArrowRight, FileText, RotateCcw, Users2, Send, Timer, ImageIcon, Ban, Edit2, Star, Pin, PinOff, User, Mail, Phone, Building2, CalendarDays } from "lucide-react";
+import { ArrowLeft, Clock, CheckCircle2, Circle, ChevronRight, Trash2, AlertTriangle, MonitorSmartphone, Copy, Check as CheckIcon, ClipboardList, Plus, ExternalLink, Shield, ShieldCheck, ShieldX, ThumbsUp, ThumbsDown, UserCheck, X, MessageSquare, ArrowRight, FileText, RotateCcw, Users2, Send, Timer, ImageIcon, Ban, Edit2, Star, Pin, PinOff, User, Mail, Phone, Building2, CalendarDays, CreditCard } from "lucide-react";
 
 const CHAT_STICKY_KEY = "hd_chat_sticky";
 
@@ -70,7 +70,8 @@ export default function TicketDetailPage() {
   const [ticket, setTicket] = useState(null);
   const [units, setUnits] = useState([]);
   const [techs, setTechs] = useState([]);
-  const [form, setForm] = useState({ unitId: "", assignedTechId: "", nucleoResponsavel: "", internalNote: "", cause: "", solution: "", completionNote: "" });
+  const [form, setForm] = useState({ unitId: "", assignedTechId: "", nucleoResponsavel: "", internalNote: "", internalNoteImage: null, cause: "", solution: "", completionNote: "" });
+  const [internalNoteImageErr, setInternalNoteImageErr] = useState("");
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -118,6 +119,10 @@ export default function TicketDetailPage() {
   const [maintenanceErr,       setMaintenanceErr]       = useState("");
 
   const [userCard, setUserCard] = useState(null); // { loading, data, error } | null
+  const [confirmDeleteNote, setConfirmDeleteNote] = useState(null);
+  const [deletingNote, setDeletingNote] = useState(false);
+  const [confirmDeleteMessage, setConfirmDeleteMessage] = useState(null);
+  const [deletingMessage, setDeletingMessage] = useState(false);
 
   async function openUserCard(userId) {
     if (!userId) return;
@@ -136,7 +141,7 @@ export default function TicketDetailPage() {
   const [editSubcategoryId, setEditSubcategoryId] = useState("");
   const [catSaving,         setCatSaving]         = useState(false);
 
-  const isDirty = !!(form.internalNote.trim() || form.cause.trim() || form.solution.trim());
+  const isDirty = !!(form.internalNote.trim() || form.internalNoteImage || form.cause.trim() || form.solution.trim());
 
   useEffect(() => {
     if (!isDirty) return;
@@ -212,11 +217,12 @@ export default function TicketDetailPage() {
         assignedTechId: form.assignedTechId || undefined,
         nucleoResponsavel: form.nucleoResponsavel || undefined,
         internalNote: form.internalNote || undefined,
+        internalNoteImage: form.internalNoteImage || undefined,
         cause: form.cause || undefined,
         solution: form.solution || undefined,
         completionNote: form.completionNote || undefined,
       });
-      setForm((f) => ({ ...f, internalNote: "", cause: "", solution: "", completionNote: "" }));
+      setForm((f) => ({ ...f, internalNote: "", internalNoteImage: null, cause: "", solution: "", completionNote: "" }));
       addToast({ message: "Status atualizado com sucesso", type: "success" });
       load();
     } catch (e) {
@@ -384,6 +390,23 @@ export default function TicketDetailPage() {
     }
   }
 
+  function handleInternalNoteImage(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      setInternalNoteImageErr("Imagem muito grande. Máximo 3 MB.");
+      e.target.value = "";
+      return;
+    }
+    setInternalNoteImageErr("");
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setForm((f) => ({ ...f, internalNoteImage: ev.target.result }));
+      e.target.value = "";
+    };
+    reader.readAsDataURL(file);
+  }
+
   function handleMsgImage(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -408,6 +431,35 @@ export default function TicketDetailPage() {
       }
     };
     reader.readAsDataURL(file);
+  }
+
+  async function handleDeleteHistoryNote(historyEntry) {
+    setDeletingNote(true);
+    try {
+      await api.delete(`/tickets/${id}/history/${historyEntry.id}/note`);
+      setTicket((prev) => ({
+        ...prev,
+        history: prev.history.map((h) => h.id === historyEntry.id ? { ...h, internalNote: null, internalNoteImage: null } : h),
+      }));
+      setConfirmDeleteNote(null);
+    } catch (e) {
+      addToast({ message: e.response?.data?.error || "Erro ao excluir nota", type: "error" });
+    } finally {
+      setDeletingNote(false);
+    }
+  }
+
+  async function handleDeleteMessage(msgId) {
+    setDeletingMessage(true);
+    try {
+      await api.delete(`/tickets/${id}/messages/${msgId}`);
+      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+      setConfirmDeleteMessage(null);
+    } catch (e) {
+      addToast({ message: e.response?.data?.error || "Erro ao excluir mensagem", type: "error" });
+    } finally {
+      setDeletingMessage(false);
+    }
   }
 
   async function doAddComment() {
@@ -802,6 +854,12 @@ export default function TicketDetailPage() {
                       {userCard.data.telefone}
                     </div>
                   )}
+                  {userCard.data.cpf && (
+                    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
+                      <CreditCard size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
+                      CPF {userCard.data.cpf}
+                    </div>
+                  )}
                   {userCard.data.matricula && (
                     <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
                       <UserCheck size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
@@ -817,6 +875,72 @@ export default function TicketDetailPage() {
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal excluir nota interna */}
+      {confirmDeleteNote && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setConfirmDeleteNote(null); }}
+        >
+          <div className="card w-full max-w-sm p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 dark:bg-red-900/40 text-red-600">
+                <Trash2 size={20} />
+              </span>
+              <div>
+                <h3 className="font-semibold text-slate-900 dark:text-gray-100">Excluir nota</h3>
+                <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Esta ação não pode ser desfeita.</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-700 dark:text-gray-300">
+              Confirmar exclusão desta nota interna{confirmDeleteNote.internalNoteImage ? " e da imagem anexada" : ""}? O registro da mudança de status permanece no histórico.
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setConfirmDeleteNote(null)} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+              <button
+                onClick={() => handleDeleteHistoryNote(confirmDeleteNote)} disabled={deletingNote}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"
+              >
+                {deletingNote ? <Spinner className="h-4 w-4" /> : <Trash2 size={14} />}
+                Excluir
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal excluir mensagem do chat */}
+      {confirmDeleteMessage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setConfirmDeleteMessage(null); }}
+        >
+          <div className="card w-full max-w-sm p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 dark:bg-red-900/40 text-red-600">
+                <Trash2 size={20} />
+              </span>
+              <div>
+                <h3 className="font-semibold text-slate-900 dark:text-gray-100">Excluir mensagem</h3>
+              <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Esta ação não pode ser desfeita.</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-700 dark:text-gray-300">
+              Confirmar exclusão desta mensagem enviada ao solicitante?
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setConfirmDeleteMessage(null)} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+              <button
+                onClick={() => handleDeleteMessage(confirmDeleteMessage.id)} disabled={deletingMessage}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"
+              >
+                {deletingMessage ? <Spinner className="h-4 w-4" /> : <Trash2 size={14} />}
+                Excluir
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1281,10 +1405,30 @@ export default function TicketDetailPage() {
                         {new Date(h.createdAt).toLocaleString("pt-BR")}
                         {h.actor && <span className="ml-1">· {h.actor.name}</span>}
                       </div>
-                      {h.internalNote && (
+                      {(h.internalNote || h.internalNoteImage) && (
                         <div className="mt-1.5 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-1.5">
                           <MessageSquare size={11} className="shrink-0 mt-0.5" />
-                          {h.internalNote}
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            {h.internalNote && <p>{h.internalNote}</p>}
+                            {h.internalNoteImage && (
+                              <img
+                                src={`/api/tickets/${id}/history/${h.id}/image`}
+                                alt="Anexo da nota interna"
+                                className="h-16 w-16 rounded object-cover cursor-zoom-in border border-amber-200 dark:border-amber-700"
+                                onClick={() => setLightbox(`/api/tickets/${id}/history/${h.id}/image`)}
+                              />
+                            )}
+                          </div>
+                          {canTransition && (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteNote(h)}
+                              className="shrink-0 text-amber-500 dark:text-amber-500 hover:text-red-600 dark:hover:text-red-400 transition"
+                              title="Excluir nota"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1555,6 +1699,25 @@ export default function TicketDetailPage() {
                     value={form.internalNote}
                     onChange={(e) => setForm({ ...form, internalNote: e.target.value })}
                   />
+                  {form.internalNoteImage ? (
+                    <div className="relative inline-block mt-2">
+                      <img src={form.internalNoteImage} alt="Anexo da nota interna" className="h-20 w-20 rounded-lg object-cover border border-slate-200 dark:border-gray-700" />
+                      <button
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, internalNoteImage: null }))}
+                        className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition"
+                      >
+                        <X size={11} />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="mt-2 inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 cursor-pointer transition">
+                      <ImageIcon size={13} />
+                      Anexar imagem
+                      <input type="file" accept="image/*" className="hidden" onChange={handleInternalNoteImage} />
+                    </label>
+                  )}
+                  {internalNoteImageErr && <p className="text-xs text-red-600 dark:text-red-400 mt-1">{internalNoteImageErr}</p>}
                 </div>
 
                 {isDirty && (
@@ -1665,15 +1828,27 @@ export default function TicketDetailPage() {
                           : m.content}
                       </div>
                       {/* Horário de envio, com data completa no hover */}
-                      <div
-                        className="text-[10px] text-slate-400 dark:text-gray-500 mt-0.5 px-1 cursor-default"
-                        title={new Date(m.createdAt).toLocaleString("pt-BR")}
-                      >
-                        {m.fromUser
-                          ? (ticket.requesterName?.split(" ")[0] || "Solicitante")
-                          : (m.author?.name?.split(" ")[0] || "Técnico")}
-                        {" · "}
-                        {formatSentTime(m.createdAt)}
+                      <div className="flex items-center gap-1">
+                        <div
+                          className="text-[10px] text-slate-400 dark:text-gray-500 px-1 cursor-default"
+                          title={new Date(m.createdAt).toLocaleString("pt-BR")}
+                        >
+                          {m.fromUser
+                            ? (ticket.requesterName?.split(" ")[0] || "Solicitante")
+                            : (m.author?.name?.split(" ")[0] || "Técnico")}
+                          {" · "}
+                          {formatSentTime(m.createdAt)}
+                        </div>
+                        {!m.fromUser && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteMessage(m)}
+                            className="text-slate-300 dark:text-gray-600 hover:text-red-600 dark:hover:text-red-400 transition"
+                            title="Excluir mensagem"
+                          >
+                            <Trash2 size={10} />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>

@@ -49,6 +49,13 @@ export async function deleteTicketImages(ticketId) {
   await fs.rm(dir, { recursive: true, force: true });
 }
 
+// Remove um único arquivo de imagem (usado ao excluir uma mensagem ou nota interna)
+export async function deleteSingleImage(ticketId, filename) {
+  const filePath = resolveImagePath(ticketId, filename);
+  if (!filePath) return;
+  await fs.unlink(filePath).catch(() => {});
+}
+
 export function mimeForFilename(filename) {
   const ext = filename.split(".").pop();
   return MIME_BY_EXT[ext] || "application/octet-stream";

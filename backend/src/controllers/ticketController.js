@@ -4,7 +4,7 @@ import { maskCpf } from "../utils/cpf.js";
 import { buildTicketNumber } from "../utils/ticketNumber.js";
 import { nextTicketSeq, nextOsSeq } from "../utils/nextSequence.js";
 import { STATUS, canTransition, allowedNext, canReopen, canPause, canResume } from "../utils/ticketStateMachine.js";
-import { IMG_PREFIX, saveImageFromDataUrl, resolveImagePath, mimeForFilename, deleteTicketImages } from "../utils/messageImages.js";
+import { IMG_PREFIX, saveImageFromDataUrl, resolveImagePath, mimeForFilename, deleteTicketImages, deleteSingleImage } from "../utils/messageImages.js";
 import { sendPushToUser, buildStatusPush } from "./pushController.js";
 
 const VALID_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
@@ -621,10 +621,21 @@ export async function approveTicket(req, res) {
 // ── TRANSITION ────────────────────────────────────────────────────────────────
 export async function transitionTicket(req, res) {
   const id = Number(req.params.id);
-  const { toStatus, unitId, assignedTechId, internalNote, cause, solution, completionNote, nucleoResponsavel } = req.body || {};
+  const { toStatus, unitId, assignedTechId, internalNote, internalNoteImage, cause, solution, completionNote, nucleoResponsavel } = req.body || {};
 
   const ticket = await prisma.ticket.findUnique({ where: { id } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+
+  let internalNoteImageFilename = null;
+  if (internalNoteImage) {
+    if (internalNoteImage.length > MAX_IMG_B64) {
+      return res.status(400).json({ error: "Imagem muito grande. Máximo 3 MB." });
+    }
+    internalNoteImageFilename = await saveImageFromDataUrl(internalNoteImage, id);
+    if (!internalNoteImageFilename) {
+      return res.status(400).json({ error: "Imagem inválida. Use PNG, JPEG, GIF ou WebP." });
+    }
+  }
 
   if (!canTransition(ticket.status, toStatus)) {
     return res.status(400).json({
@@ -681,6 +692,32 @@ export async function transitionTicket(req, res) {
     updateData.cause          = cause          || null;
     updateData.solution       = solution       || null;
     updateData.completionNote = completionNote || null;
+
+    const inventoryRequests = Object.values(ticket.extraData || {})
+      .filter((v) => v && typeof v === "object" && v.__type === "inventory_item" && v.itemId);
+
+    if (inventoryRequests.length > 0) {
+      const writes = [];
+      for (const r of inventoryRequests) {
+        const qty = Number(r.quantity) || 0;
+        const item = await prisma.inventoryItem.findUnique({ where: { id: r.itemId } });
+        if (!item) continue;
+        const newQty = Math.max(0, item.quantity - qty);
+        writes.push(
+          prisma.inventoryItem.update({ where: { id: r.itemId }, data: { quantity: newQty } }),
+          prisma.inventoryMovement.create({
+            data: {
+              itemId:      r.itemId,
+              type:        "SAIDA",
+              quantity:    qty,
+              note:        `Chamado ${ticket.ticketNumber} concluído — ${r.itemName || ""}`.trim(),
+              createdById: req.user.id,
+            },
+          })
+        );
+      }
+      if (writes.length > 0) await prisma.$transaction(writes);
+    }
   }
 
   const updated = await prisma.ticket.update({
@@ -693,6 +730,7 @@ export async function transitionTicket(req, res) {
           toStatus,
           actorId:      req.user.id,
           internalNote: internalNote || null,
+          internalNoteImage: internalNoteImageFilename,
         },
       },
     },
@@ -711,6 +749,45 @@ export async function transitionTicket(req, res) {
   }
 
   res.json({ ok: true, status: updated.status });
+}
+
+// GET /tickets/:id/history/:historyId/image — imagem anexada a uma nota interna
+export async function getHistoryImage(req, res) {
+  const id = Number(req.params.id);
+  const historyId = Number(req.params.historyId);
+  const entry = await prisma.ticketHistory.findUnique({ where: { id: historyId } });
+  if (!entry || entry.ticketId !== id || !entry.internalNoteImage) {
+    return res.status(404).json({ error: "Imagem não encontrada" });
+  }
+  const filePath = resolveImagePath(id, entry.internalNoteImage);
+  if (!filePath) return res.status(404).json({ error: "Imagem não encontrada" });
+
+  res.setHeader("Content-Type", mimeForFilename(entry.internalNoteImage));
+  res.setHeader("Cache-Control", "private, max-age=86400");
+  res.sendFile(filePath, (err) => {
+    if (err && !res.headersSent) res.status(404).json({ error: "Imagem não encontrada" });
+  });
+}
+
+// DELETE /tickets/:id/history/:historyId/note — remove a nota interna (texto/imagem) de uma
+// transição, sem apagar o próprio registro de mudança de status (mantém o histórico auditável)
+export async function deleteHistoryNote(req, res) {
+  const id = Number(req.params.id);
+  const historyId = Number(req.params.historyId);
+  const entry = await prisma.ticketHistory.findUnique({ where: { id: historyId } });
+  if (!entry || entry.ticketId !== id) return res.status(404).json({ error: "Registro não encontrado" });
+
+  if (entry.internalNoteImage) {
+    await deleteSingleImage(id, entry.internalNoteImage);
+  }
+
+  await prisma.ticketHistory.update({
+    where: { id: historyId },
+    data: { internalNote: null, internalNoteImage: null },
+  });
+
+  req.app.get("io")?.emit("ticket:updated", { ticketId: id });
+  res.json({ ok: true });
 }
 
 // ── DELETE ────────────────────────────────────────────────────────────────────
@@ -1071,6 +1148,23 @@ export async function sendMessage(req, res) {
 // GET /tickets/:id/messages/:msgId/image — staff
 export async function getMessageImage(req, res) {
   return serveMessageImage(res, Number(req.params.id), Number(req.params.msgId));
+}
+
+// DELETE /tickets/:id/messages/:msgId — staff exclui uma mensagem enviada por ela mesma
+export async function deleteMessage(req, res) {
+  const id = Number(req.params.id);
+  const msgId = Number(req.params.msgId);
+  const msg = await prisma.ticketMessage.findUnique({ where: { id: msgId } });
+  if (!msg || msg.ticketId !== id) return res.status(404).json({ error: "Mensagem não encontrada" });
+  if (msg.fromUser) return res.status(400).json({ error: "Não é possível excluir mensagens do solicitante" });
+
+  if (msg.content.startsWith(IMG_PREFIX)) {
+    await deleteSingleImage(id, msg.content.slice(IMG_PREFIX.length));
+  }
+
+  await prisma.ticketMessage.delete({ where: { id: msgId } });
+  req.app.get("io")?.emit("ticket:message", { ticketId: id });
+  res.json({ ok: true });
 }
 
 // GET /tickets/track/:ticketNumber/messages/:msgId/image — público

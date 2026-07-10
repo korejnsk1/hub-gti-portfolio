@@ -345,6 +345,7 @@ model TicketHistory {
   actorId      Int?
   actor        User?        @relation(fields: [actorId], references: [id])
   internalNote String?      @db.Text
+  internalNoteImage String? @db.Text
   createdAt    DateTime     @default(now())
 
   @@index([ticketId])
@@ -565,6 +566,8 @@ model InventoryItem {
   name        String
   description String?           @db.Text
   unitMeasure String            @default("un")
+  quantity    Int               @default(0)
+  requestable Boolean           @default(true)
   category    String?
   nucleo      Nucleo?
   status      InventoryStatus   @default(ATIVO)

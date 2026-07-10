@@ -1,0 +1,1 @@
+ALTER TABLE `InventoryItem` ADD COLUMN `quantity` INT NOT NULL DEFAULT 0;

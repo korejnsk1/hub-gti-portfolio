@@ -11,9 +11,10 @@ import {
   createTicket, getTicketPublic, listTickets, getTicket,
   transitionTicket, approveTicket, deleteTicket, submitFeedback,
   reopenTicket, assignTicket, recategorizeTicket, listComments, addComment, submitFeedbackAuth,
-  listMessages, sendMessage, listMessagesPublic, sendMessagePublic,
+  listMessages, sendMessage, deleteMessage, listMessagesPublic, sendMessagePublic,
   getMessageImage, getMessageImagePublic, cancelTicket,
   pauseTicket, setTicketMaintenance, resumeTicket,
+  getHistoryImage, deleteHistoryNote,
 } from "../controllers/ticketController.js";
 import {
   listCategories, listUnits, listTechnicians, getPublicConfig,
@@ -50,7 +51,7 @@ import {
 } from "../controllers/assetController.js";
 import {
   listInventory, getInventoryItem, createInventoryItem, updateInventoryItem,
-  deleteInventoryItem, listInventoryCategories,
+  deleteInventoryItem, listInventoryCategories, searchInventoryLite,
   listUnits as listInventoryUnits,
   createUnit, updateUnit, deleteUnit,
 } from "../controllers/inventoryController.js";
@@ -174,6 +175,9 @@ router.post("/tickets/:id/comments",  authRequired, addComment);
 router.get("/tickets/:id/messages",   authRequired, requireRole("TECHNICIAN", "ADMIN"), listMessages);
 router.get("/tickets/:id/messages/:msgId/image", authRequired, requireRole("TECHNICIAN", "ADMIN"), getMessageImage);
 router.post("/tickets/:id/messages",  authRequired, requireRole("TECHNICIAN", "ADMIN"), sendMessage);
+router.delete("/tickets/:id/messages/:msgId", authRequired, requireRole("TECHNICIAN", "ADMIN"), deleteMessage);
+router.get("/tickets/:id/history/:historyId/image", authRequired, requireRole("TECHNICIAN", "ADMIN"), getHistoryImage);
+router.delete("/tickets/:id/history/:historyId/note", authRequired, requireRole("TECHNICIAN", "ADMIN"), deleteHistoryNote);
 router.post("/tickets/:id/feedback",  authRequired, submitFeedbackAuth);
 router.delete("/tickets/:id", authRequired, requireRole("ADMIN"), deleteTicket);
 
@@ -211,6 +215,7 @@ router.delete("/assets/:id",            ...adminOnly,   deleteAsset);
 router.post("/assets/:id/allocate",     ...staffAccess, allocateAsset);
 
 // ── Inventário ─────────────────────────────────────────────────────────────────
+router.get("/inventory/search-lite",                      authRequired,   searchInventoryLite);
 router.get("/inventory/categories",                       ...staffAccess, listInventoryCategories);
 router.get("/inventory/checklists",                       ...staffAccess, listChecklists);
 router.post("/inventory/checklists",                      ...staffAccess, createChecklist);

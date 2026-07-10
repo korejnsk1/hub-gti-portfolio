@@ -107,6 +107,8 @@ function EditModal({ item, onClose, onSaved, categories }) {
     name:        item.name,
     description: item.description || "",
     unitMeasure: item.unitMeasure,
+    quantity:    String(item.quantity ?? 0),
+    requestable: item.requestable ?? true,
     category:    item.category || "",
     nucleo:      item.nucleo || "",
     status:      item.status,
@@ -126,6 +128,8 @@ function EditModal({ item, onClose, onSaved, categories }) {
         name:        form.name.trim(),
         description: form.description.trim() || null,
         unitMeasure: form.unitMeasure,
+        quantity:    Number(form.quantity) || 0,
+        requestable: form.requestable,
         category:    form.category.trim() || null,
         nucleo:      form.nucleo || null,
         status:      form.status,
@@ -180,6 +184,10 @@ function EditModal({ item, onClose, onSaved, categories }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
+              <label className={labelCls}>Quantidade em estoque</label>
+              <input type="number" min="0" className={inputCls} value={form.quantity} onChange={(e) => set("quantity", e.target.value)} />
+            </div>
+            <div>
               <label className={labelCls}>Núcleo</label>
               <select className={inputCls} value={form.nucleo} onChange={(e) => set("nucleo", e.target.value)}>
                 <option value="">Sem núcleo</option>
@@ -206,6 +214,21 @@ function EditModal({ item, onClose, onSaved, categories }) {
               placeholder="Informações adicionais..."
             />
           </div>
+
+          <label className="flex items-start gap-2 rounded-lg border border-slate-200 dark:border-gray-700 px-3 py-2 cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={form.requestable}
+              onChange={(e) => set("requestable", e.target.checked)}
+            />
+            <span className="text-sm text-slate-700 dark:text-gray-300">
+              Pode ser solicitado em chamados
+              <span className="block text-xs text-slate-400 dark:text-gray-500 font-normal">
+                Aparece na busca do campo "Item de inventário" ao abrir um chamado
+              </span>
+            </span>
+          </label>
 
           {err && (
             <p className="flex items-center gap-1.5 text-sm text-red-600 dark:text-red-400">
@@ -500,6 +523,11 @@ export default function InventoryItemDetailPage() {
                   <StatusIcon size={13} />
                   {item.status === "ATIVO" ? "Ativo" : "Inativo"}
                 </span>
+                {item.requestable === false && (
+                  <span className="text-xs font-medium text-slate-400 dark:text-gray-500">
+                    Não aparece na busca de chamados
+                  </span>
+                )}
               </div>
               {item.description && (
                 <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">{item.description}</p>

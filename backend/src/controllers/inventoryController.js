@@ -5,6 +5,8 @@ const itemSchema = z.object({
   name:        z.string().min(2, "Nome deve ter ao menos 2 caracteres").max(191),
   description: z.string().max(2000).nullable().optional(),
   unitMeasure: z.string().max(50).default("un"),
+  quantity:    z.coerce.number().int().min(0).optional(),
+  requestable: z.coerce.boolean().optional(),
   category:    z.string().max(191).nullable().optional(),
   nucleo:      z.enum(["NMT", "NIR", "NSS"]).nullable().optional(),
 });
@@ -63,6 +65,21 @@ export async function listInventory(req, res) {
   res.json({ items: mapped, total });
 }
 
+// GET /api/inventory/search-lite — busca leve para o formulário de chamado (qualquer usuário autenticado)
+export async function searchInventoryLite(req, res) {
+  const q = (req.query.q || "").toString().trim();
+  const limit = Math.min(Number(req.query.limit) || 10, 20);
+  if (!q) return res.json([]);
+
+  const items = await prisma.inventoryItem.findMany({
+    where:   { status: "ATIVO", requestable: true, name: { contains: q } },
+    select:  { id: true, name: true, quantity: true, unitMeasure: true, category: true },
+    take:    limit,
+    orderBy: { name: "asc" },
+  });
+  res.json(items);
+}
+
 // GET /api/inventory/categories
 export async function listInventoryCategories(req, res) {
   const cats = await prisma.inventoryItem.findMany({
@@ -98,13 +115,15 @@ export async function createInventoryItem(req, res) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
   }
 
-  const { name, description, unitMeasure, category, nucleo } = parsed.data;
+  const { name, description, unitMeasure, quantity, requestable, category, nucleo } = parsed.data;
 
   const item = await prisma.inventoryItem.create({
     data: {
       name,
       description: description || null,
       unitMeasure,
+      quantity:    quantity ?? 0,
+      requestable: requestable ?? true,
       category:    category || null,
       nucleo:      nucleo || null,
       createdById: req.user.id,

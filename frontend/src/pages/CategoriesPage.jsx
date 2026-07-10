@@ -46,10 +46,11 @@ const FORM_TYPE_LABELS = {
 };
 
 const CUSTOM_FIELD_TYPES = [
-  { value: "text",     label: "Texto" },
-  { value: "textarea", label: "Parágrafo" },
-  { value: "number",   label: "Número" },
-  { value: "select",   label: "Lista de opções" },
+  { value: "text",           label: "Texto" },
+  { value: "textarea",       label: "Parágrafo" },
+  { value: "number",         label: "Número" },
+  { value: "select",         label: "Lista de opções" },
+  { value: "inventory_item", label: "Item de inventário" },
 ];
 
 const CAT_ICONS = {
