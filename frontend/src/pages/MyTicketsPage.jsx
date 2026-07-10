@@ -6,7 +6,7 @@ import { useSocket } from "../context/SocketContext";
 import { StatusBadge, Spinner } from "../components/ui";
 import AppHeader from "../components/AppHeader";
 import { Ticket, Search, X, ChevronRight, RefreshCw, AlertCircle, UserCheck, ThumbsUp, ThumbsDown, ClipboardList } from "lucide-react";
-import { STATUS_LABEL, formatRelative } from "../lib/statuses";
+import { STATUS_LABEL, formatRelative, formatTicketOpenRelative } from "../lib/statuses";
 
 const TABS = [
   { key: "",          label: "Todos"     },
@@ -317,7 +317,7 @@ export default function MyTicketsPage() {
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="text-xs text-slate-400 dark:text-gray-500">{formatRelative(t.openedAt)}</div>
+                  <div className="text-xs text-slate-400 dark:text-gray-500">{formatTicketOpenRelative(t)}</div>
                   {t.completedAt && (
                     <div className="text-xs text-emerald-500 dark:text-emerald-400 mt-0.5">
                       Concluído {formatRelative(t.completedAt)}

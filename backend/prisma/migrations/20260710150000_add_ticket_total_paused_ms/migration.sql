@@ -1,0 +1,1 @@
+ALTER TABLE `Ticket` ADD COLUMN `totalPausedMs` INT NOT NULL DEFAULT 0;

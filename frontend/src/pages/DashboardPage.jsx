@@ -6,7 +6,7 @@ import { useToast } from "../context/ToastContext";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge, KpiCard, Spinner, TicketSkeletonRow } from "../components/ui";
 import AppHeader from "../components/AppHeader";
-import { formatElapsed } from "../lib/statuses";
+import { formatTicketOpenElapsed } from "../lib/statuses";
 import { isSlaBreached } from "../lib/sla";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import { useServerTick, serverNow } from "../lib/serverTime";
@@ -1380,7 +1380,7 @@ function TicketRow({ ticket: t, unreadMsgCount = 0, onClearUnread }) {
         </div>
       </div>
       <div className="text-right shrink-0">
-        <div className="text-xs text-slate-500 dark:text-gray-400">{formatElapsed(t.openedAt, t.completedAt, t.completedAt ? null : serverNow())}</div>
+        <div className="text-xs text-slate-500 dark:text-gray-400">{formatTicketOpenElapsed(t, serverNow())}</div>
         <div className="text-xs text-slate-400 dark:text-gray-500 mt-0.5 max-w-[120px] truncate text-right">
           {t.technician?.name || "—"}
         </div>

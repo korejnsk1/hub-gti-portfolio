@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
-import { STATUS_ORDER, STATUS_LABEL, statusIndex, formatElapsed, formatSentTime } from "../lib/statuses";
+import { STATUS_ORDER, STATUS_LABEL, statusIndex, formatElapsed, formatTicketOpenElapsed, formatSentTime } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { StatusBadge, InfoItem, Spinner } from "../components/ui";
 import { isImageMessage } from "../lib/messages";
@@ -274,7 +274,7 @@ export default function TrackPage() {
                   )}
                   <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-gray-400 justify-end">
                     <Clock size={11} />
-                    {formatElapsed(ticket.openedAt, ticket.completedAt, ticket.completedAt ? null : serverNow())}
+                    {formatTicketOpenElapsed(ticket, serverNow())}
                   </div>
                   {ticket.status === "COMPLETED" && ticket.completedAt && (
                     <div className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 justify-end">

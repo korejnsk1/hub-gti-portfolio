@@ -278,6 +278,7 @@ model Ticket {
   previousStatus      TicketStatus?
   pauseNote           String?      @db.Text
   pausedAt            DateTime?
+  totalPausedMs       Int          @default(0)
   slaDeadline         DateTime?
   openedAt            DateTime     @default(now())
   viewedAt            DateTime?

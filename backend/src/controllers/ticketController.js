@@ -275,6 +275,8 @@ export async function getTicketPublic(req, res) {
     cancelNote:          ticket.cancelNotePublic ? (ticket.cancelNote || null) : null,
     previousStatus:      ticket.previousStatus || null,
     pauseNote:           ticket.pauseNote || null,
+    pausedAt:            ticket.pausedAt || null,
+    totalPausedMs:       ticket.totalPausedMs ?? 0,
     unit:                ticket.unit?.name || null,
     technician:          ticket.assignedTech?.name || null,
     openedAt:            ticket.openedAt,
@@ -1067,6 +1069,7 @@ function formatTicket(t) {
     previousStatus: t.previousStatus || null,
     pauseNote:      t.pauseNote      || null,
     pausedAt:       t.pausedAt       || null,
+    totalPausedMs:  t.totalPausedMs  ?? 0,
     slaDeadline:   t.slaDeadline,
     openedAt:      t.openedAt,
     viewedAt:      t.viewedAt,
@@ -1343,6 +1346,7 @@ export async function resumeTicket(req, res) {
       previousStatus: null,
       pauseNote:      null,
       pausedAt:       null,
+      totalPausedMs:  ticket.totalPausedMs + pausedMs,
       slaDeadline:    newSlaDeadline,
       history: {
         create: {

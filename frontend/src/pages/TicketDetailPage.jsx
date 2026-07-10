@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { StatusBadge, InfoItem, Alert, Spinner } from "../components/ui";
 import AppHeader from "../components/AppHeader";
-import { formatElapsed, formatSentTime, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
+import { formatElapsed, formatTicketOpenElapsed, formatSentTime, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { isImageMessage } from "../lib/messages";
 import { ArrowLeft, Clock, CheckCircle2, Circle, ChevronRight, Trash2, AlertTriangle, MonitorSmartphone, Copy, Check as CheckIcon, ClipboardList, Plus, ExternalLink, Shield, ShieldCheck, ShieldX, ThumbsUp, ThumbsDown, UserCheck, X, MessageSquare, ArrowRight, FileText, RotateCcw, Users2, Send, Timer, ImageIcon, Ban, Edit2, Star, Pin, PinOff, User, Mail, Phone, Building2, CalendarDays, CreditCard } from "lucide-react";
@@ -1032,7 +1032,7 @@ export default function TicketDetailPage() {
               </div>
               <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-gray-400 mt-0.5">
                 <Clock size={11} />
-                Aberto há {formatElapsed(ticket.openedAt, ticket.completedAt, ticket.completedAt ? null : serverNow())}
+                Aberto há {formatTicketOpenElapsed(ticket, serverNow())}
                 {ticket.openedAt && (
                   <span className="text-slate-400 dark:text-gray-500 ml-1">
                     · {new Date(ticket.openedAt).toLocaleString("pt-BR")}
