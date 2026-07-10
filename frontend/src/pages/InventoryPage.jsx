@@ -490,7 +490,11 @@ export default function InventoryPage() {
 
   // KPI counts
   const totalActive  = items.filter((i) => i.status === "ATIVO").length;
-  const lowStock     = items.filter((i) => i.status === "ATIVO" && (i.disponivel ?? 0) === 0).length;
+  const lowStock     = items.filter((i) => {
+    if (i.status !== "ATIVO") return false;
+    const usesQuantity = (i.totalUnits ?? 0) === 0;
+    return (usesQuantity ? (i.quantity ?? 0) : (i.disponivel ?? 0)) === 0;
+  }).length;
   const totalUnitsAll = items.reduce((acc, i) => acc + (i.totalUnits ?? 0), 0);
 
   const pendingCLCount = checklists.filter((c) => c.status === "PENDENTE").length;
@@ -733,10 +737,18 @@ export default function InventoryPage() {
                           }
                         </td>
                         <td className="px-4 py-3 text-center">
-                          <span className={`font-semibold text-sm ${(item.disponivel ?? 0) === 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
-                            {item.disponivel ?? 0}
-                          </span>
-                          <span className="text-xs text-slate-400 dark:text-gray-500 ml-1">{item.unitMeasure}</span>
+                          {(() => {
+                            const usesQuantity = (item.totalUnits ?? 0) === 0;
+                            const count = usesQuantity ? (item.quantity ?? 0) : (item.disponivel ?? 0);
+                            return (
+                              <>
+                                <span className={`font-semibold text-sm ${count === 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+                                  {count}
+                                </span>
+                                <span className="text-xs text-slate-400 dark:text-gray-500 ml-1">{item.unitMeasure}</span>
+                              </>
+                            );
+                          })()}
                         </td>
                         <td className="px-4 py-3 text-center hidden sm:table-cell">
                           <span className={`font-semibold text-sm ${(item.emUso ?? 0) > 0 ? "text-amber-600 dark:text-amber-400" : "text-slate-400 dark:text-gray-600"}`}>
