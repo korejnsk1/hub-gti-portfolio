@@ -94,7 +94,7 @@ export default function SystemConfigPage() {
                 value={draft.HOME_ALERT_MESSAGE}
                 onChange={(e) => set("HOME_ALERT_MESSAGE", e.target.value)}
                 placeholder="Deixe vazio para não exibir nenhum aviso."
-                maxLength={500}
+                maxLength={1000}
               />
               <p className="text-xs text-slate-400 dark:text-gray-500">
                 Exibido como banner amarelo no topo da página inicial para todos os usuários. Deixe vazio para ocultar.
