@@ -535,17 +535,25 @@ export default function InventoryItemDetailPage() {
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {/* Disponível count */}
+          <div className="mt-5 grid grid-cols-2 sm:grid-cols-5 gap-4">
+            {/* Quantidade em estoque (contagem simples, usada na baixa automática de chamados) */}
             <div>
-              <div className="text-xs text-slate-500 dark:text-gray-400 mb-0.5">Disponível</div>
-              <div className={`text-2xl font-bold ${disponivel === 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
-                {disponivel}
+              <div className="text-xs text-slate-500 dark:text-gray-400 mb-0.5">Quantidade em estoque</div>
+              <div className={`text-2xl font-bold ${item.quantity === 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+                {item.quantity ?? 0}
                 <span className="text-sm font-normal text-slate-400 ml-1">{item.unitMeasure}</span>
               </div>
+            </div>
+
+            {/* Tombos disponíveis (unidades individuais, opcional) */}
+            <div>
+              <div className="text-xs text-slate-500 dark:text-gray-400 mb-0.5">Tombos disponíveis</div>
+              <div className={`text-2xl font-bold ${disponivel === 0 ? "text-slate-400 dark:text-gray-500" : "text-emerald-600 dark:text-emerald-400"}`}>
+                {disponivel}
+              </div>
               {disponivel === 0 && emUso === 0 && (
-                <div className="flex items-center gap-1 mt-0.5 text-xs text-amber-600 dark:text-amber-400">
-                  <AlertTriangle size={11} /> Sem unidades
+                <div className="mt-0.5 text-xs text-slate-400 dark:text-gray-500">
+                  Nenhum tombo cadastrado
                 </div>
               )}
             </div>
