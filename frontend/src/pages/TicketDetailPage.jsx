@@ -2110,6 +2110,10 @@ function CreateOsModal({ onClose, onCreate }) {
   const [formData, setFormData] = useState({});
   const [saving, setSaving]   = useState(false);
   const [err, setErr]         = useState("");
+  const [authSearch, setAuthSearch]     = useState("");
+  const [authResults, setAuthResults]   = useState([]);
+  const [authLoading, setAuthLoading]   = useState(false);
+  const [selectedAuthorizer, setSelectedAuthorizer] = useState(null);
 
   useEffect(() => {
     api.get("/work-order-types").then((r) => {
@@ -2121,18 +2125,35 @@ function CreateOsModal({ onClose, onCreate }) {
   const selectedType = types.find((t) => t.id === Number(tipoId));
   const fields = selectedType?.fields ?? [];
 
+  useEffect(() => {
+    if (!authSearch.trim()) { setAuthResults([]); setAuthLoading(false); return; }
+    setAuthLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.get("/users/search", { params: { q: authSearch, limit: 10 } });
+        setAuthResults(res.data);
+      } catch {} finally { setAuthLoading(false); }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [authSearch]);
+
   function setField(key, val) {
     setFormData((prev) => ({ ...prev, [key]: val }));
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setSaving(true);
     setErr("");
+    if (selectedType?.requiresRecipientAuth && !selectedAuthorizer) {
+      setErr("Selecione o responsável que deve autorizar esta OS");
+      return;
+    }
+    setSaving(true);
     try {
       const res = await api.post("/work-orders", {
         tipoId:   Number(tipoId),
         formData,
+        authorizerId: selectedType?.requiresRecipientAuth ? selectedAuthorizer?.id ?? null : null,
       });
       await onCreate(res.data);
     } catch (ex) {
@@ -2170,13 +2191,59 @@ function CreateOsModal({ onClose, onCreate }) {
               <label className="field-label">Tipo *</label>
               <select
                 value={tipoId}
-                onChange={(e) => { setTipoId(e.target.value); setFormData({}); }}
+                onChange={(e) => { setTipoId(e.target.value); setFormData({}); setSelectedAuthorizer(null); setAuthSearch(""); setAuthResults([]); }}
                 className="field-input"
                 required
               >
                 {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </div>
+
+            {selectedType?.requiresRecipientAuth && (
+              <div>
+                <label className="field-label flex items-center gap-1.5"><UserCheck size={12} /> Autorizador *</label>
+                {selectedAuthorizer ? (
+                  <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2">
+                    <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{selectedAuthorizer.name}</span>
+                    <button type="button" onClick={() => setSelectedAuthorizer(null)} className="text-slate-400 hover:text-red-500 transition">
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={authSearch}
+                      onChange={(e) => setAuthSearch(e.target.value)}
+                      placeholder="Buscar usuário por nome..."
+                      className="field-input pr-8 text-sm"
+                    />
+                    {authLoading && (
+                      <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+                        <Spinner className="h-4 w-4" />
+                      </div>
+                    )}
+                    {authResults.length > 0 && (
+                      <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+                        {authResults.map((u) => (
+                          <button
+                            type="button"
+                            key={u.id}
+                            onClick={() => { setSelectedAuthorizer(u); setAuthSearch(""); setAuthResults([]); }}
+                            className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition flex items-center gap-2"
+                          >
+                            <span className="text-sm text-slate-700 dark:text-gray-300">{u.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {!authLoading && authSearch.trim() && authResults.length === 0 && (
+                      <p className="mt-1.5 text-xs text-slate-400 dark:text-gray-500">Nenhum usuário encontrado.</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {fields.map((field) => {
               const val = formData[field.key] ?? "";
@@ -2273,7 +2340,7 @@ function CreateOsModal({ onClose, onCreate }) {
               </button>
               <button
                 type="submit"
-                disabled={saving || !tipoId}
+                disabled={saving || !tipoId || (selectedType?.requiresRecipientAuth && !selectedAuthorizer)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"
               >
                 {saving ? <Spinner className="h-4 w-4" /> : <Plus size={14} />}
