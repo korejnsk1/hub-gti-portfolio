@@ -3,13 +3,12 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge, Spinner } from "../components/ui";
-import AppHeader from "../components/AppHeader";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import {
   ArrowLeft, ChevronRight, Users, Wrench, Edit2, Check, X,
   Plus, Trash2, Link2, Unlink, AlertTriangle, CheckCircle2,
   Play, XCircle, Package, ClipboardCheck, ExternalLink, Monitor,
-  ImageIcon, Upload, ZoomIn, UserCheck,
+  ImageIcon, Upload, ZoomIn, UserCheck, RotateCcw,
 } from "lucide-react";
 
 const STATUS_STYLE = OS_STATUS_STYLE;
@@ -429,6 +428,66 @@ function DeleteOsModal({ osNumber, onConfirm, onClose }) {
   );
 }
 
+// ── Reopen confirmation modal ─────────────────────────────────────────────────
+function ReopenOsModal({ osNumber, onConfirm, onClose }) {
+  const [note, setNote]       = useState("");
+  const [saving, setSaving]   = useState(false);
+  const [err, setErr]         = useState("");
+
+  async function confirm() {
+    setSaving(true);
+    setErr("");
+    try { await onConfirm(note); }
+    catch (e) { setErr(e.response?.data?.error || "Erro ao reabrir OS"); }
+    finally { setSaving(false); }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="card w-full max-w-sm p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/40 text-brand-600">
+            <RotateCcw size={20} />
+          </span>
+          <div>
+            <h3 className="font-semibold text-slate-900 dark:text-gray-100">Reabrir OS</h3>
+            <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
+              <span className="font-mono font-medium">{osNumber}</span> voltará para "Aberta".
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <label className="field-label">Motivo <span className="text-slate-400 font-normal">(opcional)</span></label>
+          <textarea
+            rows={2} value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Por que esta OS está sendo reaberta?..."
+            className="field-input resize-none text-sm"
+            autoFocus
+          />
+        </div>
+
+        {err && <p className="text-sm text-red-600 dark:text-red-400">{err}</p>}
+
+        <div className="flex gap-2 justify-end">
+          <button onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+          <button
+            onClick={confirm} disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"
+          >
+            {saving ? <Spinner className="h-4 w-4" /> : <RotateCcw size={14} />}
+            Reabrir
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Página ────────────────────────────────────────────────────────────────────
 export default function WorkOrderDetailPage() {
   const { id }   = useParams();
@@ -443,6 +502,7 @@ export default function WorkOrderDetailPage() {
   const [transition, setTrans]        = useState(null);
   const [showLinkTicket, setShowLink] = useState(false);
   const [showDelete, setShowDelete]   = useState(false);
+  const [showReopen, setShowReopen]   = useState(false);
   const [confirmDeleteImage, setConfirmDeleteImage] = useState(null);
   const [deletingImage, setDeletingImage] = useState(false);
   const [showCreateNext, setShowCreateNext] = useState(false);
@@ -455,6 +515,12 @@ export default function WorkOrderDetailPage() {
   const [saving, setSaving]           = useState(false);
   const [lightbox, setLightbox]       = useState(null);
   const [uploading, setUploading]     = useState(false);
+  const [showAuthPicker, setShowAuthPicker] = useState(false);
+  const [authSearch, setAuthSearch]         = useState("");
+  const [authResults, setAuthResults]       = useState([]);
+  const [authLoading, setAuthLoading]       = useState(false);
+  const [selectedAuthorizer, setSelectedAuthorizer] = useState(null);
+  const [savingAuth, setSavingAuth]         = useState(false);
 
   const load = useCallback(async () => {
     setLoadErr(false);
@@ -475,6 +541,43 @@ export default function WorkOrderDetailPage() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (!authSearch.trim()) { setAuthResults([]); setAuthLoading(false); return; }
+    setAuthLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.get("/users/search", { params: { q: authSearch, limit: 10 } });
+        setAuthResults(res.data);
+      } catch {} finally { setAuthLoading(false); }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [authSearch]);
+
+  async function saveAuthorizer() {
+    if (!selectedAuthorizer) return;
+    setSavingAuth(true);
+    setErr("");
+    try {
+      const res = await api.post(`/work-orders/${id}/authorizer`, { authorizerId: selectedAuthorizer.id });
+      setOs(res.data);
+      setShowAuthPicker(false);
+      setSelectedAuthorizer(null);
+      setAuthSearch("");
+      setAuthResults([]);
+    } catch (e) {
+      setErr(e.response?.data?.error || "Erro ao definir autorizador");
+    } finally {
+      setSavingAuth(false);
+    }
+  }
+
+  function cancelAuthPicker() {
+    setShowAuthPicker(false);
+    setSelectedAuthorizer(null);
+    setAuthSearch("");
+    setAuthResults([]);
+  }
 
   const canEdit = os && !["CONCLUIDA", "CANCELADA"].includes(os.status);
   const isAdmin = user?.role === "ADMIN";
@@ -559,6 +662,12 @@ export default function WorkOrderDetailPage() {
     }
   }
 
+  async function doReopen(note) {
+    const res = await api.post(`/work-orders/${id}/reopen`, { note: note || undefined });
+    setOs(res.data);
+    setShowReopen(false);
+  }
+
   async function handleImageUpload(e) {
     const files = Array.from(e.target.files);
     if (!files.length) return;
@@ -613,8 +722,6 @@ export default function WorkOrderDetailPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
-
       {/* Sub-header */}
       <div className="bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-700">
         <div className="max-w-5xl mx-auto px-4 h-12 flex items-center gap-3 text-sm">
@@ -764,6 +871,14 @@ export default function WorkOrderDetailPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 px-4 py-2 text-sm font-semibold transition"
             >
               <Plus size={14} /> Criar OS de Acompanhamento
+            </button>
+          )}
+          {["CONCLUIDA", "CANCELADA"].includes(os.status) && (
+            <button
+              onClick={() => setShowReopen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-brand-300 dark:border-brand-700 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/50 px-4 py-2 text-sm font-semibold transition"
+            >
+              <RotateCcw size={14} /> Reabrir OS
             </button>
           )}
           {isAdmin && (
@@ -1224,30 +1339,108 @@ export default function WorkOrderDetailPage() {
             </div>
 
             {/* Autorização do destinatário/responsável */}
-            {os.authorizationStatus && os.authorizationStatus !== "NOT_REQUIRED" && (
+            {(os.authorizationStatus !== "NOT_REQUIRED" || canEdit) && (
               <div className="card p-4 space-y-2">
-                <h2 className="text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
-                  <UserCheck size={12} /> Autorização
-                </h2>
-                <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${AUTH_STATUS_STYLE[os.authorizationStatus] || "bg-slate-100 text-slate-600"}`}>
-                  {AUTH_STATUS_LABEL[os.authorizationStatus] || os.authorizationStatus}
-                </span>
-                {os.authorizer && (
-                  <div className="flex justify-between text-xs pt-1">
-                    <span className="text-slate-400 dark:text-gray-500">Responsável</span>
-                    <span className="text-slate-700 dark:text-gray-300">{os.authorizer.name}</span>
-                  </div>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
+                    <UserCheck size={12} /> Autorização
+                  </h2>
+                  {canEdit && !showAuthPicker && (
+                    <button
+                      onClick={() => setShowAuthPicker(true)}
+                      className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
+                    >
+                      {os.authorizer ? "Trocar" : "Definir"}
+                    </button>
+                  )}
+                </div>
+
+                {os.authorizationStatus !== "NOT_REQUIRED" && !showAuthPicker && (
+                  <>
+                    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${AUTH_STATUS_STYLE[os.authorizationStatus] || "bg-slate-100 text-slate-600"}`}>
+                      {AUTH_STATUS_LABEL[os.authorizationStatus] || os.authorizationStatus}
+                    </span>
+                    {os.authorizer && (
+                      <div className="flex justify-between text-xs pt-1">
+                        <span className="text-slate-400 dark:text-gray-500">Responsável</span>
+                        <span className="text-slate-700 dark:text-gray-300">{os.authorizer.name}</span>
+                      </div>
+                    )}
+                    {os.authorizationDecidedAt && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-400 dark:text-gray-500">Decidido em</span>
+                        <span className="text-slate-700 dark:text-gray-300 font-medium">{fmtDate(os.authorizationDecidedAt)}</span>
+                      </div>
+                    )}
+                    {os.authorizationStatus === "REJECTED" && os.authorizationNote && (
+                      <div className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-2.5 py-2 text-xs text-red-700 dark:text-red-300">
+                        <AlertTriangle size={13} className="shrink-0 mt-0.5" />
+                        {os.authorizationNote}
+                      </div>
+                    )}
+                  </>
                 )}
-                {os.authorizationDecidedAt && (
-                  <div className="flex justify-between text-xs">
-                    <span className="text-slate-400 dark:text-gray-500">Decidido em</span>
-                    <span className="text-slate-700 dark:text-gray-300 font-medium">{fmtDate(os.authorizationDecidedAt)}</span>
-                  </div>
+
+                {os.authorizationStatus === "NOT_REQUIRED" && !showAuthPicker && (
+                  <p className="text-xs text-slate-400 dark:text-gray-500">Nenhum autorizador definido.</p>
                 )}
-                {os.authorizationStatus === "REJECTED" && os.authorizationNote && (
-                  <div className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-2.5 py-2 text-xs text-red-700 dark:text-red-300">
-                    <AlertTriangle size={13} className="shrink-0 mt-0.5" />
-                    {os.authorizationNote}
+
+                {showAuthPicker && (
+                  <div className="space-y-2 pt-1">
+                    {selectedAuthorizer ? (
+                      <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2">
+                        <span className="text-sm text-slate-800 dark:text-gray-100">{selectedAuthorizer.name}</span>
+                        <button onClick={() => setSelectedAuthorizer(null)} className="text-slate-400 hover:text-red-500 transition">
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={authSearch}
+                          onChange={(e) => setAuthSearch(e.target.value)}
+                          placeholder="Buscar por nome..."
+                          className="field-input text-sm"
+                          autoFocus
+                        />
+                        {authLoading && (
+                          <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+                            <Spinner className="h-4 w-4" />
+                          </div>
+                        )}
+                        {authResults.length > 0 && (
+                          <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+                            {authResults.map((u) => (
+                              <button
+                                type="button"
+                                key={u.id}
+                                onClick={() => { setSelectedAuthorizer(u); setAuthSearch(""); setAuthResults([]); }}
+                                className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition text-sm text-slate-700 dark:text-gray-300"
+                              >
+                                {u.name}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={cancelAuthPicker}
+                        className="flex-1 rounded-lg border border-slate-200 dark:border-gray-700 py-1.5 text-xs text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-800 transition"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        onClick={saveAuthorizer}
+                        disabled={!selectedAuthorizer || savingAuth}
+                        className="flex-1 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 py-1.5 text-xs font-medium text-white transition flex items-center justify-center gap-1"
+                      >
+                        {savingAuth ? <Spinner className="h-3.5 w-3.5" /> : <Check size={13} />}
+                        Confirmar
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1331,6 +1524,9 @@ export default function WorkOrderDetailPage() {
       )}
       {showDelete && (
         <DeleteOsModal osNumber={os.osNumber} onConfirm={deleteOs} onClose={() => setShowDelete(false)} />
+      )}
+      {showReopen && (
+        <ReopenOsModal osNumber={os.osNumber} onConfirm={doReopen} onClose={() => setShowReopen(false)} />
       )}
 
       {confirmDeleteImage && (

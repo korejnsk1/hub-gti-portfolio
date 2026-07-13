@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
-import AppHeader from "../components/AppHeader";
 import { Alert, Spinner } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -168,8 +167,6 @@ export default function UsersPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
-
       {/* ── Modal: confirmação de reset ──────────────────────────────────── */}
       {resetResult && (
         <div

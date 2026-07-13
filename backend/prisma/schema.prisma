@@ -166,6 +166,7 @@ model User {
   assetAllocations   AssetAllocation[]    @relation("AssetAllocationCreatedBy")
   workOrderImages    WorkOrderImage[]     @relation("WorkOrderImageCreatedBy")
   chiefDepartments   DepartmentChief[]
+  calendarReminders  CalendarReminder[]   @relation("ReminderCreator")
 
   @@index([departmentId])
   @@index([role, active])
@@ -398,6 +399,19 @@ model DailyCounter {
   date        DateTime @id @db.Date
   ticketCount Int      @default(0)
   osCount     Int      @default(0)
+}
+
+model CalendarReminder {
+  id          Int      @id @default(autoincrement())
+  title       String
+  note        String?  @db.Text
+  date        DateTime @db.Date
+  color       String   @default("#f59e0b")
+  createdById Int?
+  createdBy   User?    @relation("ReminderCreator", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([date])
 }
 
 model WorkOrderType {

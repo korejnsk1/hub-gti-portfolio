@@ -1,6 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
 import { api } from "../lib/api";
-import AppHeader from "../components/AppHeader";
 import { Spinner } from "../components/ui";
 import { Shield, ChevronDown, RefreshCw, Search, X } from "lucide-react";
 
@@ -92,8 +91,6 @@ export default function AuditPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
-
       <main className="max-w-5xl mx-auto p-4 md:p-6 space-y-5">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>

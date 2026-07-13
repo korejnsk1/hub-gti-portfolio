@@ -43,12 +43,16 @@ import {
 } from "../controllers/analyticsController.js";
 import {
   createWorkOrder, listWorkOrders, listCalendarWorkOrders, getWorkOrder, updateWorkOrder,
-  transitionWorkOrder, addTecnico, removeTecnico, linkTicket, unlinkTicket,
+  transitionWorkOrder, reopenWorkOrder, addTecnico, removeTecnico, linkTicket, unlinkTicket,
   deleteWorkOrder, uploadMiddleware, uploadImages, deleteImage, authorizeWorkOrder,
+  setWorkOrderAuthorizer,
 } from "../controllers/workOrderController.js";
 import {
   listAssets, getAsset, createAsset, updateAsset, deleteAsset, allocateAsset,
 } from "../controllers/assetController.js";
+import {
+  listReminders, createReminder, deleteReminder,
+} from "../controllers/reminderController.js";
 import {
   listInventory, getInventoryItem, createInventoryItem, updateInventoryItem,
   deleteInventoryItem, listInventoryCategories, searchInventoryLite,
@@ -198,13 +202,20 @@ router.get("/work-orders/:id",                      ...staffAccess, getWorkOrder
 router.patch("/work-orders/:id",                    ...staffAccess, updateWorkOrder);
 router.delete("/work-orders/:id",                   ...adminOnly,   deleteWorkOrder);
 router.post("/work-orders/:id/transition",          ...staffAccess, transitionWorkOrder);
+router.post("/work-orders/:id/reopen",              ...staffAccess, reopenWorkOrder);
 router.post("/work-orders/:id/authorize",            authRequired,  authorizeWorkOrder);
+router.post("/work-orders/:id/authorizer",          ...staffAccess, setWorkOrderAuthorizer);
 router.post("/work-orders/:id/tecnicos",            ...staffAccess, addTecnico);
 router.delete("/work-orders/:id/tecnicos/:userId",  ...staffAccess, removeTecnico);
 router.post("/work-orders/:id/tickets",             ...staffAccess, linkTicket);
 router.delete("/work-orders/:id/tickets/:ticketId", ...staffAccess, unlinkTicket);
 router.post("/work-orders/:id/images",              ...staffAccess, uploadMiddleware, uploadImages);
 router.delete("/work-orders/:id/images/:imageId",   ...staffAccess, deleteImage);
+
+// ── Lembretes do calendário ──────────────────────────────────────────────────────
+router.get("/reminders",           ...staffAccess, listReminders);
+router.post("/reminders",          ...staffAccess, createReminder);
+router.delete("/reminders/:id",    ...staffAccess, deleteReminder);
 
 // ── Ativos ─────────────────────────────────────────────────────────────────────
 router.get("/assets",                   ...staffAccess, listAssets);

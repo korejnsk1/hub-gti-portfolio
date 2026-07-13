@@ -4,7 +4,6 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { Spinner } from "../components/ui";
-import AppHeader from "../components/AppHeader";
 import {
   ClipboardList, ArrowLeft, Download, CheckCircle, XCircle,
   Clock, AlertTriangle, User, Package, Trash2, FileText,
@@ -119,7 +118,6 @@ export default function ChecklistDetailPage() {
 
   if (loading) return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
       <div className="flex items-center justify-center py-24"><Spinner /></div>
     </div>
   );
@@ -130,8 +128,6 @@ export default function ChecklistDetailPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
-
       <main className="max-w-4xl mx-auto px-4 py-6 space-y-5">
 
         {/* Breadcrumb + actions */}

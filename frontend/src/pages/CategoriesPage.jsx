@@ -1,6 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { api } from "../lib/api";
-import AppHeader from "../components/AppHeader";
 import { Spinner, Alert } from "../components/ui";
 import { useToast } from "../context/ToastContext";
 import {
@@ -1316,7 +1315,6 @@ export default function CategoriesPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
       <main className="max-w-3xl mx-auto p-4 md:p-6 space-y-5">
         <div className="flex items-center justify-between">
           <div>

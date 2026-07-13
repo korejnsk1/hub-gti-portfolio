@@ -7,6 +7,8 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { SocketProvider } from "./context/SocketContext";
 import { ToastProvider } from "./context/ToastContext";
 import Footer from "./components/Footer";
+import AppLayout from "./components/AppLayout";
+import { isChromeRoute } from "./lib/chromeRoutes";
 import "./index.css";
 
 // ── Lazy imports — cada página vira chunk separado ────────────────────────────
@@ -102,6 +104,16 @@ function Protected({ children, adminOnly = false, staffOnly = false, fullStaffOn
   return children;
 }
 
+// ── Rodapé com padding lateral nas rotas com sidebar ──────────────────────────
+function FooterBar() {
+  const loc = useLocation();
+  return (
+    <div className={isChromeRoute(loc.pathname) ? "md:pl-64" : ""}>
+      <Footer />
+    </div>
+  );
+}
+
 // ── Inicialização ─────────────────────────────────────────────────────────────
 fetchServerOffset();
 
@@ -123,36 +135,39 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                       <Route path="/login"         element={<Navigate to="/" replace />} />
                       <Route path="/cadastro"      element={<RegisterPage />} />
                       <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
-
-                      {/* Qualquer usuário logado */}
-                      <Route path="/perfil"          element={<Protected><ProfilePage /></Protected>} />
-                      <Route path="/meus-chamados"   element={<Protected><MyTicketsPage /></Protected>} />
                       <Route path="/trocar-senha"    element={<Protected><ChangePasswordPage /></Protected>} />
 
-                      {/* Staff (TECHNICIAN, ADMIN, CHEFE_SETOR) */}
-                      <Route path="/painel" element={<Protected staffOnly><DashboardPage /></Protected>} />
+                      {/* Rotas com sidebar (chrome) — layout compartilhado via AppLayout */}
+                      <Route element={<AppLayout />}>
+                        {/* Qualquer usuário logado */}
+                        <Route path="/perfil"          element={<Protected><ProfilePage /></Protected>} />
+                        <Route path="/meus-chamados"   element={<Protected><MyTicketsPage /></Protected>} />
 
-                      {/* Staff completo — CHEFE_SETOR é redirecionado para /painel */}
-                      <Route path="/painel/calendario"  element={<Protected fullStaffOnly><CalendarPage /></Protected>} />
-                      <Route path="/painel/chamado/:id" element={<Protected fullStaffOnly><TicketDetailPage /></Protected>} />
-                      <Route path="/painel/relatorios"  element={<Protected fullStaffOnly><AnalyticsPage /></Protected>} />
-                      <Route path="/painel/os"          element={<Protected fullStaffOnly><WorkOrdersPage /></Protected>} />
-                      <Route path="/painel/os/:id"      element={<Protected fullStaffOnly><WorkOrderDetailPage /></Protected>} />
-                      <Route path="/painel/ativos"      element={<Protected fullStaffOnly><AssetsPage /></Protected>} />
-                      <Route path="/painel/ativos/:id"  element={<Protected fullStaffOnly><AssetDetailPage /></Protected>} />
+                        {/* Staff (TECHNICIAN, ADMIN, CHEFE_SETOR) */}
+                        <Route path="/painel" element={<Protected staffOnly><DashboardPage /></Protected>} />
 
-                      {/* Inventário */}
-                      <Route path="/painel/inventario"     element={<Protected fullStaffOnly><InventoryPage /></Protected>} />
-                      <Route path="/painel/inventario/:id" element={<Protected fullStaffOnly><InventoryItemDetailPage /></Protected>} />
-                      <Route path="/painel/checklists/:id" element={<Protected fullStaffOnly><ChecklistDetailPage /></Protected>} />
+                        {/* Staff completo — CHEFE_SETOR é redirecionado para /painel */}
+                        <Route path="/painel/calendario"  element={<Protected fullStaffOnly><CalendarPage /></Protected>} />
+                        <Route path="/painel/chamado/:id" element={<Protected fullStaffOnly><TicketDetailPage /></Protected>} />
+                        <Route path="/painel/relatorios"  element={<Protected fullStaffOnly><AnalyticsPage /></Protected>} />
+                        <Route path="/painel/os"          element={<Protected fullStaffOnly><WorkOrdersPage /></Protected>} />
+                        <Route path="/painel/os/:id"      element={<Protected fullStaffOnly><WorkOrderDetailPage /></Protected>} />
+                        <Route path="/painel/ativos"      element={<Protected fullStaffOnly><AssetsPage /></Protected>} />
+                        <Route path="/painel/ativos/:id"  element={<Protected fullStaffOnly><AssetDetailPage /></Protected>} />
 
-                      {/* Admin only */}
-                      <Route path="/painel/usuarios"         element={<Protected adminOnly><UsersPage /></Protected>} />
-                      <Route path="/painel/setores"          element={<Protected adminOnly><DepartmentsPage /></Protected>} />
-                      <Route path="/painel/categorias"       element={<Protected adminOnly><CategoriesPage /></Protected>} />
-                      <Route path="/painel/auditoria"        element={<Protected adminOnly><AuditPage /></Protected>} />
-                      <Route path="/painel/sistema"          element={<Protected adminOnly><SystemConfigPage /></Protected>} />
-                      <Route path="/painel/admin/tipos-os"   element={<Protected adminOnly><AdminOsTypesPage /></Protected>} />
+                        {/* Inventário */}
+                        <Route path="/painel/inventario"     element={<Protected fullStaffOnly><InventoryPage /></Protected>} />
+                        <Route path="/painel/inventario/:id" element={<Protected fullStaffOnly><InventoryItemDetailPage /></Protected>} />
+                        <Route path="/painel/checklists/:id" element={<Protected fullStaffOnly><ChecklistDetailPage /></Protected>} />
+
+                        {/* Admin only */}
+                        <Route path="/painel/usuarios"         element={<Protected adminOnly><UsersPage /></Protected>} />
+                        <Route path="/painel/setores"          element={<Protected adminOnly><DepartmentsPage /></Protected>} />
+                        <Route path="/painel/categorias"       element={<Protected adminOnly><CategoriesPage /></Protected>} />
+                        <Route path="/painel/auditoria"        element={<Protected adminOnly><AuditPage /></Protected>} />
+                        <Route path="/painel/sistema"          element={<Protected adminOnly><SystemConfigPage /></Protected>} />
+                        <Route path="/painel/admin/tipos-os"   element={<Protected adminOnly><AdminOsTypesPage /></Protected>} />
+                      </Route>
 
                       <Route path="/manual"  element={<ManualPage />} />
                       <Route path="/equipe" element={<TeamPage />} />
@@ -160,7 +175,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                     </Routes>
                   </Suspense>
                 </div>
-                <Footer />
+                <FooterBar />
               </div>
             </ToastProvider>
           </SocketProvider>

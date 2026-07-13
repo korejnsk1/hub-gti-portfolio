@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import AppHeader from "../components/AppHeader";
 import { api } from "../lib/api";
 import { Spinner } from "../components/ui";
 import { Save, RotateCcw, SlidersHorizontal } from "lucide-react";
@@ -57,7 +56,6 @@ export default function SystemConfigPage() {
   if (!draft) {
     return (
       <>
-        <AppHeader />
         <div className="flex items-center justify-center min-h-[60vh]">
           <Spinner className="h-8 w-8" />
         </div>
@@ -67,7 +65,6 @@ export default function SystemConfigPage() {
 
   return (
     <>
-      <AppHeader />
       <main className="max-w-2xl mx-auto px-4 py-8 space-y-6">
 
         <div className="flex items-center gap-3">

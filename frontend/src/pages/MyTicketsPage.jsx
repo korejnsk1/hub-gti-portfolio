@@ -4,7 +4,6 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import { StatusBadge, Spinner } from "../components/ui";
-import AppHeader from "../components/AppHeader";
 import { Ticket, Search, X, ChevronRight, RefreshCw, AlertCircle, UserCheck, ThumbsUp, ThumbsDown, ClipboardList } from "lucide-react";
 import { STATUS_LABEL, formatRelative, formatTicketOpenRelative } from "../lib/statuses";
 
@@ -104,8 +103,6 @@ export default function MyTicketsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
-
       <main className="max-w-3xl mx-auto px-4 py-8 space-y-6">
 
         {/* Modal de recusa de autorização de OS */}

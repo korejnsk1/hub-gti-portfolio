@@ -19,3 +19,9 @@ export function canOsTransition(from, to) {
 export function allowedOsNext(from) {
   return TRANSITIONS[from] || [];
 }
+
+// Reabrir é uma transição especial — não aparece em allowedNext, mesma
+// abordagem usada para reabertura de chamados (ticketStateMachine.js)
+export function canOsReopen(status) {
+  return status === "CONCLUIDA" || status === "CANCELADA";
+}

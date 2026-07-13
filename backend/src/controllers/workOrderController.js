@@ -5,7 +5,7 @@ import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 import { prisma } from "../config/prisma.js";
-import { allowedOsNext, canOsTransition } from "../utils/osStateMachine.js";
+import { allowedOsNext, canOsTransition, canOsReopen } from "../utils/osStateMachine.js";
 import { nextOsSeq } from "../utils/nextSequence.js";
 
 const __dirname  = path.dirname(fileURLToPath(import.meta.url));
@@ -285,8 +285,8 @@ export async function listWorkOrders(req, res) {
 // GET /work-orders/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD
 // Lista OS de tipos com calendarDateField configurado, cuja data (dentro de
 // formData, na key indicada pelo tipo) cai no intervalo pedido.
-// ADMIN vê tudo; demais papéis (TECHNICIAN/CHEFE_SETOR) só veem OS em que
-// estão na lista de técnicos atribuídos (OsTecnico).
+// Visível para todos os técnicos e admins — não é filtrado por atribuição,
+// já que o calendário funciona como agenda compartilhada da equipe.
 export async function listCalendarWorkOrders(req, res) {
   try {
     const { from, to } = req.query;
@@ -301,9 +301,6 @@ export async function listCalendarWorkOrders(req, res) {
     const configByTipo = new Map(calendarTypes.map((t) => [t.id, t]));
 
     const where = { tipoId: { in: calendarTypes.map((t) => t.id) } };
-    if (req.user.role !== "ADMIN") {
-      where.tecnicos = { some: { userId: req.user.id } };
-    }
 
     const rows = await prisma.workOrder.findMany({ where, include: osListInclude });
 
@@ -487,6 +484,46 @@ export async function transitionWorkOrder(req, res) {
   }
 }
 
+// POST /work-orders/:id/reopen — reabre uma OS concluída ou cancelada, voltando para ABERTA
+export async function reopenWorkOrder(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+
+    const os = await prisma.workOrder.findUnique({ where: { id } });
+    if (!os) return res.status(404).json({ error: "OS não encontrada" });
+    if (!canOsReopen(os.status)) {
+      return res.status(400).json({ error: "Apenas OS concluídas ou canceladas podem ser reabertas" });
+    }
+
+    const { note } = req.body || {};
+
+    const updated = await prisma.workOrder.update({
+      where: { id },
+      data: {
+        status:      "ABERTA",
+        concludedAt: null,
+        cancelledAt: null,
+        history: {
+          create: {
+            fromStatus: os.status,
+            toStatus:   "ABERTA",
+            actorId:    req.user.id,
+            note:       note?.trim() ? `Reaberta: ${note.trim()}` : "OS reaberta",
+          },
+        },
+      },
+      include: osInclude,
+    });
+
+    req.app.get("io")?.emit("workorder:updated", { id });
+    res.json(formatOs(updated));
+  } catch (e) {
+    console.error("reopenWorkOrder:", e);
+    res.status(500).json({ error: "Erro ao reabrir OS" });
+  }
+}
+
 export async function authorizeWorkOrder(req, res) {
   try {
     const id = Number(req.params.id);
@@ -522,6 +559,59 @@ export async function authorizeWorkOrder(req, res) {
   } catch (e) {
     console.error("authorizeWorkOrder:", e);
     res.status(500).json({ error: "Erro ao processar autorização" });
+  }
+}
+
+// POST /work-orders/:id/authorizer — define ou troca o autorizador de uma OS já criada
+// (na criação o autorizador só pode ser escolhido se o tipo já exigir; aqui permite
+// atribuir depois, independente do tipo exigir ou não — cobre o caso do tipo ter sido
+// marcado como "exige autorização" após a OS já existir)
+export async function setWorkOrderAuthorizer(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+
+    const schema = z.object({ authorizerId: z.number().int().positive() });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Selecione um autorizador válido" });
+
+    const os = await prisma.workOrder.findUnique({ where: { id } });
+    if (!os) return res.status(404).json({ error: "OS não encontrada" });
+    if (["CONCLUIDA", "CANCELADA"].includes(os.status)) {
+      return res.status(400).json({ error: "Não é possível definir autorizador em uma OS já finalizada" });
+    }
+
+    const { authorizerId } = parsed.data;
+    if (authorizerId === req.user.id) {
+      return res.status(400).json({ error: "Você não pode se designar como autorizador da própria OS" });
+    }
+    const authorizer = await prisma.user.findUnique({ where: { id: authorizerId } });
+    if (!authorizer || !authorizer.active) {
+      return res.status(400).json({ error: "Autorizador não encontrado ou inativo" });
+    }
+
+    const updated = await prisma.workOrder.update({
+      where: { id },
+      data: {
+        authorizerId,
+        authorizationStatus:    "PENDING",
+        authorizationNote:      null,
+        authorizationDecidedAt: null,
+      },
+      include: osInclude,
+    });
+
+    req.app.get("io")?.emit("workorder:authorization-needed", {
+      osId: os.id,
+      osNumber: os.osNumber,
+      authorizerId,
+      tipoName: undefined,
+    });
+    req.app.get("io")?.emit("workorder:updated", { id });
+    res.json(formatOs(updated));
+  } catch (e) {
+    console.error("setWorkOrderAuthorizer:", e);
+    res.status(500).json({ error: "Erro ao definir autorizador" });
   }
 }
 

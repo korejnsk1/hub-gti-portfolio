@@ -5,7 +5,6 @@ import { useSocket } from "../context/SocketContext";
 import { useToast } from "../context/ToastContext";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge, KpiCard, Spinner, TicketSkeletonRow } from "../components/ui";
-import AppHeader from "../components/AppHeader";
 import { formatTicketOpenElapsed } from "../lib/statuses";
 import { isSlaBreached } from "../lib/sla";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
@@ -102,7 +101,7 @@ function AlertBalloon() {
 
   return (
     <div
-      className={`fixed left-6 top-1/2 -translate-y-1/2 z-40 w-72 transition-all duration-260 ${
+      className={`fixed left-6 md:left-72 top-1/2 -translate-y-1/2 z-40 w-72 transition-all duration-260 ${
         leaving ? "opacity-0 -translate-x-2" : "opacity-100 translate-x-0"
       }`}
     >
@@ -222,7 +221,6 @@ function ChefeDashboard() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
       <AlertBalloon />
 
       {/* Modal de rejeição */}
@@ -838,7 +836,6 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
       <AlertBalloon />
 
       <main className="max-w-6xl mx-auto p-4 md:p-6 space-y-5">
@@ -1346,6 +1343,24 @@ function PriorityBadge({ priority }) {
   );
 }
 
+function ApprovalBadge({ approvalStatus }) {
+  if (approvalStatus === "PENDING") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 text-[10px] font-medium">
+        <Clock size={10} /> Aguardando aprovação do chefe
+      </span>
+    );
+  }
+  if (approvalStatus === "APPROVED") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 text-[10px] font-medium">
+        <ShieldCheck size={10} /> Aprovado
+      </span>
+    );
+  }
+  return null;
+}
+
 function TicketRow({ ticket: t, unreadMsgCount = 0, onClearUnread }) {
   return (
     <Link
@@ -1364,6 +1379,7 @@ function TicketRow({ ticket: t, unreadMsgCount = 0, onClearUnread }) {
           <span className="text-xs font-mono text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
           <StatusBadge status={t.status} />
           <PriorityBadge priority={t.priority} />
+          <ApprovalBadge approvalStatus={t.approvalStatus} />
           {unreadMsgCount > 0 && (
             <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none animate-pulse">
               {unreadMsgCount > 9 ? "9+" : unreadMsgCount}

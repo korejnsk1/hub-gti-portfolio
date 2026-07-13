@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
-import AppHeader from "../components/AppHeader";
 import { Alert, Spinner } from "../components/ui";
 import {
   Plus, Pencil, Trash2, Check, X, ToggleLeft, ToggleRight,
@@ -144,8 +143,6 @@ export default function DepartmentsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
-
       {confirmDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
           <div className="card w-full max-w-sm p-6 space-y-4">

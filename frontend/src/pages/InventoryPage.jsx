@@ -4,7 +4,6 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { Spinner } from "../components/ui";
-import AppHeader from "../components/AppHeader";
 import {
   Package, Plus, Search, Tag, Hash, AlertTriangle,
   CheckCircle, XCircle, ChevronRight, RefreshCw, Filter,
@@ -544,8 +543,6 @@ export default function InventoryPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
-
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
 
         {/* Page header */}

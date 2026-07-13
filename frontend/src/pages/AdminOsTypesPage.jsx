@@ -1,7 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { api } from "../lib/api";
 import { Spinner } from "../components/ui";
-import AppHeader from "../components/AppHeader";
 import {
   ClipboardList, Plus, Edit2, Trash2, ChevronUp, ChevronDown,
   Check, X, AlertTriangle, GripVertical, Settings2,
@@ -454,8 +453,6 @@ export default function AdminOsTypesPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
-
       <main className="max-w-4xl mx-auto p-4 md:p-6 space-y-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">

@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge, Spinner } from "../components/ui";
-import AppHeader from "../components/AppHeader";
 import { User, Building2, Shield, Clock, Ticket, KeyRound, ChevronRight, Search, X, Star, Volume2, Play, Upload, Trash2 } from "lucide-react";
 import { maskCpf } from "../lib/cpf";
 import { SOUND_THEMES, CUSTOM_THEME_ID, getSelectedThemeId, setSelectedThemeId } from "../lib/sounds";
@@ -176,8 +175,6 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
-
       <main className="max-w-3xl mx-auto p-4 md:p-6 space-y-5">
 
         {/* Cabeçalho */}

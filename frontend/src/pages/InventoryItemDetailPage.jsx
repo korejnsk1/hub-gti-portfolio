@@ -4,7 +4,6 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { Spinner } from "../components/ui";
-import AppHeader from "../components/AppHeader";
 import {
   Package, ArrowLeft, Edit2, Save, X, Plus, Tag,
   AlertTriangle, User, Trash2, CheckCircle, XCircle,
@@ -452,7 +451,6 @@ export default function InventoryItemDetailPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-        <AppHeader />
         <div className="flex items-center justify-center py-24"><Spinner /></div>
       </div>
     );
@@ -472,8 +470,6 @@ export default function InventoryItemDetailPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
-
       <main className="max-w-4xl mx-auto px-4 py-6 space-y-5">
 
         {/* Breadcrumb + actions */}

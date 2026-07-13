@@ -2,7 +2,6 @@ import { useEffect, useState, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { Spinner } from "../components/ui";
-import AppHeader from "../components/AppHeader";
 import {
   Monitor, Plus, Search, RefreshCw, ChevronRight,
   MapPin, User, AlertTriangle, X, Check,
@@ -177,8 +176,6 @@ export default function AssetsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppHeader />
-
       <main className="max-w-6xl mx-auto p-4 md:p-6 space-y-5">
 
         {/* Cabeçalho */}
