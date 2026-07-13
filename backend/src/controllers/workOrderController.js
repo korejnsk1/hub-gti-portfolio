@@ -282,14 +282,15 @@ export async function listWorkOrders(req, res) {
   }
 }
 
-// GET /work-orders/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD
+// GET /work-orders/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD&mine=1
 // Lista OS de tipos com calendarDateField configurado, cuja data (dentro de
 // formData, na key indicada pelo tipo) cai no intervalo pedido.
-// Visível para todos os técnicos e admins — não é filtrado por atribuição,
-// já que o calendário funciona como agenda compartilhada da equipe.
+// Por padrão é visível para todos os técnicos e admins — o calendário funciona
+// como agenda compartilhada da equipe. Com `mine=1`, filtra só as OS em que o
+// usuário logado está na lista de técnicos atribuídos (usado pelo card "Meus eventos").
 export async function listCalendarWorkOrders(req, res) {
   try {
-    const { from, to } = req.query;
+    const { from, to, mine } = req.query;
     if (!from || !to) return res.status(400).json({ error: "Parâmetros 'from' e 'to' são obrigatórios" });
 
     const calendarTypes = await prisma.workOrderType.findMany({
@@ -301,6 +302,9 @@ export async function listCalendarWorkOrders(req, res) {
     const configByTipo = new Map(calendarTypes.map((t) => [t.id, t]));
 
     const where = { tipoId: { in: calendarTypes.map((t) => t.id) } };
+    if (mine === "1" || mine === "true") {
+      where.tecnicos = { some: { userId: req.user.id } };
+    }
 
     const rows = await prisma.workOrder.findMany({ where, include: osListInclude });
 

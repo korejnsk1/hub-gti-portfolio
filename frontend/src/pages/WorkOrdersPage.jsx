@@ -7,6 +7,7 @@ import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import {
   ClipboardList, Plus, ChevronRight, MapPin,
   Users, Filter, RefreshCw, Clock, Monitor, X, Check, Search, Image as ImageIcon, UserCheck,
+  ArrowUpDown, ArrowUp, ArrowDown,
 } from "lucide-react";
 
 const STATUS_TABS = [
@@ -15,6 +16,23 @@ const STATUS_TABS = [
   { key: "EM_ANDAMENTO", label: "Em Andamento" },
   { key: "CONCLUIDA",    label: "Concluídas"   },
 ];
+
+const OS_FILTERS_KEY = "hd_os_filters";
+const STATUS_ORDER = { ABERTA: 0, EM_ANDAMENTO: 1, CONCLUIDA: 2, CANCELADA: 3 };
+const SORT_FIELDS = [
+  { key: "createdAt", label: "Data de criação" },
+  { key: "tipo",       label: "Tipo"            },
+  { key: "status",     label: "Status"          },
+  { key: "osNumber",   label: "Número da OS"    },
+];
+
+function loadSavedFilters() {
+  try {
+    return JSON.parse(localStorage.getItem(OS_FILTERS_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
 
 const MAX_FIELD_IMG_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -542,13 +560,22 @@ export default function WorkOrdersPage() {
   const [types, setTypes]           = useState([]);
   const [technicians, setTechnicians] = useState([]);
   const [loading, setLoading]       = useState(true);
-  const [statusFilter, setStatus]   = useState("");
-  const [tipoFilter, setTipo]       = useState("");
-  const [unitFilter, setUnit]       = useState("");
-  const [techFilter, setTech]       = useState("");
-  const [dateFilter, setDateFilter] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
+  const saved = useState(loadSavedFilters)[0];
+  const [statusFilter, setStatus]   = useState(saved.statusFilter ?? "");
+  const [tipoFilter, setTipo]       = useState(saved.tipoFilter   ?? "");
+  const [unitFilter, setUnit]       = useState(saved.unitFilter   ?? "");
+  const [techFilter, setTech]       = useState(saved.techFilter   ?? "");
+  const [dateFilter, setDateFilter] = useState(saved.dateFilter   ?? "");
+  const [searchQuery, setSearchQuery] = useState(saved.searchQuery ?? "");
+  const [sortField, setSortField]   = useState(saved.sortField ?? "createdAt");
+  const [sortDir, setSortDir]       = useState(saved.sortDir   ?? "desc");
   const [showCreate, setShowCreate] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem(OS_FILTERS_KEY, JSON.stringify({
+      statusFilter, tipoFilter, unitFilter, techFilter, dateFilter, searchQuery, sortField, sortDir,
+    }));
+  }, [statusFilter, tipoFilter, unitFilter, techFilter, dateFilter, searchQuery, sortField, sortDir]);
 
   // Auto-abre o modal quando vindo de outra OS (?newOs=1)
   useEffect(() => {
@@ -613,7 +640,18 @@ export default function WorkOrdersPage() {
     return true;
   });
 
-  const visible   = statusFilter ? preFiltered.filter((o) => o.status === statusFilter) : preFiltered;
+  const statusFiltered = statusFilter ? preFiltered.filter((o) => o.status === statusFilter) : preFiltered;
+
+  const dir = sortDir === "asc" ? 1 : -1;
+  const visible = [...statusFiltered].sort((a, b) => {
+    switch (sortField) {
+      case "tipo":     return dir * (a.tipo?.name ?? "").localeCompare(b.tipo?.name ?? "");
+      case "status":   return dir * ((STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99));
+      case "osNumber": return dir * a.osNumber.localeCompare(b.osNumber);
+      default:         return dir * (new Date(a.createdAt) - new Date(b.createdAt));
+    }
+  });
+
   const tabCounts = STATUS_TABS.reduce((acc, tab) => {
     acc[tab.key] = tab.key ? preFiltered.filter((o) => o.status === tab.key).length : preFiltered.length;
     return acc;
@@ -710,6 +748,25 @@ export default function WorkOrdersPage() {
               className="field-input py-1.5 text-xs w-auto"
               title="Filtrar por data de criação"
             />
+            <div className="flex items-center gap-1 ml-1">
+              <ArrowUpDown size={12} className="text-slate-400 dark:text-gray-500 shrink-0" />
+              <select
+                value={sortField}
+                onChange={(e) => setSortField(e.target.value)}
+                className="field-input py-1.5 text-xs w-auto min-w-0"
+                title="Ordenar por"
+              >
+                {SORT_FIELDS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+              </select>
+              <button
+                type="button"
+                onClick={() => setSortDir((d) => d === "asc" ? "desc" : "asc")}
+                title={sortDir === "asc" ? "Crescente" : "Decrescente"}
+                className="field-input py-1.5 px-2 text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition"
+              >
+                {sortDir === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+              </button>
+            </div>
             {hasFilters && (
               <button
                 onClick={() => { setTipo(""); setUnit(""); setTech(""); setDateFilter(""); setSearchQuery(""); }}

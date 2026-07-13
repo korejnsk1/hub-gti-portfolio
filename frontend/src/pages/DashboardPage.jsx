@@ -11,7 +11,7 @@ import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import {
   Ticket, AlertCircle, Activity, CheckCircle2,
-  ChevronRight, Clock, RefreshCw, Filter, History,
+  ChevronRight, ChevronUp, ChevronDown, Clock, RefreshCw, Filter, History,
   ShieldCheck, ThumbsUp, ThumbsDown, X, Search, Download, Megaphone, CalendarDays,
 } from "lucide-react";
 
@@ -450,7 +450,7 @@ function MyEventsCard() {
     const from = new Date(); from.setHours(0, 0, 0, 0);
     const to = new Date(from); to.setDate(to.getDate() + 60);
 
-    api.get("/work-orders/calendar", { params: { from: fmt(from), to: fmt(to) } })
+    api.get("/work-orders/calendar", { params: { from: fmt(from), to: fmt(to), mine: 1 } })
       .then((res) => setEvents([...res.data].sort((a, b) => new Date(a.eventDate) - new Date(b.eventDate))))
       .finally(() => setLoading(false));
   }, []);
@@ -591,6 +591,7 @@ export default function DashboardPage() {
   const [histRange, setHistRange]     = useState("30");
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [searchQuery, setSearchQuery] = useState("");
+  const [showFilters, setShowFilters] = useState(true);
 
   // Filtros avançados
   const [departments, setDepartments]     = useState([]);
@@ -1058,9 +1059,18 @@ export default function DashboardPage() {
                 <Filter size={13} /> Meus chamados
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              title={showFilters ? "Ocultar filtros" : "Mostrar filtros"}
+              className="shrink-0 flex items-center gap-1 rounded-xl border border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-800 px-2.5 py-2 text-xs font-medium transition"
+            >
+              {showFilters ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </button>
           </div>
 
           {/* Filtros avançados — painel estruturado */}
+          {showFilters && (
           <div className="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 divide-y divide-slate-100 dark:divide-gray-700/50 overflow-hidden">
 
             {/* Linha: Categoria */}
@@ -1217,6 +1227,7 @@ export default function DashboardPage() {
               </button>
             </div>
           </div>
+          )}
         </div>
 
         {/* Loading — skeleton rows */}
