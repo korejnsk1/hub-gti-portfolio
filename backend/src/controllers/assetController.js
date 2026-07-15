@@ -22,7 +22,10 @@ const allocSchema = z.object({
 });
 
 const include = {
-  createdBy:   { select: { id: true, name: true } },
+  createdBy:    { select: { id: true, name: true } },
+  assignedUser: { select: { id: true, name: true } },
+  ticket:       { select: { id: true, ticketNumber: true } },
+  inventoryItem: { select: { id: true, name: true } },
   allocations: {
     orderBy:  { startedAt: "desc" },
     include:  { createdBy: { select: { id: true, name: true } } },
@@ -51,6 +54,9 @@ function fmt(a) {
     createdAt:       a.createdAt,
     updatedAt:       a.updatedAt,
     createdBy:       a.createdBy ?? null,
+    assignedUser:    a.assignedUser ?? null,
+    ticket:          a.ticket ?? null,
+    inventoryItem:   a.inventoryItem ?? null,
     allocations:     a.allocations ?? [],
     allocationCount: a._count?.allocations ?? 0,
     workOrders:      (a.workOrders ?? []).map((os) => ({
@@ -88,7 +94,9 @@ export async function listAssets(req, res) {
       take: Number(limit),
       orderBy: { tombo: "asc" },
       include: {
-        createdBy: { select: { id: true, name: true } },
+        createdBy:     { select: { id: true, name: true } },
+        assignedUser:  { select: { id: true, name: true } },
+        ticket:        { select: { id: true, ticketNumber: true } },
         _count: { select: { allocations: true } },
       },
     }),

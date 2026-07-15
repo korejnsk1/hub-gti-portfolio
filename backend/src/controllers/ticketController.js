@@ -623,7 +623,7 @@ export async function approveTicket(req, res) {
 // ── TRANSITION ────────────────────────────────────────────────────────────────
 export async function transitionTicket(req, res) {
   const id = Number(req.params.id);
-  const { toStatus, unitId, assignedTechId, internalNote, internalNoteImage, cause, solution, completionNote, nucleoResponsavel } = req.body || {};
+  const { toStatus, unitId, assignedTechId, internalNote, internalNoteImage, cause, solution, completionNote, nucleoResponsavel, unitSelections } = req.body || {};
 
   const ticket = await prisma.ticket.findUnique({ where: { id } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
@@ -705,18 +705,49 @@ export async function transitionTicket(req, res) {
         const item = await prisma.inventoryItem.findUnique({ where: { id: r.itemId } });
         if (!item) continue;
         const newQty = Math.max(0, item.quantity - qty);
+
+        let selectedUnit = null;
+        const chosenUnitId = unitSelections?.[r.itemId];
+        if (chosenUnitId) {
+          const unit = await prisma.inventoryUnit.findUnique({ where: { id: Number(chosenUnitId) } });
+          if (unit && unit.itemId === r.itemId && unit.status === "DISPONIVEL") {
+            selectedUnit = unit;
+          }
+        }
+
         writes.push(
           prisma.inventoryItem.update({ where: { id: r.itemId }, data: { quantity: newQty } }),
           prisma.inventoryMovement.create({
             data: {
-              itemId:      r.itemId,
-              type:        "SAIDA",
-              quantity:    qty,
-              note:        `Chamado ${ticket.ticketNumber} concluído — ${r.itemName || ""}`.trim(),
-              createdById: req.user.id,
+              itemId:        r.itemId,
+              type:          "SAIDA",
+              quantity:      qty,
+              note:          `Chamado ${ticket.ticketNumber} concluído — ${r.itemName || ""}`.trim(),
+              createdById:   req.user.id,
+              ticketId:      ticket.id,
+              deliveredToId: ticket.openedById,
             },
-          })
+          }),
+          prisma.asset.create({
+            data: {
+              tombo:           selectedUnit?.tombo ?? null,
+              hostname:        r.itemName || item.name,
+              status:          "ATIVO",
+              setor:           ticket.department,
+              responsavel:     ticket.requesterName,
+              notes:           `Entregue via chamado ${ticket.ticketNumber} (qtd: ${qty} ${item.unitMeasure || ""}).`.trim(),
+              assignedUserId:  ticket.openedById,
+              ticketId:        ticket.id,
+              inventoryItemId: r.itemId,
+              createdById:     req.user.id,
+            },
+          }),
         );
+        if (selectedUnit) {
+          writes.push(
+            prisma.inventoryUnit.update({ where: { id: selectedUnit.id }, data: { status: "EM_USO" } }),
+          );
+        }
       }
       if (writes.length > 0) await prisma.$transaction(writes);
     }

@@ -140,6 +140,22 @@ export default function TicketDetailPage() {
   const [editSubcategoryId, setEditSubcategoryId] = useState("");
   const [catSaving,         setCatSaving]         = useState(false);
 
+  const inventoryRequests = Object.values(ticket?.extraData || {})
+    .filter((v) => v && typeof v === "object" && v.__type === "inventory_item" && v.itemId);
+
+  const [unitOptions, setUnitOptions] = useState({}); // { [itemId]: InventoryUnit[] disponíveis }
+  const [unitSelections, setUnitSelections] = useState({}); // { [itemId]: unitId }
+
+  useEffect(() => {
+    if (!ticket || ticket.status === "COMPLETED" || inventoryRequests.length === 0) return;
+    inventoryRequests.forEach((r) => {
+      api.get(`/inventory/${r.itemId}/units`).then((res) => {
+        const available = res.data.filter((u) => u.status === "DISPONIVEL");
+        setUnitOptions((prev) => ({ ...prev, [r.itemId]: available }));
+      }).catch(() => {});
+    });
+  }, [ticket?.id, ticket?.status]);
+
   const isDirty = !!(form.internalNote.trim() || form.internalNoteImage || form.cause.trim() || form.solution.trim());
 
   useEffect(() => {
@@ -220,8 +236,10 @@ export default function TicketDetailPage() {
         cause: form.cause || undefined,
         solution: form.solution || undefined,
         completionNote: form.completionNote || undefined,
+        unitSelections: toStatus === "COMPLETED" && Object.keys(unitSelections).length > 0 ? unitSelections : undefined,
       });
       setForm((f) => ({ ...f, internalNote: "", internalNoteImage: null, cause: "", solution: "", completionNote: "" }));
+      setUnitSelections({});
       addToast({ message: "Status atualizado com sucesso", type: "success" });
       load();
     } catch (e) {
@@ -1175,6 +1193,20 @@ export default function TicketDetailPage() {
               </div>
             )}
 
+            {inventoryRequests.length > 0 && (
+              <div className="mt-3 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-4 py-3">
+                <div className="text-xs font-medium text-slate-500 dark:text-gray-400 mb-1.5">Itens solicitados do estoque</div>
+                <ul className="space-y-1">
+                  {inventoryRequests.map((r, i) => (
+                    <li key={i} className="text-sm text-slate-700 dark:text-gray-200 flex items-center gap-1.5">
+                      <ClipboardList size={13} className="text-slate-400 shrink-0" />
+                      {r.itemName} <span className="text-slate-400 dark:text-gray-500">× {r.quantity}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {ticket.cause && (
               <div className="mt-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 px-4 py-3">
                 <div className="text-xs font-medium text-amber-700 dark:text-amber-400 mb-1">Causa do problema</div>
@@ -1662,6 +1694,30 @@ export default function TicketDetailPage() {
                       </div>
                     </div>
                   </>
+                )}
+
+                {ticket.allowedNext.includes("COMPLETED") && inventoryRequests.length > 0 && (
+                  <div className="space-y-3">
+                    {inventoryRequests.map((r) => {
+                      const options = unitOptions[r.itemId] || [];
+                      if (options.length === 0) return null;
+                      return (
+                        <div key={r.itemId}>
+                          <label className="field-label">Unidade entregue — {r.itemName}</label>
+                          <select
+                            className="field-input"
+                            value={unitSelections[r.itemId] || ""}
+                            onChange={(e) => setUnitSelections({ ...unitSelections, [r.itemId]: e.target.value })}
+                          >
+                            <option value="">Não especificar tombo</option>
+                            {options.map((u) => (
+                              <option key={u.id} value={u.id}>{u.tombo || `Unidade #${u.id}`}</option>
+                            ))}
+                          </select>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
 
                 {ticket.allowedNext.includes("COMPLETED") && (

@@ -13,6 +13,7 @@ import {
   Ticket, AlertCircle, Activity, CheckCircle2,
   ChevronRight, ChevronUp, ChevronDown, Clock, RefreshCw, Filter, History,
   ShieldCheck, ThumbsUp, ThumbsDown, X, Search, Download, Megaphone, CalendarDays,
+  ClipboardList, UserCheck,
 } from "lucide-react";
 
 function exportCsv(tickets) {
@@ -161,6 +162,37 @@ function ChefeDashboard() {
   const [gtiActing,     setGtiActing]     = useState(false);
   const [gtiErr,        setGtiErr]        = useState("");
 
+  // OS aguardando autorização
+  const [authorizations, setAuthorizations] = useState([]);
+  const [authLoading,    setAuthLoading]    = useState(true);
+  const [osRejectId,   setOsRejectId]   = useState(null);
+  const [osRejectNote, setOsRejectNote] = useState("");
+  const [osActing,     setOsActing]     = useState(false);
+  const [osAuthErr,    setOsAuthErr]    = useState("");
+
+  async function loadAuthorizations() {
+    try {
+      const { data } = await api.get("/users/me/authorizations");
+      setAuthorizations(data);
+    } catch {}
+    finally { setAuthLoading(false); }
+  }
+
+  async function decideAuth(osId, status, note) {
+    setOsActing(true);
+    setOsAuthErr("");
+    try {
+      await api.post(`/work-orders/${osId}/authorize`, { status, note: note || undefined });
+      setOsRejectId(null);
+      setOsRejectNote("");
+      loadAuthorizations();
+    } catch (e) {
+      setOsAuthErr(e.response?.data?.error || "Erro ao processar autorização");
+    } finally {
+      setOsActing(false);
+    }
+  }
+
   async function load() {
     setLoading(true);
     try {
@@ -192,7 +224,8 @@ function ChefeDashboard() {
   useEffect(() => {
     load();
     loadGti();
-    const timer = setInterval(() => { load(); loadGti(); }, 60_000);
+    loadAuthorizations();
+    const timer = setInterval(() => { load(); loadGti(); loadAuthorizations(); }, 60_000);
     return () => clearInterval(timer);
   }, []);
 
@@ -201,7 +234,14 @@ function ChefeDashboard() {
     if (!s) return;
     s.on("ticket:approval-needed", load);
     s.on("ticket:gti-approval-needed", loadGti);
-    return () => { s.off("ticket:approval-needed", load); s.off("ticket:gti-approval-needed", loadGti); };
+    s.on("workorder:authorization-needed", loadAuthorizations);
+    s.on("workorder:updated", loadAuthorizations);
+    return () => {
+      s.off("ticket:approval-needed", load);
+      s.off("ticket:gti-approval-needed", loadGti);
+      s.off("workorder:authorization-needed", loadAuthorizations);
+      s.off("workorder:updated", loadAuthorizations);
+    };
   }, [socketRef?.current]);
 
   async function decide(ticketId, status, note) {
@@ -263,6 +303,46 @@ function ChefeDashboard() {
         </div>
       )}
 
+      {/* Modal de recusa de autorização de OS */}
+      {osRejectId !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setOsRejectId(null); }}
+        >
+          <div className="card w-full max-w-sm p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400">
+                <ThumbsDown size={18} />
+              </span>
+              <div>
+                <h3 className="font-semibold text-slate-900 dark:text-gray-100">Recusar autorização</h3>
+                <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Informe o motivo (opcional)</p>
+              </div>
+            </div>
+            <textarea
+              rows={3}
+              className="field-input resize-none w-full"
+              placeholder="Motivo da recusa..."
+              value={osRejectNote}
+              onChange={(e) => setOsRejectNote(e.target.value)}
+              autoFocus
+            />
+            {osAuthErr && <p className="text-sm text-red-600 dark:text-red-400">{osAuthErr}</p>}
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => { setOsRejectId(null); setOsAuthErr(""); }} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+              <button
+                onClick={() => decideAuth(osRejectId, "REJECTED", osRejectNote)}
+                disabled={osActing}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-50"
+              >
+                {osActing ? <Spinner className="h-4 w-4" /> : <ThumbsDown size={14} />}
+                Recusar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <main className="max-w-3xl mx-auto p-4 md:p-6 space-y-5">
         <div className="flex items-center justify-between">
           <div>
@@ -282,6 +362,65 @@ function ChefeDashboard() {
             </Link>
           </div>
         </div>
+
+        {/* OS aguardando sua autorização */}
+        {!authLoading && authorizations.length > 0 && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <UserCheck size={15} className="text-brand-500" />
+              <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-100">
+                OS aguardando sua autorização ({authorizations.length})
+              </h2>
+            </div>
+            {authorizations.map((os) => {
+              const local = os.formData?.local || os.formData?.nomeEvento || null;
+              return (
+                <div key={os.id} className="card overflow-hidden">
+                  <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-start gap-4">
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                        style={{ backgroundColor: (os.tipo?.color || "#6366f1") + "22", color: os.tipo?.color || "#6366f1" }}
+                      >
+                        <ClipboardList size={18} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{os.osNumber}</span>
+                          <span className="rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 text-xs font-medium">
+                            Aguardando autorização
+                          </span>
+                        </div>
+                        <p className="font-semibold text-slate-900 dark:text-gray-100 text-sm mt-0.5">{os.tipo?.name}</p>
+                        <p className="text-xs text-slate-500 dark:text-gray-400">
+                          Aberta por {os.createdBy?.name}{os.unit ? ` · ${os.unit.name}` : ""}{local ? ` · ${local}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2 shrink-0">
+                      <button
+                        onClick={() => decideAuth(os.id, "APPROVED")}
+                        disabled={osActing}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 text-sm font-semibold transition disabled:opacity-50"
+                      >
+                        {osActing ? <Spinner className="h-4 w-4" /> : <ThumbsUp size={14} />}
+                        Autorizar
+                      </button>
+                      <button
+                        onClick={() => { setOsRejectId(os.id); setOsRejectNote(""); setOsAuthErr(""); }}
+                        disabled={osActing}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-800 px-3.5 py-2 text-sm font-semibold transition disabled:opacity-50"
+                      >
+                        <ThumbsDown size={14} />
+                        Recusar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Painel GTI (quando chefe de setor também é chefe da GTI) */}
         {isGtiChief && gtiTickets.length > 0 && (

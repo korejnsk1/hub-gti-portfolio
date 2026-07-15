@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { Spinner } from "../components/ui";
 import {
   Monitor, Plus, Search, RefreshCw, ChevronRight,
-  MapPin, User, AlertTriangle, X, Check,
+  MapPin, User, AlertTriangle, X, Check, ClipboardList,
 } from "lucide-react";
 
 const STATUS_LABEL = {
@@ -298,20 +298,27 @@ export default function AssetsPage() {
                     </span>
                   </div>
                   <div className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate">{asset.hostname}</div>
-                  <div className="text-xs text-slate-400 dark:text-gray-500 truncate">
-                    {asset.cpu} · {asset.ram} · {asset.storage}
-                  </div>
+                  {(asset.cpu || asset.ram || asset.storage) && (
+                    <div className="text-xs text-slate-400 dark:text-gray-500 truncate">
+                      {[asset.cpu, asset.ram, asset.storage].filter(Boolean).join(" · ")}
+                    </div>
+                  )}
                 </div>
 
                 <div className="text-right shrink-0 space-y-0.5">
+                  {asset.ticket && (
+                    <div className="text-xs text-brand-500 dark:text-brand-400 flex items-center gap-1 justify-end font-mono">
+                      <ClipboardList size={10} /> {asset.ticket.ticketNumber}
+                    </div>
+                  )}
                   {asset.setor && (
                     <div className="text-xs text-slate-500 dark:text-gray-400 flex items-center gap-1 justify-end">
                       <MapPin size={10} /> {asset.setor}
                     </div>
                   )}
-                  {asset.responsavel && (
+                  {(asset.assignedUser?.name || asset.responsavel) && (
                     <div className="text-xs text-slate-400 dark:text-gray-500 flex items-center gap-1 justify-end">
-                      <User size={10} /> {asset.responsavel}
+                      <User size={10} /> {asset.assignedUser?.name || asset.responsavel}
                     </div>
                   )}
                 </div>

@@ -554,10 +554,9 @@ function InventoryItemPicker({ value, onChange }) {
               type="button"
               key={item.id}
               onClick={() => selectItem(item)}
-              className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition flex items-center justify-between gap-2"
+              className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition"
             >
               <span className="text-sm text-slate-700 dark:text-gray-300">{item.name}</span>
-              <span className="text-xs text-slate-400 dark:text-gray-500 shrink-0">{item.quantity} {item.unitMeasure} disponíveis</span>
             </button>
           ))}
         </div>

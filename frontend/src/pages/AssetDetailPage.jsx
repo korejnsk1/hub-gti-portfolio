@@ -7,7 +7,7 @@ import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import {
   ArrowLeft, ChevronRight, Monitor, Edit2, Check, X, Trash2,
   AlertTriangle, MapPin, User, Clock, Plus, History,
-  ClipboardList, ExternalLink, Image as ImageIcon,
+  ClipboardList, ExternalLink, Image as ImageIcon, Package,
 } from "lucide-react";
 
 const STATUS_LABEL = {
@@ -547,12 +547,12 @@ export default function AssetDetailPage() {
                     <InputField label="Tombo" value={editForm.tombo} onChange={(v) => setEF("tombo", v)} />
                     <InputField label="Hostname" value={editForm.hostname}  onChange={(v) => setEF("hostname", v)}  required />
                   </div>
-                  <InputField label="Processador (CPU)" value={editForm.cpu} onChange={(v) => setEF("cpu", v)} required />
+                  <InputField label="Processador (CPU)" value={editForm.cpu} onChange={(v) => setEF("cpu", v)} />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <InputField label="Memória RAM" value={editForm.ram}     onChange={(v) => setEF("ram", v)}     required />
-                    <InputField label="HD / SSD"    value={editForm.storage} onChange={(v) => setEF("storage", v)} required />
+                    <InputField label="Memória RAM" value={editForm.ram}     onChange={(v) => setEF("ram", v)} />
+                    <InputField label="HD / SSD"    value={editForm.storage} onChange={(v) => setEF("storage", v)} />
                   </div>
-                  <InputField label="Sistema Operacional" value={editForm.operatingSystem} onChange={(v) => setEF("operatingSystem", v)} required />
+                  <InputField label="Sistema Operacional" value={editForm.operatingSystem} onChange={(v) => setEF("operatingSystem", v)} />
 
                   <div className="border-t border-slate-100 dark:border-gray-700 pt-3">
                     <p className="text-xs font-medium text-slate-500 dark:text-gray-400 mb-2">Status e localização</p>
@@ -755,6 +755,35 @@ export default function AssetDetailPage() {
                 <span className="text-slate-700 dark:text-gray-300 font-medium">{asset.allocationCount}</span>
               </div>
             </div>
+
+            {/* Origem (quando o ativo veio de um chamado) */}
+            {(asset.ticket || asset.inventoryItem || asset.assignedUser) && (
+              <div className="card p-4 space-y-2">
+                <h2 className="text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide">Origem</h2>
+                {asset.ticket && (
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="text-slate-400 dark:text-gray-500 flex items-center gap-1"><ClipboardList size={11} /> Chamado</span>
+                    <Link to={`/painel/chamado/${asset.ticket.id}`} className="text-brand-600 dark:text-brand-400 font-mono hover:underline">
+                      {asset.ticket.ticketNumber}
+                    </Link>
+                  </div>
+                )}
+                {asset.inventoryItem && (
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="text-slate-400 dark:text-gray-500 flex items-center gap-1"><Package size={11} /> Item de estoque</span>
+                    <Link to={`/painel/inventario/${asset.inventoryItem.id}`} className="text-brand-600 dark:text-brand-400 hover:underline text-right truncate max-w-[140px]">
+                      {asset.inventoryItem.name}
+                    </Link>
+                  </div>
+                )}
+                {asset.assignedUser && (
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="text-slate-400 dark:text-gray-500 flex items-center gap-1"><User size={11} /> Usuário vinculado</span>
+                    <span className="text-slate-700 dark:text-gray-300">{asset.assignedUser.name}</span>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Alocação atual */}
             {currentAlloc && (

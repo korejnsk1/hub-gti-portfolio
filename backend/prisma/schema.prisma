@@ -163,7 +163,9 @@ model User {
   ticketMessages     TicketMessage[]      @relation("MessageAuthor")
   pushSubscription   PushSubscription?
   assetsCreated      Asset[]              @relation("AssetCreatedBy")
+  assetsAssigned     Asset[]              @relation("AssetAssignedUser")
   assetAllocations   AssetAllocation[]    @relation("AssetAllocationCreatedBy")
+  inventoryMovementsReceived InventoryMovement[] @relation("MovementDeliveredTo")
   workOrderImages    WorkOrderImage[]     @relation("WorkOrderImageCreatedBy")
   chiefDepartments   DepartmentChief[]
   calendarReminders  CalendarReminder[]   @relation("ReminderCreator")
@@ -292,6 +294,8 @@ model Ticket {
   feedback            Feedback?
   workOrders          TicketWorkOrder[]
   approvals           TicketApproval[]
+  assets              Asset[]
+  inventoryMovements  InventoryMovement[]
 
   @@index([status])
   @@index([approvalStatus])
@@ -523,10 +527,10 @@ model Asset {
   id              Int               @id @default(autoincrement())
   tombo           String?           @unique
   hostname        String
-  cpu             String
-  ram             String
-  storage         String
-  operatingSystem String
+  cpu             String?
+  ram             String?
+  storage         String?
+  operatingSystem String?
   status          AssetStatus       @default(ATIVO)
   setor           String?
   responsavel     String?
@@ -535,11 +539,20 @@ model Asset {
   updatedAt       DateTime          @updatedAt
   createdById     Int?
   createdBy       User?             @relation("AssetCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  assignedUserId  Int?
+  assignedUser    User?             @relation("AssetAssignedUser", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  ticketId        Int?
+  ticket          Ticket?           @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  inventoryItemId Int?
+  inventoryItem   InventoryItem?    @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
   allocations     AssetAllocation[]
   workOrders      WorkOrder[]
 
   @@index([status])
   @@index([createdById])
+  @@index([assignedUserId])
+  @@index([ticketId])
+  @@index([inventoryItemId])
 }
 
 model AssetAllocation {
@@ -592,6 +605,7 @@ model InventoryItem {
   createdBy   User              @relation("InventoryCreator", fields: [createdById], references: [id])
   units       InventoryUnit[]
   movements   InventoryMovement[]
+  assets      Asset[]
 
   @@index([status])
   @@index([category])
@@ -617,18 +631,24 @@ model InventoryUnit {
 }
 
 model InventoryMovement {
-  id          Int           @id @default(autoincrement())
-  itemId      Int
-  item        InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  type        MovementType
-  quantity    Int
-  note        String?       @db.Text
-  createdAt   DateTime      @default(now())
-  createdById Int
-  createdBy   User          @relation("MovementCreator", fields: [createdById], references: [id])
+  id            Int           @id @default(autoincrement())
+  itemId        Int
+  item          InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  type          MovementType
+  quantity      Int
+  note          String?       @db.Text
+  createdAt     DateTime      @default(now())
+  createdById   Int
+  createdBy     User          @relation("MovementCreator", fields: [createdById], references: [id])
+  ticketId      Int?
+  ticket        Ticket?       @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  deliveredToId Int?
+  deliveredTo   User?         @relation("MovementDeliveredTo", fields: [deliveredToId], references: [id], onDelete: SetNull)
 
   @@index([itemId])
   @@index([createdAt])
+  @@index([ticketId])
+  @@index([deliveredToId])
 }
 
 model InventoryChecklist {

@@ -5,6 +5,7 @@ import { STATUS_ORDER, STATUS_LABEL, statusIndex, formatElapsed, formatTicketOpe
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { StatusBadge, InfoItem, Spinner } from "../components/ui";
 import { isImageMessage } from "../lib/messages";
+import { useSocket } from "../context/SocketContext";
 import {
   Home, Clock, CheckCircle2, Circle, Star, MonitorSmartphone, Wifi,
   Shield, ShieldCheck, ShieldX, MessageSquare, Send, UserCheck,
@@ -53,10 +54,12 @@ export default function TrackPage() {
   const [copied,       setCopied]       = useState(false);
   const [lastUpdated,  setLastUpdated]  = useState(null);
   const [hasNewMsg,    setHasNewMsg]    = useState(false);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const imgInputRef      = useRef(null);
   const msgEndRef        = useRef(null);
   const prevMsgCountRef  = useRef(0);
   const scrollFlagRef    = useRef(true);
+  const socket            = useSocket();
 
   const COUNTER_SUBCATEGORY_CODES = ["PRINTER_NO_PAPER", "PRINTER_TONER"];
   const isCounterTicket = COUNTER_SUBCATEGORY_CODES.includes(ticket?.subcategoryCode);
@@ -71,6 +74,27 @@ export default function TrackPage() {
     const tm = setInterval(loadMessages, 15000); // poll mais rápido
     return () => { clearInterval(t); clearInterval(tm); };
   }, [ticketNumber]);
+
+  // Recarrega imediatamente quando este chamado é atualizado em tempo real
+  // (ex: concluído enquanto o usuário está com a página aberta), em vez de
+  // esperar o polling de 30s
+  useEffect(() => {
+    const s = socket?.current;
+    if (!s) return;
+    const onUpdated = (data) => {
+      if (data.ticketNumber === ticketNumber) load();
+    };
+    s.on("ticket:updated", onUpdated);
+    return () => s.off("ticket:updated", onUpdated);
+  }, [socket, ticketNumber]);
+
+  // Abre o pop-up de avaliação sempre que o chamado, ainda não avaliado, é
+  // aberto já concluído — ou é concluído enquanto está aberto
+  useEffect(() => {
+    if (ticket?.status === "COMPLETED" && config.feedbackEnabled && !ticket.hasFeedback) {
+      setShowFeedbackModal(true);
+    }
+  }, [ticket?.status, ticket?.hasFeedback, config.feedbackEnabled]);
 
   // Rola para o fim apenas quando há mensagens novas (não em cada poll)
   useEffect(() => {
@@ -723,7 +747,13 @@ export default function TrackPage() {
 
               {/* Feedback */}
               {ticket.status === "COMPLETED" && config.feedbackEnabled && !ticket.hasFeedback && (
-                <FeedbackForm ticketNumber={ticket.ticketNumber} onSaved={load} />
+                <button
+                  onClick={() => setShowFeedbackModal(true)}
+                  className="card p-4 flex items-center gap-3 text-sm text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-800/60 transition text-left"
+                >
+                  <Star size={16} className="text-amber-400 shrink-0" />
+                  Avaliar atendimento
+                </button>
               )}
               {ticket.hasFeedback && (
                 <div className="card p-4 flex items-center gap-3 text-sm text-emerald-700 dark:text-emerald-400">
@@ -758,11 +788,25 @@ export default function TrackPage() {
           />
         </div>
       )}
+
+      {/* Pop-up de avaliação */}
+      {showFeedbackModal && ticket && !ticket.hasFeedback && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowFeedbackModal(false); }}
+        >
+          <FeedbackForm
+            ticketNumber={ticket.ticketNumber}
+            onSaved={() => { load(); setShowFeedbackModal(false); }}
+            onClose={() => setShowFeedbackModal(false)}
+          />
+        </div>
+      )}
     </div>
   );
 }
 
-function FeedbackForm({ ticketNumber, onSaved }) {
+function FeedbackForm({ ticketNumber, onSaved, onClose }) {
   const [rating,  setRating]  = useState(0);
   const [hover,   setHover]   = useState(0);
   const [comment, setComment] = useState("");
@@ -785,10 +829,17 @@ function FeedbackForm({ ticketNumber, onSaved }) {
   const labels = ["", "Muito ruim", "Ruim", "Regular", "Bom", "Excelente"];
 
   return (
-    <div className="card p-5 space-y-4">
-      <div>
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-gray-100">Avalie o atendimento</h3>
-        <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Sua opinião ajuda a melhorar o serviço</p>
+    <div className="card w-full max-w-sm p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-gray-100">Avalie o atendimento</h3>
+          <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Sua opinião ajuda a melhorar o serviço</p>
+        </div>
+        {onClose && (
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-300 transition shrink-0">
+            <X size={16} />
+          </button>
+        )}
       </div>
 
       <div>
