@@ -49,6 +49,7 @@ import {
 } from "../controllers/workOrderController.js";
 import {
   listAssets, getAsset, createAsset, updateAsset, deleteAsset, allocateAsset,
+  backfillAssetsFromTickets,
 } from "../controllers/assetController.js";
 import {
   listReminders, createReminder, deleteReminder,
@@ -220,6 +221,7 @@ router.delete("/reminders/:id",    ...staffAccess, deleteReminder);
 // ── Ativos ─────────────────────────────────────────────────────────────────────
 router.get("/assets",                   ...staffAccess, listAssets);
 router.post("/assets",                  ...staffAccess, createAsset);
+router.post("/assets/backfill-from-tickets", ...adminOnly, backfillAssetsFromTickets);
 router.get("/assets/:id",               ...staffAccess, getAsset);
 router.patch("/assets/:id",             ...staffAccess, updateAsset);
 router.delete("/assets/:id",            ...adminOnly,   deleteAsset);

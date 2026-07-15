@@ -1,10 +1,12 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { Spinner } from "../components/ui";
 import {
   Monitor, Plus, Search, RefreshCw, ChevronRight,
-  MapPin, User, AlertTriangle, X, Check, ClipboardList,
+  MapPin, User, AlertTriangle, X, Check, ClipboardList, Download,
 } from "lucide-react";
 
 const STATUS_LABEL = {
@@ -137,6 +139,9 @@ function CreateAssetModal({ onClose, onCreate }) {
 // ── Página ────────────────────────────────────────────────────────────────────
 export default function AssetsPage() {
   const nav = useNavigate();
+  const { user } = useAuth();
+  const addToast = useToast();
+  const isAdmin = user?.role === "ADMIN";
 
   const [assets, setAssets]     = useState([]);
   const [total, setTotal]       = useState(0);
@@ -145,6 +150,23 @@ export default function AssetsPage() {
   const [statusFilter, setStatus] = useState("");
   const [showCreate, setCreate] = useState(false);
   const [err, setErr]           = useState("");
+  const [backfilling, setBackfilling] = useState(false);
+
+  async function handleBackfill() {
+    setBackfilling(true);
+    try {
+      const { data } = await api.post("/assets/backfill-from-tickets");
+      addToast({
+        message: data.created > 0
+          ? `${data.created} item${data.created === 1 ? "" : "s"} importado${data.created === 1 ? "" : "s"} de chamados concluídos.`
+          : "Nenhum item novo encontrado em chamados concluídos.",
+        type: "success",
+      });
+      load();
+    } catch (ex) {
+      addToast({ message: ex.response?.data?.error || "Erro ao importar itens de chamados", type: "error" });
+    } finally { setBackfilling(false); }
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -192,6 +214,17 @@ export default function AssetsPage() {
             >
               <RefreshCw size={13} /> Atualizar
             </button>
+            {isAdmin && (
+              <button
+                onClick={handleBackfill}
+                disabled={backfilling}
+                title="Cria registros de Parqueamento para itens de estoque já entregues em chamados concluídos que ainda não aparecem aqui"
+                className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-800 px-3.5 py-2 text-sm font-medium transition disabled:opacity-60"
+              >
+                {backfilling ? <Spinner className="h-3.5 w-3.5" /> : <Download size={14} />}
+                Importar de chamados
+              </button>
+            )}
             <button
               onClick={() => setCreate(true)}
               className="flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-3.5 py-2 text-sm font-semibold transition"

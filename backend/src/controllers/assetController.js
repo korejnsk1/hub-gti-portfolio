@@ -173,6 +173,60 @@ export async function deleteAsset(req, res) {
   res.status(204).end();
 }
 
+// POST /api/assets/backfill-from-tickets
+// Cria retroativamente registros de Parqueamento para chamados concluídos
+// antes da existência do vínculo automático Ticket -> Asset.
+export async function backfillAssetsFromTickets(req, res) {
+  const tickets = await prisma.ticket.findMany({
+    where: { status: "COMPLETED", extraData: { not: null } },
+    select: {
+      id: true,
+      ticketNumber: true,
+      department: true,
+      requesterName: true,
+      openedById: true,
+      extraData: true,
+    },
+  });
+
+  let created = 0;
+  let skipped = 0;
+
+  for (const ticket of tickets) {
+    const requests = Object.values(ticket.extraData || {})
+      .filter((v) => v && typeof v === "object" && v.__type === "inventory_item" && v.itemId);
+
+    for (const r of requests) {
+      const existing = await prisma.asset.findFirst({
+        where: { ticketId: ticket.id, inventoryItemId: r.itemId },
+      });
+      if (existing) { skipped++; continue; }
+
+      const item = await prisma.inventoryItem.findUnique({ where: { id: r.itemId } });
+      if (!item) { skipped++; continue; }
+
+      const qty = Number(r.quantity) || 0;
+      await prisma.asset.create({
+        data: {
+          tombo:           null,
+          hostname:        r.itemName || item.name,
+          status:          "ATIVO",
+          setor:           ticket.department,
+          responsavel:     ticket.requesterName,
+          notes:           `Entregue via chamado ${ticket.ticketNumber} (qtd: ${qty} ${item.unitMeasure || ""}). Importado retroativamente.`.trim(),
+          assignedUserId:  ticket.openedById,
+          ticketId:        ticket.id,
+          inventoryItemId: r.itemId,
+          createdById:     req.user.id,
+        },
+      });
+      created++;
+    }
+  }
+
+  res.json({ created, skipped });
+}
+
 export async function allocateAsset(req, res) {
   const id = Number(req.params.id);
   if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
