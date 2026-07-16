@@ -196,8 +196,13 @@ export function SocketProvider({ children }) {
       const u = userRef.current;
       if (!u || !APPROVAL_ROLES.includes(u.role)) return;
 
-      // Filtra por departamento — chefe só recebe notificação do próprio setor
-      if (u.department?.id && data.departmentId && u.department.id !== data.departmentId) return;
+      // Filtra por departamento — chefe recebe notificação do próprio setor
+      // OU de qualquer outro setor sob sua chefia (DepartmentChief)
+      const chiefDeptIds = [
+        u.department?.id,
+        ...(u.chiefDepartments || []).map((d) => d.id),
+      ].filter(Boolean);
+      if (chiefDeptIds.length > 0 && data.departmentId && !chiefDeptIds.includes(data.departmentId)) return;
 
       playApproval();
 

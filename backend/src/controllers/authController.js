@@ -22,6 +22,7 @@ export async function login(req, res) {
     include: {
       unit: true,
       department: true,
+      chiefDepartments: { select: { department: { select: { id: true, name: true } } } },
     },
   });
   if (!user || !user.active) {
@@ -56,6 +57,7 @@ export async function login(req, res) {
       hasCustomNotificationSound: !!user.notificationSoundFile,
       unit: user.unit ? { id: user.unit.id, name: user.unit.name } : null,
       department: user.department ? { id: user.department.id, name: user.department.name } : null,
+      chiefDepartments: user.chiefDepartments.map((cd) => cd.department),
     },
   });
 }
@@ -141,7 +143,11 @@ export async function resolveResetRequest(req, res) {
 export async function me(req, res) {
   const user = await prisma.user.findUnique({
     where: { id: req.user.id },
-    include: { unit: true, department: true },
+    include: {
+      unit: true,
+      department: true,
+      chiefDepartments: { select: { department: { select: { id: true, name: true } } } },
+    },
   });
   if (!user) return res.status(404).json({ error: "Usuário não encontrado" });
   res.json({
@@ -160,5 +166,6 @@ export async function me(req, res) {
     hasCustomNotificationSound: !!user.notificationSoundFile,
     unit: user.unit ? { id: user.unit.id, name: user.unit.name } : null,
     department: user.department ? { id: user.department.id, name: user.department.name } : null,
+    chiefDepartments: user.chiefDepartments.map((cd) => cd.department),
   });
 }
