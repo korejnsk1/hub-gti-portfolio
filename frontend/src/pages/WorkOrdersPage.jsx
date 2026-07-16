@@ -845,9 +845,21 @@ export default function WorkOrdersPage() {
                         <span className="text-xs text-slate-400 dark:text-gray-500">{os.unit.name}</span>
                       )}
                       {os.tecnicos.length > 0 && (
-                        <span className="text-xs text-slate-400 dark:text-gray-500 flex items-center gap-1">
-                          <Users size={10} />
-                          {os.tecnicos.length} técnico{os.tecnicos.length !== 1 ? "s" : ""}
+                        <span className="flex items-center gap-1 flex-wrap">
+                          <Users size={10} className="text-brand-500 dark:text-brand-400 shrink-0" />
+                          {os.tecnicos.slice(0, 2).map((t) => (
+                            <span
+                              key={t.id}
+                              className="text-[11px] font-medium bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 rounded-full px-2 py-0.5"
+                            >
+                              {t.name}
+                            </span>
+                          ))}
+                          {os.tecnicos.length > 2 && (
+                            <span className="text-[11px] font-medium text-brand-600 dark:text-brand-400">
+                              +{os.tecnicos.length - 2}
+                            </span>
+                          )}
                         </span>
                       )}
                       {os.tickets.length > 0 && (

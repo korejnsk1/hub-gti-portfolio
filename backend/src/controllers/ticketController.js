@@ -5,7 +5,7 @@ import { buildTicketNumber } from "../utils/ticketNumber.js";
 import { nextTicketSeq, nextOsSeq } from "../utils/nextSequence.js";
 import { STATUS, canTransition, allowedNext, canReopen, canPause, canResume } from "../utils/ticketStateMachine.js";
 import { IMG_PREFIX, saveImageFromDataUrl, resolveImagePath, mimeForFilename, deleteTicketImages, deleteSingleImage } from "../utils/messageImages.js";
-import { sendPushToUser, buildStatusPush } from "./pushController.js";
+import { sendPushToUser, buildStatusPush, buildMessagePush } from "./pushController.js";
 
 const VALID_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
@@ -424,6 +424,8 @@ export async function listTickets(req, res) {
       enRouteAt:             true,
       inServiceAt:           true,
       completedAt:           true,
+      pausedAt:              true,
+      totalPausedMs:         true,
       category:    { select: { id: true, name: true } },
       subcategory: { select: { id: true, name: true, code: true } },
       unit:        { select: { id: true, name: true } },
@@ -1155,7 +1157,7 @@ export async function sendMessage(req, res) {
   const { content } = req.body || {};
   if (!content?.trim()) return res.status(400).json({ error: "Mensagem vazia" });
 
-  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, openedById: true, nucleoResponsavel: true, status: true } });
+  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, ticketNumber: true, openedById: true, nucleoResponsavel: true, status: true } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
 
   if (req.user.role === "TECHNICIAN" && PRE_SERVICE_STATUSES.includes(ticket.status)) {
@@ -1172,10 +1174,12 @@ export async function sendMessage(req, res) {
 
   req.app.get("io")?.emit("ticket:message", {
     ticketId: id,
+    ticketNumber: ticket.ticketNumber,
     fromUserId: req.user.id,
     openedById: ticket.openedById,
     nucleoResponsavel: ticket.nucleoResponsavel ?? null,
   });
+  if (ticket.openedById) sendPushToUser(ticket.openedById, buildMessagePush(ticket, true)).catch(() => {});
   res.status(201).json(withImageUrl(msg, `/api/tickets/${id}/messages`));
 }
 
@@ -1258,7 +1262,10 @@ export async function sendMessagePublic(req, res) {
 
   const ticket = await prisma.ticket.findUnique({
     where: { ticketNumber },
-    select: { id: true, nucleoResponsavel: true, subcategory: { select: { code: true } } },
+    select: {
+      id: true, ticketNumber: true, requesterName: true, assignedTechId: true,
+      nucleoResponsavel: true, subcategory: { select: { code: true } },
+    },
   });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
 
@@ -1283,9 +1290,11 @@ export async function sendMessagePublic(req, res) {
 
   req.app.get("io")?.emit("ticket:message", {
     ticketId: ticket.id,
+    ticketNumber: ticket.ticketNumber,
     fromUserId: null,
     nucleoResponsavel: ticket.nucleoResponsavel ?? null,
   });
+  if (ticket.assignedTechId) sendPushToUser(ticket.assignedTechId, buildMessagePush(ticket, false)).catch(() => {});
   res.status(201).json(withImageUrl(msg, `/api/tickets/track/${ticketNumber}/messages`));
 }
 

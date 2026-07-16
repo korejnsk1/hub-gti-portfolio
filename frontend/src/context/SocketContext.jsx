@@ -112,14 +112,14 @@ export function SocketProvider({ children }) {
       }
     });
 
-    socket.on("ticket:message", ({ ticketId, fromUserId, openedById, nucleoResponsavel }) => {
+    socket.on("ticket:message", ({ ticketId, ticketNumber, fromUserId, openedById, nucleoResponsavel }) => {
       const u = userRef.current;
       if (!u) return;
 
-      // Técnico / Admin: só som (comportamento existente)
+      // Técnico / Admin
       if (NOTIFY_ROLES.includes(u.role)) {
         // Mensagem enviada por outro técnico/admin ao solicitante não é dirigida à
-        // equipe — só a resposta do PRÓPRIO solicitante deve tocar som para a equipe
+        // equipe — só a resposta do PRÓPRIO solicitante deve notificar a equipe
         if (fromUserId != null) return;
 
         // Técnico com núcleo definido: filtra por núcleo, igual ticket:created
@@ -131,6 +131,15 @@ export function SocketProvider({ children }) {
         ) return;
 
         playNewMessage();
+        if (!document.hasFocus()) setUnread((n) => n + 1);
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          const notif = new Notification(`💬 Nova mensagem — ${ticketNumber || ticketId}`, {
+            body: "O solicitante respondeu no chamado. Clique para visualizar.",
+            icon: "/favicon.ico",
+            tag:  `msg-${ticketId}`,
+          });
+          notif.onclick = () => { window.focus(); notif.close(); };
+        }
         return;
       }
 

@@ -85,6 +85,7 @@ export default function TicketDetailPage() {
   const [newComment, setNewComment] = useState("");
   const [commentSending, setCommentSending] = useState(false);
   const [messages, setMessages] = useState([]);
+  const [highlightMsgId, setHighlightMsgId] = useState(null);
   const [newMessage, setNewMessage] = useState("");
   const [msgSending, setMsgSending] = useState(false);
   const [msgErr, setMsgErr] = useState("");
@@ -177,7 +178,16 @@ export default function TicketDetailPage() {
     const tm = setInterval(async () => {
       try {
         const { data } = await api.get(`/tickets/${id}/messages`);
-        setMessages(data);
+        setMessages((prev) => {
+          const newOnes = data.slice(prev.length);
+          const newIncoming = newOnes.find((m) => m.fromUser);
+          if (newIncoming) {
+            scrollFlagRef.current = true;
+            setHighlightMsgId(newIncoming.id);
+            setTimeout(() => setHighlightMsgId((h) => (h === newIncoming.id ? null : h)), 3000);
+          }
+          return data;
+        });
       } catch (_) {}
     }, 15000);
     return () => clearInterval(tm);
@@ -1858,7 +1868,12 @@ export default function TicketDetailPage() {
             ) : (
               <div className="max-h-[50vh] overflow-y-auto space-y-2.5 pr-1">
                 {messages.map((m) => (
-                  <div key={m.id} className={`flex gap-2.5 ${m.fromUser ? "" : "flex-row-reverse"}`}>
+                  <div
+                    key={m.id}
+                    className={`flex gap-2.5 rounded-lg transition-colors duration-500 ${m.fromUser ? "" : "flex-row-reverse"} ${
+                      highlightMsgId === m.id ? "bg-amber-100 dark:bg-amber-900/30 -m-1 p-1" : ""
+                    }`}
+                  >
                     {/* Avatar com iniciais reais */}
                     <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                       m.fromUser

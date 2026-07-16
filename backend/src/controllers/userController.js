@@ -366,6 +366,8 @@ export async function myTickets(req, res) {
     slaDeadline: t.slaDeadline,
     openedAt: t.openedAt,
     completedAt: t.completedAt,
+    pausedAt: t.pausedAt || null,
+    totalPausedMs: t.totalPausedMs ?? 0,
     hasFeedback: !!t.feedback,
   })));
 }

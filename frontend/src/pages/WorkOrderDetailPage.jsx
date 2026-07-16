@@ -1458,10 +1458,15 @@ export default function WorkOrderDetailPage() {
 
               <div className="space-y-1.5">
                 {os.tecnicos.map((t) => (
-                  <div key={t.id} className="flex items-center justify-between">
-                    <span className="text-sm text-slate-700 dark:text-gray-300">{t.name}</span>
+                  <div key={t.id} className="flex items-center justify-between gap-2 rounded-xl bg-brand-50 dark:bg-brand-900/20 px-2.5 py-1.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white text-[11px] font-semibold">
+                        {t.name?.[0]?.toUpperCase()}
+                      </span>
+                      <span className="text-sm font-medium text-brand-800 dark:text-brand-300 truncate">{t.name}</span>
+                    </div>
                     {canEdit && (
-                      <button onClick={() => removeTecnico(t.id)} className="text-slate-400 hover:text-red-500 transition">
+                      <button onClick={() => removeTecnico(t.id)} className="text-brand-400 hover:text-red-500 transition shrink-0">
                         <Trash2 size={13} />
                       </button>
                     )}

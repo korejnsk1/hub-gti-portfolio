@@ -6,6 +6,7 @@ import { useServerTick, serverNow } from "../lib/serverTime";
 import { StatusBadge, InfoItem, Spinner } from "../components/ui";
 import { isImageMessage } from "../lib/messages";
 import { useSocket } from "../context/SocketContext";
+import { playNewMessage } from "../lib/sounds";
 import {
   Home, Clock, CheckCircle2, Circle, Star, MonitorSmartphone, Wifi,
   Shield, ShieldCheck, ShieldX, MessageSquare, Send, UserCheck,
@@ -123,7 +124,8 @@ export default function TrackPage() {
       if (data.length > prevCount && prevCount > 0) {
         scrollFlagRef.current = true;
         setHasNewMsg(true);
-        setTimeout(() => setHasNewMsg(false), 5000);
+        playNewMessage();
+        setTimeout(() => setHasNewMsg(false), 8000);
       }
     } catch (_) {}
   }
@@ -616,17 +618,22 @@ export default function TrackPage() {
             <div className="lg:sticky lg:top-4 space-y-4">
 
               {/* Card de mensagens */}
-              <div className="card flex flex-col overflow-hidden" style={{ maxHeight: "calc(100vh - 5.5rem)" }}>
+              <div className={`card flex flex-col overflow-hidden transition-shadow duration-500 ${
+                hasNewMsg ? "ring-2 ring-emerald-400 dark:ring-emerald-500 shadow-lg shadow-emerald-500/20" : ""
+              }`} style={{ maxHeight: "calc(100vh - 5.5rem)" }}>
+                {/* Banner de nova mensagem */}
+                {hasNewMsg && (
+                  <div className="flex items-center gap-2 bg-emerald-500 text-white text-xs font-semibold px-4 py-2 shrink-0 animate-pulse">
+                    <MessageSquare size={13} />
+                    Nova mensagem do técnico!
+                  </div>
+                )}
                 {/* Header */}
                 <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-gray-700/60 shrink-0">
                   <MessageSquare size={14} className="text-brand-600 dark:text-brand-400" />
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-gray-100 flex-1">
                     {isCounterTicket ? "Envio do contador" : "Mensagens do técnico"}
                   </h2>
-                  {/* Indicador de nova mensagem */}
-                  {hasNewMsg && (
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" title="Nova mensagem" />
-                  )}
                   {messages.length > 0 && (
                     <span className="rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-400 text-[10px] font-bold px-2 py-0.5">
                       {messages.length}

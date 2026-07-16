@@ -67,3 +67,14 @@ export function buildStatusPush(ticket, toStatus) {
     url:   `/acompanhar/${ticket.ticketNumber}`,
   };
 }
+
+export function buildMessagePush(ticket, fromStaff) {
+  return {
+    title: `Nova mensagem — ${ticket.ticketNumber}`,
+    body:  fromStaff
+      ? "A equipe técnica respondeu ao seu chamado."
+      : `${ticket.requesterName || "O solicitante"} enviou uma mensagem.`,
+    tag:   `ticket-${ticket.id}-message`,
+    url:   fromStaff ? `/acompanhar/${ticket.ticketNumber}` : `/painel/chamado/${ticket.id}`,
+  };
+}

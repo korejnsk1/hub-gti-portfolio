@@ -3,6 +3,7 @@ import http from "http";
 import jwt from "jsonwebtoken";
 import { Server as SocketServer } from "socket.io";
 import { createApp } from "./app.js";
+import { startApprovalTimeoutJob } from "./jobs/approvalTimeoutJob.js";
 
 if (!process.env.JWT_SECRET) {
   console.error("FATAL: JWT_SECRET não está definido. Encerrando.");
@@ -41,4 +42,5 @@ app.set("io", io);
 const PORT = Number(process.env.PORT || 3333);
 server.listen(PORT, () => {
   console.log(`HelpDesk API rodando em http://localhost:${PORT}`);
+  startApprovalTimeoutJob(io);
 });
