@@ -256,6 +256,23 @@ export function SocketProvider({ children }) {
       }
     });
 
+    socket.on("workorder:delivery-term-needed", (data) => {
+      const u = userRef.current;
+      if (!u || Number(data.recipientId) !== u.id) return;
+
+      playApproval();
+      if (!document.hasFocus()) setUnread((n) => n + 1);
+
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        const notif = new Notification(`Termo de recebimento pendente — ${data.osNumber}`, {
+          body: data.tipoName || "",
+          icon: "/favicon.ico",
+          tag: `os-delivery-term-${data.osNumber}`,
+        });
+        notif.onclick = () => { window.focus(); notif.close(); };
+      }
+    });
+
     return () => {
       socket.disconnect();
       socketRef.current = null;

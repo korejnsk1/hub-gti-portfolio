@@ -7,6 +7,7 @@ import { fileURLToPath } from "url";
 import { prisma } from "../config/prisma.js";
 import { allowedOsNext, canOsTransition, canOsReopen } from "../utils/osStateMachine.js";
 import { nextOsSeq } from "../utils/nextSequence.js";
+import { saveDeliveryPhoto, deliveryPhotoUrl } from "../utils/osDeliveryPhoto.js";
 
 const __dirname  = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_OS = path.join(__dirname, "../../uploads/os");
@@ -96,6 +97,10 @@ function formatOs(os) {
     authorizationStatus:    os.authorizationStatus ?? "NOT_REQUIRED",
     authorizationNote:      os.authorizationNote ?? null,
     authorizationDecidedAt: os.authorizationDecidedAt ?? null,
+    recipient:              os.recipient ? { id: os.recipient.id, name: os.recipient.name } : null,
+    deliveryTermStatus:     os.deliveryTermStatus ?? "NOT_REQUIRED",
+    deliveryTermDecidedAt:  os.deliveryTermDecidedAt ?? null,
+    deliveryPhotoUrl:       deliveryPhotoUrl(os.id, os.deliveryPhoto),
     tecnicos:    os.tecnicos?.map((t) => ({ id: t.user.id, name: t.user.name, unitId: t.user.unitId })) ?? [],
     tickets:     os.tickets?.map((tw) => ({
       id:            tw.ticket.id,
@@ -122,6 +127,7 @@ const osListInclude = {
   unit:      { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
   authorizer: { select: { id: true, name: true } },
+  recipient: { select: { id: true, name: true } },
   tecnicos:  { include: { user: { select: { id: true, name: true, unitId: true } } } },
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
   checklist: { select: { id: true, title: true, status: true, nucleo: true } },
@@ -139,6 +145,7 @@ const osInclude = {
   unit:      true,
   createdBy: { select: { id: true, name: true } },
   authorizer: { select: { id: true, name: true } },
+  recipient: { select: { id: true, name: true } },
   tecnicos:  { include: { user: { select: { id: true, name: true, unitId: true } } } },
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
   checklist: { include: { items: { include: { unit: { include: { item: { select: { id: true, name: true, unitMeasure: true } } } } } } } },
@@ -162,6 +169,7 @@ export async function createWorkOrder(req, res) {
     preVisitaId: z.number().int().positive().optional().nullable(),
     assetId:     z.number().int().positive().optional().nullable(),
     authorizerId: z.number().int().positive().optional().nullable(),
+    recipientId: z.number().int().positive().optional().nullable(),
   });
 
   const parsed = schema.safeParse(req.body);
@@ -203,6 +211,18 @@ export async function createWorkOrder(req, res) {
     authorizationStatus = "PENDING";
   }
 
+  let deliveryTermStatus = "NOT_REQUIRED";
+  if (tipo.requiresDeliveryTerm) {
+    if (!data.recipientId) {
+      return res.status(400).json({ error: "Selecione o destinatário que deve aceitar o termo de recebimento" });
+    }
+    const recipient = await prisma.user.findUnique({ where: { id: data.recipientId } });
+    if (!recipient || !recipient.active) {
+      return res.status(400).json({ error: "Destinatário não encontrado ou inativo" });
+    }
+    deliveryTermStatus = "PENDING";
+  }
+
   const seq = await nextOsSeq();
   const osNumber = buildOsNumber(seq);
 
@@ -218,6 +238,8 @@ export async function createWorkOrder(req, res) {
         preVisitaId: data.preVisitaId ?? null,
         authorizerId: tipo.requiresRecipientAuth ? data.authorizerId : null,
         authorizationStatus,
+        recipientId: tipo.requiresDeliveryTerm ? data.recipientId : null,
+        deliveryTermStatus,
         history:     { create: { toStatus: "ABERTA", actorId: req.user.id } },
         ...(data.ticketId ? { tickets: { create: { ticketId: data.ticketId } } } : {}),
         ...(data.tecnicoIds?.length
@@ -244,6 +266,14 @@ export async function createWorkOrder(req, res) {
       osId: os.id,
       osNumber: os.osNumber,
       authorizerId: data.authorizerId,
+      tipoName: tipo.name,
+    });
+  }
+  if (deliveryTermStatus === "PENDING") {
+    req.app.get("io")?.emit("workorder:delivery-term-needed", {
+      osId: os.id,
+      osNumber: os.osNumber,
+      recipientId: data.recipientId,
       tipoName: tipo.name,
     });
   }
@@ -446,6 +476,13 @@ export async function transitionWorkOrder(req, res) {
       });
     }
 
+    // OS que exige termo de recebimento só pode ser concluída após o aceite do destinatário
+    if (toStatus === "CONCLUIDA" && os.deliveryTermStatus === "PENDING") {
+      return res.status(400).json({
+        error: "Esta OS aguarda o aceite do termo de recebimento pelo destinatário antes de poder ser concluída.",
+      });
+    }
+
     const now = new Date();
     const timeFields = {};
     if (toStatus === "EM_ANDAMENTO") timeFields.startedAt   = now;
@@ -616,6 +653,99 @@ export async function setWorkOrderAuthorizer(req, res) {
   } catch (e) {
     console.error("setWorkOrderAuthorizer:", e);
     res.status(500).json({ error: "Erro ao definir autorizador" });
+  }
+}
+
+// POST /work-orders/:id/delivery-term — o destinatário aceita o termo eletrônico de
+// recebimento, anexando obrigatoriamente uma foto do recebimento. Sem caminho de recusa:
+// o termo só oferece aceite (ver texto legal no frontend).
+export async function confirmDeliveryTerm(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+    const { photo } = req.body || {};
+    if (!photo || typeof photo !== "string") {
+      return res.status(400).json({ error: "É obrigatório anexar uma foto do recebimento." });
+    }
+
+    const os = await prisma.workOrder.findUnique({ where: { id } });
+    if (!os) return res.status(404).json({ error: "OS não encontrada" });
+
+    if (os.recipientId !== req.user.id) {
+      return res.status(403).json({ error: "Você não é o destinatário designado desta OS." });
+    }
+    if (os.deliveryTermStatus !== "PENDING") {
+      return res.status(400).json({ error: "Esta OS não está aguardando seu aceite do termo de recebimento." });
+    }
+
+    const filename = await saveDeliveryPhoto(photo, id);
+    if (!filename) return res.status(400).json({ error: "Foto inválida. Envie uma imagem em formato PNG, JPEG ou WEBP." });
+
+    const updated = await prisma.workOrder.update({
+      where: { id },
+      data: {
+        deliveryTermStatus:    "APPROVED",
+        deliveryTermDecidedAt: new Date(),
+        deliveryPhoto:         filename,
+      },
+      include: osInclude,
+    });
+
+    req.app.get("io")?.emit("workorder:delivery-term-decided", { osId: id, recipientId: req.user.id });
+    req.app.get("io")?.emit("workorder:updated", { id });
+    res.json(formatOs(updated));
+  } catch (e) {
+    console.error("confirmDeliveryTerm:", e);
+    res.status(500).json({ error: "Erro ao confirmar recebimento" });
+  }
+}
+
+// POST /work-orders/:id/recipient — define ou troca o destinatário do termo de recebimento
+// de uma OS já criada (mesmo racional do setWorkOrderAuthorizer, mas sem bloquear
+// auto-designação: o próprio solicitante pode ser o destinatário do equipamento).
+export async function setWorkOrderRecipient(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+
+    const schema = z.object({ recipientId: z.number().int().positive() });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Selecione um destinatário válido" });
+
+    const os = await prisma.workOrder.findUnique({ where: { id } });
+    if (!os) return res.status(404).json({ error: "OS não encontrada" });
+    if (["CONCLUIDA", "CANCELADA"].includes(os.status)) {
+      return res.status(400).json({ error: "Não é possível definir destinatário em uma OS já finalizada" });
+    }
+
+    const { recipientId } = parsed.data;
+    const recipient = await prisma.user.findUnique({ where: { id: recipientId } });
+    if (!recipient || !recipient.active) {
+      return res.status(400).json({ error: "Destinatário não encontrado ou inativo" });
+    }
+
+    const updated = await prisma.workOrder.update({
+      where: { id },
+      data: {
+        recipientId,
+        deliveryTermStatus:    "PENDING",
+        deliveryTermDecidedAt: null,
+        deliveryPhoto:         null,
+      },
+      include: osInclude,
+    });
+
+    req.app.get("io")?.emit("workorder:delivery-term-needed", {
+      osId: os.id,
+      osNumber: os.osNumber,
+      recipientId,
+      tipoName: undefined,
+    });
+    req.app.get("io")?.emit("workorder:updated", { id });
+    res.json(formatOs(updated));
+  } catch (e) {
+    console.error("setWorkOrderRecipient:", e);
+    res.status(500).json({ error: "Erro ao definir destinatário" });
   }
 }
 

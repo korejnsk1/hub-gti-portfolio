@@ -150,6 +150,7 @@ function TypeModal({ existing, onClose, onSaved }) {
   const [color,   setColor]   = useState(existing?.color   ?? "#6366f1");
   const [active,  setActive]  = useState(existing?.active  ?? true);
   const [requiresRecipientAuth, setRequiresRecipientAuth] = useState(existing?.requiresRecipientAuth ?? false);
+  const [requiresDeliveryTerm, setRequiresDeliveryTerm] = useState(existing?.requiresDeliveryTerm ?? false);
   const [fields,  setFields]  = useState(() => (existing?.fields ?? []).map((f, i) => ({ ...f, _keyEdited: true, _uid: String(i) })));
   const [calendarDateField, setCalendarDateField] = useState(existing?.calendarDateField ?? "");
   const [calendarEndDateField, setCalendarEndDateField] = useState(existing?.calendarEndDateField ?? "");
@@ -216,6 +217,7 @@ function TypeModal({ existing, onClose, onSaved }) {
         calendarEndDateField: validEndDateField,
         calendarTitleField: validTitleField,
         requiresRecipientAuth,
+        requiresDeliveryTerm,
       };
       const res = isEdit
         ? await api.patch(`/work-order-types/${existing.id}`, payload)
@@ -273,6 +275,14 @@ function TypeModal({ existing, onClose, onSaved }) {
               onChange={(e) => setRequiresRecipientAuth(e.target.checked)} className="h-4 w-4 rounded" />
             <label htmlFor="tipo-requires-auth" className="text-sm text-slate-700 dark:text-gray-300">
               Exige autorização de um destinatário/responsável antes de iniciar o atendimento
+            </label>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input type="checkbox" id="tipo-requires-delivery-term" checked={requiresDeliveryTerm}
+              onChange={(e) => setRequiresDeliveryTerm(e.target.checked)} className="h-4 w-4 rounded" />
+            <label htmlFor="tipo-requires-delivery-term" className="text-sm text-slate-700 dark:text-gray-300">
+              Exige aceite do termo eletrônico de recebimento (com foto) antes de concluir
             </label>
           </div>
 

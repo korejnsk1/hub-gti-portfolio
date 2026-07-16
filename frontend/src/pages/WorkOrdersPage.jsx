@@ -7,7 +7,7 @@ import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import {
   ClipboardList, Plus, ChevronRight, MapPin,
   Users, Filter, RefreshCw, Clock, Monitor, X, Check, Search, Image as ImageIcon, UserCheck,
-  ArrowUpDown, ArrowUp, ArrowDown,
+  ArrowUpDown, ArrowUp, ArrowDown, PackageCheck,
 } from "lucide-react";
 
 const STATUS_TABS = [
@@ -226,6 +226,10 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null }) 
   const [authResults, setAuthResults]   = useState([]);
   const [authLoading, setAuthLoading]   = useState(false);
   const [selectedAuthorizer, setSelectedAuthorizer] = useState(null);
+  const [recipientSearch, setRecipientSearch]   = useState("");
+  const [recipientResults, setRecipientResults] = useState([]);
+  const [recipientLoading, setRecipientLoading] = useState(false);
+  const [selectedRecipient, setSelectedRecipient] = useState(null);
 
   const selectedType = types.find((t) => t.id === Number(tipoId));
   const fields = selectedType?.fields ?? [];
@@ -253,6 +257,18 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null }) 
     }, 350);
     return () => clearTimeout(t);
   }, [authSearch]);
+
+  useEffect(() => {
+    if (!recipientSearch.trim()) { setRecipientResults([]); setRecipientLoading(false); return; }
+    setRecipientLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.get("/users/search", { params: { q: recipientSearch, limit: 10 } });
+        setRecipientResults(res.data);
+      } catch {} finally { setRecipientLoading(false); }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [recipientSearch]);
 
   function setField(key, val) {
     setFormData((prev) => ({ ...prev, [key]: val }));
@@ -300,6 +316,10 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null }) 
       setErr("Selecione o responsável que deve autorizar esta OS");
       return;
     }
+    if (selectedType?.requiresDeliveryTerm && !selectedRecipient) {
+      setErr("Selecione o destinatário que deve aceitar o termo de recebimento");
+      return;
+    }
     setSaving(true);
     try {
       const res = await api.post("/work-orders", {
@@ -309,6 +329,7 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null }) 
         assetId:  selectedAsset?.id ?? null,
         ticketId: preTicketId ? Number(preTicketId) : null,
         authorizerId: selectedType?.requiresRecipientAuth ? selectedAuthorizer?.id ?? null : null,
+        recipientId: selectedType?.requiresDeliveryTerm ? selectedRecipient?.id ?? null : null,
       });
       onCreate(res.data);
     } catch (e) {
@@ -340,7 +361,7 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null }) 
               <label className="field-label">Tipo *</label>
               <select
                 value={tipoId}
-                onChange={(e) => { setTipoId(e.target.value); setFormData({}); setSelectedAuthorizer(null); setAuthSearch(""); setAuthResults([]); }}
+                onChange={(e) => { setTipoId(e.target.value); setFormData({}); setSelectedAuthorizer(null); setAuthSearch(""); setAuthResults([]); setSelectedRecipient(null); setRecipientSearch(""); setRecipientResults([]); }}
                 className="field-input"
                 required
               >
@@ -507,6 +528,53 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null }) 
                     </div>
                   )}
                   {!authLoading && authSearch.trim() && authResults.length === 0 && (
+                    <p className="mt-1.5 text-xs text-slate-400 dark:text-gray-500">Nenhum usuário encontrado.</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Destinatário (obrigatório para tipos que exigem termo eletrônico de recebimento) */}
+          {selectedType?.requiresDeliveryTerm && (
+            <div>
+              <label className="field-label flex items-center gap-1.5"><PackageCheck size={12} /> Destinatário *</label>
+              {selectedRecipient ? (
+                <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2">
+                  <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{selectedRecipient.name}</span>
+                  <button type="button" onClick={() => setSelectedRecipient(null)} className="text-slate-400 hover:text-red-500 transition">
+                    <X size={14} />
+                  </button>
+                </div>
+              ) : (
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={recipientSearch}
+                    onChange={(e) => setRecipientSearch(e.target.value)}
+                    placeholder="Buscar usuário por nome..."
+                    className="field-input pr-8"
+                  />
+                  {recipientLoading && (
+                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+                      <Spinner className="h-4 w-4" />
+                    </div>
+                  )}
+                  {recipientResults.length > 0 && (
+                    <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+                      {recipientResults.map((u) => (
+                        <button
+                          type="button"
+                          key={u.id}
+                          onClick={() => { setSelectedRecipient(u); setRecipientSearch(""); setRecipientResults([]); }}
+                          className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition flex items-center gap-2"
+                        >
+                          <span className="text-sm text-slate-700 dark:text-gray-300">{u.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {!recipientLoading && recipientSearch.trim() && recipientResults.length === 0 && (
                     <p className="mt-1.5 text-xs text-slate-400 dark:text-gray-500">Nenhum usuário encontrado.</p>
                   )}
                 </div>

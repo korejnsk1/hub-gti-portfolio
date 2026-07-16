@@ -394,6 +394,29 @@ export async function myAuthorizations(req, res) {
   })));
 }
 
+// GET /api/users/me/delivery-confirmations — OS de entrega aguardando o aceite do
+// termo eletrônico de recebimento pelo usuário logado
+export async function myDeliveryConfirmations(req, res) {
+  const orders = await prisma.workOrder.findMany({
+    where: { recipientId: req.user.id, deliveryTermStatus: "PENDING" },
+    include: {
+      tipo: { select: { id: true, name: true, color: true } },
+      createdBy: { select: { id: true, name: true } },
+      unit: { select: { id: true, name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  res.json(orders.map((os) => ({
+    id: os.id,
+    osNumber: os.osNumber,
+    tipo: os.tipo,
+    formData: os.formData,
+    createdBy: os.createdBy,
+    unit: os.unit,
+    createdAt: os.createdAt,
+  })));
+}
+
 // GET /api/users/search?q=&limit= — busca leve de usuários ativos por nome (sem CPF/telefone/e-mail)
 export async function searchUsers(req, res) {
   const q = (req.query.q || "").toString().trim();

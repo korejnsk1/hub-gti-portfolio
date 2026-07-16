@@ -151,6 +151,7 @@ model User {
   resolvedRequests   PasswordResetRequest[] @relation("ResolvedRequests")
   createdWorkOrders  WorkOrder[]      @relation("OsCreator")
   authorizedWorkOrders WorkOrder[]    @relation("OsAuthorizer")
+  deliveryRecipientFor WorkOrder[]    @relation("OsRecipient")
   osTecnico          OsTecnico[]
   osHistory          OsHistory[]
   ticketApprovals    TicketApproval[] @relation("ApprovalChef")
@@ -430,6 +431,7 @@ model WorkOrderType {
   calendarEndDateField String?  // key de fields[] que representa a data de término (opcional; sem ela o evento é de um dia só)
   calendarTitleField   String?  // key de fields[] usada como título do evento no calendário (sem ela, usa o número da OS)
   requiresRecipientAuth Boolean @default(false) // exige que um usuário autorize a OS antes de poder iniciar (ex: recolhimento/entrega)
+  requiresDeliveryTerm Boolean  @default(false) // exige que o destinatário aceite o termo eletrônico de recebimento (com foto) antes de concluir
   createdAt         DateTime    @default(now())
   workOrders   WorkOrder[]
   subcategories Subcategory[] @relation("SubcategoryOsType")
@@ -458,6 +460,13 @@ model WorkOrder {
   authorizationStatus     ApprovalStatus @default(NOT_REQUIRED)
   authorizationNote       String?  @db.Text
   authorizationDecidedAt  DateTime?
+
+  // Termo eletrônico de recebimento de equipamento (ex: entrega)
+  recipientId             Int?
+  recipient               User?    @relation("OsRecipient", fields: [recipientId], references: [id])
+  deliveryTermStatus      ApprovalStatus @default(NOT_REQUIRED)
+  deliveryTermDecidedAt   DateTime?
+  deliveryPhoto           String?
 
   tecnicos      OsTecnico[]
   tickets       TicketWorkOrder[]
@@ -489,6 +498,7 @@ model WorkOrder {
   @@index([assetId])
   @@index([preVisitaId])
   @@index([authorizerId, authorizationStatus])
+  @@index([recipientId, deliveryTermStatus])
 }
 
 model OsTecnico {

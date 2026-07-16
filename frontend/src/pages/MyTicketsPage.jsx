@@ -4,7 +4,8 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import { StatusBadge, Spinner } from "../components/ui";
-import { Ticket, Search, X, ChevronRight, RefreshCw, AlertCircle, UserCheck, ThumbsUp, ThumbsDown, ClipboardList } from "lucide-react";
+import DeliveryTermModal from "../components/DeliveryTermModal";
+import { Ticket, Search, X, ChevronRight, RefreshCw, AlertCircle, UserCheck, ThumbsUp, ThumbsDown, ClipboardList, PackageCheck } from "lucide-react";
 import { STATUS_LABEL, formatRelative, formatTicketOpenRelative } from "../lib/statuses";
 
 const TABS = [
@@ -34,6 +35,10 @@ export default function MyTicketsPage() {
   const [acting,     setActing]     = useState(false);
   const [authErr,    setAuthErr]    = useState("");
 
+  const [deliveryConfirmations, setDeliveryConfirmations] = useState([]);
+  const [deliveryLoading,       setDeliveryLoading]       = useState(true);
+  const [activeDeliveryOs,      setActiveDeliveryOs]      = useState(null);
+
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     else setRefreshing(true);
@@ -57,18 +62,30 @@ export default function MyTicketsPage() {
     finally { setAuthLoading(false); }
   }, []);
 
-  useEffect(() => { load(); loadAuthorizations(); }, [load, loadAuthorizations]);
+  const loadDeliveryConfirmations = useCallback(async () => {
+    try {
+      const r = await api.get("/users/me/delivery-confirmations");
+      setDeliveryConfirmations(r.data);
+    } catch {}
+    finally { setDeliveryLoading(false); }
+  }, []);
+
+  useEffect(() => { load(); loadAuthorizations(); loadDeliveryConfirmations(); }, [load, loadAuthorizations, loadDeliveryConfirmations]);
 
   useEffect(() => {
     const s = socket?.current;
     if (!s) return;
     s.on("workorder:authorization-needed", loadAuthorizations);
     s.on("workorder:updated", loadAuthorizations);
+    s.on("workorder:delivery-term-needed", loadDeliveryConfirmations);
+    s.on("workorder:updated", loadDeliveryConfirmations);
     return () => {
       s.off("workorder:authorization-needed", loadAuthorizations);
       s.off("workorder:updated", loadAuthorizations);
+      s.off("workorder:delivery-term-needed", loadDeliveryConfirmations);
+      s.off("workorder:updated", loadDeliveryConfirmations);
     };
-  }, [socket, loadAuthorizations]);
+  }, [socket, loadAuthorizations, loadDeliveryConfirmations]);
 
   async function decideAuth(osId, status, note) {
     setActing(true);
@@ -202,6 +219,64 @@ export default function MyTicketsPage() {
               );
             })}
           </div>
+        )}
+
+        {/* OS aguardando seu aceite do termo de recebimento */}
+        {!deliveryLoading && deliveryConfirmations.length > 0 && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <PackageCheck size={15} className="text-brand-500" />
+              <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-100">
+                OS aguardando seu aceite de recebimento ({deliveryConfirmations.length})
+              </h2>
+            </div>
+            {deliveryConfirmations.map((os) => {
+              const local = os.formData?.local || os.formData?.nomeEvento || null;
+              return (
+                <div key={os.id} className="card overflow-hidden">
+                  <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-start gap-4">
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                        style={{ backgroundColor: (os.tipo?.color || "#6366f1") + "22", color: os.tipo?.color || "#6366f1" }}
+                      >
+                        <ClipboardList size={18} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{os.osNumber}</span>
+                          <span className="rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 text-xs font-medium">
+                            Aguardando aceite
+                          </span>
+                        </div>
+                        <p className="font-semibold text-slate-900 dark:text-gray-100 text-sm mt-0.5">{os.tipo?.name}</p>
+                        <p className="text-xs text-slate-500 dark:text-gray-400">
+                          Aberta por {os.createdBy?.name}{os.unit ? ` · ${os.unit.name}` : ""}{local ? ` · ${local}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2 shrink-0">
+                      <button
+                        onClick={() => setActiveDeliveryOs(os)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-3.5 py-2 text-sm font-semibold transition"
+                      >
+                        <PackageCheck size={14} />
+                        Ver termo e confirmar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {activeDeliveryOs && (
+          <DeliveryTermModal
+            os={activeDeliveryOs}
+            onClose={() => setActiveDeliveryOs(null)}
+            onConfirmed={() => { setActiveDeliveryOs(null); loadDeliveryConfirmations(); }}
+          />
         )}
 
         {/* Título */}

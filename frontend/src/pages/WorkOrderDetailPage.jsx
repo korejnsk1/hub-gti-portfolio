@@ -3,12 +3,13 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge, Spinner } from "../components/ui";
+import DeliveryTermModal from "../components/DeliveryTermModal";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import {
   ArrowLeft, ChevronRight, Users, Wrench, Edit2, Check, X,
   Plus, Trash2, Link2, Unlink, AlertTriangle, CheckCircle2,
   Play, XCircle, Package, ClipboardCheck, ExternalLink, Monitor,
-  ImageIcon, Upload, ZoomIn, UserCheck, RotateCcw,
+  ImageIcon, Upload, ZoomIn, UserCheck, RotateCcw, PackageCheck,
 } from "lucide-react";
 
 const STATUS_STYLE = OS_STATUS_STYLE;
@@ -34,6 +35,12 @@ const AUTH_STATUS_STYLE = {
   PENDING:  "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
   APPROVED: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
   REJECTED: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+};
+
+const DELIVERY_STATUS_LABEL = { PENDING: "Aguardando aceite", APPROVED: "Recebimento confirmado" };
+const DELIVERY_STATUS_STYLE = {
+  PENDING:  "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
+  APPROVED: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
 };
 
 const TRANSITION_CONFIG = {
@@ -521,6 +528,13 @@ export default function WorkOrderDetailPage() {
   const [authLoading, setAuthLoading]       = useState(false);
   const [selectedAuthorizer, setSelectedAuthorizer] = useState(null);
   const [savingAuth, setSavingAuth]         = useState(false);
+  const [showRecipientPicker, setShowRecipientPicker] = useState(false);
+  const [recipientSearch, setRecipientSearch]         = useState("");
+  const [recipientResults, setRecipientResults]       = useState([]);
+  const [recipientLoading, setRecipientLoading]       = useState(false);
+  const [selectedRecipient, setSelectedRecipient]     = useState(null);
+  const [savingRecipient, setSavingRecipient]         = useState(false);
+  const [showDeliveryModal, setShowDeliveryModal]     = useState(false);
 
   const load = useCallback(async () => {
     setLoadErr(false);
@@ -577,6 +591,43 @@ export default function WorkOrderDetailPage() {
     setSelectedAuthorizer(null);
     setAuthSearch("");
     setAuthResults([]);
+  }
+
+  useEffect(() => {
+    if (!recipientSearch.trim()) { setRecipientResults([]); setRecipientLoading(false); return; }
+    setRecipientLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.get("/users/search", { params: { q: recipientSearch, limit: 10 } });
+        setRecipientResults(res.data);
+      } catch {} finally { setRecipientLoading(false); }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [recipientSearch]);
+
+  async function saveRecipient() {
+    if (!selectedRecipient) return;
+    setSavingRecipient(true);
+    setErr("");
+    try {
+      const res = await api.post(`/work-orders/${id}/recipient`, { recipientId: selectedRecipient.id });
+      setOs(res.data);
+      setShowRecipientPicker(false);
+      setSelectedRecipient(null);
+      setRecipientSearch("");
+      setRecipientResults([]);
+    } catch (e) {
+      setErr(e.response?.data?.error || "Erro ao definir destinatário");
+    } finally {
+      setSavingRecipient(false);
+    }
+  }
+
+  function cancelRecipientPicker() {
+    setShowRecipientPicker(false);
+    setSelectedRecipient(null);
+    setRecipientSearch("");
+    setRecipientResults([]);
   }
 
   const canEdit = os && !["CONCLUIDA", "CANCELADA"].includes(os.status);
@@ -832,14 +883,17 @@ export default function WorkOrderDetailPage() {
             const Icon = cfg.icon;
             const pvBlocked   = next === "EM_ANDAMENTO" && os.preVisita && os.preVisita.status !== "CONCLUIDA";
             const authBlocked = next === "EM_ANDAMENTO" && ["PENDING", "REJECTED"].includes(os.authorizationStatus);
-            const blocked = pvBlocked || authBlocked;
+            const deliveryBlocked = next === "CONCLUIDA" && os.deliveryTermStatus === "PENDING";
+            const blocked = pvBlocked || authBlocked || deliveryBlocked;
             const blockedReason = pvBlocked
               ? "Conclua a OS pré-requisito primeiro"
               : authBlocked
                 ? (os.authorizationStatus === "REJECTED"
                     ? "A autorização desta OS foi recusada"
                     : "Aguardando autorização do responsável")
-                : undefined;
+                : deliveryBlocked
+                  ? "Aguardando aceite do termo de recebimento pelo destinatário"
+                  : undefined;
             return (
               <button
                 key={next}
@@ -1446,6 +1500,126 @@ export default function WorkOrderDetailPage() {
               </div>
             )}
 
+            {/* Termo de recebimento do destinatário */}
+            {(os.deliveryTermStatus !== "NOT_REQUIRED" || canEdit) && (
+              <div className="card p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
+                    <PackageCheck size={12} /> Termo de recebimento
+                  </h2>
+                  {canEdit && !showRecipientPicker && (
+                    <button
+                      onClick={() => setShowRecipientPicker(true)}
+                      className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
+                    >
+                      {os.recipient ? "Trocar" : "Definir"}
+                    </button>
+                  )}
+                </div>
+
+                {os.deliveryTermStatus !== "NOT_REQUIRED" && !showRecipientPicker && (
+                  <>
+                    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${DELIVERY_STATUS_STYLE[os.deliveryTermStatus] || "bg-slate-100 text-slate-600"}`}>
+                      {DELIVERY_STATUS_LABEL[os.deliveryTermStatus] || os.deliveryTermStatus}
+                    </span>
+                    {os.recipient && (
+                      <div className="flex justify-between text-xs pt-1">
+                        <span className="text-slate-400 dark:text-gray-500">Destinatário</span>
+                        <span className="text-slate-700 dark:text-gray-300">{os.recipient.name}</span>
+                      </div>
+                    )}
+                    {os.deliveryTermDecidedAt && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-400 dark:text-gray-500">Aceito em</span>
+                        <span className="text-slate-700 dark:text-gray-300 font-medium">{fmtDate(os.deliveryTermDecidedAt)}</span>
+                      </div>
+                    )}
+                    {os.deliveryTermStatus === "APPROVED" && os.deliveryPhotoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setLightbox({ url: os.deliveryPhotoUrl, originalName: "Foto do recebimento" })}
+                        className="mt-1.5 block w-full"
+                      >
+                        <img src={os.deliveryPhotoUrl} alt="Foto do recebimento" className="w-full max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-cover hover:opacity-90 transition" />
+                      </button>
+                    )}
+                    {os.deliveryTermStatus === "PENDING" && os.recipient?.id === user?.id && (
+                      <button
+                        type="button"
+                        onClick={() => setShowDeliveryModal(true)}
+                        className="mt-1.5 w-full rounded-lg bg-brand-600 hover:bg-brand-700 py-1.5 text-xs font-semibold text-white transition"
+                      >
+                        Aceitar termo e confirmar recebimento
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {os.deliveryTermStatus === "NOT_REQUIRED" && !showRecipientPicker && (
+                  <p className="text-xs text-slate-400 dark:text-gray-500">Nenhum destinatário definido.</p>
+                )}
+
+                {showRecipientPicker && (
+                  <div className="space-y-2 pt-1">
+                    {selectedRecipient ? (
+                      <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2">
+                        <span className="text-sm text-slate-800 dark:text-gray-100">{selectedRecipient.name}</span>
+                        <button onClick={() => setSelectedRecipient(null)} className="text-slate-400 hover:text-red-500 transition">
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={recipientSearch}
+                          onChange={(e) => setRecipientSearch(e.target.value)}
+                          placeholder="Buscar por nome..."
+                          className="field-input text-sm"
+                          autoFocus
+                        />
+                        {recipientLoading && (
+                          <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+                            <Spinner className="h-4 w-4" />
+                          </div>
+                        )}
+                        {recipientResults.length > 0 && (
+                          <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+                            {recipientResults.map((u) => (
+                              <button
+                                type="button"
+                                key={u.id}
+                                onClick={() => { setSelectedRecipient(u); setRecipientSearch(""); setRecipientResults([]); }}
+                                className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition text-sm text-slate-700 dark:text-gray-300"
+                              >
+                                {u.name}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={cancelRecipientPicker}
+                        className="flex-1 rounded-lg border border-slate-200 dark:border-gray-700 py-1.5 text-xs text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-800 transition"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        onClick={saveRecipient}
+                        disabled={!selectedRecipient || savingRecipient}
+                        className="flex-1 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 py-1.5 text-xs font-medium text-white transition flex items-center justify-center gap-1"
+                      >
+                        {savingRecipient ? <Spinner className="h-3.5 w-3.5" /> : <Check size={13} />}
+                        Confirmar
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Técnicos */}
             <div className="card p-4 space-y-3">
               <h2 className="text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
@@ -1587,6 +1761,14 @@ export default function WorkOrderDetailPage() {
             {lightbox.originalName}{lightbox.size ? ` · ${(lightbox.size / 1024).toFixed(0)} KB` : ""}
           </div>
         </div>
+      )}
+
+      {showDeliveryModal && (
+        <DeliveryTermModal
+          os={os}
+          onClose={() => setShowDeliveryModal(false)}
+          onConfirmed={(updated) => { setOs(updated); setShowDeliveryModal(false); }}
+        />
       )}
     </div>
   );

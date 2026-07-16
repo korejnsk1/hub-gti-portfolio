@@ -5,6 +5,7 @@ import { useSocket } from "../context/SocketContext";
 import { useToast } from "../context/ToastContext";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge, KpiCard, Spinner, TicketSkeletonRow } from "../components/ui";
+import DeliveryTermModal from "../components/DeliveryTermModal";
 import { formatTicketOpenElapsed } from "../lib/statuses";
 import { isSlaBreached } from "../lib/sla";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
@@ -13,7 +14,7 @@ import {
   Ticket, AlertCircle, Activity, CheckCircle2,
   ChevronRight, ChevronUp, ChevronDown, Clock, RefreshCw, Filter, History,
   ShieldCheck, ThumbsUp, ThumbsDown, X, Search, Download, Megaphone, CalendarDays,
-  ClipboardList, UserCheck,
+  ClipboardList, UserCheck, PackageCheck,
 } from "lucide-react";
 
 function exportCsv(tickets) {
@@ -170,6 +171,19 @@ function ChefeDashboard() {
   const [osActing,     setOsActing]     = useState(false);
   const [osAuthErr,    setOsAuthErr]    = useState("");
 
+  // OS aguardando aceite do termo de recebimento
+  const [deliveryConfirmations, setDeliveryConfirmations] = useState([]);
+  const [deliveryLoading,       setDeliveryLoading]       = useState(true);
+  const [activeDeliveryOs,      setActiveDeliveryOs]      = useState(null);
+
+  async function loadDeliveryConfirmations() {
+    try {
+      const { data } = await api.get("/users/me/delivery-confirmations");
+      setDeliveryConfirmations(data);
+    } catch {}
+    finally { setDeliveryLoading(false); }
+  }
+
   async function loadAuthorizations() {
     try {
       const { data } = await api.get("/users/me/authorizations");
@@ -225,7 +239,8 @@ function ChefeDashboard() {
     load();
     loadGti();
     loadAuthorizations();
-    const timer = setInterval(() => { load(); loadGti(); loadAuthorizations(); }, 60_000);
+    loadDeliveryConfirmations();
+    const timer = setInterval(() => { load(); loadGti(); loadAuthorizations(); loadDeliveryConfirmations(); }, 60_000);
     return () => clearInterval(timer);
   }, []);
 
@@ -236,11 +251,15 @@ function ChefeDashboard() {
     s.on("ticket:gti-approval-needed", loadGti);
     s.on("workorder:authorization-needed", loadAuthorizations);
     s.on("workorder:updated", loadAuthorizations);
+    s.on("workorder:delivery-term-needed", loadDeliveryConfirmations);
+    s.on("workorder:updated", loadDeliveryConfirmations);
     return () => {
       s.off("ticket:approval-needed", load);
       s.off("ticket:gti-approval-needed", loadGti);
       s.off("workorder:authorization-needed", loadAuthorizations);
       s.off("workorder:updated", loadAuthorizations);
+      s.off("workorder:delivery-term-needed", loadDeliveryConfirmations);
+      s.off("workorder:updated", loadDeliveryConfirmations);
     };
   }, [socketRef?.current]);
 
@@ -420,6 +439,64 @@ function ChefeDashboard() {
               );
             })}
           </div>
+        )}
+
+        {/* OS aguardando seu aceite do termo de recebimento */}
+        {!deliveryLoading && deliveryConfirmations.length > 0 && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <PackageCheck size={15} className="text-brand-500" />
+              <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-100">
+                OS aguardando seu aceite de recebimento ({deliveryConfirmations.length})
+              </h2>
+            </div>
+            {deliveryConfirmations.map((os) => {
+              const local = os.formData?.local || os.formData?.nomeEvento || null;
+              return (
+                <div key={os.id} className="card overflow-hidden">
+                  <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-start gap-4">
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                        style={{ backgroundColor: (os.tipo?.color || "#6366f1") + "22", color: os.tipo?.color || "#6366f1" }}
+                      >
+                        <ClipboardList size={18} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{os.osNumber}</span>
+                          <span className="rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 text-xs font-medium">
+                            Aguardando aceite
+                          </span>
+                        </div>
+                        <p className="font-semibold text-slate-900 dark:text-gray-100 text-sm mt-0.5">{os.tipo?.name}</p>
+                        <p className="text-xs text-slate-500 dark:text-gray-400">
+                          Aberta por {os.createdBy?.name}{os.unit ? ` · ${os.unit.name}` : ""}{local ? ` · ${local}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex gap-2 shrink-0">
+                      <button
+                        onClick={() => setActiveDeliveryOs(os)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-3.5 py-2 text-sm font-semibold transition"
+                      >
+                        <PackageCheck size={14} />
+                        Ver termo e confirmar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {activeDeliveryOs && (
+          <DeliveryTermModal
+            os={activeDeliveryOs}
+            onClose={() => setActiveDeliveryOs(null)}
+            onConfirmed={() => { setActiveDeliveryOs(null); loadDeliveryConfirmations(); }}
+          />
         )}
 
         {/* Painel GTI (quando chefe de setor também é chefe da GTI) */}
