@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../lib/api";
 import { Spinner } from "./ui";
-import { X, Image as ImageIcon, AlertTriangle, PackageCheck } from "lucide-react";
+import { X, AlertTriangle, PackageCheck } from "lucide-react";
 
 // Termo eletrônico de recebimento de equipamento — texto legal reproduzido
 // integralmente conforme fornecido pela GTI/ORGAO. Não editar sem autorização.
@@ -17,32 +17,15 @@ const TERM_PARAGRAPHS = [
 
 export default function DeliveryTermModal({ os, onClose, onConfirmed }) {
   const [agreed, setAgreed]   = useState(false);
-  const [photo, setPhoto]     = useState("");
-  const [photoErr, setPhotoErr] = useState("");
   const [saving, setSaving]   = useState(false);
   const [err, setErr]         = useState("");
 
-  function handlePhotoFile(e) {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setPhotoErr("Imagem muito grande. Máximo 5 MB.");
-      return;
-    }
-    setPhotoErr("");
-    const reader = new FileReader();
-    reader.onload = (ev) => setPhoto(ev.target.result);
-    reader.readAsDataURL(file);
-  }
-
   async function handleConfirm() {
     if (!agreed) { setErr("Você precisa declarar que leu e concorda com os termos."); return; }
-    if (!photo)  { setErr("Anexe uma foto do recebimento."); return; }
     setErr("");
     setSaving(true);
     try {
-      const res = await api.post(`/work-orders/${os.id}/delivery-term`, { photo });
+      const res = await api.post(`/work-orders/${os.id}/delivery-term`);
       onConfirmed?.(res.data);
     } catch (e) {
       setErr(e.response?.data?.error || "Erro ao confirmar recebimento");
@@ -87,31 +70,6 @@ export default function DeliveryTermModal({ os, onClose, onConfirmed }) {
           <span>Atenção: ao confirmar o recebimento, este aceite será registrado de forma permanente no HUB GTI e não poderá ser desfeito.</span>
         </div>
 
-        {/* Foto do recebimento */}
-        <div>
-          <label className="field-label">Foto do recebimento *</label>
-          {photo ? (
-            <div className="relative inline-block">
-              <img src={photo} alt="Foto do recebimento" className="max-h-48 rounded-lg border border-slate-200 dark:border-gray-700 object-contain" />
-              <button
-                type="button"
-                onClick={() => setPhoto("")}
-                className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition"
-                title="Remover foto"
-              >
-                <X size={12} />
-              </button>
-            </div>
-          ) : (
-            <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 py-6 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
-              <ImageIcon size={20} />
-              <span className="text-xs">Selecionar foto do equipamento recebido</span>
-              <input type="file" accept="image/*" className="sr-only" onChange={handlePhotoFile} />
-            </label>
-          )}
-          {photoErr && <p className="text-xs text-red-500 dark:text-red-400 mt-1">{photoErr}</p>}
-        </div>
-
         <label className="flex items-start gap-2 cursor-pointer">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="h-4 w-4 rounded mt-0.5" />
           <span className="text-sm text-slate-700 dark:text-gray-300">Declaro que li e concordo com os termos acima.</span>
@@ -124,7 +82,7 @@ export default function DeliveryTermModal({ os, onClose, onConfirmed }) {
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={saving || !agreed || !photo}
+            disabled={saving || !agreed}
             className="btn-primary text-sm py-2 px-4 flex items-center gap-1.5 disabled:opacity-50"
           >
             {saving && <Spinner className="h-4 w-4" />}

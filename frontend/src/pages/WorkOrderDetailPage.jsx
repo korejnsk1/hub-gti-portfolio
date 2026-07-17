@@ -235,15 +235,37 @@ function DynamicField({ field, value, onChange }) {
 }
 
 // ── Transition modal ──────────────────────────────────────────────────────────
-function TransitionModal({ toStatus, onConfirm, onClose, initialProblema = "", initialSolucao = "" }) {
+function TransitionModal({ toStatus, onConfirm, onClose, initialProblema = "", initialSolucao = "", requiresDeliveryPhoto = false }) {
   const [note, setNote]           = useState("");
   const [relatorio, setRelatorio] = useState("");
   const [problema, setProblema]   = useState(initialProblema);
   const [solucao, setSolucao]     = useState(initialSolucao);
+  const [deliveryPhoto, setDeliveryPhoto] = useState("");
+  const [photoErr, setPhotoErr]   = useState("");
   const [saving, setSaving]       = useState(false);
+  const [err, setErr]             = useState("");
   const isConcluida = toStatus === "CONCLUIDA";
 
+  function handlePhotoFile(e) {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoErr("Imagem muito grande. Máximo 5 MB.");
+      return;
+    }
+    setPhotoErr("");
+    const reader = new FileReader();
+    reader.onload = (ev) => setDeliveryPhoto(ev.target.result);
+    reader.readAsDataURL(file);
+  }
+
   async function confirm() {
+    if (requiresDeliveryPhoto && !deliveryPhoto) {
+      setErr("Anexe uma foto da entrega do equipamento para concluir esta OS.");
+      return;
+    }
+    setErr("");
     setSaving(true);
     try {
       await onConfirm({
@@ -252,6 +274,7 @@ function TransitionModal({ toStatus, onConfirm, onClose, initialProblema = "", i
         relatorio: relatorio || null,
         problema:  problema  || null,
         solucao:   solucao   || null,
+        deliveryPhoto: requiresDeliveryPhoto ? deliveryPhoto : undefined,
       });
     } finally { setSaving(false); }
   }
@@ -303,6 +326,31 @@ function TransitionModal({ toStatus, onConfirm, onClose, initialProblema = "", i
                 className="field-input resize-none text-sm"
               />
             </div>
+            {requiresDeliveryPhoto && (
+              <div>
+                <label className="field-label">Foto da entrega do equipamento *</label>
+                {deliveryPhoto ? (
+                  <div className="relative inline-block">
+                    <img src={deliveryPhoto} alt="Foto da entrega" className="max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-contain" />
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryPhoto("")}
+                      className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition"
+                      title="Remover foto"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
+                    <ImageIcon size={18} />
+                    <span className="text-xs">Selecionar foto do equipamento entregue</span>
+                    <input type="file" accept="image/*" className="sr-only" onChange={handlePhotoFile} />
+                  </label>
+                )}
+                {photoErr && <p className="text-xs text-red-500 dark:text-red-400 mt-1">{photoErr}</p>}
+              </div>
+            )}
           </>
         )}
 
@@ -315,6 +363,8 @@ function TransitionModal({ toStatus, onConfirm, onClose, initialProblema = "", i
             className="field-input resize-none text-sm"
           />
         </div>
+
+        {err && <p className="text-sm text-red-600 dark:text-red-400">{err}</p>}
 
         <div className="flex gap-2 justify-end">
           <button onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
@@ -665,10 +715,10 @@ export default function WorkOrderDetailPage() {
     }
   }
 
-  async function doTransition({ toStatus, note, relatorio, problema, solucao }) {
+  async function doTransition({ toStatus, note, relatorio, problema, solucao, deliveryPhoto }) {
     setErr("");
     try {
-      const res = await api.post(`/work-orders/${id}/transition`, { toStatus, note, relatorio, problema, solucao });
+      const res = await api.post(`/work-orders/${id}/transition`, { toStatus, note, relatorio, problema, solucao, deliveryPhoto });
       setOs(res.data);
       setTrans(null);
     } catch (e) { setErr(e.response?.data?.error || "Erro na transição"); }
@@ -1696,6 +1746,7 @@ export default function WorkOrderDetailPage() {
           onClose={() => setTrans(null)}
           initialProblema={os.problema ?? ""}
           initialSolucao={os.solucao   ?? ""}
+          requiresDeliveryPhoto={transition === "CONCLUIDA" && os.deliveryTermStatus !== "NOT_REQUIRED"}
         />
       )}
       {showLinkTicket && (

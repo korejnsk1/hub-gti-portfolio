@@ -450,7 +450,7 @@ export async function transitionWorkOrder(req, res) {
   try {
     const id = Number(req.params.id);
     if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
-    const { toStatus, relatorio, note, problema, solucao } = req.body || {};
+    const { toStatus, relatorio, note, problema, solucao, deliveryPhoto } = req.body || {};
 
     const os = await prisma.workOrder.findUnique({ where: { id } });
     if (!os) return res.status(404).json({ error: "OS não encontrada" });
@@ -483,6 +483,19 @@ export async function transitionWorkOrder(req, res) {
       });
     }
 
+    // Ao concluir uma OS com termo de recebimento, o técnico deve anexar a foto de
+    // comprovação da entrega do equipamento (o destinatário só aceita o termo, sem foto)
+    let deliveryPhotoFilename;
+    if (toStatus === "CONCLUIDA" && os.deliveryTermStatus !== "NOT_REQUIRED") {
+      if (!deliveryPhoto) {
+        return res.status(400).json({ error: "É obrigatório anexar uma foto da entrega do equipamento para concluir esta OS." });
+      }
+      deliveryPhotoFilename = await saveDeliveryPhoto(deliveryPhoto, id);
+      if (!deliveryPhotoFilename) {
+        return res.status(400).json({ error: "Foto inválida. Envie uma imagem em formato PNG, JPEG ou WEBP." });
+      }
+    }
+
     const now = new Date();
     const timeFields = {};
     if (toStatus === "EM_ANDAMENTO") timeFields.startedAt   = now;
@@ -498,6 +511,7 @@ export async function transitionWorkOrder(req, res) {
           ...(relatorio !== undefined ? { relatorio }           : {}),
           ...(problema  !== undefined ? { problema: problema }  : {}),
           ...(solucao   !== undefined ? { solucao:  solucao  }  : {}),
+          ...(deliveryPhotoFilename ? { deliveryPhoto: deliveryPhotoFilename } : {}),
           history: { create: { fromStatus: os.status, toStatus, actorId: req.user.id, note: note || null } },
         },
         include: osInclude,
@@ -657,16 +671,13 @@ export async function setWorkOrderAuthorizer(req, res) {
 }
 
 // POST /work-orders/:id/delivery-term — o destinatário aceita o termo eletrônico de
-// recebimento, anexando obrigatoriamente uma foto do recebimento. Sem caminho de recusa:
-// o termo só oferece aceite (ver texto legal no frontend).
+// recebimento. Sem caminho de recusa: o termo só oferece aceite (ver texto legal no
+// frontend). A foto de comprovação da entrega é responsabilidade do técnico, anexada
+// ao concluir a OS (ver transitionWorkOrder), não do destinatário aqui.
 export async function confirmDeliveryTerm(req, res) {
   try {
     const id = Number(req.params.id);
     if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
-    const { photo } = req.body || {};
-    if (!photo || typeof photo !== "string") {
-      return res.status(400).json({ error: "É obrigatório anexar uma foto do recebimento." });
-    }
 
     const os = await prisma.workOrder.findUnique({ where: { id } });
     if (!os) return res.status(404).json({ error: "OS não encontrada" });
@@ -678,15 +689,11 @@ export async function confirmDeliveryTerm(req, res) {
       return res.status(400).json({ error: "Esta OS não está aguardando seu aceite do termo de recebimento." });
     }
 
-    const filename = await saveDeliveryPhoto(photo, id);
-    if (!filename) return res.status(400).json({ error: "Foto inválida. Envie uma imagem em formato PNG, JPEG ou WEBP." });
-
     const updated = await prisma.workOrder.update({
       where: { id },
       data: {
         deliveryTermStatus:    "APPROVED",
         deliveryTermDecidedAt: new Date(),
-        deliveryPhoto:         filename,
       },
       include: osInclude,
     });

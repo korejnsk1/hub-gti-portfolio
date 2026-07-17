@@ -1533,8 +1533,7 @@ export default function TicketDetailPage() {
                         className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition text-sm"
                       >
                         <span className="font-mono text-xs text-slate-400 mr-2">{os.osNumber}</span>
-                        <span className="text-slate-700 dark:text-gray-300">{os.tipoLabel}</span>
-                        <span className="text-slate-400 ml-1">— {os.local}</span>
+                        <span className="text-slate-700 dark:text-gray-300">{os.tipo?.name}</span>
                       </button>
                     ))
                 )}
@@ -1557,7 +1556,14 @@ export default function TicketDetailPage() {
                       os.status === "EM_ANDAMENTO" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" :
                       "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
                     }`}>{os.status === "ABERTA" ? "Aberta" : os.status === "EM_ANDAMENTO" ? "Em Andamento" : "Concluída"}</span>
-                    <span className="text-sm text-slate-600 dark:text-gray-400 truncate">{os.tipoLabel} — {os.local}</span>
+                    {os.tipo && (
+                      <span
+                        className="text-xs rounded px-1.5 py-0.5 font-medium shrink-0"
+                        style={{ backgroundColor: os.tipo.color + "22", color: os.tipo.color }}
+                      >
+                        {os.tipo.name}
+                      </span>
+                    )}
                     <ExternalLink size={12} className="ml-auto text-slate-400 shrink-0" />
                   </Link>
                 ))}
