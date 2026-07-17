@@ -206,10 +206,8 @@ function DynamicField({ field, value, onChange }) {
 }
 
 // ── Modal de criação ──────────────────────────────────────────────────────────
-const EMPTY_NEW_ASSET = { tombo: "", hostname: "", cpu: "", ram: "", storage: "", operatingSystem: "", setor: "", responsavel: "" };
-
-function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null }) {
-  const [tipoId, setTipoId]       = useState(types[0]?.id ?? "");
+function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, preTipoId = null, preAssetId = null }) {
+  const [tipoId, setTipoId]       = useState(preTipoId ?? types[0]?.id ?? "");
   const [formData, setFormData]   = useState({});
   const [unitId, setUnitId]       = useState("");
   const [saving, setSaving]       = useState(false);
@@ -218,10 +216,6 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null }) 
   const [assetResults, setAssetResults] = useState([]);
   const [assetLoading, setAssetLoading] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState(null);
-  const [showNewAsset, setShowNewAsset]   = useState(false);
-  const [newAssetForm, setNewAssetForm]   = useState(EMPTY_NEW_ASSET);
-  const [creatingAsset, setCreatingAsset] = useState(false);
-  const [assetErr, setAssetErr]           = useState("");
   const [authSearch, setAuthSearch]     = useState("");
   const [authResults, setAuthResults]   = useState([]);
   const [authLoading, setAuthLoading]   = useState(false);
@@ -233,6 +227,11 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null }) 
 
   const selectedType = types.find((t) => t.id === Number(tipoId));
   const fields = selectedType?.fields ?? [];
+
+  useEffect(() => {
+    if (!preAssetId) return;
+    api.get(`/assets/${preAssetId}`).then((res) => setSelectedAsset(res.data)).catch(() => {});
+  }, [preAssetId]);
 
   useEffect(() => {
     if (!assetSearch.trim()) { setAssetResults([]); setAssetLoading(false); return; }
@@ -272,41 +271,6 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null }) 
 
   function setField(key, val) {
     setFormData((prev) => ({ ...prev, [key]: val }));
-  }
-
-  async function handleCreateAsset() {
-    const f = newAssetForm;
-    if (!f.hostname.trim())        { setAssetErr("Hostname é obrigatório"); return; }
-    if (!f.cpu.trim())             { setAssetErr("CPU é obrigatória"); return; }
-    if (!f.ram.trim())             { setAssetErr("RAM é obrigatória"); return; }
-    if (!f.storage.trim())         { setAssetErr("Armazenamento é obrigatório"); return; }
-    if (!f.operatingSystem.trim()) { setAssetErr("Sistema Operacional é obrigatório"); return; }
-
-    setCreatingAsset(true);
-    setAssetErr("");
-    try {
-      const payload = {
-        hostname:        f.hostname.trim(),
-        cpu:             f.cpu.trim(),
-        ram:             f.ram.trim(),
-        storage:         f.storage.trim(),
-        operatingSystem: f.operatingSystem.trim(),
-      };
-      if (f.tombo.trim())       payload.tombo       = f.tombo.trim();
-      if (f.setor.trim())       payload.setor       = f.setor.trim();
-      if (f.responsavel.trim()) payload.responsavel = f.responsavel.trim();
-
-      const res = await api.post("/assets", payload);
-      setSelectedAsset(res.data);
-      setShowNewAsset(false);
-      setAssetSearch("");
-      setAssetResults([]);
-      setNewAssetForm(EMPTY_NEW_ASSET);
-    } catch (e) {
-      setAssetErr(e.response?.data?.error || "Erro ao cadastrar ativo");
-    } finally {
-      setCreatingAsset(false);
-    }
   }
 
   async function handleSubmit(e) {
@@ -425,63 +389,18 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null }) 
                   )}
                 </div>
 
-                {/* "Nenhum encontrado" + botão cadastrar */}
-                {!assetLoading && assetSearch.trim() && assetResults.length === 0 && !showNewAsset && (
+                {/* "Nenhum encontrado" + link pro Parqueamento */}
+                {!assetLoading && assetSearch.trim() && assetResults.length === 0 && (
                   <div className="mt-1.5 flex items-center justify-between">
                     <span className="text-xs text-slate-400 dark:text-gray-500">Nenhum ativo encontrado.</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowNewAsset(true)}
+                    <a
+                      href="/painel/ativos"
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5"
                     >
-                      <Plus size={11} /> Cadastrar novo
-                    </button>
-                  </div>
-                )}
-
-                {/* Formulário inline de novo ativo */}
-                {showNewAsset && (
-                  <div className="mt-2 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-900/20 p-3 space-y-2">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-semibold text-brand-700 dark:text-brand-300 flex items-center gap-1">
-                        <Monitor size={11} /> Novo ativo
-                      </span>
-                      <button type="button" onClick={() => { setShowNewAsset(false); setAssetErr(""); }} className="text-slate-400 hover:text-red-500 transition">
-                        <X size={13} />
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      {[
-                        { k: "tombo",           label: "Tombo",              optional: true  },
-                        { k: "hostname",        label: "Hostname",           optional: false },
-                        { k: "cpu",             label: "Processador (CPU)",  optional: false },
-                        { k: "ram",             label: "Memória RAM",        optional: false },
-                        { k: "storage",         label: "HD / SSD",           optional: false },
-                        { k: "operatingSystem", label: "Sistema Operacional",optional: false },
-                        { k: "setor",           label: "Setor",              optional: true  },
-                        { k: "responsavel",     label: "Responsável",        optional: true  },
-                      ].map(({ k, label, optional }) => (
-                        <div key={k}>
-                          <label className="field-label text-xs">
-                            {label}{optional ? <span className="text-slate-400 font-normal ml-0.5">(opc.)</span> : " *"}
-                          </label>
-                          <input
-                            type="text"
-                            value={newAssetForm[k]}
-                            onChange={(e) => setNewAssetForm((p) => ({ ...p, [k]: e.target.value }))}
-                            className="field-input text-xs py-1.5"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                    {assetErr && <p className="text-xs text-red-600 dark:text-red-400">{assetErr}</p>}
-                    <button
-                      type="button" onClick={handleCreateAsset} disabled={creatingAsset}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:text-brand-900 dark:hover:text-brand-100 disabled:opacity-50 transition"
-                    >
-                      {creatingAsset ? <Spinner className="h-3.5 w-3.5" /> : <Check size={12} />}
-                      Cadastrar e selecionar
-                    </button>
+                      <Plus size={11} /> Cadastrar no Parqueamento
+                    </a>
                   </div>
                 )}
               </div>
@@ -972,6 +891,8 @@ export default function WorkOrdersPage() {
           onClose={() => setShowCreate(false)}
           onCreate={handleCreated}
           preTicketId={new URLSearchParams(location.search).get("ticketId")}
+          preTipoId={new URLSearchParams(location.search).get("tipoId")}
+          preAssetId={new URLSearchParams(location.search).get("assetId")}
         />
       )}
     </div>

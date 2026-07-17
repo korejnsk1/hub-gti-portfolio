@@ -8,6 +8,7 @@ import { prisma } from "../config/prisma.js";
 import { allowedOsNext, canOsTransition, canOsReopen } from "../utils/osStateMachine.js";
 import { nextOsSeq } from "../utils/nextSequence.js";
 import { saveDeliveryPhoto, deliveryPhotoUrl } from "../utils/osDeliveryPhoto.js";
+import { catalogPhotoUrl } from "../utils/catalogPhoto.js";
 
 const __dirname  = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_OS = path.join(__dirname, "../../uploads/os");
@@ -30,6 +31,40 @@ function fmtImage(img) {
     size:         img.size,
     createdBy:    img.createdBy ? { id: img.createdBy.id, name: img.createdBy.name } : null,
     createdAt:    img.createdAt,
+  };
+}
+
+// Resolve a foto efetiva do ativo (própria ou herdada da subcategoria/categoria/departamento)
+// e o resumo da hierarquia — mesma lógica de assetController.js's fmt(), duplicada aqui pois
+// os includes/campos retornados por cada endpoint são moldados para necessidades diferentes.
+function formatOsAsset(a) {
+  if (!a) return null;
+  const sub = a.subcategory;
+  const photoUrl = a.photo
+    ? catalogPhotoUrl("item", a.id, a.photo)
+    : sub?.photo
+      ? catalogPhotoUrl("subcategory", sub.id, sub.photo)
+      : sub?.category?.photo
+        ? catalogPhotoUrl("category", sub.category.id, sub.category.photo)
+        : sub?.category?.department?.photo
+          ? catalogPhotoUrl("department", sub.category.department.id, sub.category.department.photo)
+          : null;
+  return {
+    id:          a.id,
+    tombo:       a.tombo,
+    hostname:    a.hostname,
+    status:      a.status,
+    setor:       a.setor,
+    responsavel: a.responsavel,
+    attributes:  a.attributes ?? {},
+    photoUrl,
+    subcategory: sub ? {
+      id: sub.id, name: sub.name, fields: sub.fields ?? [],
+      category: sub.category ? {
+        id: sub.category.id, name: sub.category.name,
+        department: sub.category.department ? { id: sub.category.department.id, name: sub.category.department.name } : null,
+      } : null,
+    } : null,
   };
 }
 
@@ -56,18 +91,7 @@ function formatOs(os) {
     relatorio:   os.relatorio,
     problema:    os.problema ?? null,
     solucao:     os.solucao  ?? null,
-    asset:       os.asset ? {
-      id:              os.asset.id,
-      tombo:           os.asset.tombo,
-      hostname:        os.asset.hostname,
-      cpu:             os.asset.cpu,
-      ram:             os.asset.ram,
-      storage:         os.asset.storage,
-      operatingSystem: os.asset.operatingSystem,
-      status:          os.asset.status,
-      setor:           os.asset.setor,
-      responsavel:     os.asset.responsavel,
-    } : null,
+    asset:       formatOsAsset(os.asset),
     images:      os.images?.map(fmtImage) ?? [],
     checklist:   os.checklist ? {
       id:        os.checklist.id,
@@ -120,7 +144,21 @@ function formatOs(os) {
 
 const tipoSelect = { id: true, name: true, color: true, fields: true };
 
-const assetSelect = { id: true, tombo: true, hostname: true, cpu: true, ram: true, storage: true, operatingSystem: true, status: true, setor: true, responsavel: true };
+const assetSelect = {
+  id: true, tombo: true, hostname: true, status: true, setor: true, responsavel: true,
+  photo: true, attributes: true,
+  subcategory: {
+    select: {
+      id: true, name: true, photo: true, fields: true,
+      category: {
+        select: {
+          id: true, name: true, photo: true,
+          department: { select: { id: true, name: true, photo: true } },
+        },
+      },
+    },
+  },
+};
 
 const osListInclude = {
   tipo:      { select: tipoSelect },
@@ -250,11 +288,14 @@ export async function createWorkOrder(req, res) {
     });
 
     if (data.assetId) {
+      const releasesAsset = tipo.releasesAssetOnLink;
+      const newStatus = releasesAsset ? "ATIVO" : "RECOLHIDO";
+      const noteText  = releasesAsset ? `Entregue — ${created.osNumber}` : `Recolhido — ${created.osNumber}`;
       await tx.assetAllocation.updateMany({ where: { assetId: data.assetId, endedAt: null }, data: { endedAt: new Date() } });
       await tx.assetAllocation.create({
-        data: { assetId: data.assetId, workOrderId: created.id, notes: `Recolhido — ${created.osNumber}`, createdById: req.user.id },
+        data: { assetId: data.assetId, workOrderId: created.id, notes: noteText, createdById: req.user.id },
       });
-      await tx.asset.update({ where: { id: data.assetId }, data: { status: "RECOLHIDO" } });
+      await tx.asset.update({ where: { id: data.assetId }, data: { status: newStatus } });
     }
 
     return created;

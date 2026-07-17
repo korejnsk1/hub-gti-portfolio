@@ -977,6 +977,18 @@ export default function WorkOrderDetailPage() {
               <Plus size={14} /> Criar OS de Acompanhamento
             </button>
           )}
+          {os.asset && os.tipo?.name !== "Entrega" && (() => {
+            const entregaType = types.find((t) => t.name === "Entrega");
+            if (!entregaType) return null;
+            return (
+              <button
+                onClick={() => nav(`/painel/os?newOs=1&tipoId=${entregaType.id}&assetId=${os.asset.id}`)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 px-4 py-2 text-sm font-semibold transition"
+              >
+                <Package size={14} /> Iniciar Entrega
+              </button>
+            );
+          })()}
           {["CONCLUIDA", "CANCELADA"].includes(os.status) && (
             <button
               onClick={() => setShowReopen(true)}
@@ -1176,13 +1188,29 @@ export default function WorkOrderDetailPage() {
                     <ExternalLink size={11} />
                   </Link>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <InfoRow label="Hostname" value={os.asset.hostname} />
-                  <InfoRow label="Sistema Operacional" value={os.asset.operatingSystem} />
-                  <InfoRow label="CPU" value={os.asset.cpu} />
-                  <InfoRow label="RAM / Armazenamento" value={`${os.asset.ram} / ${os.asset.storage}`} />
-                  {os.asset.setor      && <InfoRow label="Setor"       value={os.asset.setor} />}
-                  {os.asset.responsavel && <InfoRow label="Responsável" value={os.asset.responsavel} />}
+                <div className="flex items-start gap-3">
+                  {os.asset.photoUrl && (
+                    <img src={os.asset.photoUrl} alt="" className="h-16 w-16 rounded-lg object-cover border border-slate-200 dark:border-gray-700 shrink-0" />
+                  )}
+                  <div className="grid grid-cols-2 gap-3 flex-1">
+                    <InfoRow label="Hostname" value={os.asset.hostname} />
+                    {os.asset.subcategory && (
+                      <InfoRow
+                        label="Subcategoria"
+                        value={[os.asset.subcategory.category?.name, os.asset.subcategory.name].filter(Boolean).join(" / ")}
+                      />
+                    )}
+                    {os.asset.subcategory?.fields
+                      ?.filter((field) => field.type !== "image")
+                      .map((field) => {
+                        const val = os.asset.attributes?.[field.key];
+                        if (val === undefined || val === null || val === "") return null;
+                        const display = field.type === "checkbox" ? (val ? "Sim" : "Não") : Array.isArray(val) ? val.join(", ") : String(val);
+                        return <InfoRow key={field.key} label={field.label} value={display} />;
+                      })}
+                    {os.asset.setor      && <InfoRow label="Setor"       value={os.asset.setor} />}
+                    {os.asset.responsavel && <InfoRow label="Responsável" value={os.asset.responsavel} />}
+                  </div>
                 </div>
               </div>
             )}

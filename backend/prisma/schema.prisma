@@ -432,6 +432,7 @@ model WorkOrderType {
   calendarTitleField   String?  // key de fields[] usada como título do evento no calendário (sem ela, usa o número da OS)
   requiresRecipientAuth Boolean @default(false) // exige que um usuário autorize a OS antes de poder iniciar (ex: recolhimento/entrega)
   requiresDeliveryTerm Boolean  @default(false) // exige que o destinatário aceite o termo eletrônico de recebimento (com foto) antes de concluir
+  releasesAssetOnLink  Boolean  @default(false) // ao vincular um ativo na criação da OS, ele vira ATIVO (entregue) em vez de RECOLHIDO
   createdAt         DateTime    @default(now())
   workOrders   WorkOrder[]
   subcategories Subcategory[] @relation("SubcategoryOsType")
