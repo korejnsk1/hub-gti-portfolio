@@ -38,6 +38,118 @@ function InfoRow({ label, value }) {
   );
 }
 
+function fmtAttrValue(field, val) {
+  if (val === undefined || val === null || val === "") return null;
+  if (field.type === "checkbox") return val ? "Sim" : "Não";
+  if (field.type === "multiselect") return Array.isArray(val) ? val.join(", ") : val;
+  if (field.type === "image") return null; // renderizado à parte
+  return String(val);
+}
+
+// ── Campo dinâmico do formulário de especificações (conforme fields da subcategoria) ──
+function DynamicField({ field, value, onChange }) {
+  const cls = "field-input text-sm";
+  const val = value ?? "";
+  const [imgErr, setImgErr] = useState("");
+
+  function handleImageFile(e) {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { setImgErr("Imagem muito grande. Máximo 2 MB."); return; }
+    setImgErr("");
+    const reader = new FileReader();
+    reader.onload = (ev) => onChange(ev.target.result);
+    reader.readAsDataURL(file);
+  }
+
+  if (field.type === "image") {
+    return (
+      <div>
+        <label className="field-label">{field.label}{field.required && " *"}</label>
+        {val ? (
+          <div className="relative inline-block">
+            <img src={val} alt={field.label} className="max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-contain" />
+            <button type="button" onClick={() => onChange("")}
+              className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition">
+              <X size={12} />
+            </button>
+          </div>
+        ) : (
+          <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
+            <ImageIcon size={18} />
+            <span className="text-xs">Selecionar imagem</span>
+            <input type="file" accept="image/*" className="sr-only" onChange={handleImageFile} />
+          </label>
+        )}
+        {imgErr && <p className="text-xs text-red-500 dark:text-red-400 mt-1">{imgErr}</p>}
+      </div>
+    );
+  }
+
+  if (field.type === "textarea") {
+    return (
+      <div>
+        <label className="field-label">{field.label}{field.required && " *"}</label>
+        <textarea rows={2} value={val} onChange={(e) => onChange(e.target.value)} required={field.required} className={`${cls} resize-none`} />
+      </div>
+    );
+  }
+
+  if (field.type === "checkbox") {
+    return (
+      <div className="flex items-center gap-2">
+        <input type="checkbox" checked={!!val} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 rounded" />
+        <label className="text-sm text-slate-700 dark:text-gray-300">{field.label}{field.required && " *"}</label>
+      </div>
+    );
+  }
+
+  if (field.type === "select") {
+    return (
+      <div>
+        <label className="field-label">{field.label}{field.required && " *"}</label>
+        <select value={val} onChange={(e) => onChange(e.target.value)} required={field.required} className={cls}>
+          <option value="">Selecione...</option>
+          {(field.options || []).map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
+      </div>
+    );
+  }
+
+  if (field.type === "multiselect") {
+    const arr = Array.isArray(val) ? val : [];
+    function toggle(o) {
+      onChange(arr.includes(o) ? arr.filter((x) => x !== o) : [...arr, o]);
+    }
+    return (
+      <div>
+        <label className="field-label">{field.label}{field.required && " *"}</label>
+        <div className="flex flex-wrap gap-1.5">
+          {(field.options || []).map((o) => (
+            <button key={o} type="button" onClick={() => toggle(o)}
+              className={`text-xs rounded-full px-2.5 py-1 font-medium transition border ${
+                arr.includes(o)
+                  ? "bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 border-brand-300 dark:border-brand-700"
+                  : "bg-white dark:bg-gray-900 text-slate-500 dark:text-gray-400 border-slate-200 dark:border-gray-700"
+              }`}>
+              {o}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const inputType = field.type === "number" ? "number" : field.type === "date" ? "date" : field.type === "datetime" ? "datetime-local" : "text";
+  return (
+    <div>
+      <label className="field-label">{field.label}{field.required && " *"}</label>
+      <input type={inputType} value={val} onChange={(e) => onChange(e.target.value)} required={field.required} className={cls} />
+    </div>
+  );
+}
+
 // ── Modal de movimentação (nova alocação) ─────────────────────────────────────
 function AllocateModal({ asset, onClose, onSaved }) {
   const [form, setForm] = useState({
@@ -392,12 +504,15 @@ export default function AssetDetailPage() {
   const [loadErr, setLoadErr]   = useState(false);
   const [editing, setEditing]   = useState(false);
   const [editForm, setEditForm] = useState({});
+  const [editAttrs, setEditAttrs] = useState({});
   const [saving, setSaving]     = useState(false);
   const [err, setErr]           = useState("");
   const [showAlloc,    setAlloc]    = useState(false);
   const [showDelete,   setDelete]   = useState(false);
   const [showCreateOs, setCreateOs] = useState(false);
   const [types,        setTypes]    = useState([]);
+  const [allSubcategories, setAllSubcategories] = useState([]);
+  const [photoUploading, setPhotoUploading] = useState(false);
 
   const isAdmin = user?.role === "ADMIN";
 
@@ -417,38 +532,70 @@ export default function AssetDetailPage() {
 
   function startEdit() {
     setEditForm({
-      tombo:           asset.tombo,
-      hostname:        asset.hostname,
-      cpu:             asset.cpu,
-      ram:             asset.ram,
-      storage:         asset.storage,
-      operatingSystem: asset.operatingSystem,
-      status:          asset.status,
-      setor:           asset.setor           || "",
-      responsavel:     asset.responsavel     || "",
-      notes:           asset.notes           || "",
+      tombo:         asset.tombo,
+      hostname:      asset.hostname,
+      status:        asset.status,
+      setor:         asset.setor           || "",
+      responsavel:   asset.responsavel     || "",
+      notes:         asset.notes           || "",
+      subcategoryId: asset.subcategory?.id ?? "",
     });
+    setEditAttrs(asset.attributes ?? {});
     setEditing(true);
     setErr("");
+    if (allSubcategories.length === 0) {
+      api.get("/asset-subcategories").then((r) => setAllSubcategories(r.data)).catch(() => {});
+    }
   }
 
   function setEF(k, v) { setEditForm((p) => ({ ...p, [k]: v })); }
+  function setAttr(k, v) { setEditAttrs((p) => ({ ...p, [k]: v })); }
+
+  const editingSubcategory = allSubcategories.find((s) => s.id === Number(editForm.subcategoryId)) ?? asset?.subcategory;
 
   async function saveEdit() {
     setSaving(true); setErr("");
     try {
       const res = await api.patch(`/assets/${id}`, {
-        ...editForm,
-        tombo:       editForm.tombo       || null,
-        setor:       editForm.setor       || null,
-        responsavel: editForm.responsavel || null,
-        notes:       editForm.notes       || null,
+        tombo:         editForm.tombo       || null,
+        hostname:      editForm.hostname,
+        status:        editForm.status,
+        setor:         editForm.setor       || null,
+        responsavel:   editForm.responsavel || null,
+        notes:         editForm.notes       || null,
+        subcategoryId: editForm.subcategoryId ? Number(editForm.subcategoryId) : null,
+        attributes:    editAttrs,
       });
       setAsset(res.data);
       setEditing(false);
     } catch (ex) {
       setErr(ex.response?.data?.error || "Erro ao salvar");
     } finally { setSaving(false); }
+  }
+
+  async function handlePhotoFile(e) {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    setPhotoUploading(true);
+    try {
+      const form = new FormData();
+      form.append("photo", file);
+      const res = await api.post(`/assets/${id}/photo`, form, { headers: { "Content-Type": "multipart/form-data" } });
+      setAsset(res.data);
+    } catch (ex) {
+      setErr(ex.response?.data?.error || "Erro ao enviar foto");
+    } finally { setPhotoUploading(false); }
+  }
+
+  async function handlePhotoRemove() {
+    setPhotoUploading(true);
+    try {
+      const res = await api.delete(`/assets/${id}/photo`);
+      setAsset(res.data);
+    } catch (ex) {
+      setErr(ex.response?.data?.error || "Erro ao remover foto");
+    } finally { setPhotoUploading(false); }
   }
 
   if (loadErr) return (
@@ -467,24 +614,32 @@ export default function AssetDetailPage() {
 
   const currentAlloc = asset.allocations.find((a) => !a.endedAt);
   const historyAllocs = asset.allocations.filter((a) => a.endedAt);
+  const subFields = asset.subcategory?.fields ?? [];
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
       {/* Sub-header */}
       <div className="bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-700">
-        <div className="max-w-5xl mx-auto px-4 h-12 flex items-center gap-3 text-sm">
-          <Link to="/painel/ativos" className="flex items-center gap-1.5 text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition">
-            <ArrowLeft size={14} /> Parqueamento
-          </Link>
-          <ChevronRight size={14} className="text-slate-300 dark:text-gray-600" />
-          <span className="font-mono text-slate-600 dark:text-gray-300">{asset.tombo ?? "—"}</span>
-          <ChevronRight size={14} className="text-slate-300 dark:text-gray-600" />
-          <span className="text-slate-700 dark:text-gray-200 truncate">{asset.hostname}</span>
-          <div className="ml-auto">
-            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[asset.status]}`}>
-              {STATUS_LABEL[asset.status]}
-            </span>
+        <div className="max-w-5xl mx-auto px-4 py-2.5 flex flex-col gap-1 text-sm">
+          <div className="flex items-center gap-3">
+            <Link to="/painel/ativos" className="flex items-center gap-1.5 text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition">
+              <ArrowLeft size={14} /> Parqueamento
+            </Link>
+            <ChevronRight size={14} className="text-slate-300 dark:text-gray-600" />
+            <span className="font-mono text-slate-600 dark:text-gray-300">{asset.tombo ?? "—"}</span>
+            <ChevronRight size={14} className="text-slate-300 dark:text-gray-600" />
+            <span className="text-slate-700 dark:text-gray-200 truncate">{asset.hostname}</span>
+            <div className="ml-auto">
+              <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[asset.status]}`}>
+                {STATUS_LABEL[asset.status]}
+              </span>
+            </div>
           </div>
+          {asset.subcategory && (
+            <div className="text-xs text-slate-400 dark:text-gray-500 pl-[86px]">
+              {asset.subcategory.category?.department?.name} <ChevronRight size={10} className="inline mx-0.5" /> {asset.subcategory.category?.name} <ChevronRight size={10} className="inline mx-0.5" /> {asset.subcategory.name}
+            </div>
+          )}
         </div>
       </div>
 
@@ -535,6 +690,38 @@ export default function AssetDetailPage() {
           {/* Coluna principal */}
           <div className="md:col-span-2 space-y-4">
 
+            {/* Foto */}
+            <div className="card p-5 space-y-3">
+              <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-300 flex items-center gap-2">
+                <ImageIcon size={14} className="text-brand-600" /> Foto
+              </h2>
+              <div className="flex items-center gap-4">
+                {asset.photoUrl ? (
+                  <img src={asset.photoUrl} alt={asset.hostname} className="h-28 w-28 rounded-xl object-cover border border-slate-200 dark:border-gray-700" />
+                ) : (
+                  <div className="h-28 w-28 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 flex items-center justify-center text-slate-300 dark:text-gray-600">
+                    <ImageIcon size={28} />
+                  </div>
+                )}
+                <div className="flex flex-col items-start gap-1.5">
+                  <label className="cursor-pointer text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1.5">
+                    {photoUploading ? <Spinner className="h-4 w-4" /> : <Edit2 size={13} />}
+                    {asset.photo ? "Trocar foto" : "Adicionar foto própria"}
+                    <input type="file" accept="image/*" className="sr-only" disabled={photoUploading} onChange={handlePhotoFile} />
+                  </label>
+                  {asset.photo && (
+                    <button type="button" onClick={handlePhotoRemove} disabled={photoUploading}
+                      className="text-sm font-medium text-red-600 dark:text-red-400 hover:underline flex items-center gap-1.5 disabled:opacity-50">
+                      <Trash2 size={13} /> Remover foto
+                    </button>
+                  )}
+                </div>
+              </div>
+              {!asset.photo && asset.photoUrl && (
+                <p className="text-xs text-slate-400 dark:text-gray-500">Usando a foto padrão da subcategoria. Envie uma foto própria para este item se quiser substituí-la.</p>
+              )}
+            </div>
+
             {/* Especificações */}
             <div className="card p-5 space-y-4">
               <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-300 flex items-center gap-2">
@@ -547,12 +734,24 @@ export default function AssetDetailPage() {
                     <InputField label="Tombo" value={editForm.tombo} onChange={(v) => setEF("tombo", v)} />
                     <InputField label="Hostname" value={editForm.hostname}  onChange={(v) => setEF("hostname", v)}  required />
                   </div>
-                  <InputField label="Processador (CPU)" value={editForm.cpu} onChange={(v) => setEF("cpu", v)} />
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <InputField label="Memória RAM" value={editForm.ram}     onChange={(v) => setEF("ram", v)} />
-                    <InputField label="HD / SSD"    value={editForm.storage} onChange={(v) => setEF("storage", v)} />
+
+                  <div>
+                    <label className="field-label">Subcategoria</label>
+                    <select value={editForm.subcategoryId} onChange={(e) => setEF("subcategoryId", e.target.value)} className="field-input text-sm">
+                      <option value="">Sem subcategoria</option>
+                      {allSubcategories.map((s) => (
+                        <option key={s.id} value={s.id}>{s.name}{s.id === asset.subcategory?.id ? " (atual)" : ""}</option>
+                      ))}
+                    </select>
                   </div>
-                  <InputField label="Sistema Operacional" value={editForm.operatingSystem} onChange={(v) => setEF("operatingSystem", v)} />
+
+                  {editingSubcategory?.fields?.length > 0 && (
+                    <div className="border-t border-slate-100 dark:border-gray-700 pt-3 space-y-3">
+                      {editingSubcategory.fields.map((field) => (
+                        <DynamicField key={field.key} field={field} value={editAttrs[field.key]} onChange={(v) => setAttr(field.key, v)} />
+                      ))}
+                    </div>
+                  )}
 
                   <div className="border-t border-slate-100 dark:border-gray-700 pt-3">
                     <p className="text-xs font-medium text-slate-500 dark:text-gray-400 mb-2">Status e localização</p>
@@ -593,12 +792,25 @@ export default function AssetDetailPage() {
                     <InfoRow label="Tombo"    value={asset.tombo} />
                     <InfoRow label="Hostname" value={asset.hostname} />
                   </div>
-                  <InfoRow label="Processador (CPU)"    value={asset.cpu} />
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <InfoRow label="Memória RAM" value={asset.ram} />
-                    <InfoRow label="HD / SSD"    value={asset.storage} />
-                  </div>
-                  <InfoRow label="Sistema Operacional" value={asset.operatingSystem} />
+                  {subFields.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {subFields.map((field) => {
+                        if (field.type === "image") {
+                          const val = asset.attributes?.[field.key];
+                          if (!val) return null;
+                          return (
+                            <div key={field.key} className="sm:col-span-2">
+                              <div className="text-xs text-slate-400 dark:text-gray-500 mb-1">{field.label}</div>
+                              <img src={val} alt={field.label} className="max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-contain" />
+                            </div>
+                          );
+                        }
+                        return <InfoRow key={field.key} label={field.label} value={fmtAttrValue(field, asset.attributes?.[field.key])} />;
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-400 dark:text-gray-500 italic">Nenhuma especificação cadastrada para esta subcategoria.</p>
+                  )}
                   {asset.notes && <InfoRow label="Observações" value={asset.notes} />}
                 </div>
               )}

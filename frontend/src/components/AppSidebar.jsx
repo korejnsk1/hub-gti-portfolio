@@ -8,7 +8,7 @@ import {
   LayoutDashboard, BarChart2, LogOut, Users, Crown, Sun, Moon, Building2,
   ChevronDown, ChevronsLeft, ChevronsRight, UserCircle, Ticket, KeyRound,
   ClipboardList, Settings, Tag, Shield, Package, SlidersHorizontal, Monitor,
-  Settings2, Search, X, Calendar, Menu,
+  Settings2, Search, X, Calendar, Menu, Store,
 } from "lucide-react";
 import { STATUS_LABEL } from "../lib/statuses";
 
@@ -71,7 +71,8 @@ function SidebarNavContent({
   const configActive =
     isActive(loc, "/painel/setores") || isActive(loc, "/painel/categorias") ||
     isActive(loc, "/painel/auditoria") || isActive(loc, "/painel/sistema") ||
-    isActiveSearch(loc, "/painel/usuarios", "tab=resets") || isActive(loc, "/painel/admin/tipos-os");
+    isActiveSearch(loc, "/painel/usuarios", "tab=resets") || isActive(loc, "/painel/admin/tipos-os") ||
+    isActive(loc, "/painel/admin/catalogo-ativos");
 
   useEffect(() => { if (configActive) setConfigOpen(true); }, [configActive]);
 
@@ -163,6 +164,9 @@ function SidebarNavContent({
               </Link>
               <Link to="/painel/admin/tipos-os" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/admin/tipos-os"))}>
                 <Settings2 size={14} /> Tipos de OS
+              </Link>
+              <Link to="/painel/admin/catalogo-ativos" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/admin/catalogo-ativos"))}>
+                <Store size={14} /> Catálogo de Ativos
               </Link>
               <Link to="/painel/usuarios?tab=resets" onClick={onNavigate} className={subLinkCls(isActiveSearch(loc, "/painel/usuarios", "tab=resets"))}>
                 <KeyRound size={14} />

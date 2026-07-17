@@ -1,17 +1,16 @@
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
+import { saveCatalogPhoto, catalogPhotoUrl, deleteCatalogPhoto } from "../utils/catalogPhoto.js";
 
 const assetSchema = z.object({
-  tombo:           z.string().min(1).max(100).trim().nullish(),
-  hostname:        z.string().min(1).max(200).trim(),
-  cpu:             z.string().min(1).max(200).trim(),
-  ram:             z.string().min(1).max(100).trim(),
-  storage:         z.string().min(1).max(100).trim(),
-  operatingSystem: z.string().min(1).max(200).trim(),
-  status:          z.enum(["ATIVO", "INATIVO", "MANUTENCAO", "RECOLHIDO"]).default("ATIVO"),
-  setor:           z.string().max(200).trim().nullable().optional(),
-  responsavel:     z.string().max(200).trim().nullable().optional(),
-  notes:           z.string().max(2000).trim().nullable().optional(),
+  tombo:         z.string().min(1).max(100).trim().nullish(),
+  hostname:      z.string().min(1).max(200).trim(),
+  status:        z.enum(["ATIVO", "INATIVO", "MANUTENCAO", "RECOLHIDO"]).default("ATIVO"),
+  setor:         z.string().max(200).trim().nullable().optional(),
+  responsavel:   z.string().max(200).trim().nullable().optional(),
+  notes:         z.string().max(2000).trim().nullable().optional(),
+  subcategoryId: z.number().int().positive(),
+  attributes:    z.record(z.unknown()).default({}),
 });
 
 const allocSchema = z.object({
@@ -20,6 +19,14 @@ const allocSchema = z.object({
   notes:       z.string().max(1000).trim().nullable().optional(),
   status:      z.enum(["ATIVO", "INATIVO", "MANUTENCAO", "RECOLHIDO"]).optional(),
 });
+
+const subcategoryInclude = {
+  subcategory: {
+    include: {
+      category: { include: { department: true } },
+    },
+  },
+};
 
 const include = {
   createdBy:    { select: { id: true, name: true } },
@@ -36,7 +43,33 @@ const include = {
     include: { tipo: { select: { id: true, name: true, color: true } } },
   },
   _count: { select: { allocations: true } },
+  ...subcategoryInclude,
 };
+
+// Resolve a foto efetiva do item: a própria, ou herdada do nível mais próximo da
+// hierarquia (subcategoria > categoria > departamento) que tiver uma foto definida.
+function effectivePhotoUrl(a) {
+  if (a.photo) return catalogPhotoUrl("item", a.id, a.photo);
+  const sub = a.subcategory;
+  if (sub?.photo) return catalogPhotoUrl("subcategory", sub.id, sub.photo);
+  if (sub?.category?.photo) return catalogPhotoUrl("category", sub.category.id, sub.category.photo);
+  if (sub?.category?.department?.photo) return catalogPhotoUrl("department", sub.category.department.id, sub.category.department.photo);
+  return null;
+}
+
+function fmtSubcategoryChain(sub) {
+  if (!sub) return null;
+  return {
+    id: sub.id,
+    name: sub.name,
+    fields: sub.fields ?? [],
+    category: sub.category ? {
+      id: sub.category.id,
+      name: sub.category.name,
+      department: sub.category.department ? { id: sub.category.department.id, name: sub.category.department.name } : null,
+    } : null,
+  };
+}
 
 function fmt(a) {
   return {
@@ -51,6 +84,10 @@ function fmt(a) {
     setor:           a.setor,
     responsavel:     a.responsavel,
     notes:           a.notes,
+    subcategory:     fmtSubcategoryChain(a.subcategory),
+    attributes:      a.attributes ?? {},
+    photo:           a.photo ?? null,
+    photoUrl:        effectivePhotoUrl(a),
     createdAt:       a.createdAt,
     updatedAt:       a.updatedAt,
     createdBy:       a.createdBy ?? null,
@@ -69,12 +106,31 @@ function fmt(a) {
   };
 }
 
+function validateAttributes(subcategory, attributes) {
+  const fields = Array.isArray(subcategory.fields) ? subcategory.fields : [];
+  for (const field of fields) {
+    if (!field.required) continue;
+    const val = attributes?.[field.key];
+    const isEmpty = val === undefined || val === null || val === ""
+      || (Array.isArray(val) && val.length === 0);
+    if (isEmpty) return `Campo "${field.label}" é obrigatório`;
+  }
+  return null;
+}
+
 export async function listAssets(req, res) {
-  const { status, search, page = "1", limit = "50" } = req.query;
+  const { status, search, departmentId, categoryId, subcategoryId, page = "1", limit = "50" } = req.query;
   const skip = (Number(page) - 1) * Number(limit);
 
   const where = {};
   if (status) where.status = status;
+  if (subcategoryId && !isNaN(Number(subcategoryId))) {
+    where.subcategoryId = Number(subcategoryId);
+  } else if (categoryId && !isNaN(Number(categoryId))) {
+    where.subcategory = { categoryId: Number(categoryId) };
+  } else if (departmentId && !isNaN(Number(departmentId))) {
+    where.subcategory = { category: { departmentId: Number(departmentId) } };
+  }
   if (search) {
     const s = search.trim();
     where.OR = [
@@ -98,6 +154,7 @@ export async function listAssets(req, res) {
         assignedUser:  { select: { id: true, name: true } },
         ticket:        { select: { id: true, ticketNumber: true } },
         _count: { select: { allocations: true } },
+        ...subcategoryInclude,
       },
     }),
   ]);
@@ -118,7 +175,13 @@ export async function createAsset(req, res) {
   const parsed = assetSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Dados inválidos", details: parsed.error.issues });
 
-  const { tombo, setor, responsavel, ...rest } = parsed.data;
+  const { tombo, setor, responsavel, subcategoryId, attributes, ...rest } = parsed.data;
+
+  const subcategory = await prisma.assetSubcategory.findUnique({ where: { id: subcategoryId } });
+  if (!subcategory) return res.status(400).json({ error: "Subcategoria não encontrada" });
+
+  const fieldError = validateAttributes(subcategory, attributes);
+  if (fieldError) return res.status(400).json({ error: fieldError });
 
   if (tombo) {
     const dup = await prisma.asset.findUnique({ where: { tombo } });
@@ -127,7 +190,10 @@ export async function createAsset(req, res) {
 
   const asset = await prisma.$transaction(async (tx) => {
     const a = await tx.asset.create({
-      data: { tombo: tombo ?? null, setor: setor ?? null, responsavel: responsavel ?? null, ...rest, createdById: req.user.id },
+      data: {
+        tombo: tombo ?? null, setor: setor ?? null, responsavel: responsavel ?? null,
+        subcategoryId, attributes, ...rest, createdById: req.user.id,
+      },
       include,
     });
     if (setor || responsavel) {
@@ -153,12 +219,30 @@ export async function updateAsset(req, res) {
   const parsed = assetSchema.partial().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Dados inválidos", details: parsed.error.issues });
 
-  if (parsed.data.tombo && parsed.data.tombo !== existing.tombo) {
-    const dup = await prisma.asset.findUnique({ where: { tombo: parsed.data.tombo } });
-    if (dup) return res.status(400).json({ error: `Tombo "${parsed.data.tombo}" já está em uso` });
+  const data = parsed.data;
+
+  const effectiveSubcategoryId = data.subcategoryId !== undefined ? data.subcategoryId : existing.subcategoryId;
+  const newAttributes = (data.attributes !== undefined || data.subcategoryId !== undefined)
+    ? { ...(existing.attributes ?? {}), ...(data.attributes ?? {}) }
+    : undefined;
+
+  if (effectiveSubcategoryId) {
+    const subcategory = await prisma.assetSubcategory.findUnique({ where: { id: effectiveSubcategoryId } });
+    if (!subcategory) return res.status(400).json({ error: "Subcategoria não encontrada" });
+    const fieldError = validateAttributes(subcategory, newAttributes ?? existing.attributes ?? {});
+    if (fieldError) return res.status(400).json({ error: fieldError });
   }
 
-  const asset = await prisma.asset.update({ where: { id }, data: parsed.data, include });
+  if (data.tombo && data.tombo !== existing.tombo) {
+    const dup = await prisma.asset.findUnique({ where: { tombo: data.tombo } });
+    if (dup) return res.status(400).json({ error: `Tombo "${data.tombo}" já está em uso` });
+  }
+
+  const asset = await prisma.asset.update({
+    where: { id },
+    data: { ...data, ...(newAttributes !== undefined ? { attributes: newAttributes } : {}) },
+    include,
+  });
   res.json(fmt(asset));
 }
 
@@ -173,10 +257,39 @@ export async function deleteAsset(req, res) {
   res.status(204).end();
 }
 
+export async function uploadAssetPhoto(req, res) {
+  const id = Number(req.params.id);
+  if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+
+  const existing = await prisma.asset.findUnique({ where: { id } });
+  if (!existing) return res.status(404).json({ error: "Ativo não encontrado" });
+  if (!req.file) return res.status(400).json({ error: "Nenhuma imagem enviada" });
+
+  const filename = await saveCatalogPhoto(req.file.buffer, "item", id);
+  const asset = await prisma.asset.update({ where: { id }, data: { photo: filename }, include });
+  res.json(fmt(asset));
+}
+
+export async function deleteAssetPhoto(req, res) {
+  const id = Number(req.params.id);
+  if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+
+  const existing = await prisma.asset.findUnique({ where: { id } });
+  if (!existing) return res.status(404).json({ error: "Ativo não encontrado" });
+
+  await deleteCatalogPhoto("item", id);
+  const asset = await prisma.asset.update({ where: { id }, data: { photo: null }, include });
+  res.json(fmt(asset));
+}
+
 // POST /api/assets/backfill-from-tickets
 // Cria retroativamente registros de Parqueamento para chamados concluídos
 // antes da existência do vínculo automático Ticket -> Asset.
 export async function backfillAssetsFromTickets(req, res) {
+  const legado = await prisma.assetSubcategory.findFirst({
+    where: { name: "Legado", category: { name: "Computadores", department: { name: "Informática" } } },
+  });
+
   const tickets = await prisma.ticket.findMany({
     where: { status: "COMPLETED", extraData: { not: null } },
     select: {
@@ -217,6 +330,8 @@ export async function backfillAssetsFromTickets(req, res) {
           assignedUserId:  ticket.openedById,
           ticketId:        ticket.id,
           inventoryItemId: r.itemId,
+          subcategoryId:   legado?.id ?? null,
+          attributes:      {},
           createdById:     req.user.id,
         },
       });

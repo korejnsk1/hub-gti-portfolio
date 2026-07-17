@@ -533,6 +533,51 @@ model OsHistory {
   @@index([osId])
 }
 
+// Catálogo de ativos — hierarquia navegável tipo "loja": Departamento > Categoria >
+// Subcategoria > Item (Asset). Cada nível pode ter foto padrão própria (herdada pelos
+// níveis abaixo quando ausente). Subcategoria define os campos dinâmicos do formulário
+// (mesmo formato de WorkOrderType.fields), preenchidos por Asset.attributes.
+model AssetDepartment {
+  id         Int             @id @default(autoincrement())
+  name       String
+  photo      String?
+  sortOrder  Int             @default(0)
+  active     Boolean         @default(true)
+  createdAt  DateTime        @default(now())
+  categories AssetCategory[]
+
+  @@index([active, sortOrder])
+}
+
+model AssetCategory {
+  id            Int                @id @default(autoincrement())
+  departmentId  Int
+  department    AssetDepartment    @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  name          String
+  photo         String?
+  sortOrder     Int                @default(0)
+  active        Boolean            @default(true)
+  createdAt     DateTime           @default(now())
+  subcategories AssetSubcategory[]
+
+  @@index([departmentId, active, sortOrder])
+}
+
+model AssetSubcategory {
+  id         Int           @id @default(autoincrement())
+  categoryId Int
+  category   AssetCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  name       String
+  photo      String?
+  fields     Json          @default("[]")
+  sortOrder  Int           @default(0)
+  active     Boolean       @default(true)
+  createdAt  DateTime      @default(now())
+  assets     Asset[]
+
+  @@index([categoryId, active, sortOrder])
+}
+
 model Asset {
   id              Int               @id @default(autoincrement())
   tombo           String?           @unique
@@ -545,6 +590,10 @@ model Asset {
   setor           String?
   responsavel     String?
   notes           String?           @db.Text
+  subcategoryId   Int?
+  subcategory     AssetSubcategory? @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
+  photo           String?
+  attributes      Json?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
   createdById     Int?
@@ -563,6 +612,7 @@ model Asset {
   @@index([assignedUserId])
   @@index([ticketId])
   @@index([inventoryItemId])
+  @@index([subcategoryId])
 }
 
 model AssetAllocation {

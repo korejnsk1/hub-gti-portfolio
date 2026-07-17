@@ -49,8 +49,20 @@ import {
 } from "../controllers/workOrderController.js";
 import {
   listAssets, getAsset, createAsset, updateAsset, deleteAsset, allocateAsset,
-  backfillAssetsFromTickets,
+  backfillAssetsFromTickets, uploadAssetPhoto, deleteAssetPhoto,
 } from "../controllers/assetController.js";
+import {
+  listDepartments as listAssetDepartments, createDepartment as createAssetDepartment,
+  updateDepartment as updateAssetDepartment, deleteDepartment as deleteAssetDepartment,
+  uploadDepartmentPhoto, deleteDepartmentPhoto,
+  listCategories as listAssetCategories, createCategory as createAssetCategory,
+  updateCategory as updateAssetCategory, deleteCategory as deleteAssetCategory,
+  uploadCategoryPhoto, deleteCategoryPhoto,
+  listSubcategories as listAssetSubcategories, createSubcategory as createAssetSubcategory,
+  updateSubcategory as updateAssetSubcategory, deleteSubcategory as deleteAssetSubcategory,
+  uploadSubcategoryPhoto, deleteSubcategoryPhoto,
+  uploadPhotoMiddleware,
+} from "../controllers/assetCatalogController.js";
 import {
   listReminders, createReminder, deleteReminder,
 } from "../controllers/reminderController.js";
@@ -221,6 +233,28 @@ router.get("/reminders",           ...staffAccess, listReminders);
 router.post("/reminders",          ...staffAccess, createReminder);
 router.delete("/reminders/:id",    ...staffAccess, deleteReminder);
 
+// ── Catálogo de ativos (Departamento > Categoria > Subcategoria) ────────────────
+router.get("/asset-departments",              ...staffAccess, listAssetDepartments);
+router.post("/asset-departments",             ...adminOnly,   createAssetDepartment);
+router.patch("/asset-departments/:id",        ...adminOnly,   updateAssetDepartment);
+router.delete("/asset-departments/:id",       ...adminOnly,   deleteAssetDepartment);
+router.post("/asset-departments/:id/photo",   ...adminOnly,   uploadPhotoMiddleware, uploadDepartmentPhoto);
+router.delete("/asset-departments/:id/photo", ...adminOnly,   deleteDepartmentPhoto);
+
+router.get("/asset-categories",               ...staffAccess, listAssetCategories);
+router.post("/asset-categories",              ...adminOnly,   createAssetCategory);
+router.patch("/asset-categories/:id",         ...adminOnly,   updateAssetCategory);
+router.delete("/asset-categories/:id",        ...adminOnly,   deleteAssetCategory);
+router.post("/asset-categories/:id/photo",    ...adminOnly,   uploadPhotoMiddleware, uploadCategoryPhoto);
+router.delete("/asset-categories/:id/photo",  ...adminOnly,   deleteCategoryPhoto);
+
+router.get("/asset-subcategories",            ...staffAccess, listAssetSubcategories);
+router.post("/asset-subcategories",           ...adminOnly,   createAssetSubcategory);
+router.patch("/asset-subcategories/:id",      ...adminOnly,   updateAssetSubcategory);
+router.delete("/asset-subcategories/:id",     ...adminOnly,   deleteAssetSubcategory);
+router.post("/asset-subcategories/:id/photo", ...adminOnly,   uploadPhotoMiddleware, uploadSubcategoryPhoto);
+router.delete("/asset-subcategories/:id/photo", ...adminOnly, deleteSubcategoryPhoto);
+
 // ── Ativos ─────────────────────────────────────────────────────────────────────
 router.get("/assets",                   ...staffAccess, listAssets);
 router.post("/assets",                  ...staffAccess, createAsset);
@@ -229,6 +263,8 @@ router.get("/assets/:id",               ...staffAccess, getAsset);
 router.patch("/assets/:id",             ...staffAccess, updateAsset);
 router.delete("/assets/:id",            ...adminOnly,   deleteAsset);
 router.post("/assets/:id/allocate",     ...staffAccess, allocateAsset);
+router.post("/assets/:id/photo",        ...staffAccess, uploadPhotoMiddleware, uploadAssetPhoto);
+router.delete("/assets/:id/photo",      ...staffAccess, deleteAssetPhoto);
 
 // ── Inventário ─────────────────────────────────────────────────────────────────
 router.get("/inventory/search-lite",                      authRequired,   searchInventoryLite);

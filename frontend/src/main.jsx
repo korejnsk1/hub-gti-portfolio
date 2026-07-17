@@ -49,6 +49,7 @@ const CategoriesPage    = lazy(() => import("./pages/CategoriesPage"));
 const AuditPage         = lazy(() => import("./pages/AuditPage"));
 const SystemConfigPage  = lazy(() => import("./pages/SystemConfigPage"));
 const AdminOsTypesPage  = lazy(() => import("./pages/AdminOsTypesPage"));
+const AdminAssetCatalogPage = lazy(() => import("./pages/AdminAssetCatalogPage"));
 const CalendarPage      = lazy(() => import("./pages/CalendarPage"));
 
 // ── Hierarquia de roles ───────────────────────────────────────────────────────
@@ -167,6 +168,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                         <Route path="/painel/auditoria"        element={<Protected adminOnly><AuditPage /></Protected>} />
                         <Route path="/painel/sistema"          element={<Protected adminOnly><SystemConfigPage /></Protected>} />
                         <Route path="/painel/admin/tipos-os"   element={<Protected adminOnly><AdminOsTypesPage /></Protected>} />
+                        <Route path="/painel/admin/catalogo-ativos" element={<Protected adminOnly><AdminAssetCatalogPage /></Protected>} />
                       </Route>
 
                       <Route path="/manual"  element={<ManualPage />} />

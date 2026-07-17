@@ -655,7 +655,7 @@ function fmtEventRange(start, end) {
   return `${s} – ${fmt(end)}`;
 }
 
-// ── Card "Meus eventos" (apenas TECHNICIAN) ──────────────────────────────────
+// ── Card "Meus eventos" (TECHNICIAN e ADMIN — ambos podem ser atribuídos a OS) ──
 function MyEventsCard() {
   const [events, setEvents]   = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1083,8 +1083,8 @@ export default function DashboardPage() {
           <KpiCard title="Sem unidade"  value={noUnit.length}     icon={AlertCircle}  highlight={noUnit.length > 0} />
         </div>
 
-        {/* ── Meus eventos (apenas técnicos) ── */}
-        {isTechnician && <MyEventsCard />}
+        {/* ── Meus eventos (técnicos e admins, que também podem ser atribuídos a OS) ── */}
+        {(isTechnician || isAdmin) && <MyEventsCard />}
 
         {/* ── Aprovações de Eventos (Chefe da GTI) ── */}
         {isGtiChief && gtiApprovals.length > 0 && (
