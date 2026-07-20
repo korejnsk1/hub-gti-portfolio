@@ -284,13 +284,11 @@ export async function deleteAssetPhoto(req, res) {
 }
 
 // POST /api/assets/backfill-from-tickets
-// Cria retroativamente registros de Parqueamento para chamados concluídos
-// antes da existência do vínculo automático Ticket -> Asset.
+// Cria retroativamente registros de Parqueamento para chamados concluídos que ainda não têm
+// o ativo correspondente, e também repara registros já existentes que ficaram sem
+// subcategoria (criados antes de o item de estoque ter um mapeamento configurado — ver
+// InventoryItem.defaultAssetSubcategoryId).
 export async function backfillAssetsFromTickets(req, res) {
-  const legado = await prisma.assetSubcategory.findFirst({
-    where: { name: "Legado", category: { name: "Computadores", department: { name: "Informática" } } },
-  });
-
   const tickets = await prisma.ticket.findMany({
     where: { status: "COMPLETED", extraData: { not: null } },
     select: {
@@ -303,21 +301,33 @@ export async function backfillAssetsFromTickets(req, res) {
     },
   });
 
-  let created = 0;
-  let skipped = 0;
+  let created  = 0;
+  let repaired = 0;
+  let skipped  = 0;
 
   for (const ticket of tickets) {
     const requests = Object.values(ticket.extraData || {})
       .filter((v) => v && typeof v === "object" && v.__type === "inventory_item" && v.itemId);
 
     for (const r of requests) {
+      const item = await prisma.inventoryItem.findUnique({ where: { id: r.itemId } });
+      if (!item) { skipped++; continue; }
+
       const existing = await prisma.asset.findFirst({
         where: { ticketId: ticket.id, inventoryItemId: r.itemId },
       });
-      if (existing) { skipped++; continue; }
-
-      const item = await prisma.inventoryItem.findUnique({ where: { id: r.itemId } });
-      if (!item) { skipped++; continue; }
+      if (existing) {
+        if (!existing.subcategoryId && item.defaultAssetSubcategoryId) {
+          await prisma.asset.update({
+            where: { id: existing.id },
+            data: { subcategoryId: item.defaultAssetSubcategoryId },
+          });
+          repaired++;
+        } else {
+          skipped++;
+        }
+        continue;
+      }
 
       const qty = Number(r.quantity) || 0;
       await prisma.asset.create({
@@ -331,7 +341,7 @@ export async function backfillAssetsFromTickets(req, res) {
           assignedUserId:  ticket.openedById,
           ticketId:        ticket.id,
           inventoryItemId: r.itemId,
-          subcategoryId:   legado?.id ?? null,
+          subcategoryId:   item.defaultAssetSubcategoryId,
           attributes:      {},
           createdById:     req.user.id,
         },
@@ -340,7 +350,7 @@ export async function backfillAssetsFromTickets(req, res) {
     }
   }
 
-  res.json({ created, skipped });
+  res.json({ created, repaired, skipped });
 }
 
 export async function allocateAsset(req, res) {

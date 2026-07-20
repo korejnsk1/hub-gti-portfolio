@@ -575,6 +575,7 @@ model AssetSubcategory {
   active     Boolean       @default(true)
   createdAt  DateTime      @default(now())
   assets     Asset[]
+  defaultForItems InventoryItem[] @relation("InventoryItemDefaultSubcategory")
 
   @@index([categoryId, active, sortOrder])
 }
@@ -667,6 +668,11 @@ model InventoryItem {
   units       InventoryUnit[]
   movements   InventoryMovement[]
   assets      Asset[]
+  // Subcategoria do Parqueamento usada ao criar automaticamente o ativo quando este item é
+  // entregue via chamado — sem isso o ativo fica sem subcategoria e não aparece navegando o
+  // catálogo (só na busca global). Opcional: sem mapeamento, o ativo entra sem subcategoria.
+  defaultAssetSubcategoryId Int?
+  defaultAssetSubcategory   AssetSubcategory? @relation("InventoryItemDefaultSubcategory", fields: [defaultAssetSubcategoryId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([category])

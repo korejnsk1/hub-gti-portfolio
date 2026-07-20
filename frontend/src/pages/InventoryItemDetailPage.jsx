@@ -101,7 +101,7 @@ function AddUnitModal({ itemId, onClose, onAdded }) {
 }
 
 // ── Edit Item Modal ────────────────────────────────────────────────────────────
-function EditModal({ item, onClose, onSaved, categories }) {
+function EditModal({ item, onClose, onSaved, categories, assetSubcategories }) {
   const [form, setForm] = useState({
     name:        item.name,
     description: item.description || "",
@@ -111,6 +111,7 @@ function EditModal({ item, onClose, onSaved, categories }) {
     category:    item.category || "",
     nucleo:      item.nucleo || "",
     status:      item.status,
+    defaultAssetSubcategoryId: item.defaultAssetSubcategoryId ?? "",
   });
   const [saving, setSaving] = useState(false);
   const [err,    setErr]    = useState("");
@@ -132,6 +133,7 @@ function EditModal({ item, onClose, onSaved, categories }) {
         category:    form.category.trim() || null,
         nucleo:      form.nucleo || null,
         status:      form.status,
+        defaultAssetSubcategoryId: form.defaultAssetSubcategoryId ? Number(form.defaultAssetSubcategoryId) : null,
       };
       const res = await api.patch(`/inventory/${item.id}`, payload);
       onSaved(res.data);
@@ -201,6 +203,17 @@ function EditModal({ item, onClose, onSaved, categories }) {
                 <option value="INATIVO">Inativo</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label className={labelCls}>Subcategoria do Parqueamento</label>
+            <select className={inputCls} value={form.defaultAssetSubcategoryId} onChange={(e) => set("defaultAssetSubcategoryId", e.target.value)}>
+              <option value="">Não registrar no Parqueamento automaticamente</option>
+              {assetSubcategories.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-slate-400 dark:text-gray-500">
+              Ao entregar este item por um chamado, o ativo criado no Parqueamento cai automaticamente nessa subcategoria.
+            </p>
           </div>
 
           <div>
@@ -383,6 +396,7 @@ export default function InventoryItemDetailPage() {
   const [item,       setItem]       = useState(null);
   const [loading,    setLoading]    = useState(true);
   const [categories, setCategories] = useState([]);
+  const [assetSubcategories, setAssetSubcategories] = useState([]);
   const [showAddUnit, setShowAddUnit] = useState(false);
   const [showEdit,    setShowEdit]    = useState(false);
   const [deleting,    setDeleting]    = useState(false);
@@ -406,6 +420,7 @@ export default function InventoryItemDetailPage() {
 
   useEffect(() => {
     api.get("/inventory/categories").then((r) => setCategories(r.data)).catch(() => {});
+    api.get("/asset-subcategories").then((r) => setAssetSubcategories(r.data)).catch(() => {});
   }, []);
 
   function handleUnitAdded(unit) {
@@ -653,7 +668,7 @@ export default function InventoryItemDetailPage() {
         <AddUnitModal itemId={item.id} onClose={() => setShowAddUnit(false)} onAdded={handleUnitAdded} />
       )}
       {showEdit && (
-        <EditModal item={item} onClose={() => setShowEdit(false)} onSaved={handleSaved} categories={categories} />
+        <EditModal item={item} onClose={() => setShowEdit(false)} onSaved={handleSaved} categories={categories} assetSubcategories={assetSubcategories} />
       )}
     </div>
   );

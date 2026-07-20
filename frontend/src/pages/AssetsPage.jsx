@@ -460,10 +460,11 @@ export default function AssetsPage() {
     setBackfilling(true);
     try {
       const { data } = await api.post("/assets/backfill-from-tickets");
+      const parts = [];
+      if (data.created > 0)  parts.push(`${data.created} item${data.created === 1 ? "" : "s"} importado${data.created === 1 ? "" : "s"}`);
+      if (data.repaired > 0) parts.push(`${data.repaired} item${data.repaired === 1 ? "" : "s"} recategorizado${data.repaired === 1 ? "" : "s"}`);
       addToast({
-        message: data.created > 0
-          ? `${data.created} item${data.created === 1 ? "" : "s"} importado${data.created === 1 ? "" : "s"} de chamados concluídos.`
-          : "Nenhum item novo encontrado em chamados concluídos.",
+        message: parts.length > 0 ? `${parts.join(" · ")} de chamados concluídos.` : "Nenhum item novo ou pendente de recategorização em chamados concluídos.",
         type: "success",
       });
       if (selectedSub) loadItems({ subcategoryId: selectedSub.id, status: statusFilter });

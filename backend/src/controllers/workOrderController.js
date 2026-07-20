@@ -752,6 +752,17 @@ export async function confirmDeliveryTerm(req, res) {
       return res.status(400).json({ error: "Esta OS não está aguardando seu aceite do termo de recebimento." });
     }
 
+    // Ao aceitar o termo, o destinatário vira o responsável registrado do ativo
+    // vinculado — mesma convenção usada na entrega de itens via chamado (ticketController.js).
+    // Roda antes do update da OS para que a resposta (formatOs, via osInclude) já venha com o
+    // ativo atualizado, em vez de ecoar o responsavel antigo.
+    if (os.assetId) {
+      await prisma.asset.update({
+        where: { id: os.assetId },
+        data: { responsavel: req.user.name, assignedUserId: req.user.id },
+      });
+    }
+
     const updated = await prisma.workOrder.update({
       where: { id },
       data: {

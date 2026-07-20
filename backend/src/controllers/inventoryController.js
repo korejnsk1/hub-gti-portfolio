@@ -9,6 +9,7 @@ const itemSchema = z.object({
   requestable: z.coerce.boolean().optional(),
   category:    z.string().max(191).nullable().optional(),
   nucleo:      z.enum(["NMT", "NIR", "NSS"]).nullable().optional(),
+  defaultAssetSubcategoryId: z.number().int().positive().nullable().optional(),
 });
 
 const unitSchema = z.object({
@@ -41,6 +42,7 @@ export async function listInventory(req, res) {
       skip:    parseInt(offset),
       include: {
         createdBy: { select: { id: true, name: true } },
+        defaultAssetSubcategory: { select: { id: true, name: true } },
         units: withUnits === "true"
           ? { select: { id: true, tombo: true, status: true }, orderBy: { tombo: "asc" } }
           : { where: { status: { in: ["DISPONIVEL", "EM_USO"] } }, select: { status: true } },
@@ -98,6 +100,7 @@ export async function getInventoryItem(req, res) {
     where:   { id },
     include: {
       createdBy: { select: { id: true, name: true } },
+      defaultAssetSubcategory: { select: { id: true, name: true } },
       units: {
         orderBy: [{ status: "asc" }, { tombo: "asc" }],
         include: { createdBy: { select: { id: true, name: true } } },
@@ -115,7 +118,7 @@ export async function createInventoryItem(req, res) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
   }
 
-  const { name, description, unitMeasure, quantity, requestable, category, nucleo } = parsed.data;
+  const { name, description, unitMeasure, quantity, requestable, category, nucleo, defaultAssetSubcategoryId } = parsed.data;
 
   const item = await prisma.inventoryItem.create({
     data: {
@@ -126,6 +129,7 @@ export async function createInventoryItem(req, res) {
       requestable: requestable ?? true,
       category:    category || null,
       nucleo:      nucleo || null,
+      defaultAssetSubcategoryId: defaultAssetSubcategoryId || null,
       createdById: req.user.id,
     },
   });

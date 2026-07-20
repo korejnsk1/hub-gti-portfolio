@@ -741,6 +741,8 @@ export async function transitionTicket(req, res) {
               assignedUserId:  ticket.openedById,
               ticketId:        ticket.id,
               inventoryItemId: r.itemId,
+              subcategoryId:   item.defaultAssetSubcategoryId,
+              attributes:      {},
               createdById:     req.user.id,
             },
           }),

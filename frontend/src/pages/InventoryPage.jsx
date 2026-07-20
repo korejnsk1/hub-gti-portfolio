@@ -30,9 +30,10 @@ function fmtDate(d) {
 }
 
 // ── Create Item Modal ─────────────────────────────────────────────────────────
-function CreateItemModal({ onClose, onCreate, categories }) {
+function CreateItemModal({ onClose, onCreate, categories, assetSubcategories }) {
   const [form, setForm] = useState({
     name: "", description: "", unitMeasure: "un", quantity: "0", category: "", nucleo: "", requestable: true,
+    defaultAssetSubcategoryId: "",
   });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
@@ -53,6 +54,7 @@ function CreateItemModal({ onClose, onCreate, categories }) {
         requestable: form.requestable,
         category:    form.category.trim() || null,
         nucleo:      form.nucleo || null,
+        defaultAssetSubcategoryId: form.defaultAssetSubcategoryId ? Number(form.defaultAssetSubcategoryId) : null,
       };
       const res = await api.post("/inventory", payload);
       onCreate(res.data);
@@ -123,6 +125,17 @@ function CreateItemModal({ onClose, onCreate, categories }) {
               <option value="NIR">NIR – Infraestrutura e Redes</option>
               <option value="NSS">NSS – Suporte e Sistemas</option>
             </select>
+          </div>
+
+          <div>
+            <label className={labelCls}>Subcategoria do Parqueamento <span className="text-slate-400">(opcional)</span></label>
+            <select className={inputCls} value={form.defaultAssetSubcategoryId} onChange={(e) => set("defaultAssetSubcategoryId", e.target.value)}>
+              <option value="">Não registrar no Parqueamento automaticamente</option>
+              {assetSubcategories.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-slate-400 dark:text-gray-500">
+              Ao entregar este item por um chamado, o ativo criado no Parqueamento cai automaticamente nessa subcategoria.
+            </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -425,6 +438,7 @@ export default function InventoryPage() {
   const [filterCat, setFilterCat]       = useState("");
   const [filterStatus, setFilterStatus] = useState("ATIVO");
   const [categories, setCategories]     = useState([]);
+  const [assetSubcategories, setAssetSubcategories] = useState([]);
   const [showCreateItem, setShowCreateItem] = useState(false);
 
   // Checklists state
@@ -485,6 +499,7 @@ export default function InventoryPage() {
 
   useEffect(() => {
     api.get("/inventory/categories").then((r) => setCategories(r.data)).catch(() => {});
+    api.get("/asset-subcategories").then((r) => setAssetSubcategories(r.data)).catch(() => {});
   }, []);
 
   // KPI counts
@@ -904,6 +919,7 @@ export default function InventoryPage() {
           onClose={() => setShowCreateItem(false)}
           onCreate={handleItemCreated}
           categories={categories}
+          assetSubcategories={assetSubcategories}
         />
       )}
 
