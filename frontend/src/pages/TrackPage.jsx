@@ -444,7 +444,7 @@ export default function TrackPage() {
                   const done = !isRejected && (
                     isCancelled
                       ? (s === "CANCELADO" || s === "OPEN" || !!timestamps[s])
-                      : i <= currentIdx
+                      : statusIndex(s) <= currentIdx
                   );
                   const isLast = i === visibleStatuses.length - 1;
                   const approvalInsert = needsApproval && s === "VIEWED";

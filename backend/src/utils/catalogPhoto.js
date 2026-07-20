@@ -9,10 +9,12 @@ const UPLOADS_CATALOG = path.join(__dirname, "../../uploads/asset-catalog");
 // Foto única por entidade (departamento/categoria/subcategoria/item) — não é galeria,
 // cada novo upload substitui a anterior. Reaproveita o mesmo diretório para todo tipo,
 // distinguido pelo prefixo `type` (department|category|subcategory|item) + id.
+// Nome do arquivo leva timestamp para que a URL mude a cada upload — caso contrário o
+// navegador mantém a imagem antiga em cache mesmo após o conteúdo ser substituído.
 export async function saveCatalogPhoto(buffer, type, id) {
   const dir = path.join(UPLOADS_CATALOG, type, String(id));
   await fs.mkdir(dir, { recursive: true });
-  const filename = "photo.jpg";
+  const filename = `photo-${Date.now()}.jpg`;
   await sharp(buffer)
     .rotate()
     .resize({ width: 800, height: 800, fit: "inside", withoutEnlargement: true })

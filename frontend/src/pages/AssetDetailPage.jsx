@@ -558,7 +558,7 @@ export default function AssetDetailPage() {
     try {
       const res = await api.patch(`/assets/${id}`, {
         tombo:         editForm.tombo       || null,
-        hostname:      editForm.hostname,
+        hostname:      editForm.hostname    || null,
         status:        editForm.status,
         setor:         editForm.setor       || null,
         responsavel:   editForm.responsavel || null,
@@ -732,7 +732,7 @@ export default function AssetDetailPage() {
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <InputField label="Tombo" value={editForm.tombo} onChange={(v) => setEF("tombo", v)} />
-                    <InputField label="Hostname" value={editForm.hostname}  onChange={(v) => setEF("hostname", v)}  required />
+                    <InputField label="Hostname" value={editForm.hostname}  onChange={(v) => setEF("hostname", v)} />
                   </div>
 
                   <div>

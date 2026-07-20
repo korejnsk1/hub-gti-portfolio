@@ -176,7 +176,7 @@ function CreateAssetModal({ subcategory, onClose, onCreate }) {
     setSaving(true); setErr("");
     try {
       const res = await api.post("/assets", {
-        tombo: tombo || null, hostname, setor: setor || null, responsavel: responsavel || null,
+        tombo: tombo || null, hostname: hostname || null, setor: setor || null, responsavel: responsavel || null,
         notes: notes || null, subcategoryId: subcategory.id, attributes,
       });
       let saved = res.data;
@@ -211,7 +211,7 @@ function CreateAssetModal({ subcategory, onClose, onCreate }) {
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Tombo"    value={tombo}    onChange={setTombo}    placeholder="Ex: 00123456" />
-            <Field label="Hostname / Nome" value={hostname} onChange={setHostname} required placeholder="Ex: PC-RH-01" />
+            <Field label="Hostname / Nome" value={hostname} onChange={setHostname} placeholder="Ex: PC-RH-01" />
           </div>
 
           {subcategory.fields?.length > 0 && (
@@ -342,7 +342,7 @@ function ItemCard({ asset, searching }) {
         </span>
       </div>
       <div className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate group-hover:text-brand-600 dark:group-hover:text-brand-400 transition">
-        {asset.hostname}
+        {asset.hostname || asset.tombo || "Sem identificação"}
       </div>
       {searching && asset.subcategory && (
         <div className="text-[11px] text-slate-400 dark:text-gray-500 truncate">{asset.subcategory.category?.name} · {asset.subcategory.name}</div>
@@ -375,6 +375,9 @@ export default function AssetsPage() {
   const [loading, setLoading]   = useState(true);
   const [search, setSearch]     = useState("");
   const [statusFilter, setStatus] = useState("");
+  const [setorFilter, setSetorFilter] = useState("");
+  const [subFilterId, setSubFilterId] = useState("");
+  const [allSubcategoriesFlat, setAllSubcategoriesFlat] = useState([]);
   const [showCreate, setCreate] = useState(false);
   const [err, setErr]           = useState("");
   const [backfilling, setBackfilling] = useState(false);
@@ -382,7 +385,8 @@ export default function AssetsPage() {
 
   useEffect(() => { localStorage.setItem(VIEW_MODE_KEY, viewMode); }, [viewMode]);
 
-  const searching = search.trim().length > 0;
+  const filtersActive = setorFilter.trim().length > 0 || subFilterId !== "";
+  const searching = search.trim().length > 0 || filtersActive;
 
   const loadDepartments = useCallback(async () => {
     const res = await api.get("/asset-departments");
@@ -397,13 +401,19 @@ export default function AssetsPage() {
     setSubcategories(res.data);
   }, []);
 
-  const loadItems = useCallback(async ({ subcategoryId, searchTerm, status }) => {
+  // Lista achatada de todas as subcategorias, para o filtro global (independente do nível do catálogo)
+  useEffect(() => {
+    api.get("/asset-subcategories").then((res) => setAllSubcategoriesFlat(res.data)).catch(() => {});
+  }, []);
+
+  const loadItems = useCallback(async ({ subcategoryId, searchTerm, status, setor }) => {
     setLoading(true);
     try {
       const params = { limit: 100 };
       if (status) params.status = status;
       if (searchTerm) params.search = searchTerm;
       if (subcategoryId) params.subcategoryId = subcategoryId;
+      if (setor) params.setor = setor;
       const res = await api.get("/assets", { params });
       setItems(res.data.assets);
       setTotal(res.data.total);
@@ -434,12 +444,17 @@ export default function AssetsPage() {
     })();
   }, [searching, selectedSub, selectedCat, selectedDept, statusFilter, loadItems, loadSubcategories, loadCategories, loadDepartments]);
 
-  // Busca global — ignora o nível atual do catálogo
+  // Busca global / filtros avançados — ignoram o nível atual do catálogo
   useEffect(() => {
     if (!searching) return;
-    const t = setTimeout(() => loadItems({ searchTerm: search.trim() }), 350);
+    const t = setTimeout(() => loadItems({
+      searchTerm: search.trim() || undefined,
+      status: statusFilter || undefined,
+      subcategoryId: subFilterId || undefined,
+      setor: setorFilter.trim() || undefined,
+    }), 350);
     return () => clearTimeout(t);
-  }, [searching, search, loadItems]);
+  }, [searching, search, statusFilter, subFilterId, setorFilter, loadItems]);
 
   async function handleBackfill() {
     setBackfilling(true);
@@ -521,7 +536,11 @@ export default function AssetsPage() {
                   )}
                 </div>
               )}
-              {searching && <div className="text-xs text-slate-500 dark:text-gray-400">Resultados para "{search.trim()}" ({total})</div>}
+              {searching && (
+                <div className="text-xs text-slate-500 dark:text-gray-400">
+                  {search.trim() ? `Resultados para "${search.trim()}"` : "Resultados filtrados"} ({total})
+                </div>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -551,7 +570,10 @@ export default function AssetsPage() {
             </div>
             {showingItems && (
               <button
-                onClick={() => selectedSub ? loadItems({ subcategoryId: selectedSub.id, status: statusFilter }) : loadItems({ searchTerm: search.trim() })}
+                onClick={() => selectedSub
+                  ? loadItems({ subcategoryId: selectedSub.id, status: statusFilter })
+                  : loadItems({ searchTerm: search.trim() || undefined, status: statusFilter || undefined, subcategoryId: subFilterId || undefined, setor: setorFilter.trim() || undefined })
+                }
                 className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition"
               >
                 <RefreshCw size={13} /> Atualizar
@@ -595,6 +617,40 @@ export default function AssetsPage() {
             </button>
           )}
         </div>
+
+        {/* Filtros avançados — setor + subcategoria, cruzam toda a base independente da navegação do catálogo */}
+        {!selectedSub && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <MapPin size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500" />
+              <input
+                type="text"
+                value={setorFilter}
+                onChange={(e) => setSetorFilter(e.target.value)}
+                placeholder="Filtrar por setor..."
+                className="field-input pl-7 py-1.5 text-xs w-44"
+              />
+            </div>
+            <select
+              value={subFilterId}
+              onChange={(e) => setSubFilterId(e.target.value)}
+              className="field-input py-1.5 text-xs w-52"
+            >
+              <option value="">Todas as subcategorias</option>
+              {allSubcategoriesFlat.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+            {filtersActive && (
+              <button
+                onClick={() => { setSetorFilter(""); setSubFilterId(""); }}
+                className="flex items-center gap-1 text-xs text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300 transition"
+              >
+                <X size={12} /> Limpar filtros
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Tabs de status — só fazem sentido listando itens */}
         {showingItems && (
@@ -740,7 +796,7 @@ export default function AssetsPage() {
                       <span className="text-[11px] text-slate-400 dark:text-gray-500">{asset.subcategory.category?.name} · {asset.subcategory.name}</span>
                     )}
                   </div>
-                  <div className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate">{asset.hostname}</div>
+                  <div className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate">{asset.hostname || asset.tombo || "Sem identificação"}</div>
                   {asset.subcategory?.fields?.length > 0 && (
                     <div className="text-xs text-slate-400 dark:text-gray-500 truncate">
                       {asset.subcategory.fields

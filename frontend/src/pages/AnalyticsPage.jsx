@@ -10,7 +10,7 @@ import {
 } from "recharts";
 import {
   Calendar, BarChart2, PieChart as PieChartIcon, TrendingUp,
-  FileText, Ticket, ClipboardList, Layers, Star,
+  FileText, Ticket, ClipboardList, Layers, Star, Monitor, RefreshCw,
   ChevronLeft, ChevronRight,
 } from "lucide-react";
 import DateInput from "../components/DateInput";
@@ -860,7 +860,7 @@ export default function AnalyticsPage() {
   const isAdmin = user?.role === "ADMIN";
   const chartTheme = useChartTheme();
 
-  const [panel,    setPanel]   = useState("chamados"); // "chamados" | "os" | "avaliacoes"
+  const [panel,    setPanel]   = useState("chamados"); // "chamados" | "os" | "ativos" | "avaliacoes"
   const [range,    setRange]   = useState({ from: thirtyAgo, to: today });
 
   // Ticket data
@@ -878,6 +878,10 @@ export default function AnalyticsPage() {
   const [osMonthly, setOsMonthly] = useState([]);
   const [osLoading, setOsLoading] = useState(false);
   const [osLoaded,  setOsLoaded]  = useState(false);
+
+  // Asset (Parqueamento) data — estado atual, sem recorte por período
+  const [assetsData,    setAssetsData]    = useState({});
+  const [assetsLoading, setAssetsLoading] = useState(false);
 
   // Feedback data
   const [fbData,          setFbData]          = useState(null);
@@ -952,11 +956,22 @@ export default function AnalyticsPage() {
     }).finally(() => setOsLoading(false));
   }, []);
 
+  const loadAssets = useCallback(() => {
+    setAssetsLoading(true);
+    api.get("/analytics/assets/summary")
+      .then((r) => setAssetsData(r.data))
+      .finally(() => setAssetsLoading(false));
+  }, []);
+
   useEffect(() => { load(range.from, range.to); }, [range, load]);
 
   useEffect(() => {
     if (panel === "os") loadOs(range.from, range.to);
   }, [panel, range, loadOs]);
+
+  useEffect(() => {
+    if (panel === "ativos") loadAssets();
+  }, [panel, loadAssets]);
 
   useEffect(() => {
     const s = socket?.current;
@@ -1061,6 +1076,7 @@ export default function AnalyticsPage() {
   const tabs = [
     { key: "chamados",   label: "Chamados",          Icon: Ticket        },
     { key: "os",         label: "Ordens de Serviço", Icon: ClipboardList },
+    { key: "ativos",     label: "Parqueamento",      Icon: Monitor       },
     ...(isAdmin ? [{ key: "avaliacoes", label: "Avaliações", Icon: Star }] : []),
   ];
 
@@ -1070,7 +1086,7 @@ export default function AnalyticsPage() {
 
         {/* Filtro de período + PDF */}
         <div className="card px-5 py-4 flex flex-wrap items-end gap-4">
-          {panel !== "avaliacoes" && (
+          {panel !== "avaliacoes" && panel !== "ativos" && (
             <>
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-gray-200">
                 <Calendar size={16} className="text-brand-600" />
@@ -1100,8 +1116,8 @@ export default function AnalyticsPage() {
           )}
 
           <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
-            {pdfErr && panel !== "avaliacoes" && <span className="text-xs text-red-600 dark:text-red-400">{pdfErr}</span>}
-            {panel !== "avaliacoes" && (
+            {pdfErr && panel !== "avaliacoes" && panel !== "ativos" && <span className="text-xs text-red-600 dark:text-red-400">{pdfErr}</span>}
+            {panel !== "avaliacoes" && panel !== "ativos" && (
               <>
                 <button
                   onClick={handlePdf}
@@ -1218,6 +1234,37 @@ export default function AnalyticsPage() {
               <ChartCard title="OS por Núcleo"    data={osData.byUnit    || []} xKey="unit"    loading={osLoading} />
               <ChartCard title="OS por Técnico"   data={osData.byTecnico || []} xKey="tecnico" loading={osLoading} />
             </div>
+          </>
+        )}
+
+        {/* ── ATIVOS panel (Parqueamento — estado atual, sem período) ── */}
+        {panel === "ativos" && (
+          <>
+            <div className="flex items-center justify-between">
+              <div className="text-xs text-slate-500 dark:text-gray-400">
+                Distribuição atual do parqueamento — não depende de período
+              </div>
+              <button
+                onClick={loadAssets}
+                disabled={assetsLoading}
+                className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition disabled:opacity-40"
+              >
+                <RefreshCw size={13} /> Atualizar
+              </button>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <KpiCard label="Total de itens" loading={assetsLoading} value={assetsData.total ?? "—"} delta={null} />
+              {(assetsData.byStatus || []).slice(0, 3).map((s) => (
+                <KpiCard key={s.label} label={s.label} loading={assetsLoading} value={s.total} delta={null} />
+              ))}
+            </div>
+            <div className="grid md:grid-cols-2 gap-5">
+              <ChartCard title="Itens por Status"       data={assetsData.byStatus      || []} xKey="label" loading={assetsLoading} />
+              <ChartCard title="Itens por Departamento" data={assetsData.byDepartment  || []} xKey="label" loading={assetsLoading} />
+              <ChartCard title="Itens por Categoria"    data={assetsData.byCategory    || []} xKey="label" loading={assetsLoading} />
+              <ChartCard title="Itens por Subcategoria (Top 15)" data={assetsData.bySubcategory || []} xKey="label" loading={assetsLoading} />
+            </div>
+            <ChartCard title="Itens por Setor (Top 10)" data={assetsData.bySetor || []} xKey="label" loading={assetsLoading} onlyBar />
           </>
         )}
 

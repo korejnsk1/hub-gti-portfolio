@@ -4,7 +4,7 @@ import { saveCatalogPhoto, catalogPhotoUrl, deleteCatalogPhoto } from "../utils/
 
 const assetSchema = z.object({
   tombo:         z.string().min(1).max(100).trim().nullish(),
-  hostname:      z.string().min(1).max(200).trim(),
+  hostname:      z.string().max(200).trim().nullish(),
   status:        z.enum(["ATIVO", "INATIVO", "MANUTENCAO", "RECOLHIDO"]).default("ATIVO"),
   setor:         z.string().max(200).trim().nullable().optional(),
   responsavel:   z.string().max(200).trim().nullable().optional(),
@@ -119,7 +119,7 @@ function validateAttributes(subcategory, attributes) {
 }
 
 export async function listAssets(req, res) {
-  const { status, search, departmentId, categoryId, subcategoryId, page = "1", limit = "50" } = req.query;
+  const { status, search, departmentId, categoryId, subcategoryId, setor, page = "1", limit = "50" } = req.query;
   const skip = (Number(page) - 1) * Number(limit);
 
   const where = {};
@@ -131,6 +131,7 @@ export async function listAssets(req, res) {
   } else if (departmentId && !isNaN(Number(departmentId))) {
     where.subcategory = { category: { departmentId: Number(departmentId) } };
   }
+  if (setor) where.setor = { contains: setor.trim() };
   if (search) {
     const s = search.trim();
     where.OR = [

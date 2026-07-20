@@ -49,7 +49,7 @@ function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = 
       {expanded && <span className="flex-1 truncate">{label}</span>}
       {badge > 0 && expanded && (
         <span className={`flex h-5 min-w-[1.25rem] items-center justify-center rounded-full text-white text-[10px] font-bold px-1 ${badgeColor === "amber" ? "bg-amber-500" : "bg-red-500 animate-pulse"}`}>
-          {badge > 9 ? "9+" : badge}
+          {badge > 99 ? "99+" : badge}
         </span>
       )}
       {badge > 0 && !expanded && (
@@ -278,7 +278,7 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
 
   useEffect(() => {
     if (!isFullStaff) return;
-    const fetchOsCount = () => api.get("/work-orders?status=ABERTA").then((r) => setOsOpenCount(r.data.length)).catch(() => {});
+    const fetchOsCount = () => api.get("/work-orders/count?status=ABERTA,EM_ANDAMENTO").then((r) => setOsOpenCount(r.data.count)).catch(() => {});
     fetchOsCount();
     const t = setInterval(fetchOsCount, 30000);
     return () => clearInterval(t);

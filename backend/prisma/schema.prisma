@@ -582,7 +582,7 @@ model AssetSubcategory {
 model Asset {
   id              Int               @id @default(autoincrement())
   tombo           String?           @unique
-  hostname        String
+  hostname        String?
   cpu             String?
   ram             String?
   storage         String?

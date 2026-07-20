@@ -847,3 +847,47 @@ export async function osByMonth(req, res) {
     cancelada:   Number(r.cancelada),
   })));
 }
+
+const ASSET_STATUS_LABELS = {
+  ATIVO:      "Ativo",
+  INATIVO:    "Inativo",
+  MANUTENCAO: "Em Manutenção",
+  RECOLHIDO:  "Recolhido",
+};
+
+// Ativos não são eventos ao longo de um período (como chamados/OS) — são estado atual
+// do parqueamento, então este resumo não aceita from/to, reflete sempre o momento atual.
+export async function assetsSummary(req, res) {
+  const assets = await prisma.asset.findMany({
+    select: {
+      status: true,
+      setor:  true,
+      subcategory: {
+        select: {
+          name: true,
+          category: { select: { name: true, department: { select: { name: true } } } },
+        },
+      },
+    },
+  });
+
+  function tally(list, keyFn, limit) {
+    const map = new Map();
+    for (const item of list) {
+      const key = keyFn(item);
+      if (!key) continue;
+      map.set(key, (map.get(key) || 0) + 1);
+    }
+    const rows = [...map.entries()].map(([label, total]) => ({ label, total })).sort((a, b) => b.total - a.total);
+    return limit ? rows.slice(0, limit) : rows;
+  }
+
+  res.json({
+    total:         assets.length,
+    byStatus:      tally(assets, (a) => ASSET_STATUS_LABELS[a.status] || a.status),
+    bySubcategory: tally(assets, (a) => a.subcategory?.name, 15),
+    byCategory:    tally(assets, (a) => a.subcategory?.category?.name),
+    byDepartment:  tally(assets, (a) => a.subcategory?.category?.department?.name),
+    bySetor:       tally(assets, (a) => a.setor, 10),
+  });
+}

@@ -40,9 +40,10 @@ import {
   feedbackSummary, feedbackByTechnician, feedbackByCategory, feedbackByDepartment, feedbackByMonth,
   feedbackComments,
   ticketsSla, ticketsSlaByUnit, ticketsDetail, osDetail, periodTotals,
+  assetsSummary,
 } from "../controllers/analyticsController.js";
 import {
-  createWorkOrder, listWorkOrders, listCalendarWorkOrders, getWorkOrder, updateWorkOrder,
+  createWorkOrder, listWorkOrders, countWorkOrders, listCalendarWorkOrders, getWorkOrder, updateWorkOrder,
   transitionWorkOrder, reopenWorkOrder, addTecnico, removeTecnico, linkTicket, unlinkTicket,
   deleteWorkOrder, uploadMiddleware, uploadImages, deleteImage, authorizeWorkOrder,
   setWorkOrderAuthorizer, confirmDeliveryTerm, setWorkOrderRecipient,
@@ -212,6 +213,7 @@ const adminOnly   = [authRequired, requireRole("ADMIN")];
 router.get("/work-orders",                          ...staffAccess, listWorkOrders);
 router.post("/work-orders",                         ...staffAccess, createWorkOrder);
 router.get("/work-orders/calendar",                 ...staffAccess, listCalendarWorkOrders);
+router.get("/work-orders/count",                    ...staffAccess, countWorkOrders);
 router.get("/work-orders/:id",                      ...staffAccess, getWorkOrder);
 router.patch("/work-orders/:id",                    ...staffAccess, updateWorkOrder);
 router.delete("/work-orders/:id",                   ...adminOnly,   deleteWorkOrder);
@@ -322,6 +324,8 @@ router.get("/analytics/os/by-unit",    ...analyticsAccess, osByUnit);
 router.get("/analytics/os/by-tecnico", ...analyticsAccess, osByTecnico);
 router.get("/analytics/os/by-month",   ...analyticsAccess, osByMonth);
 router.get("/analytics/os/detail",     ...analyticsAccess, osDetail);
+
+router.get("/analytics/assets/summary", ...analyticsAccess, assetsSummary);
 
 // ── Feedback analytics (ADMIN only) ────────────────────────────────────────────
 const feedbackAccess = [authRequired, requireRole("ADMIN")];

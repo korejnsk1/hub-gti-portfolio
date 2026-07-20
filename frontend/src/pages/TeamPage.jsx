@@ -60,7 +60,7 @@ export default function TeamPage() {
     <div className="min-h-screen bg-slate-100 dark:bg-gray-950 flex flex-col">
 
       {/* ── Hero ── */}
-      <div className="bg-gradient-to-b from-brand-700 to-brand-500 px-6 py-14 text-center">
+      <div className="relative bg-gradient-to-b from-brand-700 to-brand-500 px-6 py-14 text-center">
         <button
           onClick={() => navigate(-1)}
           className="absolute top-5 left-5 flex items-center gap-1.5 text-white/70 hover:text-white text-sm transition-colors"
@@ -87,11 +87,12 @@ export default function TeamPage() {
           Equipe
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-3xl mx-auto">
+        <div className="flex flex-wrap justify-center gap-5 max-w-3xl mx-auto">
           {TEAM.map((member) => (
             <div
               key={member.name}
               className={`
+                w-full sm:w-64
                 bg-white dark:bg-gray-900 rounded-2xl shadow-md
                 flex flex-col items-center text-center px-6 py-7
                 border transition-all duration-200 hover:shadow-xl hover:-translate-y-1

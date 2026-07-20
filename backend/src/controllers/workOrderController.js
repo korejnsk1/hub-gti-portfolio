@@ -321,6 +321,28 @@ export async function createWorkOrder(req, res) {
   res.status(201).json(formatOs(os));
 }
 
+// GET /work-orders/count?status=ABERTA,EM_ANDAMENTO — contagem leve, usada pelo badge
+// da sidebar. Aceita múltiplos status separados por vírgula (sem o limite de 500 do
+// listWorkOrders, que existe para paginar registros completos, não para contar).
+export async function countWorkOrders(req, res) {
+  try {
+    const { status, unitId, tipoId } = req.query;
+    const where = {};
+    if (status) {
+      const statuses = status.split(",").map((s) => s.trim()).filter((s) => ["ABERTA","EM_ANDAMENTO","CONCLUIDA","CANCELADA"].includes(s));
+      if (statuses.length > 0) where.status = { in: statuses };
+    }
+    if (unitId && !isNaN(Number(unitId))) where.unitId = Number(unitId);
+    if (tipoId && !isNaN(Number(tipoId))) where.tipoId = Number(tipoId);
+
+    const count = await prisma.workOrder.count({ where });
+    res.json({ count });
+  } catch (e) {
+    console.error("countWorkOrders:", e);
+    res.status(500).json({ error: "Erro ao contar ordens de serviço" });
+  }
+}
+
 export async function listWorkOrders(req, res) {
   try {
     const { status, unitId, tipoId, limit, offset, ticketId, from, to } = req.query;
