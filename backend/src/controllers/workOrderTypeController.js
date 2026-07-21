@@ -20,8 +20,10 @@ const typeSchema = z.object({
   calendarEndDateField: z.string().max(50).nullable().optional(),
   calendarTitleField:   z.string().max(50).nullable().optional(),
   requiresRecipientAuth: z.boolean().default(false),
+  authorizationLabel:   z.string().max(200).trim().nullable().optional(),
   requiresDeliveryTerm: z.boolean().default(false),
   releasesAssetOnLink: z.boolean().default(false),
+  assetStatusOnConclude: z.enum(["ATIVO", "INATIVO", "MANUTENCAO", "RECOLHIDO"]).nullable().optional(),
 });
 
 // Confere que um campo de data (início ou término) aponta pra um campo real
@@ -85,8 +87,10 @@ export async function createWorkOrderType(req, res) {
       calendarEndDateField: data.calendarEndDateField ?? null,
       calendarTitleField:   data.calendarTitleField ?? null,
       requiresRecipientAuth: data.requiresRecipientAuth,
+      authorizationLabel:   data.authorizationLabel || null,
       requiresDeliveryTerm: data.requiresDeliveryTerm,
       releasesAssetOnLink: data.releasesAssetOnLink,
+      assetStatusOnConclude: data.assetStatusOnConclude ?? null,
     },
   });
   res.status(201).json(type);

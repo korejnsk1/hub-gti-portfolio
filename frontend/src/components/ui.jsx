@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react";
+import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 
 // ── Spinner ────────────────────────────────────────────────────────────────
 export function Spinner({ className = "h-5 w-5" }) {
@@ -34,6 +35,23 @@ export function StatusBadge({ status }) {
       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${BADGE_STYLES[status] || "bg-slate-200 text-slate-700"}`}
     >
       {STATUS_LABEL[status] ?? status}
+    </span>
+  );
+}
+
+// ── Tag da OS ativa vinculada ao chamado (ex: Recolhimento · Em Andamento) ──
+export function ActiveOsTag({ activeWorkOrder }) {
+  if (!activeWorkOrder) return null;
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+      style={{ backgroundColor: (activeWorkOrder.tipo?.color || "#6366f1") + "22", color: activeWorkOrder.tipo?.color || "#6366f1" }}
+      title={`OS ${activeWorkOrder.osNumber}`}
+    >
+      {activeWorkOrder.tipo?.name || "OS"}
+      <span className={`rounded-full px-1.5 py-0.5 ${OS_STATUS_STYLE[activeWorkOrder.status] || ""}`}>
+        {OS_STATUS_LABEL[activeWorkOrder.status] || activeWorkOrder.status}
+      </span>
     </span>
   );
 }

@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { useSocket } from "../context/SocketContext";
 import { useToast } from "../context/ToastContext";
 import { useAuth } from "../context/AuthContext";
-import { StatusBadge, KpiCard, Spinner, TicketSkeletonRow } from "../components/ui";
+import { StatusBadge, KpiCard, Spinner, TicketSkeletonRow, ActiveOsTag } from "../components/ui";
 import DeliveryTermModal from "../components/DeliveryTermModal";
 import { formatTicketOpenElapsed } from "../lib/statuses";
 import { isSlaBreached } from "../lib/sla";
@@ -14,7 +14,7 @@ import {
   Ticket, AlertCircle, Activity, CheckCircle2,
   ChevronRight, ChevronUp, ChevronDown, Clock, RefreshCw, Filter, History,
   ShieldCheck, ThumbsUp, ThumbsDown, X, Search, Download, Megaphone, CalendarDays,
-  ClipboardList, UserCheck, PackageCheck,
+  ClipboardList, UserCheck, PackageCheck, RotateCcw,
 } from "lucide-react";
 
 function exportCsv(tickets) {
@@ -407,7 +407,7 @@ function ChefeDashboard() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{os.osNumber}</span>
                           <span className="rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 text-xs font-medium">
-                            Aguardando autorização
+                            {os.tipo?.authorizationLabel || "Aguardando autorização"}
                           </span>
                         </div>
                         <p className="font-semibold text-slate-900 dark:text-gray-100 text-sm mt-0.5">{os.tipo?.name}</p>
@@ -794,6 +794,7 @@ export default function DashboardPage() {
   }
 
   const [tickets, setTickets]         = useState([]);
+  const [reopenedTickets, setReopenedTickets] = useState([]);
   const [history, setHistory]         = useState([]);
   const [histCursor, setHistCursor]   = useState(null);
   const [histHasMore, setHistHasMore] = useState(false);
@@ -845,15 +846,24 @@ export default function DashboardPage() {
 
       // Ativos: sem filtro de data (mostra todos em aberto independente de quando foram criados)
       // Concluídos: apenas os de hoje
-      const [activeRes, completedRes] = await Promise.all([
+      // Reabertos: busca à parte (ver comentário em reopened=true no backend) — a listagem
+      // de ativos ordena por openedAt (data original) e corta em 500, então um chamado antigo
+      // reaberto pode ficar fora da janela mesmo estando ativo de novo
+      const [activeRes, completedRes, reopenedRes] = await Promise.all([
         api.get("/tickets", { params: { ...activeParams, limit: 500 } }),
         api.get("/tickets", { params: completedParams }),
+        api.get("/tickets", { params: { reopened: "true", limit: 100 } }),
       ]);
 
-      const activeTickets    = activeRes.data.tickets.filter((t) => ACTIVE_STATUSES.includes(t.status) || t.status === "CANCELADO");
+      const reopenedActive = reopenedRes.data.tickets.filter((t) => ACTIVE_STATUSES.includes(t.status));
+      const reopenedIds    = new Set(reopenedActive.map((t) => t.id));
+
+      // Exclui os reabertos da lista geral — eles ganham sua própria seção, sem duplicar
+      const activeTickets    = activeRes.data.tickets.filter((t) => (ACTIVE_STATUSES.includes(t.status) || t.status === "CANCELADO") && !reopenedIds.has(t.id));
       const completedTickets = completedRes.data.tickets;
 
       setTickets([...activeTickets, ...completedTickets]);
+      setReopenedTickets(reopenedActive);
       setLastUpdated(new Date());
     } finally {
       setLoading(false);
@@ -957,11 +967,15 @@ export default function DashboardPage() {
 
     s.on("ticket:created", onCreated);
     s.on("ticket:updated", onUpdated);
+    // OS mudando de status (ex: Recolhimento iniciando) também muda a tag exibida no
+    // chamado, mesmo quando isso não dispara ticket:updated (só Manutenção/Entrega disparam)
+    s.on("workorder:updated", onUpdated);
     s.on("ticket:deleted", onDeleted);
     s.on("ticket:message",  onMessage);
     return () => {
       s.off("ticket:created", onCreated);
       s.off("ticket:updated", onUpdated);
+      s.off("workorder:updated", onUpdated);
       s.off("ticket:deleted", onDeleted);
       s.off("ticket:message",  onMessage);
     };
@@ -1082,6 +1096,24 @@ export default function DashboardPage() {
           <KpiCard title="Concluídos"   value={completed.length}  icon={CheckCircle2} sub={todayTotal.length ? `${Math.round((completed.length / todayTotal.length) * 100)}% de hoje` : "—"} />
           <KpiCard title="Sem unidade"  value={noUnit.length}     icon={AlertCircle}  highlight={noUnit.length > 0} />
         </div>
+
+        {/* ── Chamados reabertos — separados da lista geral pois openedAt (data original)
+             pode cair fora da janela de recência da listagem principal ── */}
+        {reopenedTickets.length > 0 && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <RotateCcw size={15} className="text-amber-500" />
+              <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-100">
+                Chamados reabertos ({reopenedTickets.length})
+              </h2>
+            </div>
+            <div className="card divide-y divide-slate-100 dark:divide-gray-700/60 border-amber-200 dark:border-amber-800/60">
+              {reopenedTickets.map((t) => (
+                <TicketRow key={t.id} ticket={t} unreadMsgCount={unreadMsgs[t.id] || 0} onClearUnread={() => clearTicketUnread(t.id)} />
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* ── Meus eventos (técnicos e admins, que também podem ser atribuídos a OS) ── */}
         {(isTechnician || isAdmin) && <MyEventsCard />}
@@ -1605,6 +1637,7 @@ function TicketRow({ ticket: t, unreadMsgCount = 0, onClearUnread }) {
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs font-mono text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
           <StatusBadge status={t.status} />
+          <ActiveOsTag activeWorkOrder={t.activeWorkOrder} />
           <PriorityBadge priority={t.priority} />
           <ApprovalBadge approvalStatus={t.approvalStatus} />
           {unreadMsgCount > 0 && (

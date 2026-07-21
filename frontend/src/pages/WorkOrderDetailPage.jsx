@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge, Spinner } from "../components/ui";
 import DeliveryTermModal from "../components/DeliveryTermModal";
+import GuestPickupModal from "../components/GuestPickupModal";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import {
   ArrowLeft, ChevronRight, Users, Wrench, Edit2, Check, X,
@@ -246,7 +247,7 @@ function TransitionModal({ toStatus, onConfirm, onClose, initialProblema = "", i
   const [err, setErr]             = useState("");
   const isConcluida = toStatus === "CONCLUIDA";
 
-  function handlePhotoFile(e) {
+  function handlePhotoFile(e, setPhoto) {
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
@@ -256,7 +257,7 @@ function TransitionModal({ toStatus, onConfirm, onClose, initialProblema = "", i
     }
     setPhotoErr("");
     const reader = new FileReader();
-    reader.onload = (ev) => setDeliveryPhoto(ev.target.result);
+    reader.onload = (ev) => setPhoto(ev.target.result);
     reader.readAsDataURL(file);
   }
 
@@ -345,7 +346,7 @@ function TransitionModal({ toStatus, onConfirm, onClose, initialProblema = "", i
                   <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
                     <ImageIcon size={18} />
                     <span className="text-xs">Selecionar foto do equipamento entregue</span>
-                    <input type="file" accept="image/*" className="sr-only" onChange={handlePhotoFile} />
+                    <input type="file" accept="image/*" className="sr-only" onChange={(e) => handlePhotoFile(e, setDeliveryPhoto)} />
                   </label>
                 )}
                 {photoErr && <p className="text-xs text-red-500 dark:text-red-400 mt-1">{photoErr}</p>}
@@ -585,6 +586,7 @@ export default function WorkOrderDetailPage() {
   const [selectedRecipient, setSelectedRecipient]     = useState(null);
   const [savingRecipient, setSavingRecipient]         = useState(false);
   const [showDeliveryModal, setShowDeliveryModal]     = useState(false);
+  const [showGuestPickupModal, setShowGuestPickupModal] = useState(false);
 
   const load = useCallback(async () => {
     setLoadErr(false);
@@ -935,12 +937,13 @@ export default function WorkOrderDetailPage() {
             const authBlocked = next === "EM_ANDAMENTO" && ["PENDING", "REJECTED"].includes(os.authorizationStatus);
             const deliveryBlocked = next === "CONCLUIDA" && os.deliveryTermStatus === "PENDING";
             const blocked = pvBlocked || authBlocked || deliveryBlocked;
+            const authLabel = os.tipo?.authorizationLabel || "Autorização";
             const blockedReason = pvBlocked
               ? "Conclua a OS pré-requisito primeiro"
               : authBlocked
                 ? (os.authorizationStatus === "REJECTED"
-                    ? "A autorização desta OS foi recusada"
-                    : "Aguardando autorização do responsável")
+                    ? `${authLabel} recusada. Resolva a pendência antes de iniciar.`
+                    : `Aguardando: ${authLabel}`)
                 : deliveryBlocked
                   ? "Aguardando aceite do termo de recebimento pelo destinatário"
                   : undefined;
@@ -977,12 +980,33 @@ export default function WorkOrderDetailPage() {
               <Plus size={14} /> Criar OS de Acompanhamento
             </button>
           )}
-          {os.asset && os.tipo?.name !== "Entrega" && (() => {
-            const entregaType = types.find((t) => t.name === "Entrega");
-            if (!entregaType) return null;
+          {/* Encadeamento Recolhimento → Manutenção → Entrega — só depois da OS anterior concluída */}
+          {os.status === "CONCLUIDA" && os.assets?.length > 0 && os.tipo?.name === "Recolhimento de Equipamento" && (() => {
+            const manutencaoType = types.find((t) => t.name === "Manutenção");
+            if (!manutencaoType) return null;
+            const assetIds  = os.assets.map((a) => a.id).join(",");
+            const ticketIds = os.tickets.map((t) => t.id);
+            const params = new URLSearchParams({ newOs: "1", tipoId: manutencaoType.id, assetIds });
+            if (ticketIds[0]) params.set("ticketId", ticketIds[0]);
             return (
               <button
-                onClick={() => nav(`/painel/os?newOs=1&tipoId=${entregaType.id}&assetId=${os.asset.id}`)}
+                onClick={() => nav(`/painel/os?${params.toString()}`)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40 px-4 py-2 text-sm font-semibold transition"
+              >
+                <Wrench size={14} /> Iniciar Manutenção
+              </button>
+            );
+          })()}
+          {os.status === "CONCLUIDA" && os.assets?.length > 0 && os.tipo?.name === "Manutenção" && (() => {
+            const entregaType = types.find((t) => t.name === "Entrega");
+            if (!entregaType) return null;
+            const assetIds  = os.assets.map((a) => a.id).join(",");
+            const ticketIds = os.tickets.map((t) => t.id);
+            const params = new URLSearchParams({ newOs: "1", tipoId: entregaType.id, assetIds });
+            if (ticketIds[0]) params.set("ticketId", ticketIds[0]);
+            return (
+              <button
+                onClick={() => nav(`/painel/os?${params.toString()}`)}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 px-4 py-2 text-sm font-semibold transition"
               >
                 <Package size={14} /> Iniciar Entrega
@@ -1169,49 +1193,59 @@ export default function WorkOrderDetailPage() {
               )}
             </div>
 
-            {/* Ativo vinculado */}
-            {os.asset && (
-              <div className="card p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-300 flex items-center gap-2">
+            {/* Ativos vinculados — uma OS pode ter mais de um item (ex: termo de entrega com vários equipamentos) */}
+            {os.assets?.length > 0 && (
+              <div className="space-y-3">
+                {os.assets.length > 1 && (
+                  <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-300 flex items-center gap-2 px-1">
                     <Monitor size={14} className="text-brand-600" />
-                    Ativo vinculado
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${ASSET_STATUS_STYLE[os.asset.status] ?? "bg-slate-100 text-slate-500"}`}>
-                      {ASSET_STATUS_LABEL[os.asset.status] ?? os.asset.status}
-                    </span>
+                    Ativos vinculados ({os.assets.length})
                   </h2>
-                  <Link
-                    to={`/painel/ativos/${os.asset.id}`}
-                    className="flex items-center gap-1 text-xs text-brand-600 dark:text-brand-400 hover:underline"
-                  >
-                    <span className="font-mono">{os.asset.tombo ?? os.asset.hostname}</span>
-                    <ExternalLink size={11} />
-                  </Link>
-                </div>
-                <div className="flex items-start gap-3">
-                  {os.asset.photoUrl && (
-                    <img src={os.asset.photoUrl} alt="" className="h-16 w-16 rounded-lg object-cover border border-slate-200 dark:border-gray-700 shrink-0" />
-                  )}
-                  <div className="grid grid-cols-2 gap-3 flex-1">
-                    <InfoRow label="Hostname" value={os.asset.hostname} />
-                    {os.asset.subcategory && (
-                      <InfoRow
-                        label="Subcategoria"
-                        value={[os.asset.subcategory.category?.name, os.asset.subcategory.name].filter(Boolean).join(" / ")}
-                      />
-                    )}
-                    {os.asset.subcategory?.fields
-                      ?.filter((field) => field.type !== "image")
-                      .map((field) => {
-                        const val = os.asset.attributes?.[field.key];
-                        if (val === undefined || val === null || val === "") return null;
-                        const display = field.type === "checkbox" ? (val ? "Sim" : "Não") : Array.isArray(val) ? val.join(", ") : String(val);
-                        return <InfoRow key={field.key} label={field.label} value={display} />;
-                      })}
-                    {os.asset.setor      && <InfoRow label="Setor"       value={os.asset.setor} />}
-                    {os.asset.responsavel && <InfoRow label="Responsável" value={os.asset.responsavel} />}
+                )}
+                {os.assets.map((asset) => (
+                  <div key={asset.id} className="card p-5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-300 flex items-center gap-2">
+                        {os.assets.length === 1 && <Monitor size={14} className="text-brand-600" />}
+                        {os.assets.length === 1 ? "Ativo vinculado" : asset.hostname}
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${ASSET_STATUS_STYLE[asset.status] ?? "bg-slate-100 text-slate-500"}`}>
+                          {ASSET_STATUS_LABEL[asset.status] ?? asset.status}
+                        </span>
+                      </h2>
+                      <Link
+                        to={`/painel/ativos/${asset.id}`}
+                        className="flex items-center gap-1 text-xs text-brand-600 dark:text-brand-400 hover:underline"
+                      >
+                        <span className="font-mono">{asset.tombo ?? asset.hostname}</span>
+                        <ExternalLink size={11} />
+                      </Link>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      {asset.photoUrl && (
+                        <img src={asset.photoUrl} alt="" className="h-16 w-16 rounded-lg object-cover border border-slate-200 dark:border-gray-700 shrink-0" />
+                      )}
+                      <div className="grid grid-cols-2 gap-3 flex-1">
+                        <InfoRow label="Hostname" value={asset.hostname} />
+                        {asset.subcategory && (
+                          <InfoRow
+                            label="Subcategoria"
+                            value={[asset.subcategory.category?.name, asset.subcategory.name].filter(Boolean).join(" / ")}
+                          />
+                        )}
+                        {asset.subcategory?.fields
+                          ?.filter((field) => field.type !== "image")
+                          .map((field) => {
+                            const val = asset.attributes?.[field.key];
+                            if (val === undefined || val === null || val === "") return null;
+                            const display = field.type === "checkbox" ? (val ? "Sim" : "Não") : Array.isArray(val) ? val.join(", ") : String(val);
+                            return <InfoRow key={field.key} label={field.label} value={display} />;
+                          })}
+                        {asset.setor      && <InfoRow label="Setor"       value={asset.setor} />}
+                        {asset.responsavel && <InfoRow label="Responsável" value={asset.responsavel} />}
+                      </div>
+                    </div>
                   </div>
-                </div>
+                ))}
               </div>
             )}
 
@@ -1475,7 +1509,7 @@ export default function WorkOrderDetailPage() {
               <div className="card p-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <h2 className="text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
-                    <UserCheck size={12} /> Autorização
+                    <UserCheck size={12} /> {os.tipo?.authorizationLabel || "Autorização"}
                   </h2>
                   {canEdit && !showAuthPicker && (
                     <button
@@ -1606,6 +1640,26 @@ export default function WorkOrderDetailPage() {
                         <span className="text-slate-700 dark:text-gray-300">{os.recipient.name}</span>
                       </div>
                     )}
+                    {!os.recipient && os.guestRecipientName && (
+                      <>
+                        <div className="flex justify-between text-xs pt-1">
+                          <span className="text-slate-400 dark:text-gray-500">Retirado por</span>
+                          <span className="text-slate-700 dark:text-gray-300">{os.guestRecipientName} (sem cadastro)</span>
+                        </div>
+                        {os.guestRecipientSetor && (
+                          <div className="flex justify-between text-xs">
+                            <span className="text-slate-400 dark:text-gray-500">Setor</span>
+                            <span className="text-slate-700 dark:text-gray-300">{os.guestRecipientSetor}</span>
+                          </div>
+                        )}
+                        {os.guestRecipientContact && (
+                          <div className="flex justify-between text-xs">
+                            <span className="text-slate-400 dark:text-gray-500">Contato</span>
+                            <span className="text-slate-700 dark:text-gray-300">{os.guestRecipientContact}</span>
+                          </div>
+                        )}
+                      </>
+                    )}
                     {os.deliveryTermDecidedAt && (
                       <div className="flex justify-between text-xs">
                         <span className="text-slate-400 dark:text-gray-500">Aceito em</span>
@@ -1628,6 +1682,15 @@ export default function WorkOrderDetailPage() {
                         className="mt-1.5 w-full rounded-lg bg-brand-600 hover:bg-brand-700 py-1.5 text-xs font-semibold text-white transition"
                       >
                         Aceitar termo e confirmar recebimento
+                      </button>
+                    )}
+                    {os.deliveryTermStatus === "PENDING" && canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => setShowGuestPickupModal(true)}
+                        className="mt-1.5 w-full rounded-lg border border-slate-200 dark:border-gray-700 py-1.5 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-800 transition"
+                      >
+                        Retirada por terceiro (sem cadastro)
                       </button>
                     )}
                   </>
@@ -1847,6 +1910,13 @@ export default function WorkOrderDetailPage() {
           os={os}
           onClose={() => setShowDeliveryModal(false)}
           onConfirmed={(updated) => { setOs(updated); setShowDeliveryModal(false); }}
+        />
+      )}
+      {showGuestPickupModal && (
+        <GuestPickupModal
+          os={os}
+          onClose={() => setShowGuestPickupModal(false)}
+          onConfirmed={(updated) => { setOs(updated); setShowGuestPickupModal(false); }}
         />
       )}
     </div>

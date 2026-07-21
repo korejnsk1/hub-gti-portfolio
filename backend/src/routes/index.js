@@ -47,6 +47,7 @@ import {
   transitionWorkOrder, reopenWorkOrder, addTecnico, removeTecnico, linkTicket, unlinkTicket,
   deleteWorkOrder, uploadMiddleware, uploadImages, deleteImage, authorizeWorkOrder,
   setWorkOrderAuthorizer, confirmDeliveryTerm, setWorkOrderRecipient,
+  confirmGuestDelivery,
 } from "../controllers/workOrderController.js";
 import {
   listAssets, getAsset, createAsset, updateAsset, deleteAsset, allocateAsset,
@@ -223,6 +224,7 @@ router.post("/work-orders/:id/authorize",            authRequired,  authorizeWor
 router.post("/work-orders/:id/authorizer",          ...staffAccess, setWorkOrderAuthorizer);
 router.post("/work-orders/:id/delivery-term",         authRequired,  confirmDeliveryTerm);
 router.post("/work-orders/:id/recipient",           ...staffAccess, setWorkOrderRecipient);
+router.post("/work-orders/:id/delivery-term/guest", ...staffAccess, confirmGuestDelivery);
 router.post("/work-orders/:id/tecnicos",            ...staffAccess, addTecnico);
 router.delete("/work-orders/:id/tecnicos/:userId",  ...staffAccess, removeTecnico);
 router.post("/work-orders/:id/tickets",             ...staffAccess, linkTicket);

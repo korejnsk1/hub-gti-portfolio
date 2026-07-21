@@ -153,7 +153,7 @@ function Field({ label, value, onChange, required, placeholder }) {
 }
 
 // ── Modal de criação de item ────────────────────────────────────────────────────
-function CreateAssetModal({ subcategory, onClose, onCreate }) {
+export function CreateAssetModal({ subcategory, onClose, onCreate }) {
   const [tombo, setTombo]           = useState("");
   const [hostname, setHostname]     = useState("");
   const [setor, setSetor]           = useState("");

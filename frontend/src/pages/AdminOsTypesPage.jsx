@@ -150,8 +150,10 @@ function TypeModal({ existing, onClose, onSaved }) {
   const [color,   setColor]   = useState(existing?.color   ?? "#6366f1");
   const [active,  setActive]  = useState(existing?.active  ?? true);
   const [requiresRecipientAuth, setRequiresRecipientAuth] = useState(existing?.requiresRecipientAuth ?? false);
+  const [authorizationLabel, setAuthorizationLabel] = useState(existing?.authorizationLabel ?? "");
   const [requiresDeliveryTerm, setRequiresDeliveryTerm] = useState(existing?.requiresDeliveryTerm ?? false);
   const [releasesAssetOnLink, setReleasesAssetOnLink] = useState(existing?.releasesAssetOnLink ?? false);
+  const [assetStatusOnConclude, setAssetStatusOnConclude] = useState(existing?.assetStatusOnConclude ?? "");
   const [fields,  setFields]  = useState(() => (existing?.fields ?? []).map((f, i) => ({ ...f, _keyEdited: true, _uid: String(i) })));
   const [calendarDateField, setCalendarDateField] = useState(existing?.calendarDateField ?? "");
   const [calendarEndDateField, setCalendarEndDateField] = useState(existing?.calendarEndDateField ?? "");
@@ -218,8 +220,10 @@ function TypeModal({ existing, onClose, onSaved }) {
         calendarEndDateField: validEndDateField,
         calendarTitleField: validTitleField,
         requiresRecipientAuth,
+        authorizationLabel: authorizationLabel.trim() || null,
         requiresDeliveryTerm,
         releasesAssetOnLink,
+        assetStatusOnConclude: assetStatusOnConclude || null,
       };
       const res = isEdit
         ? await api.patch(`/work-order-types/${existing.id}`, payload)
@@ -272,12 +276,24 @@ function TypeModal({ existing, onClose, onSaved }) {
             <label htmlFor="tipo-active" className="text-sm text-slate-700 dark:text-gray-300">Tipo ativo (disponível para criação de OS)</label>
           </div>
 
-          <div className="flex items-center gap-2">
-            <input type="checkbox" id="tipo-requires-auth" checked={requiresRecipientAuth}
-              onChange={(e) => setRequiresRecipientAuth(e.target.checked)} className="h-4 w-4 rounded" />
-            <label htmlFor="tipo-requires-auth" className="text-sm text-slate-700 dark:text-gray-300">
-              Exige autorização de um destinatário/responsável antes de iniciar o atendimento
-            </label>
+          <div>
+            <div className="flex items-center gap-2">
+              <input type="checkbox" id="tipo-requires-auth" checked={requiresRecipientAuth}
+                onChange={(e) => setRequiresRecipientAuth(e.target.checked)} className="h-4 w-4 rounded" />
+              <label htmlFor="tipo-requires-auth" className="text-sm text-slate-700 dark:text-gray-300">
+                Exige autorização de um destinatário/responsável antes de iniciar o atendimento
+              </label>
+            </div>
+            {requiresRecipientAuth && (
+              <div className="mt-2 ml-6">
+                <label className="field-label">Rótulo da autorização <span className="text-slate-400 font-normal">(opcional)</span></label>
+                <input type="text" value={authorizationLabel} onChange={(e) => setAuthorizationLabel(e.target.value)}
+                  placeholder="Autorização" className="field-input text-sm" />
+                <p className="mt-1 text-xs text-slate-400 dark:text-gray-500">
+                  Ex: "Autorização de retirada do equipamento" para Recolhimento. Deixe em branco para usar "Autorização".
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -294,6 +310,20 @@ function TypeModal({ existing, onClose, onSaved }) {
             <label htmlFor="tipo-releases-asset" className="text-sm text-slate-700 dark:text-gray-300">
               Ao vincular um ativo, marca como "Ativo" em vez de "Recolhido" (ex: entrega)
             </label>
+          </div>
+
+          <div>
+            <label className="field-label">Ao concluir a OS, ativos vinculados ficam com status</label>
+            <select value={assetStatusOnConclude} onChange={(e) => setAssetStatusOnConclude(e.target.value)} className="field-input text-sm">
+              <option value="">Não alterar</option>
+              <option value="ATIVO">Ativo</option>
+              <option value="RECOLHIDO">Recolhido</option>
+              <option value="MANUTENCAO">Em Manutenção</option>
+              <option value="INATIVO">Inativo</option>
+            </select>
+            <p className="mt-1 text-xs text-slate-400 dark:text-gray-500">
+              Ex: Entrega → Ativo · Recolhimento de Equipamento → Recolhido. Deixe em "Não alterar" para tipos que só referenciam o ativo (ex: Manutenção).
+            </p>
           </div>
 
           {/* Campos dinâmicos */}

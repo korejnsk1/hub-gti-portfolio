@@ -14,9 +14,9 @@ const EXT_BY_MIME = {
 
 const DATA_URL_RE = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\s]+)$/;
 
-// Decodifica o data-URL da foto de recebimento e persiste em uploads/os/{osId}/,
-// reaproveitando o mesmo diretório da galeria de imagens da OS. Retorna o nome
-// do arquivo ou null se o data-URL for inválido.
+// Decodifica o data-URL da foto de entrega e persiste em uploads/os/{osId}/, reaproveitando
+// o mesmo diretório da galeria de imagens da OS. Retorna o nome do arquivo ou null se o
+// data-URL for inválido.
 export async function saveDeliveryPhoto(dataUrl, osId) {
   const match = dataUrl.match(DATA_URL_RE);
   if (!match) return null;

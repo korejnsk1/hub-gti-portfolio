@@ -37,10 +37,10 @@ const include = {
     orderBy:  { startedAt: "desc" },
     include:  { createdBy: { select: { id: true, name: true } } },
   },
-  workOrders: {
+  workOrderLinks: {
     orderBy: { createdAt: "desc" },
     take:    20,
-    include: { tipo: { select: { id: true, name: true, color: true } } },
+    include: { workOrder: { include: { tipo: { select: { id: true, name: true, color: true } } } } },
   },
   _count: { select: { allocations: true } },
   ...subcategoryInclude,
@@ -96,12 +96,12 @@ function fmt(a) {
     inventoryItem:   a.inventoryItem ?? null,
     allocations:     a.allocations ?? [],
     allocationCount: a._count?.allocations ?? 0,
-    workOrders:      (a.workOrders ?? []).map((os) => ({
-      id:        os.id,
-      osNumber:  os.osNumber,
-      status:    os.status,
-      tipo:      os.tipo ? { id: os.tipo.id, name: os.tipo.name, color: os.tipo.color } : null,
-      createdAt: os.createdAt,
+    workOrders:      (a.workOrderLinks ?? []).map((link) => ({
+      id:        link.workOrder.id,
+      osNumber:  link.workOrder.osNumber,
+      status:    link.workOrder.status,
+      tipo:      link.workOrder.tipo ? { id: link.workOrder.tipo.id, name: link.workOrder.tipo.name, color: link.workOrder.tipo.color } : null,
+      createdAt: link.workOrder.createdAt,
     })),
   };
 }
@@ -119,11 +119,12 @@ function validateAttributes(subcategory, attributes) {
 }
 
 export async function listAssets(req, res) {
-  const { status, search, departmentId, categoryId, subcategoryId, setor, page = "1", limit = "50" } = req.query;
+  const { status, search, departmentId, categoryId, subcategoryId, setor, assignedUserId, page = "1", limit = "50" } = req.query;
   const skip = (Number(page) - 1) * Number(limit);
 
   const where = {};
   if (status) where.status = status;
+  if (assignedUserId && !isNaN(Number(assignedUserId))) where.assignedUserId = Number(assignedUserId);
   if (subcategoryId && !isNaN(Number(subcategoryId))) {
     where.subcategoryId = Number(subcategoryId);
   } else if (categoryId && !isNaN(Number(categoryId))) {

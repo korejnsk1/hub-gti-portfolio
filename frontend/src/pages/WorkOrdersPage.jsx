@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { api } from "../lib/api";
 import { useSocket } from "../context/SocketContext";
 import { Spinner } from "../components/ui";
+import { CreateAssetModal } from "./AssetsPage";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import {
   ClipboardList, Plus, ChevronRight, MapPin,
@@ -205,8 +206,51 @@ function DynamicField({ field, value, onChange }) {
   );
 }
 
+// ── Cadastro rápido de ativo, embutido na abertura de OS (ex: Manutenção com
+// equipamento ainda não catalogado no parqueamento) — escolhe a subcategoria primeiro,
+// depois reaproveita o formulário completo de CreateAssetModal (AssetsPage.jsx).
+function QuickAssetModal({ onClose, onCreate }) {
+  const [subcategories, setSubcategories] = useState([]);
+  const [subcategoryId, setSubcategoryId] = useState("");
+
+  useEffect(() => {
+    api.get("/asset-subcategories").then((res) => setSubcategories(res.data)).catch(() => {});
+  }, []);
+
+  const selected = subcategories.find((s) => s.id === Number(subcategoryId));
+
+  if (selected) {
+    return <CreateAssetModal subcategory={selected} onClose={onClose} onCreate={onCreate} />;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="card w-full max-w-sm p-6 space-y-4">
+        <h3 className="font-semibold text-slate-900 dark:text-gray-100 flex items-center gap-2">
+          <Monitor size={16} className="text-brand-600" /> Cadastrar novo ativo
+        </h3>
+        <div>
+          <label className="field-label">Subcategoria *</label>
+          <select value={subcategoryId} onChange={(e) => setSubcategoryId(e.target.value)} className="field-input text-sm" autoFocus>
+            <option value="">Selecione...</option>
+            {subcategories.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="flex justify-end">
+          <button onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Modal de criação ──────────────────────────────────────────────────────────
-function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, preTipoId = null, preAssetId = null }) {
+function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, preTipoId = null, preAssetId = null, preAssetIds = null }) {
   const [tipoId, setTipoId]       = useState(preTipoId ?? types[0]?.id ?? "");
   const [formData, setFormData]   = useState({});
   const [unitId, setUnitId]       = useState("");
@@ -215,7 +259,9 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
   const [assetSearch, setAssetSearch]   = useState("");
   const [assetResults, setAssetResults] = useState([]);
   const [assetLoading, setAssetLoading] = useState(false);
-  const [selectedAsset, setSelectedAsset] = useState(null);
+  const [selectedAssets, setSelectedAssets] = useState([]);
+  const [userAssets, setUserAssets] = useState([]);
+  const [showQuickAsset, setShowQuickAsset] = useState(false);
   const [authSearch, setAuthSearch]     = useState("");
   const [authResults, setAuthResults]   = useState([]);
   const [authLoading, setAuthLoading]   = useState(false);
@@ -229,9 +275,35 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
   const fields = selectedType?.fields ?? [];
 
   useEffect(() => {
-    if (!preAssetId) return;
-    api.get(`/assets/${preAssetId}`).then((res) => setSelectedAsset(res.data)).catch(() => {});
-  }, [preAssetId]);
+    // preAssetId (singular, legado) e preAssetIds (lista separada por vírgula) — usados por
+    // deep-links vindos de "Iniciar Entrega"/"Iniciar Devolução" para pré-selecionar um ou
+    // vários ativos já vinculados à OS de origem.
+    const ids = [...new Set([
+      ...(preAssetId ? [Number(preAssetId)] : []),
+      ...(preAssetIds ? preAssetIds.split(",").map(Number).filter(Boolean) : []),
+    ])];
+    if (ids.length === 0) return;
+    Promise.all(ids.map((assetId) => api.get(`/assets/${assetId}`).then((res) => res.data).catch(() => null)))
+      .then((results) => setSelectedAssets((prev) => {
+        const merged = [...prev];
+        for (const a of results) {
+          if (a && !merged.some((x) => x.id === a.id)) merged.push(a);
+        }
+        return merged;
+      }));
+  }, [preAssetId, preAssetIds]);
+
+  // Sugere os ativos já vinculados ao usuário que abriu o chamado de origem (ex: técnico
+  // abre um Recolhimento a partir de um chamado — o computador do solicitante costuma já
+  // estar cadastrado no parqueamento em nome dele)
+  useEffect(() => {
+    if (!preTicketId) return;
+    api.get(`/tickets/${preTicketId}`)
+      .then((res) => res.data.requesterId)
+      .then((requesterId) => requesterId ? api.get("/assets", { params: { assignedUserId: requesterId, limit: 10 } }) : null)
+      .then((res) => setUserAssets(res?.data?.assets ?? []))
+      .catch(() => {});
+  }, [preTicketId]);
 
   useEffect(() => {
     if (!assetSearch.trim()) { setAssetResults([]); setAssetLoading(false); return; }
@@ -290,7 +362,7 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
         tipoId:   Number(tipoId),
         formData,
         unitId:   unitId ? Number(unitId) : null,
-        assetId:  selectedAsset?.id ?? null,
+        assetIds: selectedAssets.map((a) => a.id),
         ticketId: preTicketId ? Number(preTicketId) : null,
         authorizerId: selectedType?.requiresRecipientAuth ? selectedAuthorizer?.id ?? null : null,
         recipientId: selectedType?.requiresDeliveryTerm ? selectedRecipient?.id ?? null : null,
@@ -325,7 +397,7 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
               <label className="field-label">Tipo *</label>
               <select
                 value={tipoId}
-                onChange={(e) => { setTipoId(e.target.value); setFormData({}); setSelectedAuthorizer(null); setAuthSearch(""); setAuthResults([]); setSelectedRecipient(null); setRecipientSearch(""); setRecipientResults([]); }}
+                onChange={(e) => { setTipoId(e.target.value); setFormData({}); setSelectedAuthorizer(null); setAuthSearch(""); setAuthResults([]); setSelectedRecipient(null); setRecipientSearch(""); setRecipientResults([]); setSelectedReturnRecipient(null); setReturnRecipientSearch(""); setReturnRecipientResults([]); }}
                 className="field-input"
                 required
               >
@@ -343,67 +415,96 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
             </div>
           </div>
 
-          {/* Ativo */}
+          {/* Ativos — vários itens podem ser vinculados à mesma OS (ex: termo de entrega com uma tabela de itens) */}
           <div>
-            <label className="field-label flex items-center gap-1.5"><Monitor size={12} /> Ativo <span className="text-slate-400 font-normal">(opcional)</span></label>
-            {selectedAsset ? (
-              <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2">
-                <div className="flex items-center gap-2">
-                  <Monitor size={13} className="text-brand-500 shrink-0" />
-                  {selectedAsset.tombo && <span className="text-xs font-mono text-slate-500 dark:text-gray-400">{selectedAsset.tombo}</span>}
-                  <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{selectedAsset.hostname}</span>
-                </div>
-                <button type="button" onClick={() => setSelectedAsset(null)} className="text-slate-400 hover:text-red-500 transition">
-                  <X size={14} />
-                </button>
-              </div>
-            ) : (
-              <div>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={assetSearch}
-                    onChange={(e) => { setAssetSearch(e.target.value); setShowNewAsset(false); }}
-                    placeholder="Buscar por tombo ou hostname..."
-                    className="field-input pr-8"
-                  />
-                  {assetLoading && (
-                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
-                      <Spinner className="h-4 w-4" />
-                    </div>
-                  )}
-                  {assetResults.length > 0 && (
-                    <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
-                      {assetResults.map((a) => (
-                        <button
-                          type="button"
-                          key={a.id}
-                          onClick={() => { setSelectedAsset(a); setAssetSearch(""); setAssetResults([]); }}
-                          className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition flex items-center gap-2"
-                        >
-                          {a.tombo && <span className="text-xs font-mono text-slate-400 dark:text-gray-500">{a.tombo}</span>}
-                          <span className="text-sm text-slate-700 dark:text-gray-300">{a.hostname}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+            <label className="field-label flex items-center gap-1.5"><Monitor size={12} /> Ativos <span className="text-slate-400 font-normal">(opcional)</span></label>
 
-                {/* "Nenhum encontrado" + link pro Parqueamento */}
-                {!assetLoading && assetSearch.trim() && assetResults.length === 0 && (
-                  <div className="mt-1.5 flex items-center justify-between">
-                    <span className="text-xs text-slate-400 dark:text-gray-500">Nenhum ativo encontrado.</span>
-                    <a
-                      href="/painel/ativos"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5"
-                    >
-                      <Plus size={11} /> Cadastrar no Parqueamento
-                    </a>
-                  </div>
-                )}
+            {selectedAssets.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {selectedAssets.map((a) => (
+                  <span key={a.id} className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-2.5 py-1.5">
+                    <Monitor size={12} className="text-brand-500 shrink-0" />
+                    {a.tombo && <span className="text-xs font-mono text-slate-500 dark:text-gray-400">{a.tombo}</span>}
+                    <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{a.hostname}</span>
+                    <button type="button" onClick={() => setSelectedAssets((prev) => prev.filter((x) => x.id !== a.id))} className="text-slate-400 hover:text-red-500 transition">
+                      <X size={13} />
+                    </button>
+                  </span>
+                ))}
               </div>
+            )}
+
+            {userAssets.filter((a) => !selectedAssets.some((s) => s.id === a.id)).length > 0 && (
+              <div className="mb-2 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-900/20 p-2 space-y-1">
+                <p className="text-xs font-medium text-brand-700 dark:text-brand-400 px-1">Ativos deste usuário</p>
+                {userAssets.filter((a) => !selectedAssets.some((s) => s.id === a.id)).map((a) => (
+                  <button
+                    type="button"
+                    key={a.id}
+                    onClick={() => setSelectedAssets((prev) => [...prev, a])}
+                    className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-white dark:hover:bg-gray-800 transition flex items-center gap-2"
+                  >
+                    {a.tombo && <span className="text-xs font-mono text-slate-400 dark:text-gray-500">{a.tombo}</span>}
+                    <span className="text-sm text-slate-700 dark:text-gray-300">{a.hostname}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="relative">
+              <input
+                type="text"
+                value={assetSearch}
+                onChange={(e) => setAssetSearch(e.target.value)}
+                placeholder="Buscar por tombo ou hostname para adicionar..."
+                className="field-input pr-8"
+              />
+              {assetLoading && (
+                <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+                  <Spinner className="h-4 w-4" />
+                </div>
+              )}
+              {assetResults.filter((a) => !selectedAssets.some((s) => s.id === a.id)).length > 0 && (
+                <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+                  {assetResults.filter((a) => !selectedAssets.some((s) => s.id === a.id)).map((a) => (
+                    <button
+                      type="button"
+                      key={a.id}
+                      onClick={() => { setSelectedAssets((prev) => [...prev, a]); setAssetSearch(""); setAssetResults([]); }}
+                      className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition flex items-center gap-2"
+                    >
+                      {a.tombo && <span className="text-xs font-mono text-slate-400 dark:text-gray-500">{a.tombo}</span>}
+                      <span className="text-sm text-slate-700 dark:text-gray-300">{a.hostname}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* "Nenhum encontrado" + link pro Parqueamento */}
+            {!assetLoading && assetSearch.trim() && assetResults.length === 0 && (
+              <div className="mt-1.5 flex items-center justify-between">
+                <span className="text-xs text-slate-400 dark:text-gray-500">Nenhum ativo encontrado.</span>
+                <a
+                  href="/painel/ativos"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5"
+                >
+                  <Plus size={11} /> Cadastrar no Parqueamento
+                </a>
+              </div>
+            )}
+
+            {/* Equipamento ainda não catalogado — cadastro embutido, sem sair do formulário */}
+            {selectedType?.name === "Manutenção" && (
+              <button
+                type="button"
+                onClick={() => setShowQuickAsset(true)}
+                className="mt-1.5 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5"
+              >
+                <Plus size={11} /> Cadastrar novo ativo
+              </button>
             )}
           </div>
 
@@ -532,6 +633,12 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
           </div>
         </form>
       </div>
+      {showQuickAsset && (
+        <QuickAssetModal
+          onClose={() => setShowQuickAsset(false)}
+          onCreate={(asset) => { setSelectedAssets((prev) => [...prev, asset]); setShowQuickAsset(false); }}
+        />
+      )}
     </div>
   );
 }
@@ -854,10 +961,11 @@ export default function WorkOrdersPage() {
                           {os.tickets.length} chamado{os.tickets.length !== 1 ? "s" : ""}
                         </span>
                       )}
-                      {os.asset && (
+                      {os.assets?.length > 0 && (
                         <span className="text-xs font-mono text-slate-400 dark:text-gray-500 flex items-center gap-1">
                           <Monitor size={10} className="shrink-0" />
-                          {os.asset.tombo}
+                          {os.assets[0].tombo || os.assets[0].hostname}
+                          {os.assets.length > 1 && ` +${os.assets.length - 1}`}
                         </span>
                       )}
                     </div>
@@ -893,6 +1001,7 @@ export default function WorkOrdersPage() {
           preTicketId={new URLSearchParams(location.search).get("ticketId")}
           preTipoId={new URLSearchParams(location.search).get("tipoId")}
           preAssetId={new URLSearchParams(location.search).get("assetId")}
+          preAssetIds={new URLSearchParams(location.search).get("assetIds")}
         />
       )}
     </div>

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
-import { StatusBadge, Spinner } from "../components/ui";
+import { StatusBadge, Spinner, ActiveOsTag } from "../components/ui";
 import DeliveryTermModal from "../components/DeliveryTermModal";
 import { Ticket, Search, X, ChevronRight, RefreshCw, AlertCircle, UserCheck, ThumbsUp, ThumbsDown, ClipboardList, PackageCheck } from "lucide-react";
 import { STATUS_LABEL, formatRelative, formatTicketOpenRelative } from "../lib/statuses";
@@ -79,13 +79,19 @@ export default function MyTicketsPage() {
     s.on("workorder:updated", loadAuthorizations);
     s.on("workorder:delivery-term-needed", loadDeliveryConfirmations);
     s.on("workorder:updated", loadDeliveryConfirmations);
+    // Mantém a tag de OS ativa em dia quando a OS vinculada ao chamado muda de status
+    const silentReload = () => load(true);
+    s.on("workorder:updated", silentReload);
+    s.on("ticket:updated", silentReload);
     return () => {
       s.off("workorder:authorization-needed", loadAuthorizations);
       s.off("workorder:updated", loadAuthorizations);
       s.off("workorder:delivery-term-needed", loadDeliveryConfirmations);
       s.off("workorder:updated", loadDeliveryConfirmations);
+      s.off("workorder:updated", silentReload);
+      s.off("ticket:updated", silentReload);
     };
-  }, [socket, loadAuthorizations, loadDeliveryConfirmations]);
+  }, [socket, loadAuthorizations, loadDeliveryConfirmations, load]);
 
   async function decideAuth(osId, status, note) {
     setActing(true);
@@ -187,7 +193,7 @@ export default function MyTicketsPage() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{os.osNumber}</span>
                           <span className="rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 text-xs font-medium">
-                            Aguardando autorização
+                            {os.tipo?.authorizationLabel || "Aguardando autorização"}
                           </span>
                         </div>
                         <p className="font-semibold text-slate-900 dark:text-gray-100 text-sm mt-0.5">{os.tipo?.name}</p>
@@ -278,6 +284,7 @@ export default function MyTicketsPage() {
             onConfirmed={() => { setActiveDeliveryOs(null); loadDeliveryConfirmations(); }}
           />
         )}
+
 
         {/* Título */}
         <div className="flex items-center justify-between">
@@ -378,6 +385,7 @@ export default function MyTicketsPage() {
                       #{t.ticketNumber}
                     </span>
                     <StatusBadge status={t.status} />
+                    <ActiveOsTag activeWorkOrder={t.activeWorkOrder} />
                   </div>
                   <div className="mt-1 text-sm font-medium text-slate-700 dark:text-gray-200 truncate">
                     {t.category || "—"}

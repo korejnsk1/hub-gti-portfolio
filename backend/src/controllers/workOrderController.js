@@ -9,6 +9,7 @@ import { allowedOsNext, canOsTransition, canOsReopen } from "../utils/osStateMac
 import { nextOsSeq } from "../utils/nextSequence.js";
 import { saveDeliveryPhoto, deliveryPhotoUrl } from "../utils/osDeliveryPhoto.js";
 import { catalogPhotoUrl } from "../utils/catalogPhoto.js";
+import { canPause } from "../utils/ticketStateMachine.js";
 
 const __dirname  = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_OS = path.join(__dirname, "../../uploads/os");
@@ -85,13 +86,14 @@ function formatOs(os) {
       name:   os.tipo.name,
       color:  os.tipo.color,
       fields: os.tipo.fields ?? [],
+      authorizationLabel: os.tipo.authorizationLabel ?? null,
     } : null,
     status:      os.status,
     formData:    os.formData ?? {},
     relatorio:   os.relatorio,
     problema:    os.problema ?? null,
     solucao:     os.solucao  ?? null,
-    asset:       formatOsAsset(os.asset),
+    assets:      (os.assets ?? []).map((wa) => formatOsAsset(wa.asset)).filter(Boolean),
     images:      os.images?.map(fmtImage) ?? [],
     checklist:   os.checklist ? {
       id:        os.checklist.id,
@@ -125,6 +127,9 @@ function formatOs(os) {
     deliveryTermStatus:     os.deliveryTermStatus ?? "NOT_REQUIRED",
     deliveryTermDecidedAt:  os.deliveryTermDecidedAt ?? null,
     deliveryPhotoUrl:       deliveryPhotoUrl(os.id, os.deliveryPhoto),
+    guestRecipientName:     os.guestRecipientName ?? null,
+    guestRecipientSetor:    os.guestRecipientSetor ?? null,
+    guestRecipientContact:  os.guestRecipientContact ?? null,
     tecnicos:    os.tecnicos?.map((t) => ({ id: t.user.id, name: t.user.name, unitId: t.user.unitId })) ?? [],
     tickets:     os.tickets?.map((tw) => ({
       id:            tw.ticket.id,
@@ -142,7 +147,7 @@ function formatOs(os) {
   };
 }
 
-const tipoSelect = { id: true, name: true, color: true, fields: true };
+const tipoSelect = { id: true, name: true, color: true, fields: true, authorizationLabel: true };
 
 const assetSelect = {
   id: true, tombo: true, hostname: true, status: true, setor: true, responsavel: true,
@@ -169,7 +174,7 @@ const osListInclude = {
   tecnicos:  { include: { user: { select: { id: true, name: true, unitId: true } } } },
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
   checklist: { select: { id: true, title: true, status: true, nucleo: true } },
-  asset:     { select: assetSelect },
+  assets:    { include: { asset: { select: assetSelect } } },
   preVisita: {
     select: {
       id: true, osNumber: true, formData: true, status: true,
@@ -187,7 +192,7 @@ const osInclude = {
   tecnicos:  { include: { user: { select: { id: true, name: true, unitId: true } } } },
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
   checklist: { include: { items: { include: { unit: { include: { item: { select: { id: true, name: true, unitMeasure: true } } } } } } } },
-  asset:     { select: assetSelect },
+  assets:    { include: { asset: { select: assetSelect } } },
   images:    { select: { id: true, workOrderId: true, filename: true, originalName: true, size: true, createdAt: true, createdBy: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
   preVisita: {
     include: {
@@ -205,7 +210,7 @@ export async function createWorkOrder(req, res) {
     ticketId:    z.number().int().positive().optional().nullable(),
     tecnicoIds:  z.array(z.number().int().positive()).optional(),
     preVisitaId: z.number().int().positive().optional().nullable(),
-    assetId:     z.number().int().positive().optional().nullable(),
+    assetIds:    z.array(z.number().int().positive()).optional().default([]),
     authorizerId: z.number().int().positive().optional().nullable(),
     recipientId: z.number().int().positive().optional().nullable(),
   });
@@ -213,6 +218,7 @@ export async function createWorkOrder(req, res) {
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Dados inválidos", details: parsed.error.issues });
   const data = parsed.data;
+  const assetIds = [...new Set(data.assetIds)];
 
   const tipo = await prisma.workOrderType.findUnique({ where: { id: data.tipoId } });
   if (!tipo || !tipo.active) return res.status(400).json({ error: "Tipo de OS não encontrado ou inativo" });
@@ -229,9 +235,9 @@ export async function createWorkOrder(req, res) {
     }
   }
 
-  if (data.assetId) {
-    const asset = await prisma.asset.findUnique({ where: { id: data.assetId } });
-    if (!asset) return res.status(400).json({ error: "Ativo não encontrado" });
+  if (assetIds.length > 0) {
+    const found = await prisma.asset.count({ where: { id: { in: assetIds } } });
+    if (found !== assetIds.length) return res.status(400).json({ error: "Um ou mais ativos selecionados não foram encontrados" });
   }
 
   let authorizationStatus = "NOT_REQUIRED";
@@ -271,7 +277,6 @@ export async function createWorkOrder(req, res) {
         tipoId:      data.tipoId,
         formData:    data.formData,
         unitId:      data.unitId      ?? null,
-        assetId:     data.assetId     ?? null,
         createdById: req.user.id,
         preVisitaId: data.preVisitaId ?? null,
         authorizerId: tipo.requiresRecipientAuth ? data.authorizerId : null,
@@ -283,19 +288,22 @@ export async function createWorkOrder(req, res) {
         ...(data.tecnicoIds?.length
           ? { tecnicos: { createMany: { data: data.tecnicoIds.map((uid) => ({ userId: uid })), skipDuplicates: true } } }
           : {}),
+        ...(assetIds.length > 0
+          ? { assets: { createMany: { data: assetIds.map((assetId) => ({ assetId })) } } }
+          : {}),
       },
       include: osInclude,
     });
 
-    if (data.assetId) {
+    for (const assetId of assetIds) {
       const releasesAsset = tipo.releasesAssetOnLink;
       const newStatus = releasesAsset ? "ATIVO" : "RECOLHIDO";
       const noteText  = releasesAsset ? `Entregue — ${created.osNumber}` : `Recolhido — ${created.osNumber}`;
-      await tx.assetAllocation.updateMany({ where: { assetId: data.assetId, endedAt: null }, data: { endedAt: new Date() } });
+      await tx.assetAllocation.updateMany({ where: { assetId, endedAt: null }, data: { endedAt: new Date() } });
       await tx.assetAllocation.create({
-        data: { assetId: data.assetId, workOrderId: created.id, notes: noteText, createdById: req.user.id },
+        data: { assetId, workOrderId: created.id, notes: noteText, createdById: req.user.id },
       });
-      await tx.asset.update({ where: { id: data.assetId }, data: { status: newStatus } });
+      await tx.asset.update({ where: { id: assetId }, data: { status: newStatus } });
     }
 
     return created;
@@ -465,7 +473,7 @@ export async function updateWorkOrder(req, res) {
       unitId:      z.number().int().positive().optional().nullable(),
       tipoId:      z.number().int().positive().optional(),
       preVisitaId: z.number().int().positive().optional().nullable(),
-      assetId:     z.number().int().positive().optional().nullable(),
+      assetIds:    z.array(z.number().int().positive()).optional(),
       problema:    z.string().max(10000).optional().nullable(),
       solucao:     z.string().max(10000).optional().nullable(),
     });
@@ -473,7 +481,7 @@ export async function updateWorkOrder(req, res) {
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "Dados inválidos", details: parsed.error.issues });
 
-    const os = await prisma.workOrder.findUnique({ where: { id } });
+    const os = await prisma.workOrder.findUnique({ where: { id }, include: { assets: true } });
     if (!os) return res.status(404).json({ error: "OS não encontrada" });
     if (os.status === "CONCLUIDA" || os.status === "CANCELADA") {
       return res.status(400).json({ error: "Não é possível editar uma OS concluída ou cancelada" });
@@ -487,22 +495,45 @@ export async function updateWorkOrder(req, res) {
       newFormData = { ...(os.formData ?? {}), ...data.formData };
     }
 
-    const updated = await prisma.workOrder.update({
-      where: { id },
-      data: {
-        ...(newFormData !== undefined   ? { formData: newFormData }             : {}),
-        ...(data.unitId      !== undefined ? { unitId: data.unitId }           : {}),
-        ...(data.tipoId      !== undefined ? { tipoId: data.tipoId }           : {}),
-        ...(data.preVisitaId !== undefined ? { preVisitaId: data.preVisitaId } : {}),
-        ...(data.assetId     !== undefined ? { assetId: data.assetId }         : {}),
-        ...(data.problema    !== undefined ? { problema: data.problema }       : {}),
-        ...(data.solucao     !== undefined ? { solucao: data.solucao }         : {}),
-      },
-      include: osInclude,
+    if (data.assetIds !== undefined) {
+      const found = await prisma.asset.count({ where: { id: { in: data.assetIds } } });
+      if (found !== new Set(data.assetIds).size) return res.status(400).json({ error: "Um ou mais ativos selecionados não foram encontrados" });
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const result = await tx.workOrder.update({
+        where: { id },
+        data: {
+          ...(newFormData !== undefined   ? { formData: newFormData }             : {}),
+          ...(data.unitId      !== undefined ? { unitId: data.unitId }           : {}),
+          ...(data.tipoId      !== undefined ? { tipoId: data.tipoId }           : {}),
+          ...(data.preVisitaId !== undefined ? { preVisitaId: data.preVisitaId } : {}),
+          ...(data.problema    !== undefined ? { problema: data.problema }       : {}),
+          ...(data.solucao     !== undefined ? { solucao: data.solucao }         : {}),
+        },
+        include: osInclude,
+      });
+
+      if (data.assetIds !== undefined) {
+        const newIds = new Set(data.assetIds);
+        const oldIds = new Set(os.assets.map((wa) => wa.assetId));
+        const toRemove = os.assets.filter((wa) => !newIds.has(wa.assetId)).map((wa) => wa.assetId);
+        const toAdd    = [...newIds].filter((aid) => !oldIds.has(aid));
+        if (toRemove.length > 0) {
+          await tx.workOrderAsset.deleteMany({ where: { workOrderId: id, assetId: { in: toRemove } } });
+        }
+        if (toAdd.length > 0) {
+          await tx.workOrderAsset.createMany({ data: toAdd.map((assetId) => ({ workOrderId: id, assetId })) });
+        }
+      }
+
+      return result;
     });
 
+    const final = data.assetIds !== undefined ? await prisma.workOrder.findUnique({ where: { id }, include: osInclude }) : updated;
+
     req.app.get("io")?.emit("workorder:updated", { id });
-    res.json(formatOs(updated));
+    res.json(formatOs(final));
   } catch (e) {
     console.error("updateWorkOrder:", e);
     res.status(500).json({ error: "Erro ao atualizar OS" });
@@ -515,7 +546,7 @@ export async function transitionWorkOrder(req, res) {
     if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
     const { toStatus, relatorio, note, problema, solucao, deliveryPhoto } = req.body || {};
 
-    const os = await prisma.workOrder.findUnique({ where: { id } });
+    const os = await prisma.workOrder.findUnique({ where: { id }, include: { assets: true, tipo: true, tickets: { include: { ticket: true } } } });
     if (!os) return res.status(404).json({ error: "OS não encontrada" });
 
     if (!canOsTransition(os.status, toStatus)) {
@@ -565,6 +596,13 @@ export async function transitionWorkOrder(req, res) {
     if (toStatus === "CONCLUIDA")    timeFields.concludedAt = now;
     if (toStatus === "CANCELADA")    timeFields.cancelledAt = now;
 
+    // Ticket(s) vinculado(s) mudam de status automaticamente conforme a OS avança —
+    // ver contexto no plano: Manutenção EM_ANDAMENTO leva o chamado pra "Em manutenção"
+    // (mesmo mecanismo de setTicketMaintenance, replicado aqui pra rodar na mesma
+    // transação); Entrega CONCLUIDA retoma o chamado pro status anterior (mesmo
+    // mecanismo de resumeTicket).
+    const ticketsToNotify = [];
+
     const updated = await prisma.$transaction(async (tx) => {
       const result = await tx.workOrder.update({
         where: { id },
@@ -580,21 +618,82 @@ export async function transitionWorkOrder(req, res) {
         include: osInclude,
       });
 
-      if (os.assetId && (toStatus === "CONCLUIDA" || toStatus === "CANCELADA")) {
+      // Ajusta o status dos ativos vinculados conforme configurado no tipo da OS
+      // (assetStatusOnConclude). null = não mexe — ex: uma visita técnica que só referencia
+      // o ativo não deve alterar seu status. Substituiu um comportamento antigo que forçava
+      // ATIVO em qualquer conclusão, inclusive em OS de recolhimento (onde deveria virar
+      // RECOLHIDO).
+      const newAssetStatus = os.tipo?.assetStatusOnConclude;
+      if (os.assets.length > 0 && newAssetStatus && (toStatus === "CONCLUIDA" || toStatus === "CANCELADA")) {
         const noteText = toStatus === "CONCLUIDA"
           ? `Concluído — ${os.osNumber}`
           : `Cancelado — ${os.osNumber}`;
-        await tx.assetAllocation.updateMany({ where: { assetId: os.assetId, endedAt: null }, data: { endedAt: now } });
-        await tx.assetAllocation.create({
-          data: { assetId: os.assetId, workOrderId: id, notes: noteText, createdById: req.user.id },
-        });
-        await tx.asset.update({ where: { id: os.assetId }, data: { status: "ATIVO" } });
+        for (const { assetId } of os.assets) {
+          await tx.assetAllocation.updateMany({ where: { assetId, endedAt: null }, data: { endedAt: now } });
+          await tx.assetAllocation.create({
+            data: { assetId, workOrderId: id, notes: noteText, createdById: req.user.id },
+          });
+          await tx.asset.update({ where: { id: assetId }, data: { status: newAssetStatus } });
+        }
+      }
+
+      if (toStatus === "EM_ANDAMENTO" && os.tipo?.name === "Manutenção") {
+        for (const { ticket } of os.tickets) {
+          if (!canPause(ticket.status)) continue;
+          await tx.ticket.update({
+            where: { id: ticket.id },
+            data: {
+              status:         "MANUTENCAO",
+              previousStatus: ticket.status,
+              pausedAt:       now,
+              history: {
+                create: {
+                  fromStatus:   ticket.status,
+                  toStatus:     "MANUTENCAO",
+                  actorId:      req.user.id,
+                  internalNote: `Iniciado automaticamente pela OS de manutenção ${os.osNumber}`,
+                },
+              },
+            },
+          });
+          ticketsToNotify.push(ticket.id);
+        }
+      }
+
+      if (toStatus === "CONCLUIDA" && os.tipo?.name === "Entrega") {
+        for (const { ticket } of os.tickets) {
+          if (ticket.status !== "MANUTENCAO") continue;
+          const target    = ticket.previousStatus || "OPEN";
+          const pausedMs  = ticket.pausedAt ? now.getTime() - ticket.pausedAt.getTime() : 0;
+          const newSlaDeadline = ticket.slaDeadline ? new Date(ticket.slaDeadline.getTime() + pausedMs) : null;
+          await tx.ticket.update({
+            where: { id: ticket.id },
+            data: {
+              status:         target,
+              previousStatus: null,
+              pauseNote:      null,
+              pausedAt:       null,
+              totalPausedMs:  ticket.totalPausedMs + pausedMs,
+              slaDeadline:    newSlaDeadline,
+              history: {
+                create: {
+                  fromStatus:   ticket.status,
+                  toStatus:     target,
+                  actorId:      req.user.id,
+                  internalNote: `Retomado automaticamente pela conclusão da OS de entrega ${os.osNumber}`,
+                },
+              },
+            },
+          });
+          ticketsToNotify.push(ticket.id);
+        }
       }
 
       return result;
     });
 
     req.app.get("io")?.emit("workorder:updated", { id });
+    for (const ticketId of ticketsToNotify) req.app.get("io")?.emit("ticket:updated", { id: ticketId });
     res.json(formatOs(updated));
   } catch (e) {
     console.error("transitionWorkOrder:", e);
@@ -742,7 +841,7 @@ export async function confirmDeliveryTerm(req, res) {
     const id = Number(req.params.id);
     if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
 
-    const os = await prisma.workOrder.findUnique({ where: { id } });
+    const os = await prisma.workOrder.findUnique({ where: { id }, include: { assets: true } });
     if (!os) return res.status(404).json({ error: "OS não encontrada" });
 
     if (os.recipientId !== req.user.id) {
@@ -752,13 +851,13 @@ export async function confirmDeliveryTerm(req, res) {
       return res.status(400).json({ error: "Esta OS não está aguardando seu aceite do termo de recebimento." });
     }
 
-    // Ao aceitar o termo, o destinatário vira o responsável registrado do ativo
-    // vinculado — mesma convenção usada na entrega de itens via chamado (ticketController.js).
-    // Roda antes do update da OS para que a resposta (formatOs, via osInclude) já venha com o
-    // ativo atualizado, em vez de ecoar o responsavel antigo.
-    if (os.assetId) {
+    // Ao aceitar o termo, o destinatário vira o responsável registrado dos ativos
+    // vinculados — mesma convenção usada na entrega de itens via chamado (ticketController.js).
+    // Roda antes do update da OS para que a resposta (formatOs, via osInclude) já venha com os
+    // ativos atualizados, em vez de ecoar o responsavel antigo.
+    for (const { assetId } of os.assets) {
       await prisma.asset.update({
-        where: { id: os.assetId },
+        where: { id: assetId },
         data: { responsavel: req.user.name, assignedUserId: req.user.id },
       });
     }
@@ -827,6 +926,51 @@ export async function setWorkOrderRecipient(req, res) {
   } catch (e) {
     console.error("setWorkOrderRecipient:", e);
     res.status(500).json({ error: "Erro ao definir destinatário" });
+  }
+}
+
+// POST /work-orders/:id/delivery-term/guest — técnico confirma a retirada do equipamento
+// por alguém sem cadastro no sistema (motorista/terceiro), depois de gerar e colher a
+// assinatura em papel (ver GuestPickupModal.jsx no frontend). Diferente de
+// confirmDeliveryTerm: aqui é o técnico logado quem confirma, não o próprio destinatário —
+// não há recipientId porque a pessoa não tem conta.
+export async function confirmGuestDelivery(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+
+    const schema = z.object({
+      guestRecipientName:    z.string().trim().min(1).max(200),
+      guestRecipientSetor:   z.string().trim().max(200).optional().nullable(),
+      guestRecipientContact: z.string().trim().max(200).optional().nullable(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Informe ao menos o nome de quem retirou o equipamento" });
+
+    const os = await prisma.workOrder.findUnique({ where: { id } });
+    if (!os) return res.status(404).json({ error: "OS não encontrada" });
+    if (os.deliveryTermStatus !== "PENDING") {
+      return res.status(400).json({ error: "Esta OS não está aguardando confirmação de retirada." });
+    }
+
+    const updated = await prisma.workOrder.update({
+      where: { id },
+      data: {
+        deliveryTermStatus:    "APPROVED",
+        deliveryTermDecidedAt: new Date(),
+        guestRecipientName:    parsed.data.guestRecipientName,
+        guestRecipientSetor:   parsed.data.guestRecipientSetor || null,
+        guestRecipientContact: parsed.data.guestRecipientContact || null,
+      },
+      include: osInclude,
+    });
+
+    req.app.get("io")?.emit("workorder:delivery-term-decided", { osId: id });
+    req.app.get("io")?.emit("workorder:updated", { id });
+    res.json(formatOs(updated));
+  } catch (e) {
+    console.error("confirmGuestDelivery:", e);
+    res.status(500).json({ error: "Erro ao confirmar retirada" });
   }
 }
 

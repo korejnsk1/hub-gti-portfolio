@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import { stripCpf, isValidCpf, maskCpf } from "../utils/cpf.js";
 import { toTitleCase } from "../utils/name.js";
+import { computeActiveWorkOrder } from "./ticketController.js";
 import { createAuditLog } from "./auditController.js";
 import { setAuthCookie } from "../utils/authCookie.js";
 import {
@@ -350,7 +351,10 @@ export async function changePassword(req, res) {
 export async function myTickets(req, res) {
   const tickets = await prisma.ticket.findMany({
     where: { openedById: req.user.id },
-    include: { category: true, unit: true, feedback: { select: { id: true } } },
+    include: {
+      category: true, unit: true, feedback: { select: { id: true } },
+      workOrders: { select: { workOrder: { select: { id: true, osNumber: true, status: true, tipo: { select: { name: true, color: true } } } } } },
+    },
     orderBy: { openedAt: "desc" },
     take: 50,
   });
@@ -369,6 +373,7 @@ export async function myTickets(req, res) {
     pausedAt: t.pausedAt || null,
     totalPausedMs: t.totalPausedMs ?? 0,
     hasFeedback: !!t.feedback,
+    activeWorkOrder: computeActiveWorkOrder(t.workOrders),
   })));
 }
 
@@ -377,7 +382,7 @@ export async function myAuthorizations(req, res) {
   const orders = await prisma.workOrder.findMany({
     where: { authorizerId: req.user.id, authorizationStatus: "PENDING" },
     include: {
-      tipo: { select: { id: true, name: true, color: true } },
+      tipo: { select: { id: true, name: true, color: true, authorizationLabel: true } },
       createdBy: { select: { id: true, name: true } },
       unit: { select: { id: true, name: true } },
     },

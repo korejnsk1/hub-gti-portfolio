@@ -292,7 +292,7 @@ export async function getTicketPublic(req, res) {
 
 // ── LIST ─────────────────────────────────────────────────────────────────────
 export async function listTickets(req, res) {
-  const { status, unitId, technicianId, from, to, categoryId, cursor, limit, search, pendingForDept, department, pendingGti } = req.query;
+  const { status, unitId, technicianId, from, to, categoryId, cursor, limit, search, pendingForDept, department, pendingGti, reopened } = req.query;
 
   // Retorno antecipado para Chefe da GTI buscando aprovações de eventos pendentes
   if (pendingGti === "true") {
@@ -328,6 +328,11 @@ export async function listTickets(req, res) {
   if (technicianId) where.assignedTechId = Number(technicianId);
   if (categoryId)   where.categoryId  = Number(categoryId);
   if (department)   where.department  = department;
+  // Chamados reabertos: openedAt continua sendo a data original (nunca é atualizada na
+  // reabertura), então a ordenação por recência do painel deixa esses chamados fora da
+  // janela de 200 registros por trás do que abriu depois — daí essa busca dedicada, sem
+  // depender de recência, usada pelo painel para exibi-los numa seção à parte.
+  if (reopened === "true") where.reopenedAt = { not: null };
   if (from || to) {
     where.openedAt = {};
     if (from) where.openedAt.gte = new Date(from);
@@ -424,6 +429,7 @@ export async function listTickets(req, res) {
       enRouteAt:             true,
       inServiceAt:           true,
       completedAt:           true,
+      reopenedAt:            true,
       pausedAt:              true,
       totalPausedMs:         true,
       category:    { select: { id: true, name: true } },
@@ -437,6 +443,7 @@ export async function listTickets(req, res) {
           chefUser: { select: { name: true } },
         },
       },
+      workOrders: { select: { workOrder: { select: { id: true, osNumber: true, status: true, tipo: { select: { name: true, color: true } } } } } },
     },
     // Mais recentes primeiro — evita que chamados novos "somam" da primeira
     // página quando o total de chamados ativos ultrapassa o limite de busca
@@ -477,6 +484,7 @@ export async function getTicket(req, res) {
           chefUser: { select: { name: true } },
         },
       },
+      workOrders: { include: { workOrder: { select: { id: true, osNumber: true, status: true, tipo: { select: { name: true, color: true } } } } } },
     },
   });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
@@ -866,7 +874,7 @@ export async function submitFeedback(req, res) {
 // ── REOPEN ────────────────────────────────────────────────────────────────────
 export async function reopenTicket(req, res) {
   const id = Number(req.params.id);
-  const ticket = await prisma.ticket.findUnique({ where: { id } });
+  const ticket = await prisma.ticket.findUnique({ where: { id }, include: { approvals: true } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
   if (!canReopen(ticket.status)) {
     return res.status(400).json({ error: "Apenas chamados concluídos ou cancelados podem ser reabertos" });
@@ -879,6 +887,14 @@ export async function reopenTicket(req, res) {
 
   const { reason } = req.body || {};
 
+  // Um chamado REJECTED (recusado pelo chefe ou expirado após 24h sem decisão — ver
+  // approvalTimeoutJob.js) fica com approvalStatus travado em "REJECTED". Sem resetar isso
+  // aqui, o chamado reaberto nunca sai de OPEN: transitionTicket bloqueia VIEWED enquanto
+  // approvalStatus for REJECTED, e approveTicket só age sobre aprovações "PENDING" — ou seja,
+  // reabria mas ninguém conseguia mais fazer nada com ele. Reabrir reinicia o fluxo de aprovação
+  // do zero, dando a mesma chance de decisão a todos os aprovadores originais.
+  const wasRejected = ticket.approvalStatus === "REJECTED";
+
   await prisma.ticket.update({
     where: { id },
     data: {
@@ -887,7 +903,19 @@ export async function reopenTicket(req, res) {
       cause:            null,
       solution:         null,
       cancelNote:       null,
+      // Marca a reabertura para o painel conseguir achar o chamado independente de openedAt
+      // (data original, nunca atualizada) — ver comentário no schema.
+      reopenedAt:       new Date(),
       cancelNotePublic: false,
+      ...(wasRejected && {
+        approvalStatus: "PENDING",
+        approvals: {
+          updateMany: {
+            where: { ticketId: id },
+            data:  { status: "PENDING", decidedAt: null, chefUserId: null, note: null },
+          },
+        },
+      }),
       history: {
         create: {
           fromStatus:   ticket.status,
@@ -899,7 +927,14 @@ export async function reopenTicket(req, res) {
     },
   });
 
-  req.app.get("io")?.emit("ticket:updated", { ticketNumber: ticket.ticketNumber, status: STATUS.OPEN });
+  const io = req.app.get("io");
+  io?.emit("ticket:updated", { ticketNumber: ticket.ticketNumber, status: STATUS.OPEN });
+  if (wasRejected) {
+    io?.emit("ticket:approval-needed", { ticketNumber: ticket.ticketNumber, department: ticket.department, departmentId: ticket.departmentId });
+    if (ticket.approvals.some((a) => a.isGtiApproval)) {
+      io?.emit("ticket:gti-approval-needed", { ticketNumber: ticket.ticketNumber, department: ticket.department });
+    }
+  }
   res.json({ ok: true });
 }
 
@@ -1063,6 +1098,18 @@ export async function submitFeedbackAuth(req, res) {
 }
 
 // ── Formato base de ticket para listagens ─────────────────────────────────────
+// A "tag" de OS ativa mostrada no chamado — prioriza a OS em andamento mais recente,
+// senão a mais recente ainda aberta. Um chamado pode ter várias OS vinculadas ao longo
+// do ciclo Recolhimento → Manutenção → Entrega; só a que está "acontecendo agora" importa aqui.
+export function computeActiveWorkOrder(workOrders) {
+  const list = (workOrders ?? []).map((tw) => tw.workOrder).filter(Boolean);
+  const emAndamento = list.filter((os) => os.status === "EM_ANDAMENTO");
+  const aberta      = list.filter((os) => os.status === "ABERTA");
+  const os = emAndamento[emAndamento.length - 1] || aberta[aberta.length - 1] || null;
+  if (!os) return null;
+  return { id: os.id, osNumber: os.osNumber, status: os.status, tipo: os.tipo ? { name: os.tipo.name, color: os.tipo.color } : null };
+}
+
 function formatTicket(t) {
   return {
     id:                  t.id,
@@ -1111,6 +1158,8 @@ function formatTicket(t) {
     enRouteAt:     t.enRouteAt,
     inServiceAt:   t.inServiceAt,
     completedAt:   t.completedAt,
+    reopenedAt:    t.reopenedAt || null,
+    activeWorkOrder: computeActiveWorkOrder(t.workOrders),
   };
 }
 

@@ -346,8 +346,8 @@ function CreateOsModal({ asset, types, onClose, onCreate }) {
       const res = await api.post("/work-orders", {
         tipoId:  Number(tipoId),
         formData,
-        unitId:  unitId ? Number(unitId) : null,
-        assetId: asset.id,
+        unitId:   unitId ? Number(unitId) : null,
+        assetIds: [asset.id],
       });
       onCreate(res.data);
     } catch (ex) {

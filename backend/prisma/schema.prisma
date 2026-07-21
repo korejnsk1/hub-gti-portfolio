@@ -289,6 +289,11 @@ model Ticket {
   enRouteAt           DateTime?
   inServiceAt         DateTime?
   completedAt         DateTime?
+  // Marca a reabertura mais recente. Sem isso, um chamado reaberto some do painel: a
+  // listagem ordena por openedAt (data original, nunca atualizada aqui) e corta em 200
+  // registros — um chamado antigo reaberto fica fora da janela por trás de tudo que abriu
+  // depois, mesmo estando ativo de novo. reopenedAt permite buscá-lo à parte, sem esse corte.
+  reopenedAt          DateTime?
   history             TicketHistory[]
   comments            TicketComment[]
   messages            TicketMessage[]
@@ -431,8 +436,13 @@ model WorkOrderType {
   calendarEndDateField String?  // key de fields[] que representa a data de término (opcional; sem ela o evento é de um dia só)
   calendarTitleField   String?  // key de fields[] usada como título do evento no calendário (sem ela, usa o número da OS)
   requiresRecipientAuth Boolean @default(false) // exige que um usuário autorize a OS antes de poder iniciar (ex: recolhimento/entrega)
+  authorizationLabel   String?  // rótulo customizado da seção de autorização (ex: "Autorização de retirada do equipamento"). null = usa "Autorização" no frontend
   requiresDeliveryTerm Boolean  @default(false) // exige que o destinatário aceite o termo eletrônico de recebimento (com foto) antes de concluir
   releasesAssetOnLink  Boolean  @default(false) // ao vincular um ativo na criação da OS, ele vira ATIVO (entregue) em vez de RECOLHIDO
+  // Status que os ativos vinculados assumem ao concluir a OS. null = não altera (ex: uma
+  // visita técnica que só referencia o ativo não deve mexer no status dele). Substituiu um
+  // comportamento antigo que forçava ATIVO em qualquer conclusão, mesmo em OS de recolhimento.
+  assetStatusOnConclude AssetStatus?
   createdAt         DateTime    @default(now())
   workOrders   WorkOrder[]
   subcategories Subcategory[] @relation("SubcategoryOsType")
@@ -469,6 +479,13 @@ model WorkOrder {
   deliveryTermDecidedAt   DateTime?
   deliveryPhoto           String?
 
+  // Retirada por alguém sem cadastro no sistema (motorista/terceiro) — preenchidos pelo
+  // técnico ao confirmar a retirada assinada em papel (ver confirmGuestDelivery). Alternativa
+  // ao aceite digital acima quando não há recipientId (destinatário não tem conta).
+  guestRecipientName      String?
+  guestRecipientSetor     String?
+  guestRecipientContact   String?
+
   tecnicos      OsTecnico[]
   tickets       TicketWorkOrder[]
   history       OsHistory[]
@@ -482,9 +499,9 @@ model WorkOrder {
   checklistId   Int?               @unique
   checklist     InventoryChecklist? @relation("OsChecklist", fields: [checklistId], references: [id])
 
-  // Link to asset being serviced
-  assetId       Int?
-  asset         Asset?             @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  // Ativos vinculados à OS (entrega/recolhimento podem envolver mais de um item —
+  // ver termo físico com tabela de itens). Substituiu o antigo assetId único.
+  assets        WorkOrderAsset[]
   assetAllocations AssetAllocation[]
   images        WorkOrderImage[]
 
@@ -496,10 +513,21 @@ model WorkOrder {
   @@index([status])
   @@index([unitId])
   @@index([tipoId])
-  @@index([assetId])
   @@index([preVisitaId])
   @@index([authorizerId, authorizationStatus])
   @@index([recipientId, deliveryTermStatus])
+}
+
+model WorkOrderAsset {
+  id          Int       @id @default(autoincrement())
+  workOrderId Int
+  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  assetId     Int
+  asset       Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([workOrderId, assetId])
+  @@index([assetId])
 }
 
 model OsTecnico {
@@ -607,7 +635,7 @@ model Asset {
   inventoryItemId Int?
   inventoryItem   InventoryItem?    @relation(fields: [inventoryItemId], references: [id], onDelete: SetNull)
   allocations     AssetAllocation[]
-  workOrders      WorkOrder[]
+  workOrderLinks  WorkOrderAsset[]
 
   @@index([status])
   @@index([createdById])

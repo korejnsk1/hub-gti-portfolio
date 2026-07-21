@@ -3,7 +3,7 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { StatusBadge, InfoItem, Alert, Spinner } from "../components/ui";
+import { StatusBadge, InfoItem, Alert, Spinner, ActiveOsTag } from "../components/ui";
 import { formatElapsed, formatTicketOpenElapsed, formatSentTime, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { isImageMessage } from "../lib/messages";
@@ -77,6 +77,7 @@ export default function TicketDetailPage() {
   const [deleteErr, setDeleteErr] = useState("");
   const [linkedOs, setLinkedOs] = useState([]);
   const [allOs, setAllOs] = useState([]);
+  const [osTypes, setOsTypes] = useState([]);
   const [showOsLink, setShowOsLink] = useState(false);
   const [showCreateOs, setShowCreateOs] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
@@ -172,6 +173,7 @@ export default function TicketDetailPage() {
     api.get("/technicians").then((r) => setTechs(r.data));
     api.get("/categories").then((r) => setCategories(r.data));
     api.get(`/work-orders?ticketId=${id}`).then((r) => setLinkedOs(r.data));
+    api.get("/work-order-types").then((r) => setOsTypes(r.data)).catch(() => {});
     api.get(`/tickets/${id}/comments`).then((r) => setComments(r.data)).catch(() => {});
     api.get(`/tickets/${id}/messages`).then((r) => setMessages(r.data)).catch(() => {});
     // Polling de mensagens a cada 15s para detectar respostas do usuário
@@ -995,6 +997,7 @@ export default function TicketDetailPage() {
           <span className="font-mono text-slate-600 dark:text-gray-300">{ticket.ticketNumber}</span>
           <div className="ml-auto flex items-center gap-2">
             <StatusBadge status={ticket.status} />
+            <ActiveOsTag activeWorkOrder={ticket.activeWorkOrder} />
             {canPauseOrResume && ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE"].includes(ticket.status) && (
               <button
                 onClick={() => { setPauseReason(""); setPauseErr(""); setShowPauseModal(true); }}
@@ -1515,6 +1518,21 @@ export default function TicketDetailPage() {
                 </div>
               )}
             </div>
+
+            {/* Recolhimento nasce de um chamado que identificou defeito no equipamento —
+                inicia a cadeia Recolhimento → Manutenção → Entrega. */}
+            {canTransition && !linkedOs.some((os) => os.tipo?.name === "Recolhimento de Equipamento" && !["CONCLUIDA", "CANCELADA"].includes(os.status)) && (() => {
+              const recolhimentoType = osTypes.find((t) => t.name === "Recolhimento de Equipamento");
+              if (!recolhimentoType) return null;
+              return (
+                <button
+                  onClick={() => nav(`/painel/os?newOs=1&tipoId=${recolhimentoType.id}&ticketId=${id}`)}
+                  className="mb-3 w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40 px-4 py-2 text-sm font-semibold transition"
+                >
+                  <ClipboardList size={14} /> Criar OS de Recolhimento
+                </button>
+              );
+            })()}
 
             {showOsLink && (
               <div className="mb-3 rounded-xl border border-slate-200 dark:border-gray-700 divide-y divide-slate-100 dark:divide-gray-700/60 max-h-48 overflow-y-auto">
