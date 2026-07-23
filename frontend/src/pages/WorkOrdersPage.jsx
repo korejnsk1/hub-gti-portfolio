@@ -220,7 +220,7 @@ function QuickAssetModal({ onClose, onCreate }) {
   const selected = subcategories.find((s) => s.id === Number(subcategoryId));
 
   if (selected) {
-    return <CreateAssetModal subcategory={selected} onClose={onClose} onCreate={onCreate} />;
+    return <CreateAssetModal subcategory={selected} onClose={onClose} onCreate={onCreate} bulkEnabled={false} />;
   }
 
   return (

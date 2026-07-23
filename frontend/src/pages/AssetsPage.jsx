@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { Spinner } from "../components/ui";
+import { SetorPicker, ResponsavelPicker } from "../components/LocationPickers";
 import {
   Monitor, Plus, Search, RefreshCw, ChevronRight, Store, Boxes, Layers, Package,
   MapPin, User, AlertTriangle, X, Check, ClipboardList, Download, Image as ImageIcon, ArrowLeft,
@@ -139,21 +140,21 @@ function DynamicField({ field, value, onChange }) {
 }
 
 // ── Campo de texto simples (campos universais) ──────────────────────────────────
-function Field({ label, value, onChange, required, placeholder }) {
+function Field({ label, value, onChange, required, placeholder, disabled }) {
   return (
     <div>
       <label className="field-label">{label}{required && " *"}</label>
       <input
         type="text" value={value} onChange={(e) => onChange(e.target.value)}
-        required={required} placeholder={placeholder}
-        className="field-input text-sm"
+        required={required} placeholder={placeholder} disabled={disabled}
+        className="field-input text-sm disabled:opacity-50 disabled:cursor-not-allowed"
       />
     </div>
   );
 }
 
 // ── Modal de criação de item ────────────────────────────────────────────────────
-export function CreateAssetModal({ subcategory, onClose, onCreate }) {
+export function CreateAssetModal({ subcategory, onClose, onCreate, bulkEnabled = true }) {
   const [tombo, setTombo]           = useState("");
   const [hostname, setHostname]     = useState("");
   const [setor, setSetor]           = useState("");
@@ -162,8 +163,13 @@ export function CreateAssetModal({ subcategory, onClose, onCreate }) {
   const [attributes, setAttributes] = useState({});
   const [photoFile, setPhotoFile]   = useState(null);
   const [preview, setPreview]       = useState(null);
+  const [quantity, setQuantity]     = useState("1");
+  const [availableInStock, setAvailableInStock] = useState(false);
   const [saving, setSaving]         = useState(false);
   const [err, setErr]               = useState("");
+
+  const qtyNum = Math.max(1, Number(quantity) || 1);
+  const isBulk = bulkEnabled && qtyNum > 1;
 
   function setAttr(key, val) { setAttributes((p) => ({ ...p, [key]: val })); }
   function handlePhoto(file) {
@@ -176,11 +182,13 @@ export function CreateAssetModal({ subcategory, onClose, onCreate }) {
     setSaving(true); setErr("");
     try {
       const res = await api.post("/assets", {
-        tombo: tombo || null, hostname: hostname || null, setor: setor || null, responsavel: responsavel || null,
+        tombo: isBulk ? null : (tombo || null), hostname: isBulk ? null : (hostname || null),
+        setor: setor || null, responsavel: responsavel || null,
         notes: notes || null, subcategoryId: subcategory.id, attributes,
+        quantity: qtyNum, availableInStock,
       });
       let saved = res.data;
-      if (photoFile) {
+      if (photoFile && !isBulk) {
         const form = new FormData();
         form.append("photo", photoFile);
         const photoRes = await api.post(`/assets/${saved.id}/photo`, form, { headers: { "Content-Type": "multipart/form-data" } });
@@ -209,9 +217,25 @@ export function CreateAssetModal({ subcategory, onClose, onCreate }) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3">
+          {bulkEnabled && (
+            <div>
+              <label className="field-label">Quantidade</label>
+              <input
+                type="number" min="1" max="500" value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                className="field-input text-sm w-28"
+              />
+              {isBulk && (
+                <p className="mt-1 text-xs text-slate-400 dark:text-gray-500">
+                  Serão criadas {qtyNum} unidades sem Tombo/Hostname (identificadores únicos por unidade).
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Field label="Tombo"    value={tombo}    onChange={setTombo}    placeholder="Ex: 00123456" />
-            <Field label="Hostname / Nome" value={hostname} onChange={setHostname} placeholder="Ex: PC-RH-01" />
+            <Field label="Tombo"    value={isBulk ? "" : tombo}    onChange={setTombo}    placeholder="Ex: 00123456" disabled={isBulk} />
+            <Field label="Hostname / Nome" value={isBulk ? "" : hostname} onChange={setHostname} placeholder="Ex: PC-RH-01" disabled={isBulk} />
           </div>
 
           {subcategory.fields?.length > 0 && (
@@ -222,36 +246,46 @@ export function CreateAssetModal({ subcategory, onClose, onCreate }) {
             </div>
           )}
 
-          <div>
-            <label className="field-label">Foto do item <span className="text-slate-400 font-normal">(opcional — usa a foto padrão da subcategoria se não enviar)</span></label>
-            <div className="flex items-center gap-3">
-              {preview ? (
-                <div className="relative">
-                  <img src={preview} alt="" className="h-14 w-14 rounded-lg object-cover border border-slate-200 dark:border-gray-700" />
-                  <button type="button" onClick={() => handlePhoto(null)} title="Remover foto"
-                    className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition">
-                    <X size={11} />
-                  </button>
-                </div>
-              ) : (
-                <div className="h-14 w-14 rounded-lg border-2 border-dashed border-slate-200 dark:border-gray-700 flex items-center justify-center text-slate-300 dark:text-gray-600">
-                  <ImageIcon size={18} />
-                </div>
-              )}
-              <label className="cursor-pointer text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline">
-                Selecionar imagem
-                <input type="file" accept="image/*" className="sr-only" onChange={(e) => handlePhoto(e.target.files[0] || null)} />
-              </label>
+          {!isBulk && (
+            <div>
+              <label className="field-label">Foto do item <span className="text-slate-400 font-normal">(opcional — usa a foto padrão da subcategoria se não enviar)</span></label>
+              <div className="flex items-center gap-3">
+                {preview ? (
+                  <div className="relative">
+                    <img src={preview} alt="" className="h-14 w-14 rounded-lg object-cover border border-slate-200 dark:border-gray-700" />
+                    <button type="button" onClick={() => handlePhoto(null)} title="Remover foto"
+                      className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition">
+                      <X size={11} />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="h-14 w-14 rounded-lg border-2 border-dashed border-slate-200 dark:border-gray-700 flex items-center justify-center text-slate-300 dark:text-gray-600">
+                    <ImageIcon size={18} />
+                  </div>
+                )}
+                <label className="cursor-pointer text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline">
+                  Selecionar imagem
+                  <input type="file" accept="image/*" className="sr-only" onChange={(e) => handlePhoto(e.target.files[0] || null)} />
+                </label>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="border-t border-slate-100 dark:border-gray-700 pt-3">
             <p className="text-xs font-medium text-slate-500 dark:text-gray-400 mb-2">Localização atual (opcional)</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field label="Setor"       value={setor}       onChange={setSetor} placeholder="Ex: Recursos Humanos" />
-              <Field label="Responsável" value={responsavel} onChange={setResp}  placeholder="Ex: João Silva" />
+              <SetorPicker value={setor} onChange={setSetor} />
+              <ResponsavelPicker value={responsavel} onChange={setResp} />
             </div>
           </div>
+
+          {bulkEnabled && (
+            <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-300 border-t border-slate-100 dark:border-gray-700 pt-3">
+              <input type="checkbox" checked={availableInStock} onChange={(e) => setAvailableInStock(e.target.checked)}
+                className="rounded border-slate-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500" />
+              Disponibilizar {qtyNum > 1 ? `${qtyNum} unidades` : "1 unidade"} no Estoque
+            </label>
+          )}
 
           <div>
             <label className="field-label">Observações</label>
@@ -473,9 +507,14 @@ export default function AssetsPage() {
     } finally { setBackfilling(false); }
   }
 
-  function handleCreated(asset) {
+  function handleCreated(result) {
     setCreate(false);
-    nav(`/painel/ativos/${asset.id}`);
+    if (result?.count) {
+      addToast({ message: `${result.count} itens cadastrados com sucesso.`, type: "success" });
+      if (selectedSub) loadItems({ subcategoryId: selectedSub.id, status: statusFilter });
+      return;
+    }
+    nav(`/painel/ativos/${result.id}`);
   }
 
   function openDepartment(dept) { setSelectedDept(dept); setSelectedCat(null); setSelectedSub(null); }

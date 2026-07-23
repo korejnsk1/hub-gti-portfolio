@@ -54,13 +54,14 @@ export async function generateGuestReceiptPdf(os, guest, relatedOrders, technici
       ro.tipo?.name || "-",
       ro.status,
       ro.startedAt ? new Date(ro.startedAt).toLocaleString("pt-BR") : "-",
+      ro.concludedAt ? new Date(ro.concludedAt).toLocaleString("pt-BR") : "-",
     ]);
 
     autoTable(doc, {
       startY: y + 2,
       margin: { left: M, right: M },
-      head: [["OS", "Tipo", "Status", "Iniciada em"]],
-      body: historyRows.length ? historyRows : [["-", "-", "-", "-"]],
+      head: [["OS", "Tipo", "Status", "Início", "Conclusão"]],
+      body: historyRows.length ? historyRows : [["-", "-", "-", "-", "-"]],
       theme: "grid",
       headStyles: { fillColor: [99, 102, 241], textColor: 255, fontStyle: "bold", halign: "center" },
       styles: { fontSize: 8, cellPadding: 2 },

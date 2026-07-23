@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { Spinner } from "../components/ui";
+import { SetorPicker, ResponsavelPicker } from "../components/LocationPickers";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import {
   ArrowLeft, ChevronRight, Monitor, Edit2, Check, X, Trash2,
@@ -202,16 +203,8 @@ function AllocateModal({ asset, onClose, onSaved }) {
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
             </select>
           </div>
-          <div>
-            <label className="field-label">Setor de destino</label>
-            <input type="text" value={form.setor} onChange={(e) => set("setor", e.target.value)}
-              placeholder="Ex: Recursos Humanos" className="field-input text-sm" />
-          </div>
-          <div>
-            <label className="field-label">Responsável</label>
-            <input type="text" value={form.responsavel} onChange={(e) => set("responsavel", e.target.value)}
-              placeholder="Ex: Maria Souza" className="field-input text-sm" />
-          </div>
+          <SetorPicker label="Setor de destino" value={form.setor} onChange={(v) => set("setor", v)} />
+          <ResponsavelPicker value={form.responsavel} onChange={(v) => set("responsavel", v)} />
           <div>
             <label className="field-label">Observação</label>
             <textarea rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)}

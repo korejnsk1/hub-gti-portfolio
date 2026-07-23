@@ -11,6 +11,8 @@ const assetSchema = z.object({
   notes:         z.string().max(2000).trim().nullable().optional(),
   subcategoryId: z.number().int().positive(),
   attributes:    z.record(z.unknown()).default({}),
+  quantity:         z.coerce.number().int().min(1).max(500).default(1),
+  availableInStock: z.coerce.boolean().default(false),
 });
 
 const allocSchema = z.object({
@@ -177,7 +179,7 @@ export async function createAsset(req, res) {
   const parsed = assetSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Dados inválidos", details: parsed.error.issues });
 
-  const { tombo, setor, responsavel, subcategoryId, attributes, ...rest } = parsed.data;
+  const { tombo, setor, responsavel, subcategoryId, attributes, quantity, availableInStock, ...rest } = parsed.data;
 
   const subcategory = await prisma.assetSubcategory.findUnique({ where: { id: subcategoryId } });
   if (!subcategory) return res.status(400).json({ error: "Subcategoria não encontrada" });
@@ -185,30 +187,60 @@ export async function createAsset(req, res) {
   const fieldError = validateAttributes(subcategory, attributes);
   if (fieldError) return res.status(400).json({ error: fieldError });
 
-  if (tombo) {
+  // Cadastro em lote (quantidade > 1): Tombo/Hostname são identificadores únicos por unidade,
+  // então ficam bloqueados — cada unidade do lote entra sem eles (podem ser preenchidos depois
+  // individualmente, se necessário).
+  if (quantity > 1) {
+    rest.tombo = null;
+    rest.hostname = null;
+  } else if (tombo) {
     const dup = await prisma.asset.findUnique({ where: { tombo } });
     if (dup) return res.status(400).json({ error: `Tombo "${tombo}" já está cadastrado` });
   }
+  const effectiveTombo = quantity > 1 ? null : (tombo ?? null);
 
-  const asset = await prisma.$transaction(async (tx) => {
-    const a = await tx.asset.create({
-      data: {
-        tombo: tombo ?? null, setor: setor ?? null, responsavel: responsavel ?? null,
-        subcategoryId, attributes, ...rest, createdById: req.user.id,
-      },
-      include,
-    });
-    if (setor || responsavel) {
-      await tx.assetAllocation.create({
-        data: { assetId: a.id, setor: setor ?? null, responsavel: responsavel ?? null, createdById: req.user.id },
+  const result = await prisma.$transaction(async (tx) => {
+    const createdAssets = [];
+    for (let i = 0; i < quantity; i++) {
+      const a = await tx.asset.create({
+        data: {
+          tombo: effectiveTombo, setor: setor ?? null, responsavel: responsavel ?? null,
+          subcategoryId, attributes, ...rest, createdById: req.user.id,
+        },
+        include,
       });
-      const updated = await tx.asset.findUnique({ where: { id: a.id }, include });
-      return updated;
+      if (setor || responsavel) {
+        await tx.assetAllocation.create({
+          data: { assetId: a.id, setor: setor ?? null, responsavel: responsavel ?? null, createdById: req.user.id },
+        });
+      }
+      createdAssets.push(a);
     }
-    return a;
+
+    if (availableInStock) {
+      await tx.inventoryItem.create({
+        data: {
+          name: rest.hostname || subcategory.name,
+          unitMeasure: "un",
+          quantity,
+          requestable: true,
+          defaultAssetSubcategoryId: subcategoryId,
+          createdById: req.user.id,
+        },
+      });
+    }
+
+    if (quantity === 1 && (setor || responsavel)) {
+      const updated = await tx.asset.findUnique({ where: { id: createdAssets[0].id }, include });
+      return [updated];
+    }
+    return createdAssets;
   });
 
-  res.status(201).json(fmt(asset));
+  if (quantity > 1) {
+    return res.status(201).json({ count: result.length, assets: result.map(fmt) });
+  }
+  res.status(201).json(fmt(result[0]));
 }
 
 export async function updateAsset(req, res) {
