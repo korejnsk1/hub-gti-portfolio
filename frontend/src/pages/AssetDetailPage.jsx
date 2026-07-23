@@ -755,8 +755,8 @@ export default function AssetDetailPage() {
                           {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                         </select>
                       </div>
-                      <InputField label="Setor"       value={editForm.setor}       onChange={(v) => setEF("setor", v)} />
-                      <InputField label="Responsável" value={editForm.responsavel} onChange={(v) => setEF("responsavel", v)} />
+                      <SetorPicker value={editForm.setor} onChange={(v) => setEF("setor", v)} />
+                      <ResponsavelPicker value={editForm.responsavel} onChange={(v) => setEF("responsavel", v)} />
                     </div>
                   </div>
 
