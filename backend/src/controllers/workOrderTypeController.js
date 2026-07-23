@@ -7,6 +7,7 @@ const fieldSchema = z.object({
   type:     z.enum(["text", "textarea", "number", "date", "datetime", "select", "multiselect", "checkbox", "image"]),
   required: z.boolean().default(false),
   options:  z.array(z.string().min(1).max(200)).optional(),
+  maxImages: z.number().int().min(1).max(8).optional(),
 });
 
 const typeSchema = z.object({

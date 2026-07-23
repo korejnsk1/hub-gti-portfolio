@@ -115,6 +115,16 @@ function FieldEditor({ field, index, total, onChange, onRemove, onMoveUp, onMove
               <label htmlFor={`req-${index}`} className="text-sm text-slate-700 dark:text-gray-300">Obrigatório</label>
             </div>
           </div>
+          {field.type === "image" && (
+            <div>
+              <label className="field-label">Máximo de imagens</label>
+              <input
+                type="number" min="1" max="8" value={field.maxImages ?? 1}
+                onChange={(e) => set("maxImages", Math.min(8, Math.max(1, Number(e.target.value) || 1)))}
+                className="field-input text-sm w-24"
+              />
+            </div>
+          )}
           {(field.type === "select" || field.type === "multiselect") && (
             <div>
               <label className="field-label">Opções</label>

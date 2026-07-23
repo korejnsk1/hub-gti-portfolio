@@ -6,10 +6,16 @@ function fmtFieldValue(field, val) {
   return String(val);
 }
 
-// Documento de retirada de equipamento por alguém sem cadastro no sistema (motorista,
-// terceiro) — gerado pra imprimir e assinar na hora, já que não existe conta pra aceitar o
-// termo digitalmente. Mesmo padrão jsPDF/autoTable já usado em AnalyticsPage.jsx.
-export async function generateGuestReceiptPdf(os, guest, relatedOrders, technicianName) {
+function fmtDigitalStamp(dt) {
+  return `em ${dt.toLocaleDateString("pt-BR")} às ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+// Monta o "Termo de Entrega" comum aos dois fluxos de retirada. O quadro de quem entrega
+// (técnico logado) sempre sai assinado digitalmente — ele está autenticado no sistema no
+// momento da geração, não faz sentido pedir assinatura física dele. O quadro de quem recebe só
+// fica com linha de assinatura em branco no caso de terceiro sem cadastro (motorista); quando é
+// um usuário cadastrado que já aceitou o termo pelo sistema, também sai como aceite digital.
+async function buildDeliveryTermDoc(os, relatedOrders, technician, recipient) {
   const { jsPDF }     = await import("jspdf");
   const { autoTable } = await import("jspdf-autotable");
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -110,7 +116,7 @@ export async function generateGuestReceiptPdf(os, guest, relatedOrders, technici
   if (y + blockH > H - M) { doc.addPage(); y = M; }
 
   const colW = (W - M * 2 - 6) / 2;
-  function block(x, yStart, title, name, sub) {
+  function block(x, yStart, title, name, sub, digital) {
     doc.setDrawColor(180);
     doc.rect(x, yStart, colW, blockH);
     doc.setFont("helvetica", "bold");
@@ -121,20 +127,56 @@ export async function generateGuestReceiptPdf(os, guest, relatedOrders, technici
     doc.text(`Nome: ${name || "_______________________________"}`, x + 4, yStart + 16);
     if (sub) doc.text(sub, x + 4, yStart + 23);
 
-    // Área em branco reservada pra assinatura física, com a linha logo abaixo
-    const sigLineY = yStart + 44;
-    doc.setDrawColor(210);
-    doc.line(x + 4, sigLineY, x + colW - 4, sigLineY);
-    doc.setFontSize(8);
-    doc.text("Assinatura", x + 4, sigLineY + 5);
+    if (digital) {
+      // Consentimento/identidade já confirmados no sistema — não faz sentido pedir assinatura física
+      let cursorY = yStart + 23;
+      if (digital.cpf) {
+        cursorY += 7;
+        doc.text(`CPF: ${digital.cpf}`, x + 4, cursorY);
+      }
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
+      doc.text(digital.label, x + 4, cursorY + 12);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.text(fmtDigitalStamp(new Date(digital.at)), x + 4, cursorY + 18);
+    } else {
+      // Área em branco reservada pra assinatura física, com a linha logo abaixo
+      const sigLineY = yStart + 44;
+      doc.setDrawColor(210);
+      doc.line(x + 4, sigLineY, x + colW - 4, sigLineY);
+      doc.setFontSize(8);
+      doc.text("Assinatura", x + 4, sigLineY + 5);
 
-    doc.text("Data: ____/____/______     Hora: ____:____", x + 4, yStart + 55);
-    doc.text("CPF: _______________________", x + 4, yStart + 61);
+      doc.text("Data: ____/____/______     Hora: ____:____", x + 4, yStart + 55);
+      doc.text("CPF: _______________________", x + 4, yStart + 61);
+    }
   }
 
-  block(M,            y, "Quem entrega (GTI):", technicianName, null);
-  const guestSub = [guest.setor, guest.contact].filter(Boolean).join(" · ") || null;
-  block(M + colW + 6, y, "Quem recebe:", guest.name, guestSub);
+  block(M, y, "Quem entrega (GTI):", technician.name, null, {
+    label: "Assinado digitalmente", at: new Date(), cpf: technician.cpf,
+  });
+  block(M + colW + 6, y, recipient.title || "Quem recebe:", recipient.name, recipient.sub, recipient.digital);
 
   doc.save(`Termo_Entrega_${os.osNumber}.pdf`);
+}
+
+// Documento de retirada de equipamento por alguém sem cadastro no sistema (motorista,
+// terceiro) — gerado pra imprimir e assinar na hora, já que não existe conta pra aceitar o
+// termo digitalmente. Único quadro do documento que ainda fica com assinatura física.
+export async function generateGuestReceiptPdf(os, guest, relatedOrders, technician) {
+  const guestSub = [guest.setor, guest.contact].filter(Boolean).join(" · ") || null;
+  await buildDeliveryTermDoc(os, relatedOrders, technician, {
+    title: "Quem recebe:", name: guest.name, sub: guestSub, digital: null,
+  });
+}
+
+// Termo de entrega para o caso em que o próprio usuário cadastrado já aceitou o termo de
+// recebimento digitalmente pelo sistema — gera o documento pra arquivo/impressão, sem pedir
+// uma nova assinatura física do recebedor.
+export async function generateDeliveryTermPdf(os, relatedOrders, technician) {
+  await buildDeliveryTermDoc(os, relatedOrders, technician, {
+    title: "Quem recebe:", name: os.recipient?.name, sub: null,
+    digital: { label: "Aceite digital confirmado", at: os.deliveryTermDecidedAt },
+  });
 }

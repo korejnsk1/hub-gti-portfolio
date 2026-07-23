@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { StatusBadge, Spinner } from "../components/ui";
 import DeliveryTermModal from "../components/DeliveryTermModal";
 import GuestPickupModal from "../components/GuestPickupModal";
+import { generateDeliveryTermPdf } from "../lib/guestReceiptPdf";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import {
   ArrowLeft, ChevronRight, Users, Wrench, Edit2, Check, X,
@@ -63,6 +64,7 @@ function fmtFieldValue(field, raw) {
     return Array.isArray(raw) && raw.length > 0 ? raw.join(", ") : "—";
   }
   if (field.type === "image") {
+    if (Array.isArray(raw)) return raw.length > 0 ? `${raw.length} ${raw.length === 1 ? "imagem anexada" : "imagens anexadas"}` : "—";
     return raw ? "Imagem anexada" : "—";
   }
   if (raw === undefined || raw === null || raw === "") return "—";
@@ -112,28 +114,75 @@ function DynamicField({ field, value, onChange }) {
   }
 
   if (field.type === "image") {
+    const maxImages = field.maxImages || 1;
+    if (maxImages <= 1) {
+      return (
+        <div>
+          <label className="field-label">{field.label}{field.required && " *"}</label>
+          {val ? (
+            <div className="relative inline-block">
+              <img src={val} alt={field.label} className="max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-contain" />
+              <button
+                type="button"
+                onClick={() => onChange("")}
+                className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition"
+                title="Remover imagem"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          ) : (
+            <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
+              <ImageIcon size={18} />
+              <span className="text-xs">Selecionar imagem</span>
+              <input type="file" accept="image/*" className="sr-only" onChange={handleImageFile} />
+            </label>
+          )}
+          {imgErr && <p className="text-xs text-red-500 dark:text-red-400 mt-1">{imgErr}</p>}
+        </div>
+      );
+    }
+
+    const arr = Array.isArray(value) ? value : (value ? [value] : []);
+    function handleMultiFile(e) {
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) { setImgErr("Imagem muito grande. Máximo 2 MB."); return; }
+      if (arr.length >= maxImages) return;
+      setImgErr("");
+      const reader = new FileReader();
+      reader.onload = (ev) => onChange([...arr, ev.target.result]);
+      reader.readAsDataURL(file);
+    }
     return (
       <div>
-        <label className="field-label">{field.label}{field.required && " *"}</label>
-        {val ? (
-          <div className="relative inline-block">
-            <img src={val} alt={field.label} className="max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-contain" />
-            <button
-              type="button"
-              onClick={() => onChange("")}
-              className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition"
-              title="Remover imagem"
-            >
-              <X size={12} />
-            </button>
-          </div>
-        ) : (
-          <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
-            <ImageIcon size={18} />
-            <span className="text-xs">Selecionar imagem</span>
-            <input type="file" accept="image/*" className="sr-only" onChange={handleImageFile} />
-          </label>
-        )}
+        <label className="field-label">
+          {field.label}{field.required && " *"}
+          <span className="ml-1.5 text-xs font-normal text-slate-400 dark:text-gray-500">({arr.length}/{maxImages})</span>
+        </label>
+        <div className="flex flex-wrap gap-2">
+          {arr.map((src, i) => (
+            <div key={i} className="relative">
+              <img src={src} alt={`${field.label} ${i + 1}`} className="h-20 w-20 rounded-lg border border-slate-200 dark:border-gray-700 object-cover" />
+              <button
+                type="button"
+                onClick={() => onChange(arr.filter((_, idx) => idx !== i))}
+                className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition"
+                title="Remover imagem"
+              >
+                <X size={11} />
+              </button>
+            </div>
+          ))}
+          {arr.length < maxImages && (
+            <label className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
+              <ImageIcon size={16} />
+              <span className="text-[10px]">Adicionar</span>
+              <input type="file" accept="image/*" className="sr-only" onChange={handleMultiFile} />
+            </label>
+          )}
+        </div>
         {imgErr && <p className="text-xs text-red-500 dark:text-red-400 mt-1">{imgErr}</p>}
       </div>
     );
@@ -587,6 +636,24 @@ export default function WorkOrderDetailPage() {
   const [savingRecipient, setSavingRecipient]         = useState(false);
   const [showDeliveryModal, setShowDeliveryModal]     = useState(false);
   const [showGuestPickupModal, setShowGuestPickupModal] = useState(false);
+  const [generatingTerm, setGeneratingTerm]             = useState(false);
+
+  async function handleGenerateDeliveryTerm() {
+    setGeneratingTerm(true);
+    try {
+      const ticket = os.tickets?.[0];
+      let relatedOrders = [];
+      if (ticket) {
+        const res = await api.get("/work-orders", { params: { ticketId: ticket.id } });
+        relatedOrders = res.data;
+      }
+      await generateDeliveryTermPdf(os, relatedOrders, { name: user?.name, cpf: user?.cpf });
+    } catch (e) {
+      console.error("Erro ao gerar termo de entrega:", e);
+    } finally {
+      setGeneratingTerm(false);
+    }
+  }
 
   const load = useCallback(async () => {
     setLoadErr(false);
@@ -1135,16 +1202,24 @@ export default function WorkOrderDetailPage() {
                       field.type === "image" ? (
                         <div key={field.key}>
                           <div className="text-xs text-slate-400 dark:text-gray-500 mb-0.5">{field.label}</div>
-                          {formData[field.key] ? (
-                            <img
-                              src={formData[field.key]}
-                              alt={field.label}
-                              className="max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-contain cursor-zoom-in"
-                              onClick={() => setLightbox({ url: formData[field.key], originalName: field.label, size: null })}
-                            />
-                          ) : (
-                            <div className="text-sm text-slate-400">—</div>
-                          )}
+                          {(() => {
+                            const raw = formData[field.key];
+                            const imgs = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+                            if (imgs.length === 0) return <div className="text-sm text-slate-400">—</div>;
+                            return (
+                              <div className="flex flex-wrap gap-2">
+                                {imgs.map((src, i) => (
+                                  <img
+                                    key={i}
+                                    src={src}
+                                    alt={`${field.label} ${i + 1}`}
+                                    className="h-24 w-24 rounded-lg border border-slate-200 dark:border-gray-700 object-cover cursor-zoom-in"
+                                    onClick={() => setLightbox({ url: src, originalName: `${field.label} ${i + 1}`, size: null })}
+                                  />
+                                ))}
+                              </div>
+                            );
+                          })()}
                         </div>
                       ) : (
                         <InfoRow
@@ -1673,6 +1748,17 @@ export default function WorkOrderDetailPage() {
                         className="mt-1.5 block w-full"
                       >
                         <img src={os.deliveryPhotoUrl} alt="Foto do recebimento" className="w-full max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-cover hover:opacity-90 transition" />
+                      </button>
+                    )}
+                    {os.tipo?.name === "Entrega" && os.deliveryTermStatus === "APPROVED" && os.recipient && !os.guestRecipientName && (
+                      <button
+                        type="button"
+                        onClick={handleGenerateDeliveryTerm}
+                        disabled={generatingTerm}
+                        className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-700 py-1.5 text-xs font-semibold text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-800 transition disabled:opacity-60"
+                      >
+                        {generatingTerm && <Spinner className="h-3.5 w-3.5" />}
+                        Gerar Termo de Entrega (PDF)
                       </button>
                     )}
                     {os.deliveryTermStatus === "PENDING" && os.recipient?.id === user?.id && (

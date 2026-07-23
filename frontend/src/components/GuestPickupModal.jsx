@@ -29,7 +29,7 @@ export default function GuestPickupModal({ os, onClose, onConfirmed }) {
         const res = await api.get("/work-orders", { params: { ticketId: ticket.id } });
         relatedOrders = res.data;
       }
-      await generateGuestReceiptPdf(os, { name: name.trim(), setor: setor.trim(), contact: contact.trim() }, relatedOrders, user?.name);
+      await generateGuestReceiptPdf(os, { name: name.trim(), setor: setor.trim(), contact: contact.trim() }, relatedOrders, { name: user?.name, cpf: user?.cpf });
       setGenerated(true);
     } catch {
       setErr("Erro ao gerar o documento.");
