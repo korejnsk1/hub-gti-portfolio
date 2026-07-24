@@ -170,6 +170,8 @@ model User {
   workOrderImages    WorkOrderImage[]     @relation("WorkOrderImageCreatedBy")
   chiefDepartments   DepartmentChief[]
   calendarReminders  CalendarReminder[]   @relation("ReminderCreator")
+  feedbackAsTechnician   Feedback[]       @relation("FeedbackTechnician")
+  feedbackResponsesGiven Feedback[]       @relation("FeedbackAdminResponse")
 
   @@index([departmentId])
   @@index([role, active])
@@ -370,6 +372,19 @@ model Feedback {
   rating    Int
   comment   String?  @db.Text
   createdAt DateTime @default(now())
+
+  // Snapshot do técnico responsável no momento do envio da avaliação — não usar
+  // ticket.assignedTechId aqui, pois esse campo muda se o chamado for reatribuído
+  // depois, o que faria a nota "grudar" no técnico errado.
+  technicianId Int?
+  technician   User? @relation("FeedbackTechnician", fields: [technicianId], references: [id], onDelete: SetNull)
+
+  adminResponse     String?   @db.Text
+  adminResponseAt   DateTime?
+  adminResponseById Int?
+  adminResponseBy   User?     @relation("FeedbackAdminResponse", fields: [adminResponseById], references: [id], onDelete: SetNull)
+
+  @@index([technicianId])
 }
 
 model TicketComment {

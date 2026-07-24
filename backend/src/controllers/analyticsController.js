@@ -595,19 +595,18 @@ export async function feedbackByTechnician(req, res) {
   const { start, end } = feedbackRange(req);
   const rows = await prisma.$queryRaw`
     SELECT
-      t.assignedTechId,
+      f.technicianId,
       u.name              AS techName,
       ROUND(AVG(f.rating), 2) AS avgRating,
       COUNT(*)            AS total
     FROM Feedback f
-    JOIN Ticket t ON t.id = f.ticketId
-    LEFT JOIN User u ON u.id = t.assignedTechId
-    WHERE t.assignedTechId IS NOT NULL
+    LEFT JOIN User u ON u.id = f.technicianId
+    WHERE f.technicianId IS NOT NULL
       AND f.createdAt >= ${start} AND f.createdAt < ${end}
-    GROUP BY t.assignedTechId, u.name
+    GROUP BY f.technicianId, u.name
     ORDER BY avgRating DESC`;
   res.json(rows.map((r) => ({
-    technicianId: r.assignedTechId ? Number(r.assignedTechId) : null,
+    technicianId: r.technicianId ? Number(r.technicianId) : null,
     technician:   r.techName || "—",
     avgRating:    Number(r.avgRating) || 0,
     total:        Number(r.total),
@@ -727,9 +726,10 @@ export async function feedbackComments(req, res) {
             requesterName: true,
             department: true,
             nucleoResponsavel: true,
-            assignedTech: { select: { name: true } },
           },
         },
+        technician:   { select: { name: true } },
+        adminResponseBy: { select: { name: true } },
       },
     }),
     prisma.feedback.count({ where }),
@@ -738,16 +738,43 @@ export async function feedbackComments(req, res) {
   res.json({
     total,
     items: rows.map((f) => ({
-      id:           f.id,
-      rating:       f.rating,
-      comment:      f.comment,
-      createdAt:    f.createdAt,
-      ticketNumber: f.ticket?.ticketNumber ?? null,
-      requester:    f.ticket?.requesterName ?? null,
-      department:   f.ticket?.department ?? null,
-      nucleo:       f.ticket?.nucleoResponsavel ?? null,
-      technician:   f.ticket?.assignedTech?.name ?? null,
+      id:                f.id,
+      rating:            f.rating,
+      comment:           f.comment,
+      createdAt:         f.createdAt,
+      ticketNumber:      f.ticket?.ticketNumber ?? null,
+      requester:         f.ticket?.requesterName ?? null,
+      department:        f.ticket?.department ?? null,
+      nucleo:            f.ticket?.nucleoResponsavel ?? null,
+      technician:        f.technician?.name ?? null,
+      adminResponse:     f.adminResponse,
+      adminResponseAt:   f.adminResponseAt,
+      adminResponseBy:   f.adminResponseBy?.name ?? null,
     })),
+  });
+}
+
+export async function respondToFeedback(req, res) {
+  const id = Number(req.params.id);
+  const { response } = req.body || {};
+  const text = typeof response === "string" ? response.trim() : "";
+
+  const feedback = await prisma.feedback.findUnique({ where: { id } });
+  if (!feedback) return res.status(404).json({ error: "Avaliação não encontrada" });
+
+  const updated = await prisma.feedback.update({
+    where: { id },
+    data: text
+      ? { adminResponse: text, adminResponseAt: new Date(), adminResponseById: req.user.id }
+      : { adminResponse: null, adminResponseAt: null, adminResponseById: null },
+    include: { adminResponseBy: { select: { name: true } } },
+  });
+
+  res.json({
+    id:              updated.id,
+    adminResponse:   updated.adminResponse,
+    adminResponseAt: updated.adminResponseAt,
+    adminResponseBy: updated.adminResponseBy?.name ?? null,
   });
 }
 

@@ -873,7 +873,7 @@ export async function submitFeedback(req, res) {
   if (existing) return res.status(400).json({ error: "Avaliação já enviada" });
 
   const fb = await prisma.feedback.create({
-    data: { ticketId: ticket.id, rating: r, comment: comment || null },
+    data: { ticketId: ticket.id, rating: r, comment: comment || null, technicianId: ticket.assignedTechId },
   });
   res.status(201).json({ ok: true, id: fb.id });
 }
@@ -1099,7 +1099,7 @@ export async function submitFeedbackAuth(req, res) {
   if (existing) return res.status(400).json({ error: "Avaliação já enviada" });
 
   const fb = await prisma.feedback.create({
-    data: { ticketId: id, rating: r, comment: comment || null },
+    data: { ticketId: id, rating: r, comment: comment || null, technicianId: ticket.assignedTechId },
   });
   res.status(201).json({ ok: true, id: fb.id });
 }
