@@ -1,4 +1,4 @@
-  import { useEffect, useState, useCallback } from "react";
+  import { useEffect, useState, useCallback, useRef } from "react";
 import { api } from "../lib/api";
 import { Spinner } from "../components/ui";
 import { useTheme } from "../context/ThemeContext";
@@ -11,7 +11,7 @@ import {
 import {
   Calendar, BarChart2, PieChart as PieChartIcon, TrendingUp,
   FileText, Ticket, ClipboardList, Layers, Star, Monitor, RefreshCw,
-  ChevronLeft, ChevronRight,
+  ChevronLeft, ChevronRight, AlertTriangle, Search, X,
 } from "lucide-react";
 import DateInput from "../components/DateInput";
 
@@ -442,6 +442,11 @@ function renderFeedbackSection(h, fbData, monthLabel) {
     "Média por Categoria", [["Categoria", "Média"]], (fbData.byCat  || []).map((r) => [ascii(r.category),   r.avgRating]),
     false, false,
   );
+  h.tableRow(
+    "Média por Núcleo", [["Núcleo", "Média", "Qtd."]], (fbData.byNucleo || []).map((r) => [ascii(r.nucleo), r.avgRating, r.total]),
+    "Média por Setor",  [["Setor", "Média"]], (fbData.byDept || []).map((r) => [ascii(r.department), r.avgRating]),
+    false, false,
+  );
 }
 
 // ── SLA segmentado por núcleo ─────────────────────────────────────────────────
@@ -598,6 +603,19 @@ async function exportCombinedPdf(data, monthly, osData, osMonthly, range, fbData
 
   h.footer();
   doc.save(`relatorio-completo-${range.from}-${range.to}.pdf`);
+}
+
+async function exportFeedbackPdf(fbData, periodLabel, range) {
+  const { jsPDF }     = await import("jspdf");
+  const { autoTable } = await import("jspdf-autotable");
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const h   = buildPdfHelpers(doc, autoTable);
+
+  h.curY = pdfHeader(doc, "Relatório de Avaliações", range);
+  renderFeedbackSection(h, fbData, periodLabel);
+
+  h.footer();
+  doc.save(`relatorio-avaliacoes-${range.from}-${range.to}.pdf`);
 }
 
 // ── Chart helpers ─────────────────────────────────────────────────────────────
@@ -894,7 +912,20 @@ export default function AnalyticsPage() {
   const [fbAnnualData,    setFbAnnualData]    = useState([]);
   const [fbAnnualLoading, setFbAnnualLoading] = useState(false);
   const [fbComments,      setFbComments]      = useState([]);
+  const [fbCommentsTotal, setFbCommentsTotal] = useState(0);
   const [fbCommentsLoading, setFbCommentsLoading] = useState(false);
+  const [fbCommentsMoreLoading, setFbCommentsMoreLoading] = useState(false);
+  // Período customizado (from/to), alternativa ao navegador de mês — mutuamente
+  // exclusivo com fbAnnual
+  const [fbCustomRange,   setFbCustomRange]   = useState(false);
+  const [fbFrom,          setFbFrom]          = useState(thirtyAgo);
+  const [fbTo,            setFbTo]            = useState(today);
+  // Filtro por nota e busca textual — só afetam a lista de comentários
+  const [fbRatingFilter,  setFbRatingFilter]  = useState(null); // null | 1-5 | "neg" (<=2)
+  const [fbSearch,        setFbSearch]        = useState("");
+  const [fbSearchInput,   setFbSearchInput]   = useState("");
+  const [fbPdfBusy,       setFbPdfBusy]       = useState(false);
+  const fbCommentsRef = useRef(null);
 
   // PDF
   const [pdfBusy,  setPdfBusy]  = useState(false);
@@ -994,6 +1025,27 @@ export default function AnalyticsPage() {
     finally { setPdfBusy(false); }
   }
 
+  // Query do período atual de avaliação — mês (padrão) ou intervalo customizado
+  const fbPeriodQuery = useCallback(() => (
+    fbCustomRange ? `from=${fbFrom}&to=${fbTo}` : `month=${fbMonth}`
+  ), [fbCustomRange, fbFrom, fbTo, fbMonth]);
+
+  const fbCommentsParams = useCallback((offset = 0) => {
+    const params = new URLSearchParams(fbPeriodQuery());
+    params.set("limit", "30");
+    params.set("offset", String(offset));
+    if (fbRatingFilter === "neg") params.set("maxRating", "2");
+    else if (fbRatingFilter) { params.set("minRating", String(fbRatingFilter)); params.set("maxRating", String(fbRatingFilter)); }
+    if (fbSearch.trim()) params.set("q", fbSearch.trim());
+    return params.toString();
+  }, [fbPeriodQuery, fbRatingFilter, fbSearch]);
+
+  // Busca de comentários com debounce (400ms)
+  useEffect(() => {
+    const t = setTimeout(() => setFbSearch(fbSearchInput), 400);
+    return () => clearTimeout(t);
+  }, [fbSearchInput]);
+
   async function handleCombinedPdf() {
     setPdfBusy(true); setPdfErr("");
     try {
@@ -1013,47 +1065,83 @@ export default function AnalyticsPage() {
         setOsData(od); setOsMonthly(om); setOsLoaded(true);
       }
 
-      // garante que os dados de avaliação (mês atualmente selecionado) estão carregados
+      // garante que os dados de avaliação (período atualmente selecionado) estão carregados
       let fb = fbData;
       if (isAdmin && !fbLoaded) {
-        const fq = `?month=${fbMonth}`;
-        const [s, t, c, d] = await Promise.all([
+        const fq = `?${fbPeriodQuery()}`;
+        const [s, t, c, d, n] = await Promise.all([
           api.get(`/analytics/feedback/summary${fq}`),
           api.get(`/analytics/feedback/by-technician${fq}`),
           api.get(`/analytics/feedback/by-category${fq}`),
           api.get(`/analytics/feedback/by-department${fq}`),
+          api.get(`/analytics/feedback/by-nucleo${fq}`),
         ]);
-        fb = { summary: s.data, byTech: t.data, byCat: c.data, byDept: d.data };
+        fb = { summary: s.data, byTech: t.data, byCat: c.data, byDept: d.data, byNucleo: n.data };
         setFbData(fb); setFbLoaded(true);
       }
 
-      await exportCombinedPdf(data, monthly, od, om, range, isAdmin ? fb : null, fmtMonthLong(fbMonth));
+      const fbLabel = fbCustomRange ? `${fbFrom} a ${fbTo}` : fmtMonthLong(fbMonth);
+      await exportCombinedPdf(data, monthly, od, om, range, isAdmin ? fb : null, fbLabel);
     } catch { setPdfErr("Não foi possível gerar o PDF."); }
     finally { setPdfBusy(false); }
   }
 
-  const loadFeedback = useCallback((month) => {
+  async function handleFeedbackPdf() {
+    setFbPdfBusy(true);
+    try {
+      let fb = fbData;
+      if (!fbLoaded) {
+        const fq = `?${fbPeriodQuery()}`;
+        const [s, t, c, d, n] = await Promise.all([
+          api.get(`/analytics/feedback/summary${fq}`),
+          api.get(`/analytics/feedback/by-technician${fq}`),
+          api.get(`/analytics/feedback/by-category${fq}`),
+          api.get(`/analytics/feedback/by-department${fq}`),
+          api.get(`/analytics/feedback/by-nucleo${fq}`),
+        ]);
+        fb = { summary: s.data, byTech: t.data, byCat: c.data, byDept: d.data, byNucleo: n.data };
+        setFbData(fb); setFbLoaded(true);
+      }
+      const fbLabel  = fbCustomRange ? `${fbFrom} a ${fbTo}` : fmtMonthLong(fbMonth);
+      const fbRange  = fbCustomRange ? { from: fbFrom, to: fbTo } : { from: `${fbMonth}-01`, to: today };
+      await exportFeedbackPdf(fb, fbLabel, fbRange);
+    } catch { setFbError("Não foi possível gerar o PDF."); }
+    finally { setFbPdfBusy(false); }
+  }
+
+  const loadFeedbackMain = useCallback(() => {
     setFbLoading(true);
-    setFbCommentsLoading(true);
     setFbError("");
-    const q = `?month=${month}`;
+    const q = `?${fbPeriodQuery()}`;
     Promise.all([
       api.get(`/analytics/feedback/summary${q}`),
       api.get(`/analytics/feedback/by-technician${q}`),
       api.get(`/analytics/feedback/by-category${q}`),
       api.get(`/analytics/feedback/by-department${q}`),
-    ]).then(([s, t, c, d]) => {
-      setFbData({ summary: s.data, byTech: t.data, byCat: c.data, byDept: d.data });
+      api.get(`/analytics/feedback/by-nucleo${q}`),
+    ]).then(([s, t, c, d, n]) => {
+      setFbData({ summary: s.data, byTech: t.data, byCat: c.data, byDept: d.data, byNucleo: n.data });
       setFbLoaded(true);
     }).catch(() => {
       setFbError("Não foi possível carregar os dados de avaliação.");
     }).finally(() => setFbLoading(false));
+  }, [fbPeriodQuery]);
 
-    api.get(`/analytics/feedback/comments${q}`)
-      .then((r) => setFbComments(r.data))
-      .catch(() => setFbComments([]))
+  const loadFeedbackComments = useCallback(() => {
+    setFbCommentsLoading(true);
+    api.get(`/analytics/feedback/comments?${fbCommentsParams(0)}`)
+      .then((r) => { setFbComments(r.data.items); setFbCommentsTotal(r.data.total); })
+      .catch(() => { setFbComments([]); setFbCommentsTotal(0); })
       .finally(() => setFbCommentsLoading(false));
-  }, []);
+  }, [fbCommentsParams]);
+
+  const loadMoreComments = useCallback(() => {
+    setFbCommentsMoreLoading(true);
+    api.get(`/analytics/feedback/comments?${fbCommentsParams(fbComments.length)}`)
+      .then((r) => { setFbComments((prev) => [...prev, ...r.data.items]); setFbCommentsTotal(r.data.total); })
+      .catch(() => {})
+      .finally(() => setFbCommentsMoreLoading(false));
+  }, [fbCommentsParams, fbComments.length]);
 
   const loadFbAnnual = useCallback((year) => {
     setFbAnnualLoading(true);
@@ -1065,13 +1153,16 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     if (panel !== "avaliacoes" || !isAdmin) return;
-    if (fbAnnual) {
-      loadFbAnnual(fbYear);
-    } else {
-      loadFeedback(fbMonth);
-    }
+    if (fbAnnual) loadFbAnnual(fbYear);
+    else loadFeedbackMain();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [panel, isAdmin, fbMonth, fbAnnual, fbYear]);
+  }, [panel, isAdmin, fbAnnual, fbYear, fbMonth, fbCustomRange, fbFrom, fbTo]);
+
+  useEffect(() => {
+    if (panel !== "avaliacoes" || !isAdmin || fbAnnual) return;
+    loadFeedbackComments();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel, isAdmin, fbAnnual, fbMonth, fbCustomRange, fbFrom, fbTo, fbRatingFilter, fbSearch]);
 
   const tabs = [
     { key: "chamados",   label: "Chamados",          Icon: Ticket        },
@@ -1288,6 +1379,13 @@ export default function AnalyticsPage() {
             const d = new Date(y, m);
             setFbMonth(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`);
           };
+          const negCount = fbData?.summary?.dist
+            ? fbData.summary.dist.filter((d) => d.star <= 2).reduce((s, d) => s + d.count, 0)
+            : 0;
+          const scrollToNegComments = () => {
+            setFbRatingFilter("neg");
+            fbCommentsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          };
 
           return (
             <>
@@ -1304,6 +1402,17 @@ export default function AnalyticsPage() {
                       ← Voltar ao mês
                     </button>
                   </>
+                ) : fbCustomRange ? (
+                  <>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <DateInput value={fbFrom} onChange={setFbFrom} max={fbTo} className="w-32" />
+                      <span className="text-xs text-slate-400 dark:text-gray-500">até</span>
+                      <DateInput value={fbTo} onChange={setFbTo} min={fbFrom} max={today} className="w-32" />
+                    </div>
+                    <button onClick={() => setFbCustomRange(false)} className="flex items-center gap-1.5 text-xs text-brand-600 dark:text-brand-400 hover:underline">
+                      ← Voltar ao mês
+                    </button>
+                  </>
                 ) : (
                   <>
                     <div className="flex items-center gap-1">
@@ -1313,12 +1422,35 @@ export default function AnalyticsPage() {
                       </span>
                       <button onClick={nextMonth} disabled={fbMonth >= today.slice(0,7)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-800 text-slate-500 dark:text-gray-400 disabled:opacity-30 transition"><ChevronRight size={16}/></button>
                     </div>
-                    <button onClick={() => setFbAnnual(true)} className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition">
-                      <BarChart2 size={13}/> Relatório anual
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button onClick={() => setFbCustomRange(true)} className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition">
+                        <Calendar size={13}/> Período personalizado
+                      </button>
+                      <button onClick={() => setFbAnnual(true)} className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition">
+                        <BarChart2 size={13}/> Relatório anual
+                      </button>
+                    </div>
                   </>
                 )}
+                {!fbAnnual && (
+                  <button onClick={handleFeedbackPdf} disabled={fbPdfBusy} className="flex items-center gap-1.5 text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline disabled:opacity-50">
+                    {fbPdfBusy ? <Spinner className="h-3.5 w-3.5" /> : <FileText size={13}/>} Exportar avaliações (PDF)
+                  </button>
+                )}
               </div>
+
+              {/* Alerta de avaliações negativas */}
+              {!fbAnnual && !fbLoading && negCount > 0 && (
+                <button
+                  onClick={scrollToNegComments}
+                  className="w-full flex items-center gap-3 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-900/20 px-4 py-3 text-left hover:bg-red-100 dark:hover:bg-red-900/30 transition"
+                >
+                  <AlertTriangle size={18} className="text-red-600 dark:text-red-400 shrink-0" />
+                  <span className="text-sm text-red-700 dark:text-red-300">
+                    <strong>{negCount}</strong> avaliaç{negCount > 1 ? "ões" : "ão"} negativa{negCount > 1 ? "s" : ""} (≤ 2★) no período — clique para ver os comentários
+                  </span>
+                </button>
+              )}
 
               {/* Loading */}
               {(fbLoading || fbAnnualLoading) && (
@@ -1332,7 +1464,7 @@ export default function AnalyticsPage() {
                 <div className="flex items-center justify-center py-20">
                   <div className="text-center space-y-3">
                     <p className="text-sm text-slate-500 dark:text-gray-400">{fbError}</p>
-                    <button onClick={() => loadFeedback(fbMonth)} className="text-sm text-brand-600 dark:text-brand-400 hover:underline">Tentar novamente</button>
+                    <button onClick={loadFeedbackMain} className="text-sm text-brand-600 dark:text-brand-400 hover:underline">Tentar novamente</button>
                   </div>
                 </div>
               )}
@@ -1463,6 +1595,32 @@ export default function AnalyticsPage() {
                     ))}
                   </div>
 
+                  {/* Por núcleo */}
+                  <div className="card p-5">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Star size={14} className="text-amber-500" />
+                      <h3 className="text-sm font-semibold text-slate-800 dark:text-gray-100">Média por núcleo</h3>
+                    </div>
+                    {(fbData.byNucleo || []).length === 0 ? (
+                      <p className="text-sm text-slate-400 dark:text-gray-500 text-center py-6">Sem dados no período</p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        {fbData.byNucleo.map((r) => (
+                          <div key={r.nucleo} className="rounded-xl border border-slate-100 dark:border-gray-800 px-4 py-3 flex items-center justify-between">
+                            <div>
+                              <p className="text-sm font-semibold text-slate-700 dark:text-gray-200">{r.nucleo}</p>
+                              <p className="text-xs text-slate-400 dark:text-gray-500">{r.total} aval.</p>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span className={`text-sm font-bold ${ratingColor(r.avgRating)}`}>{r.avgRating.toFixed(1)}</span>
+                              <Star size={13} className="fill-amber-400 text-amber-400" />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
                   {/* Por setor */}
                   <div className="card p-5">
                     <div className="flex items-center gap-2 mb-4">
@@ -1501,17 +1659,51 @@ export default function AnalyticsPage() {
 
               {/* Comentários das avaliações */}
               {!fbAnnual && (
-                <div className="card p-5">
-                  <div className="flex items-center gap-2 mb-4">
-                    <Star size={16} className="text-amber-500" />
-                    <h3 className="font-semibold text-slate-700 dark:text-gray-200">Comentários das avaliações</h3>
-                    <span className="text-xs text-slate-400 dark:text-gray-500 ml-1">{fmtMonth(fbMonth)}</span>
+                <div ref={fbCommentsRef} className="card p-5">
+                  <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <Star size={16} className="text-amber-500" />
+                      <h3 className="font-semibold text-slate-700 dark:text-gray-200">Comentários das avaliações</h3>
+                      <span className="text-xs text-slate-400 dark:text-gray-500 ml-1">
+                        {fbCustomRange ? `${fbFrom} a ${fbTo}` : fmtMonth(fbMonth)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="relative">
+                        <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={fbSearchInput}
+                          onChange={(e) => setFbSearchInput(e.target.value)}
+                          placeholder="Buscar no comentário..."
+                          className="field-input pl-8 pr-7 py-1.5 text-xs w-48"
+                        />
+                        {fbSearchInput && (
+                          <button onClick={() => setFbSearchInput("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-gray-300">
+                            <X size={13} />
+                          </button>
+                        )}
+                      </div>
+                      <select
+                        value={fbRatingFilter ?? ""}
+                        onChange={(e) => { const v = e.target.value; setFbRatingFilter(v === "" ? null : v === "neg" ? "neg" : Number(v)); }}
+                        className="field-input py-1.5 text-xs w-36"
+                      >
+                        <option value="">Todas as notas</option>
+                        <option value="5">5★</option>
+                        <option value="4">4★</option>
+                        <option value="3">3★</option>
+                        <option value="2">2★</option>
+                        <option value="1">1★</option>
+                        <option value="neg">≤2★ negativas</option>
+                      </select>
+                    </div>
                   </div>
                   {fbCommentsLoading ? (
                     <div className="flex justify-center py-8"><Spinner /></div>
                   ) : fbComments.length === 0 ? (
                     <p className="text-sm text-slate-400 dark:text-gray-500 text-center py-6">
-                      Nenhuma avaliação com comentário neste mês
+                      Nenhuma avaliação com comentário encontrada
                     </p>
                   ) : (
                     <div className="space-y-3">
@@ -1552,6 +1744,18 @@ export default function AnalyticsPage() {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  )}
+                  {!fbCommentsLoading && fbComments.length > 0 && fbComments.length < fbCommentsTotal && (
+                    <div className="flex justify-center mt-4">
+                      <button
+                        onClick={loadMoreComments}
+                        disabled={fbCommentsMoreLoading}
+                        className="flex items-center gap-1.5 text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline disabled:opacity-50"
+                      >
+                        {fbCommentsMoreLoading && <Spinner className="h-3 w-3" />}
+                        Carregar mais ({fbComments.length}/{fbCommentsTotal})
+                      </button>
                     </div>
                   )}
                 </div>

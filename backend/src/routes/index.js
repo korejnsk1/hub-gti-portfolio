@@ -37,7 +37,7 @@ import {
   ticketsByCategory, ticketsBySubcategory, avgResolutionByCategory, avgResolutionByUnit, otherReclassified,
   topRequesters, ticketsByDay, ticketsByMonth,
   osByStatus, osByTipo, osByUnit, osByTecnico, osByMonth,
-  feedbackSummary, feedbackByTechnician, feedbackByCategory, feedbackByDepartment, feedbackByMonth,
+  feedbackSummary, feedbackByTechnician, feedbackByCategory, feedbackByDepartment, feedbackByNucleo, feedbackByMonth,
   feedbackComments,
   ticketsSla, ticketsSlaByUnit, ticketsDetail, osDetail, periodTotals,
   assetsSummary,
@@ -335,6 +335,7 @@ router.get("/analytics/feedback/summary",       ...feedbackAccess, feedbackSumma
 router.get("/analytics/feedback/by-technician", ...feedbackAccess, feedbackByTechnician);
 router.get("/analytics/feedback/by-category",   ...feedbackAccess, feedbackByCategory);
 router.get("/analytics/feedback/by-department", ...feedbackAccess, feedbackByDepartment);
+router.get("/analytics/feedback/by-nucleo",     ...feedbackAccess, feedbackByNucleo);
 router.get("/analytics/feedback/by-month",      ...feedbackAccess, feedbackByMonth);
 router.get("/analytics/feedback/comments",      ...feedbackAccess, feedbackComments);
 

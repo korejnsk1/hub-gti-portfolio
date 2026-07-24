@@ -552,8 +552,26 @@ function currentMonth() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
+// Resolve o período de feedback a partir de from/to (prioridade) ou month (fallback,
+// default mês corrente) — permite os mesmos endpoints atenderem tanto a navegação
+// mensal existente quanto um intervalo customizado, sem quebrar chamadas antigas.
+function feedbackRange(req) {
+  const { from, to, month } = req.query;
+  if (from) {
+    return {
+      start: new Date(`${from}T00:00:00`),
+      end:   to ? new Date(`${to}T23:59:59.999`) : new Date(),
+    };
+  }
+  const m = month || currentMonth();
+  const start = new Date(`${m}-01T00:00:00`);
+  const end = new Date(start);
+  end.setMonth(end.getMonth() + 1);
+  return { start, end };
+}
+
 export async function feedbackSummary(req, res) {
-  const month = req.query.month || currentMonth();
+  const { start, end } = feedbackRange(req);
   const rows = await prisma.$queryRaw`
     SELECT
       COUNT(*)               AS total,
@@ -564,7 +582,7 @@ export async function feedbackSummary(req, res) {
       SUM(rating = 4)        AS star4,
       SUM(rating = 5)        AS star5
     FROM Feedback
-    WHERE DATE_FORMAT(createdAt, '%Y-%m') = ${month}`;
+    WHERE createdAt >= ${start} AND createdAt < ${end}`;
   const r = rows[0];
   res.json({
     total:     Number(r.total),
@@ -574,7 +592,7 @@ export async function feedbackSummary(req, res) {
 }
 
 export async function feedbackByTechnician(req, res) {
-  const month = req.query.month || currentMonth();
+  const { start, end } = feedbackRange(req);
   const rows = await prisma.$queryRaw`
     SELECT
       t.assignedTechId,
@@ -585,7 +603,7 @@ export async function feedbackByTechnician(req, res) {
     JOIN Ticket t ON t.id = f.ticketId
     LEFT JOIN User u ON u.id = t.assignedTechId
     WHERE t.assignedTechId IS NOT NULL
-      AND DATE_FORMAT(f.createdAt, '%Y-%m') = ${month}
+      AND f.createdAt >= ${start} AND f.createdAt < ${end}
     GROUP BY t.assignedTechId, u.name
     ORDER BY avgRating DESC`;
   res.json(rows.map((r) => ({
@@ -597,7 +615,7 @@ export async function feedbackByTechnician(req, res) {
 }
 
 export async function feedbackByCategory(req, res) {
-  const month = req.query.month || currentMonth();
+  const { start, end } = feedbackRange(req);
   const rows = await prisma.$queryRaw`
     SELECT
       t.categoryId,
@@ -607,7 +625,7 @@ export async function feedbackByCategory(req, res) {
     FROM Feedback f
     JOIN Ticket t ON t.id = f.ticketId
     JOIN Category c ON c.id = t.categoryId
-    WHERE DATE_FORMAT(f.createdAt, '%Y-%m') = ${month}
+    WHERE f.createdAt >= ${start} AND f.createdAt < ${end}
     GROUP BY t.categoryId, c.name
     ORDER BY avgRating DESC`;
   res.json(rows.map((r) => ({
@@ -619,7 +637,7 @@ export async function feedbackByCategory(req, res) {
 }
 
 export async function feedbackByDepartment(req, res) {
-  const month = req.query.month || currentMonth();
+  const { start, end } = feedbackRange(req);
   const rows = await prisma.$queryRaw`
     SELECT
       t.department,
@@ -628,13 +646,33 @@ export async function feedbackByDepartment(req, res) {
     FROM Feedback f
     JOIN Ticket t ON t.id = f.ticketId
     WHERE t.department IS NOT NULL AND t.department != ''
-      AND DATE_FORMAT(f.createdAt, '%Y-%m') = ${month}
+      AND f.createdAt >= ${start} AND f.createdAt < ${end}
     GROUP BY t.department
     ORDER BY avgRating DESC`;
   res.json(rows.map((r) => ({
     department: r.department || "—",
     avgRating:  Number(r.avgRating) || 0,
     total:      Number(r.total),
+  })));
+}
+
+export async function feedbackByNucleo(req, res) {
+  const { start, end } = feedbackRange(req);
+  const rows = await prisma.$queryRaw`
+    SELECT
+      t.nucleoResponsavel AS nucleo,
+      ROUND(AVG(f.rating), 2) AS avgRating,
+      COUNT(*)            AS total
+    FROM Feedback f
+    JOIN Ticket t ON t.id = f.ticketId
+    WHERE t.nucleoResponsavel IS NOT NULL
+      AND f.createdAt >= ${start} AND f.createdAt < ${end}
+    GROUP BY t.nucleoResponsavel
+    ORDER BY avgRating DESC`;
+  res.json(rows.map((r) => ({
+    nucleo:    r.nucleo,
+    avgRating: Number(r.avgRating) || 0,
+    total:     Number(r.total),
   })));
 }
 
@@ -657,39 +695,60 @@ export async function feedbackByMonth(req, res) {
 }
 
 export async function feedbackComments(req, res) {
-  const { month, limit: lim } = req.query;
-  const where = { comment: { not: null } };
-  if (month) {
-    const start = new Date(`${month}-01T00:00:00`);
-    const end   = new Date(start);
-    end.setMonth(end.getMonth() + 1);
-    where.createdAt = { gte: start, lt: end };
-  }
-  const rows = await prisma.feedback.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: Math.min(Number(lim) || 1000, 2000),
-    include: {
-      ticket: {
-        select: {
-          ticketNumber: true,
-          requesterName: true,
-          department: true,
-          assignedTech: { select: { name: true } },
+  const { limit: lim, offset: off, minRating, maxRating, q } = req.query;
+  const { start, end } = feedbackRange(req);
+
+  const commentFilter = { not: null };
+  if (q && q.trim()) commentFilter.contains = q.trim();
+
+  const ratingFilter = {};
+  if (minRating) ratingFilter.gte = Number(minRating);
+  if (maxRating) ratingFilter.lte = Number(maxRating);
+
+  const where = {
+    comment:   commentFilter,
+    createdAt: { gte: start, lt: end },
+    ...(Object.keys(ratingFilter).length ? { rating: ratingFilter } : {}),
+  };
+
+  const take = Math.min(Number(lim) || 30, 2000);
+  const skip = Math.max(Number(off) || 0, 0);
+
+  const [rows, total] = await Promise.all([
+    prisma.feedback.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take,
+      skip,
+      include: {
+        ticket: {
+          select: {
+            ticketNumber: true,
+            requesterName: true,
+            department: true,
+            nucleoResponsavel: true,
+            assignedTech: { select: { name: true } },
+          },
         },
       },
-    },
+    }),
+    prisma.feedback.count({ where }),
+  ]);
+
+  res.json({
+    total,
+    items: rows.map((f) => ({
+      id:           f.id,
+      rating:       f.rating,
+      comment:      f.comment,
+      createdAt:    f.createdAt,
+      ticketNumber: f.ticket?.ticketNumber ?? null,
+      requester:    f.ticket?.requesterName ?? null,
+      department:   f.ticket?.department ?? null,
+      nucleo:       f.ticket?.nucleoResponsavel ?? null,
+      technician:   f.ticket?.assignedTech?.name ?? null,
+    })),
   });
-  res.json(rows.map((f) => ({
-    id:           f.id,
-    rating:       f.rating,
-    comment:      f.comment,
-    createdAt:    f.createdAt,
-    ticketNumber: f.ticket?.ticketNumber ?? null,
-    requester:    f.ticket?.requesterName ?? null,
-    department:   f.ticket?.department ?? null,
-    technician:   f.ticket?.assignedTech?.name ?? null,
-  })));
 }
 
 // ── OS Analytics ──────────────────────────────────────────────────────────────
