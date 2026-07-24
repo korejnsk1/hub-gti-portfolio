@@ -251,6 +251,12 @@ export async function getTicketPublic(req, res) {
         select: { note: true, decidedAt: true },
         take:   1,
       },
+      // Histórico simples de OS's vinculadas — endpoint é público, então só nome do tipo e
+      // status (sem número da OS, técnico, ou qualquer outro dado interno).
+      workOrders: {
+        select: { workOrder: { select: { status: true, createdAt: true, tipo: { select: { name: true } } } } },
+        orderBy: { workOrder: { createdAt: "asc" } },
+      },
     },
   });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
@@ -287,6 +293,7 @@ export async function getTicketPublic(req, res) {
     priority:            ticket.priority,
     slaDeadline:         ticket.slaDeadline,
     hasFeedback:         !!ticket.feedback,
+    osChain: ticket.workOrders.map((tw) => ({ tipo: tw.workOrder.tipo?.name || "OS", status: tw.workOrder.status })),
   });
 }
 

@@ -11,6 +11,9 @@ import {
   ClipboardList, ExternalLink, Image as ImageIcon, Package,
 } from "lucide-react";
 
+// Mesma chave usada por AssetsPage.jsx pra lembrar a posição navegada no catálogo
+const NAV_STORAGE_KEY = "hd_ativos_nav";
+
 const STATUS_LABEL = {
   ATIVO:      "Ativo",
   INATIVO:    "Inativo",
@@ -518,6 +521,15 @@ export default function AssetDetailPage() {
       ]);
       setAsset(assetRes.data);
       setTypes(typesRes.data);
+      // Grava a posição real deste item no catálogo, pra "Voltar" (AssetsPage.jsx) abrir
+      // direto na subcategoria certa em vez de sempre reiniciar do topo.
+      if (assetRes.data.subcategory) {
+        sessionStorage.setItem(NAV_STORAGE_KEY, JSON.stringify({
+          dept: assetRes.data.subcategory.category?.department ?? null,
+          cat:  assetRes.data.subcategory.category ?? null,
+          sub:  assetRes.data.subcategory,
+        }));
+      }
     } catch { setLoadErr(true); }
   }, [id]);
 

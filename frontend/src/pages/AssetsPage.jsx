@@ -12,6 +12,18 @@ import {
 } from "lucide-react";
 
 const VIEW_MODE_KEY = "hd_assets_view_mode";
+const NAV_STORAGE_KEY = "hd_ativos_nav";
+
+// Lê a última posição navegada no catálogo (setada aqui mesmo ou pelo AssetDetailPage.jsx ao
+// abrir um item) — evita que o usuário precise re-navegar Departamento > Categoria > Subcategoria
+// toda vez que volta de um item.
+function readNavState() {
+  try {
+    return JSON.parse(sessionStorage.getItem(NAV_STORAGE_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
 
 const STATUS_LABEL = {
   ATIVO:      "Ativo",
@@ -400,9 +412,14 @@ export default function AssetsPage() {
   const [departments, setDepartments]     = useState([]);
   const [categories, setCategories]       = useState([]);
   const [subcategories, setSubcategories] = useState([]);
-  const [selectedDept, setSelectedDept]   = useState(null);
-  const [selectedCat, setSelectedCat]     = useState(null);
-  const [selectedSub, setSelectedSub]     = useState(null);
+  const initialNav = useState(readNavState)[0];
+  const [selectedDept, setSelectedDept]   = useState(initialNav.dept ?? null);
+  const [selectedCat, setSelectedCat]     = useState(initialNav.cat ?? null);
+  const [selectedSub, setSelectedSub]     = useState(initialNav.sub ?? null);
+
+  useEffect(() => {
+    sessionStorage.setItem(NAV_STORAGE_KEY, JSON.stringify({ dept: selectedDept, cat: selectedCat, sub: selectedSub }));
+  }, [selectedDept, selectedCat, selectedSub]);
 
   const [items, setItems]       = useState([]);
   const [total, setTotal]       = useState(0);

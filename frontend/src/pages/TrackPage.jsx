@@ -4,13 +4,14 @@ import { api } from "../lib/api";
 import { STATUS_ORDER, STATUS_LABEL, statusIndex, formatElapsed, formatTicketOpenElapsed, formatSentTime } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { StatusBadge, InfoItem, Spinner } from "../components/ui";
+import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import { isImageMessage } from "../lib/messages";
 import { useSocket } from "../context/SocketContext";
 import { playNewMessage } from "../lib/sounds";
 import {
   Home, Clock, CheckCircle2, Circle, Star, MonitorSmartphone, Wifi,
   Shield, ShieldCheck, ShieldX, MessageSquare, Send, UserCheck,
-  ImageIcon, X, Copy, Check,
+  ImageIcon, X, Copy, Check, ChevronRight, Wrench,
 } from "lucide-react";
 
 const STATUS_DESC = {
@@ -435,6 +436,28 @@ export default function TrackPage() {
                 </div>
               )}
             </div>
+
+            {/* Andamento do equipamento — histórico simples das OS's vinculadas ao chamado */}
+            {ticket.osChain?.length > 0 && (
+              <div className="card p-5">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-gray-100 mb-3 flex items-center gap-2">
+                  <Wrench size={14} className="text-brand-600" /> Andamento do equipamento
+                </h2>
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
+                  {ticket.osChain.map((os, i) => (
+                    <div key={i} className="flex items-center gap-1.5">
+                      {i > 0 && <ChevronRight size={14} className="text-slate-300 dark:text-gray-600 shrink-0" />}
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${OS_STATUS_STYLE[os.status] || "bg-slate-100 text-slate-600"}`}
+                      >
+                        {os.tipo}
+                        <span className="opacity-70">· {OS_STATUS_LABEL[os.status] || os.status}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Timeline */}
             <div className="card p-5">

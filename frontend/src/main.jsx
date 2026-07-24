@@ -8,6 +8,7 @@ import { SocketProvider } from "./context/SocketContext";
 import { ToastProvider } from "./context/ToastContext";
 import Footer from "./components/Footer";
 import AppLayout from "./components/AppLayout";
+import ChunkErrorBoundary from "./components/ChunkErrorBoundary";
 import { isChromeRoute } from "./lib/chromeRoutes";
 import "./index.css";
 
@@ -117,6 +118,12 @@ function FooterBar() {
 
 // ── Inicialização ─────────────────────────────────────────────────────────────
 fetchServerOffset();
+// NÃO limpar a flag de "já tentei recarregar" aqui: um chunk genuinamente ausente no
+// servidor (deploy quebrado, não só referência antiga do navegador) falha de novo mesmo
+// numa carga fresca do index.html, e limpar a flag a cada execução do script vira loop
+// infinito de reload (já visto em teste — ver ChunkErrorBoundary.jsx). O sessionStorage já
+// se limpa sozinho quando a aba fecha, o que é o suficiente pra permitir uma nova tentativa
+// numa sessão futura.
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
@@ -127,6 +134,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             <ToastProvider>
               <div className="flex flex-col min-h-screen">
                 <div className="flex-1">
+                  <ChunkErrorBoundary>
                   <Suspense fallback={<PageSpinner />}>
                     <Routes>
                       {/* Público */}
@@ -176,6 +184,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                       <Route path="*"       element={<Navigate to="/" replace />} />
                     </Routes>
                   </Suspense>
+                  </ChunkErrorBoundary>
                 </div>
                 <FooterBar />
               </div>
