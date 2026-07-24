@@ -293,6 +293,12 @@ export async function getTicketPublic(req, res) {
     priority:            ticket.priority,
     slaDeadline:         ticket.slaDeadline,
     hasFeedback:         !!ticket.feedback,
+    feedback: ticket.feedback ? {
+      rating:          ticket.feedback.rating,
+      comment:         ticket.feedback.comment,
+      adminResponse:   ticket.feedback.adminResponse,
+      adminResponseAt: ticket.feedback.adminResponseAt,
+    } : null,
     osChain: ticket.workOrders.map((tw) => ({ tipo: tw.workOrder.tipo?.name || "OS", status: tw.workOrder.status })),
   });
 }

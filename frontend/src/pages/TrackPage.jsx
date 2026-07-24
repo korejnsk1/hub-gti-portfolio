@@ -786,9 +786,38 @@ export default function TrackPage() {
                 </button>
               )}
               {ticket.hasFeedback && (
-                <div className="card p-4 flex items-center gap-3 text-sm text-emerald-700 dark:text-emerald-400">
-                  <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
-                  Avaliação enviada. Obrigado!
+                <div className="card p-4 space-y-2.5">
+                  <div className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
+                    <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
+                    Avaliação enviada. Obrigado!
+                  </div>
+                  {ticket.feedback && (
+                    <>
+                      <div className="flex items-center gap-2 pl-6">
+                        <div className="flex gap-0.5">
+                          {[1,2,3,4,5].map((n) => (
+                            <Star
+                              key={n}
+                              size={13}
+                              className={n <= ticket.feedback.rating ? "fill-amber-400 text-amber-400" : "text-slate-200 dark:text-gray-700"}
+                            />
+                          ))}
+                        </div>
+                        <span className="text-xs text-slate-500 dark:text-gray-400">{ticket.feedback.rating}/5</span>
+                      </div>
+                      {ticket.feedback.comment && (
+                        <p className="text-sm text-slate-600 dark:text-gray-300 italic pl-6">"{ticket.feedback.comment}"</p>
+                      )}
+                      {ticket.feedback.adminResponse && (
+                        <div className="ml-6 pl-3 border-l-2 border-brand-200 dark:border-brand-800">
+                          <p className="text-xs font-semibold text-brand-600 dark:text-brand-400 flex items-center gap-1.5">
+                            <MessageSquare size={12} /> Resposta da equipe
+                          </p>
+                          <p className="text-sm text-slate-600 dark:text-gray-300 mt-0.5">{ticket.feedback.adminResponse}</p>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
 
