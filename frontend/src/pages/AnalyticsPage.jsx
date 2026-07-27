@@ -866,6 +866,21 @@ function MonthlyChart({ data, loading, title = "Volume mensal de chamados" }) {
   );
 }
 
+// Ordenação das listas de "Média por..." (técnico/categoria/núcleo/setor) — puramente
+// client-side, já que os dados do período já estão todos carregados em fbData
+function sortRankRows(rows, sort, nameKey) {
+  const sorted = [...(rows || [])];
+  switch (sort) {
+    case "rating_asc": sorted.sort((a, b) => a.avgRating - b.avgRating || b.total - a.total); break;
+    case "total_desc": sorted.sort((a, b) => b.total - a.total || b.avgRating - a.avgRating); break;
+    case "total_asc":  sorted.sort((a, b) => a.total - b.total || b.avgRating - a.avgRating); break;
+    case "name_asc":   sorted.sort((a, b) => String(a[nameKey]).localeCompare(String(b[nameKey]), "pt-BR")); break;
+    case "rating_desc":
+    default:           sorted.sort((a, b) => b.avgRating - a.avgRating || b.total - a.total);
+  }
+  return sorted;
+}
+
 // ── Comentário de avaliação, com resposta do admin ────────────────────────────
 function FeedbackCommentCard({ c, onResponded }) {
   const [editing, setEditing] = useState(false);
@@ -1028,6 +1043,8 @@ export default function AnalyticsPage() {
   const [fbSearch,        setFbSearch]        = useState("");
   const [fbSearchInput,   setFbSearchInput]   = useState("");
   const [fbSort,          setFbSort]          = useState("recent"); // recent | oldest | rating_desc | rating_asc
+  // Ordenação das listas de média por técnico/categoria/núcleo/setor (client-side)
+  const [fbRankSort,      setFbRankSort]      = useState("rating_desc");
   const [fbPdfBusy,       setFbPdfBusy]       = useState(false);
   const fbCommentsRef = useRef(null);
 
@@ -1675,11 +1692,27 @@ export default function AnalyticsPage() {
                     </div>
                   </div>
 
+                  {/* Ordenação — afeta técnico, categoria, núcleo e setor abaixo */}
+                  <div className="flex items-center justify-end gap-2">
+                    <span className="text-xs text-slate-500 dark:text-gray-400">Ordenar por</span>
+                    <select
+                      value={fbRankSort}
+                      onChange={(e) => setFbRankSort(e.target.value)}
+                      className="field-input py-1.5 text-xs w-44"
+                    >
+                      <option value="rating_desc">Maior nota</option>
+                      <option value="rating_asc">Menor nota</option>
+                      <option value="total_desc">Mais avaliações</option>
+                      <option value="total_asc">Menos avaliações</option>
+                      <option value="name_asc">Nome (A-Z)</option>
+                    </select>
+                  </div>
+
                   {/* Tabelas por técnico e categoria */}
                   <div className="grid md:grid-cols-2 gap-5">
                     {[
-                      { title: "Média por técnico",   items: fbData.byTech, keyProp: "technicianId", nameProp: "technician" },
-                      { title: "Média por categoria", items: fbData.byCat,  keyProp: "categoryId",   nameProp: "category" },
+                      { title: "Média por técnico",   items: sortRankRows(fbData.byTech, fbRankSort, "technician"), keyProp: "technicianId", nameProp: "technician" },
+                      { title: "Média por categoria", items: sortRankRows(fbData.byCat,  fbRankSort, "category"),   keyProp: "categoryId",   nameProp: "category" },
                     ].map(({ title, items, keyProp, nameProp }) => (
                       <div key={title} className="card p-5">
                         <div className="flex items-center gap-2 mb-4">
@@ -1718,7 +1751,7 @@ export default function AnalyticsPage() {
                       <p className="text-sm text-slate-400 dark:text-gray-500 text-center py-6">Sem dados no período</p>
                     ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        {fbData.byNucleo.map((r) => (
+                        {sortRankRows(fbData.byNucleo, fbRankSort, "nucleo").map((r) => (
                           <div key={r.nucleo} className="rounded-xl border border-slate-100 dark:border-gray-800 px-4 py-3 flex items-center justify-between">
                             <div>
                               <p className="text-sm font-semibold text-slate-700 dark:text-gray-200">{r.nucleo}</p>
@@ -1754,7 +1787,7 @@ export default function AnalyticsPage() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-50 dark:divide-gray-800">
-                            {fbData.byDept.map((r) => (
+                            {sortRankRows(fbData.byDept, fbRankSort, "department").map((r) => (
                               <tr key={r.department} className="hover:bg-slate-50 dark:hover:bg-gray-800/40 transition">
                                 <td className="py-2.5 font-medium text-slate-700 dark:text-gray-200 truncate max-w-[180px]">{r.department}</td>
                                 <td className="py-2.5 text-right text-slate-500 dark:text-gray-400">{r.total}</td>
