@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
+import { copyText } from "../lib/clipboard";
 import { STATUS_ORDER, STATUS_LABEL, statusIndex, formatElapsed, formatTicketOpenElapsed, formatSentTime } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { StatusBadge, InfoItem, Spinner } from "../components/ui";
@@ -131,8 +132,8 @@ export default function TrackPage() {
     } catch (_) {}
   }
 
-  function copyTicketNumber() {
-    navigator.clipboard.writeText(ticket.ticketNumber);
+  async function copyTicketNumber() {
+    if (!(await copyText(ticket.ticketNumber))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }

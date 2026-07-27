@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
+import { copyText } from "../lib/clipboard";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { StatusBadge, InfoItem, Alert, Spinner, ActiveOsTag } from "../components/ui";
@@ -2525,8 +2526,8 @@ function ApprovalPanel({ approvalStatus, approvals }) {
 function AnyDeskPanel({ code, status }) {
   const [copied, setCopied] = useState(false);
 
-  function copyCode() {
-    navigator.clipboard.writeText(code.replace(/\s/g, ""));
+  async function copyCode() {
+    if (!(await copyText(code.replace(/\s/g, "")))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }

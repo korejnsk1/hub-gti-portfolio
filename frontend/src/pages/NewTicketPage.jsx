@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
+import { copyText } from "../lib/clipboard";
 import { useAuth } from "../context/AuthContext";
 import { Alert, Spinner } from "../components/ui";
 import {
@@ -1667,8 +1668,8 @@ function AnyDeskStep({ value, onChange, description, onDescriptionChange }) {
 // ── Remote success ────────────────────────────────────────────────────────────
 function RemoteSuccessScreen({ ticketNumber }) {
   const [copied, setCopied] = useState(false);
-  function copyProtocol() {
-    navigator.clipboard.writeText(ticketNumber);
+  async function copyProtocol() {
+    if (!(await copyText(ticketNumber))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
