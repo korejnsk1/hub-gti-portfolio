@@ -8,7 +8,7 @@ import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import {
   ClipboardList, Plus, ChevronRight, MapPin,
   Users, Filter, RefreshCw, Clock, Monitor, X, Check, Search, Image as ImageIcon, UserCheck,
-  ArrowUpDown, ArrowUp, ArrowDown, PackageCheck,
+  ArrowUpDown, ArrowUp, ArrowDown, PackageCheck, LayoutGrid, List,
 } from "lucide-react";
 
 const STATUS_TABS = [
@@ -19,7 +19,9 @@ const STATUS_TABS = [
 ];
 
 const OS_FILTERS_KEY = "hd_os_filters";
+const VIEW_MODE_KEY  = "hd_os_view_mode";
 const STATUS_ORDER = { ABERTA: 0, EM_ANDAMENTO: 1, CONCLUIDA: 2, CANCELADA: 3 };
+const BOARD_COLUMNS = Object.keys(STATUS_ORDER);
 const SORT_FIELDS = [
   { key: "createdAt", label: "Data de criação" },
   { key: "tipo",       label: "Tipo"            },
@@ -42,6 +44,14 @@ function fmtDate(d) {
   return new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
+// Compartilhado entre a linha da lista e o card do quadro, pra não divergir
+function osCardMeta(os) {
+  const prazo = os.formData?.prazo;
+  const local = os.formData?.local || os.formData?.nomeEvento || "";
+  const overdue = !!(prazo && new Date(prazo) < new Date() && !["CONCLUIDA", "CANCELADA"].includes(os.status));
+  return { prazo, local, overdue };
+}
+
 function OsStatusBadge({ status }) {
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${OS_STATUS_STYLE[status] || "bg-slate-100 text-slate-600"}`}>
@@ -59,6 +69,60 @@ function TipoBadge({ tipo }) {
     >
       {tipo.name}
     </span>
+  );
+}
+
+// Card compacto do quadro — sem OsStatusBadge (a coluna já comunica o status) e sem
+// chevron/drag: o clique navega igual à linha da lista, mudar de status continua
+// exclusivamente pela tela de detalhe (transitionWorkOrder tem regras que uma UI de
+// arrastar-e-soltar não pode contornar sem replicá-las).
+function KanbanCard({ os }) {
+  const { prazo, local, overdue } = osCardMeta(os);
+  return (
+    <Link
+      to={`/painel/os/${os.id}`}
+      className={`flex gap-2 rounded-xl border p-2.5 transition ${
+        overdue
+          ? "bg-red-50/60 dark:bg-red-900/10 border-red-200 dark:border-red-900/40 hover:bg-red-50 dark:hover:bg-red-900/20"
+          : "bg-white dark:bg-gray-900 border-slate-200 dark:border-gray-700 hover:border-brand-300 dark:hover:border-brand-700"
+      }`}
+    >
+      {os.tipo && (
+        <div className="w-1 self-stretch rounded-full shrink-0" style={{ backgroundColor: os.tipo.color }} />
+      )}
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[11px] font-mono text-slate-400 dark:text-gray-500">{os.osNumber}</span>
+          <TipoBadge tipo={os.tipo} />
+        </div>
+        {local && (
+          <div className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate flex items-center gap-1">
+            <MapPin size={10} className="text-slate-400 shrink-0" /> {local}
+          </div>
+        )}
+        <div className="flex items-center gap-2 flex-wrap text-[11px] text-slate-400 dark:text-gray-500">
+          {os.tecnicos.length > 0 && (
+            <span className="flex items-center gap-1">
+              <Users size={10} className="text-brand-500 dark:text-brand-400 shrink-0" />
+              {os.tecnicos[0].name}{os.tecnicos.length > 1 && ` +${os.tecnicos.length - 1}`}
+            </span>
+          )}
+          {os.tickets.length > 0 && <span>{os.tickets.length} chamado{os.tickets.length !== 1 ? "s" : ""}</span>}
+          {os.assets?.length > 0 && (
+            <span className="flex items-center gap-1">
+              <Monitor size={10} className="shrink-0" /> {os.assets.length}
+            </span>
+          )}
+        </div>
+        <div className={`text-[11px] flex items-center gap-1 ${overdue ? "text-red-500 dark:text-red-400 font-medium" : "text-slate-400 dark:text-gray-500"}`}>
+          {prazo ? (
+            <><Clock size={10} /> {fmtDate(prazo)} {overdue && <span className="uppercase tracking-wide">vencido</span>}</>
+          ) : (
+            fmtDate(os.createdAt)
+          )}
+        </div>
+      </div>
+    </Link>
   );
 }
 
@@ -711,12 +775,15 @@ export default function WorkOrdersPage() {
   const [sortField, setSortField]   = useState(saved.sortField ?? "createdAt");
   const [sortDir, setSortDir]       = useState(saved.sortDir   ?? "desc");
   const [showCreate, setShowCreate] = useState(false);
+  const [viewMode, setViewMode] = useState(() => localStorage.getItem(VIEW_MODE_KEY) || "board");
 
   useEffect(() => {
     localStorage.setItem(OS_FILTERS_KEY, JSON.stringify({
       statusFilter, tipoFilter, unitFilter, techFilter, dateFilter, searchQuery, sortField, sortDir,
     }));
   }, [statusFilter, tipoFilter, unitFilter, techFilter, dateFilter, searchQuery, sortField, sortDir]);
+
+  useEffect(() => { localStorage.setItem(VIEW_MODE_KEY, viewMode); }, [viewMode]);
 
   // Auto-abre o modal quando vindo de outra OS (?newOs=1)
   useEffect(() => {
@@ -781,7 +848,8 @@ export default function WorkOrdersPage() {
     return true;
   });
 
-  const statusFiltered = statusFilter ? preFiltered.filter((o) => o.status === statusFilter) : preFiltered;
+  // No quadro as colunas JÁ são o agrupamento por status, então a aba de status não filtra nada ali
+  const statusFiltered = (viewMode === "list" && statusFilter) ? preFiltered.filter((o) => o.status === statusFilter) : preFiltered;
 
   const dir = sortDir === "asc" ? 1 : -1;
   const visible = [...statusFiltered].sort((a, b) => {
@@ -793,6 +861,11 @@ export default function WorkOrdersPage() {
     }
   });
 
+  const columns = BOARD_COLUMNS.reduce((acc, status) => {
+    acc[status] = visible.filter((o) => o.status === status);
+    return acc;
+  }, {});
+
   const tabCounts = STATUS_TABS.reduce((acc, tab) => {
     acc[tab.key] = tab.key ? preFiltered.filter((o) => o.status === tab.key).length : preFiltered.length;
     return acc;
@@ -803,12 +876,29 @@ export default function WorkOrdersPage() {
       <main className="max-w-6xl mx-auto p-4 md:p-6 space-y-5">
 
         {/* Cabeçalho */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <ClipboardList size={20} className="text-brand-600" />
             <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Ordens de Serviço</h1>
+            <span className="text-xs text-slate-400 dark:text-gray-500">{visible.length} OS</span>
           </div>
           <div className="flex items-center gap-2">
+            <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 p-0.5">
+              {[["board", LayoutGrid, "Quadro"], ["list", List, "Lista"]].map(([v, Icon, label]) => (
+                <button
+                  key={v}
+                  onClick={() => setViewMode(v)}
+                  title={label}
+                  className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition ${
+                    viewMode === v
+                      ? "bg-white dark:bg-gray-700 shadow-sm text-brand-600 dark:text-brand-400"
+                      : "text-slate-400 hover:text-slate-600 dark:hover:text-gray-300"
+                  }`}
+                >
+                  <Icon size={13} /> {label}
+                </button>
+              ))}
+            </div>
             <button
               onClick={load}
               className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition"
@@ -824,38 +914,39 @@ export default function WorkOrdersPage() {
           </div>
         </div>
 
-        {/* Tabs de status */}
         <div className="space-y-2">
-          <div className="flex items-center gap-2 border-b border-slate-200 dark:border-gray-700 pb-1">
-            {STATUS_TABS.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setStatus(tab.key)}
-                className={`relative pb-2 text-sm font-medium transition ${
-                  statusFilter === tab.key
-                    ? "text-brand-600 dark:text-brand-400"
-                    : "text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200"
-                }`}
-              >
-                <span className="flex items-center gap-1.5">
-                  {tab.label}
-                  {tabCounts[tab.key] > 0 && (
-                    <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none ${
-                      statusFilter === tab.key
-                        ? "bg-brand-200 dark:bg-brand-800/60 text-brand-800 dark:text-brand-300"
-                        : "bg-slate-100 dark:bg-gray-700 text-slate-500 dark:text-gray-400"
-                    }`}>
-                      {tabCounts[tab.key]}
-                    </span>
+          {/* Tabs de status — só fazem sentido na lista; no quadro as colunas já são o status */}
+          {viewMode === "list" && (
+            <div className="flex items-center gap-2 border-b border-slate-200 dark:border-gray-700 pb-1">
+              {STATUS_TABS.map((tab) => (
+                <button
+                  key={tab.key}
+                  onClick={() => setStatus(tab.key)}
+                  className={`relative pb-2 text-sm font-medium transition ${
+                    statusFilter === tab.key
+                      ? "text-brand-600 dark:text-brand-400"
+                      : "text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200"
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    {tab.label}
+                    {tabCounts[tab.key] > 0 && (
+                      <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none ${
+                        statusFilter === tab.key
+                          ? "bg-brand-200 dark:bg-brand-800/60 text-brand-800 dark:text-brand-300"
+                          : "bg-slate-100 dark:bg-gray-700 text-slate-500 dark:text-gray-400"
+                      }`}>
+                        {tabCounts[tab.key]}
+                      </span>
+                    )}
+                  </span>
+                  {statusFilter === tab.key && (
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-brand-600 dark:bg-brand-400" />
                   )}
-                </span>
-                {statusFilter === tab.key && (
-                  <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-brand-600 dark:bg-brand-400" />
-                )}
-              </button>
-            ))}
-            <span className="ml-auto text-xs text-slate-400 dark:text-gray-500">{visible.length} OS</span>
-          </div>
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Filtros */}
           <div className="flex items-center gap-2 flex-wrap">
@@ -931,9 +1022,9 @@ export default function WorkOrdersPage() {
           <div className="card p-14 text-center">
             <ClipboardList size={44} className="mx-auto text-slate-300 dark:text-gray-700 mb-4" />
             <div className="font-semibold text-slate-700 dark:text-gray-300">
-              {(hasFilters || statusFilter) ? "Nenhuma OS encontrada com os filtros ativos" : "Nenhuma OS encontrada"}
+              {(hasFilters || (viewMode === "list" && statusFilter)) ? "Nenhuma OS encontrada com os filtros ativos" : "Nenhuma OS encontrada"}
             </div>
-            {(hasFilters || statusFilter) && (
+            {(hasFilters || (viewMode === "list" && statusFilter)) && (
               <button
                 onClick={() => { setTipo(""); setUnit(""); setTech(""); setStatus(""); setDateFilter(""); setSearchQuery(""); }}
                 className="mt-3 text-brand-600 dark:text-brand-400 hover:underline text-sm font-medium"
@@ -945,12 +1036,10 @@ export default function WorkOrdersPage() {
         )}
 
         {/* Lista */}
-        {!loading && visible.length > 0 && (
+        {!loading && visible.length > 0 && viewMode === "list" && (
           <div className="card divide-y divide-slate-100 dark:divide-gray-700/60">
             {visible.map((os) => {
-              const prazo = os.formData?.prazo;
-              const local = os.formData?.local || os.formData?.nomeEvento || "";
-              const overdue = prazo && new Date(prazo) < new Date() && !["CONCLUIDA","CANCELADA"].includes(os.status);
+              const { prazo, local, overdue } = osCardMeta(os);
               return (
                 <Link
                   key={os.id}
@@ -1035,6 +1124,29 @@ export default function WorkOrdersPage() {
                 </Link>
               );
             })}
+          </div>
+        )}
+
+        {/* Quadro */}
+        {!loading && visible.length > 0 && viewMode === "board" && (
+          <div className="flex gap-4 overflow-x-auto pb-2">
+            {BOARD_COLUMNS.map((status) => (
+              <div key={status} className="flex flex-col shrink-0 w-[280px] sm:w-[300px]">
+                <div className={`flex items-center justify-between rounded-t-xl px-3 py-2 ${OS_STATUS_STYLE[status]}`}>
+                  <span className="text-sm font-semibold">{OS_STATUS_LABEL[status]}</span>
+                  <span className="text-xs font-medium rounded-full bg-white/60 dark:bg-black/20 px-2 py-0.5">
+                    {columns[status].length}
+                  </span>
+                </div>
+                <div className="flex-1 space-y-2 rounded-b-xl border border-t-0 border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/40 p-2 min-h-[80px]">
+                  {columns[status].length === 0 ? (
+                    <p className="text-xs text-slate-400 dark:text-gray-500 text-center py-6">Nenhuma OS</p>
+                  ) : (
+                    columns[status].map((os) => <KanbanCard key={os.id} os={os} />)
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </main>
