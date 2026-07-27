@@ -694,7 +694,7 @@ export async function feedbackByMonth(req, res) {
 }
 
 export async function feedbackComments(req, res) {
-  const { limit: lim, offset: off, minRating, maxRating, q } = req.query;
+  const { limit: lim, offset: off, minRating, maxRating, q, sort } = req.query;
   const { start, end } = feedbackRange(req);
 
   const commentFilter = { not: null };
@@ -710,13 +710,21 @@ export async function feedbackComments(req, res) {
     ...(Object.keys(ratingFilter).length ? { rating: ratingFilter } : {}),
   };
 
+  const ORDER_BY = {
+    recent:      [{ createdAt: "desc" }],
+    oldest:      [{ createdAt: "asc"  }],
+    rating_desc: [{ rating: "desc" }, { createdAt: "desc" }],
+    rating_asc:  [{ rating: "asc"  }, { createdAt: "desc" }],
+  };
+  const orderBy = ORDER_BY[sort] || ORDER_BY.recent;
+
   const take = Math.min(Number(lim) || 30, 2000);
   const skip = Math.max(Number(off) || 0, 0);
 
   const [rows, total] = await Promise.all([
     prisma.feedback.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy,
       take,
       skip,
       include: {

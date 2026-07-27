@@ -1023,10 +1023,11 @@ export default function AnalyticsPage() {
   const [fbCustomRange,   setFbCustomRange]   = useState(false);
   const [fbFrom,          setFbFrom]          = useState(thirtyAgo);
   const [fbTo,            setFbTo]            = useState(today);
-  // Filtro por nota e busca textual — só afetam a lista de comentários
+  // Filtro por nota, busca textual e ordenação — só afetam a lista de comentários
   const [fbRatingFilter,  setFbRatingFilter]  = useState(null); // null | 1-5 | "neg" (<=2)
   const [fbSearch,        setFbSearch]        = useState("");
   const [fbSearchInput,   setFbSearchInput]   = useState("");
+  const [fbSort,          setFbSort]          = useState("recent"); // recent | oldest | rating_desc | rating_asc
   const [fbPdfBusy,       setFbPdfBusy]       = useState(false);
   const fbCommentsRef = useRef(null);
 
@@ -1137,11 +1138,12 @@ export default function AnalyticsPage() {
     const params = new URLSearchParams(fbPeriodQuery());
     params.set("limit", "30");
     params.set("offset", String(offset));
+    params.set("sort", fbSort);
     if (fbRatingFilter === "neg") params.set("maxRating", "2");
     else if (fbRatingFilter) { params.set("minRating", String(fbRatingFilter)); params.set("maxRating", String(fbRatingFilter)); }
     if (fbSearch.trim()) params.set("q", fbSearch.trim());
     return params.toString();
-  }, [fbPeriodQuery, fbRatingFilter, fbSearch]);
+  }, [fbPeriodQuery, fbRatingFilter, fbSearch, fbSort]);
 
   // Busca de comentários com debounce (400ms)
   useEffect(() => {
@@ -1273,7 +1275,7 @@ export default function AnalyticsPage() {
     if (panel !== "avaliacoes" || !isAdmin || fbAnnual) return;
     loadFeedbackComments();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [panel, isAdmin, fbAnnual, fbMonth, fbCustomRange, fbFrom, fbTo, fbRatingFilter, fbSearch]);
+  }, [panel, isAdmin, fbAnnual, fbMonth, fbCustomRange, fbFrom, fbTo, fbRatingFilter, fbSearch, fbSort]);
 
   const tabs = [
     { key: "chamados",   label: "Chamados",          Icon: Ticket        },
@@ -1807,6 +1809,16 @@ export default function AnalyticsPage() {
                         <option value="2">2★</option>
                         <option value="1">1★</option>
                         <option value="neg">≤2★ negativas</option>
+                      </select>
+                      <select
+                        value={fbSort}
+                        onChange={(e) => setFbSort(e.target.value)}
+                        className="field-input py-1.5 text-xs w-40"
+                      >
+                        <option value="recent">Mais recentes</option>
+                        <option value="oldest">Mais antigas</option>
+                        <option value="rating_desc">Maior nota</option>
+                        <option value="rating_asc">Menor nota</option>
                       </select>
                     </div>
                   </div>
