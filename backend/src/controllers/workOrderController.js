@@ -130,6 +130,14 @@ function formatOs(os) {
     guestRecipientName:     os.guestRecipientName ?? null,
     guestRecipientSetor:    os.guestRecipientSetor ?? null,
     guestRecipientContact:  os.guestRecipientContact ?? null,
+    flags: (os.flags ?? []).map((f) => ({
+      id:         f.id,
+      label:      f.label,
+      createdAt:  f.createdAt,
+      createdBy:  f.createdBy ? { id: f.createdBy.id, name: f.createdBy.name } : null,
+      resolvedAt: f.resolvedAt ?? null,
+      resolvedBy: f.resolvedBy ? { id: f.resolvedBy.id, name: f.resolvedBy.name } : null,
+    })),
     tecnicos:    os.tecnicos?.map((t) => ({ id: t.user.id, name: t.user.name, unitId: t.user.unitId })) ?? [],
     tickets:     os.tickets?.map((tw) => ({
       id:            tw.ticket.id,
@@ -175,6 +183,7 @@ const osListInclude = {
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
   checklist: { select: { id: true, title: true, status: true, nucleo: true } },
   assets:    { include: { asset: { select: assetSelect } } },
+  flags:     { where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, include: { createdBy: { select: { id: true, name: true } } } },
   preVisita: {
     select: {
       id: true, osNumber: true, formData: true, status: true,
@@ -193,6 +202,7 @@ const osInclude = {
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
   checklist: { include: { items: { include: { unit: { include: { item: { select: { id: true, name: true, unitMeasure: true } } } } } } } },
   assets:    { include: { asset: { select: assetSelect } } },
+  flags:     { where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, include: { createdBy: { select: { id: true, name: true } } } },
   images:    { select: { id: true, workOrderId: true, filename: true, originalName: true, size: true, createdAt: true, createdBy: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
   preVisita: {
     include: {
@@ -1022,6 +1032,69 @@ export async function removeTecnico(req, res) {
   } catch (e) {
     console.error("removeTecnico:", e);
     res.status(500).json({ error: "Erro ao remover técnico" });
+  }
+}
+
+const flagSchema = z.object({ label: z.string().trim().min(1).max(100) });
+
+export async function addWorkOrderFlag(req, res) {
+  try {
+    const id = Number(req.params.id);
+    const parsed = flagSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Descrição da flag é obrigatória" });
+
+    const os = await prisma.workOrder.findUnique({ where: { id } });
+    if (!os) return res.status(404).json({ error: "OS não encontrada" });
+
+    await prisma.workOrderFlag.create({
+      data: { workOrderId: id, label: parsed.data.label, createdById: req.user.id },
+    });
+
+    const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
+    req.app.get("io")?.emit("workorder:updated", { id });
+    res.status(201).json(formatOs(updated));
+  } catch (e) {
+    console.error("addWorkOrderFlag:", e);
+    res.status(500).json({ error: "Erro ao adicionar flag" });
+  }
+}
+
+export async function resolveWorkOrderFlag(req, res) {
+  try {
+    const id     = Number(req.params.id);
+    const flagId = Number(req.params.flagId);
+    const flag = await prisma.workOrderFlag.findUnique({ where: { id: flagId } });
+    if (!flag || flag.workOrderId !== id) return res.status(404).json({ error: "Flag não encontrada" });
+
+    await prisma.workOrderFlag.update({
+      where: { id: flagId },
+      data: { resolvedAt: new Date(), resolvedById: req.user.id },
+    });
+
+    const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
+    req.app.get("io")?.emit("workorder:updated", { id });
+    res.json(formatOs(updated));
+  } catch (e) {
+    console.error("resolveWorkOrderFlag:", e);
+    res.status(500).json({ error: "Erro ao resolver flag" });
+  }
+}
+
+export async function deleteWorkOrderFlag(req, res) {
+  try {
+    const id     = Number(req.params.id);
+    const flagId = Number(req.params.flagId);
+    const flag = await prisma.workOrderFlag.findUnique({ where: { id: flagId } });
+    if (!flag || flag.workOrderId !== id) return res.status(404).json({ error: "Flag não encontrada" });
+
+    await prisma.workOrderFlag.delete({ where: { id: flagId } });
+
+    const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
+    req.app.get("io")?.emit("workorder:updated", { id });
+    res.json(formatOs(updated));
+  } catch (e) {
+    console.error("deleteWorkOrderFlag:", e);
+    res.status(500).json({ error: "Erro ao remover flag" });
   }
 }
 

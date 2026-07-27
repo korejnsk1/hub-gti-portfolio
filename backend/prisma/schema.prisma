@@ -172,6 +172,8 @@ model User {
   calendarReminders  CalendarReminder[]   @relation("ReminderCreator")
   feedbackAsTechnician   Feedback[]       @relation("FeedbackTechnician")
   feedbackResponsesGiven Feedback[]       @relation("FeedbackAdminResponse")
+  workOrderFlagsCreated  WorkOrderFlag[]  @relation("WorkOrderFlagCreatedBy")
+  workOrderFlagsResolved WorkOrderFlag[]  @relation("WorkOrderFlagResolvedBy")
 
   @@index([departmentId])
   @@index([role, active])
@@ -519,6 +521,7 @@ model WorkOrder {
   assets        WorkOrderAsset[]
   assetAllocations AssetAllocation[]
   images        WorkOrderImage[]
+  flags         WorkOrderFlag[]
 
   // Link to pre-requisite work order (self-reference)
   preVisitaId   Int?
@@ -531,6 +534,24 @@ model WorkOrder {
   @@index([preVisitaId])
   @@index([authorizerId, authorizationStatus])
   @@index([recipientId, deliveryTermStatus])
+}
+
+// "Flag" livre colocada numa OS (ex: "Aguardando Fonte", "Aguardando Rota") enquanto o
+// equipamento vinculado está em manutenção — aparece no item do Parqueamento vinculado
+// enquanto a OS estiver ativa (ABERTA/EM_ANDAMENTO) e a flag não tiver sido resolvida.
+model WorkOrderFlag {
+  id           Int       @id @default(autoincrement())
+  workOrderId  Int
+  workOrder    WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  label        String
+  createdAt    DateTime  @default(now())
+  createdById  Int?
+  createdBy    User?     @relation("WorkOrderFlagCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  resolvedAt   DateTime?
+  resolvedById Int?
+  resolvedBy   User?     @relation("WorkOrderFlagResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([workOrderId])
 }
 
 model WorkOrderAsset {

@@ -11,7 +11,7 @@ import {
   ArrowLeft, ChevronRight, Users, Wrench, Edit2, Check, X,
   Plus, Trash2, Link2, Unlink, AlertTriangle, CheckCircle2,
   Play, XCircle, Package, ClipboardCheck, ExternalLink, Monitor,
-  ImageIcon, Upload, ZoomIn, UserCheck, RotateCcw, PackageCheck,
+  ImageIcon, Upload, ZoomIn, UserCheck, RotateCcw, PackageCheck, Flag,
 } from "lucide-react";
 
 const STATUS_STYLE = OS_STATUS_STYLE;
@@ -637,6 +637,8 @@ export default function WorkOrderDetailPage() {
   const [showDeliveryModal, setShowDeliveryModal]     = useState(false);
   const [showGuestPickupModal, setShowGuestPickupModal] = useState(false);
   const [generatingTerm, setGeneratingTerm]             = useState(false);
+  const [flagInput,  setFlagInput]  = useState("");
+  const [savingFlag, setSavingFlag] = useState(false);
 
   async function handleGenerateDeliveryTerm() {
     setGeneratingTerm(true);
@@ -798,6 +800,25 @@ export default function WorkOrderDetailPage() {
       const res = await api.post(`/work-orders/${id}/tecnicos`, { userId });
       setOs(res.data);
     } catch (e) { setErr(e.response?.data?.error || "Erro ao adicionar técnico"); }
+  }
+
+  async function addFlag(label) {
+    const trimmed = label.trim();
+    if (!trimmed) return;
+    setSavingFlag(true);
+    try {
+      const res = await api.post(`/work-orders/${id}/flags`, { label: trimmed });
+      setOs(res.data);
+      setFlagInput("");
+    } catch (e) { setErr(e.response?.data?.error || "Erro ao adicionar flag"); }
+    finally { setSavingFlag(false); }
+  }
+
+  async function resolveFlag(flagId) {
+    try {
+      const res = await api.patch(`/work-orders/${id}/flags/${flagId}/resolve`);
+      setOs(res.data);
+    } catch (e) { setErr(e.response?.data?.error || "Erro ao resolver flag"); }
   }
 
   async function removeTecnico(userId) {
@@ -1267,6 +1288,67 @@ export default function WorkOrderDetailPage() {
                 </div>
               )}
             </div>
+
+            {/* Flags — pendências rápidas (ex: aguardando peça) que aparecem no item do
+                Parqueamento vinculado enquanto a OS estiver ativa */}
+            {os.status !== "CONCLUIDA" && os.status !== "CANCELADA" && (
+              <div className="card p-5 space-y-3">
+                <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-300 flex items-center gap-2">
+                  <Flag size={14} className="text-amber-600" />
+                  Flags
+                </h2>
+                {os.flags?.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {os.flags.map((f) => (
+                      <span
+                        key={f.id}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-xs font-medium pl-3 pr-1.5 py-1"
+                      >
+                        {f.label}
+                        <button
+                          onClick={() => resolveFlag(f.id)}
+                          title="Resolver flag"
+                          className="rounded-full hover:bg-amber-200 dark:hover:bg-amber-800/50 p-0.5 transition"
+                        >
+                          <X size={12} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={flagInput}
+                    onChange={(e) => setFlagInput(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") addFlag(flagInput); }}
+                    placeholder="Ex: Aguardando Fonte"
+                    className="field-input text-sm flex-1 min-w-[160px]"
+                  />
+                  <button
+                    onClick={() => addFlag(flagInput)}
+                    disabled={!flagInput.trim() || savingFlag}
+                    className="btn-secondary text-xs px-3 py-1.5 disabled:opacity-50"
+                  >
+                    {savingFlag ? "..." : "Adicionar"}
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {["Aguardando Fonte", "Aguardando Rota", "Aguardando Peça"]
+                    .filter((s) => !os.flags?.some((f) => f.label.toLowerCase() === s.toLowerCase()))
+                    .map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        onClick={() => addFlag(suggestion)}
+                        disabled={savingFlag}
+                        className="text-[11px] text-slate-500 dark:text-gray-400 border border-slate-200 dark:border-gray-700 rounded-full px-2.5 py-1 hover:border-brand-400 hover:text-brand-600 dark:hover:text-brand-400 transition disabled:opacity-50"
+                      >
+                        + {suggestion}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
 
             {/* Ativos vinculados — uma OS pode ter mais de um item (ex: termo de entrega com vários equipamentos) */}
             {os.assets?.length > 0 && (

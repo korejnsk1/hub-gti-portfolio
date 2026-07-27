@@ -8,7 +8,7 @@ import { SetorPicker, ResponsavelPicker } from "../components/LocationPickers";
 import {
   Monitor, Plus, Search, RefreshCw, ChevronRight, Store, Boxes, Layers, Package,
   MapPin, User, AlertTriangle, X, Check, ClipboardList, Download, Image as ImageIcon, ArrowLeft,
-  LayoutGrid, List,
+  LayoutGrid, List, Flag,
 } from "lucide-react";
 
 const VIEW_MODE_KEY = "hd_assets_view_mode";
@@ -396,6 +396,18 @@ function ItemCard({ asset, searching }) {
       {(asset.setor || asset.responsavel) && (
         <div className="text-[11px] text-slate-400 dark:text-gray-500 truncate flex items-center gap-1">
           <MapPin size={9} className="shrink-0" /> {asset.setor || asset.responsavel}
+        </div>
+      )}
+      {asset.flags?.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {asset.flags.map((f) => (
+            <span
+              key={f.id}
+              className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[10px] font-medium px-1.5 py-0.5"
+            >
+              <Flag size={9} className="shrink-0" /> {f.label}
+            </span>
+          ))}
         </div>
       )}
     </Link>
@@ -852,6 +864,14 @@ export default function AssetsPage() {
                     {searching && asset.subcategory && (
                       <span className="text-[11px] text-slate-400 dark:text-gray-500">{asset.subcategory.category?.name} · {asset.subcategory.name}</span>
                     )}
+                    {asset.flags?.map((f) => (
+                      <span
+                        key={f.id}
+                        className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[10px] font-medium px-1.5 py-0.5"
+                      >
+                        <Flag size={9} className="shrink-0" /> {f.label}
+                      </span>
+                    ))}
                   </div>
                   <div className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate">{asset.hostname || asset.tombo || "Sem identificação"}</div>
                   {asset.subcategory?.fields?.length > 0 && (

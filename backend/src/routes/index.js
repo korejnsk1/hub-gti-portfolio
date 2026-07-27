@@ -45,6 +45,7 @@ import {
 import {
   createWorkOrder, listWorkOrders, countWorkOrders, listCalendarWorkOrders, getWorkOrder, updateWorkOrder,
   transitionWorkOrder, reopenWorkOrder, addTecnico, removeTecnico, linkTicket, unlinkTicket,
+  addWorkOrderFlag, resolveWorkOrderFlag, deleteWorkOrderFlag,
   deleteWorkOrder, uploadMiddleware, uploadImages, deleteImage, authorizeWorkOrder,
   setWorkOrderAuthorizer, confirmDeliveryTerm, setWorkOrderRecipient,
   confirmGuestDelivery,
@@ -227,6 +228,9 @@ router.post("/work-orders/:id/recipient",           ...staffAccess, setWorkOrder
 router.post("/work-orders/:id/delivery-term/guest", ...staffAccess, confirmGuestDelivery);
 router.post("/work-orders/:id/tecnicos",            ...staffAccess, addTecnico);
 router.delete("/work-orders/:id/tecnicos/:userId",  ...staffAccess, removeTecnico);
+router.post("/work-orders/:id/flags",                ...staffAccess, addWorkOrderFlag);
+router.patch("/work-orders/:id/flags/:flagId/resolve", ...staffAccess, resolveWorkOrderFlag);
+router.delete("/work-orders/:id/flags/:flagId",       ...staffAccess, deleteWorkOrderFlag);
 router.post("/work-orders/:id/tickets",             ...staffAccess, linkTicket);
 router.delete("/work-orders/:id/tickets/:ticketId", ...staffAccess, unlinkTicket);
 router.post("/work-orders/:id/images",              ...staffAccess, uploadMiddleware, uploadImages);

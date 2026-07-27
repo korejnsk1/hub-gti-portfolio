@@ -8,7 +8,7 @@ import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import {
   ArrowLeft, ChevronRight, Monitor, Edit2, Check, X, Trash2,
   AlertTriangle, MapPin, User, Clock, Plus, History,
-  ClipboardList, ExternalLink, Image as ImageIcon, Package,
+  ClipboardList, ExternalLink, Image as ImageIcon, Package, Flag,
 } from "lucide-react";
 
 // Mesma chave usada por AssetsPage.jsx pra lembrar a posição navegada no catálogo
@@ -643,6 +643,20 @@ export default function AssetDetailPage() {
           {asset.subcategory && (
             <div className="text-xs text-slate-400 dark:text-gray-500 pl-[86px]">
               {asset.subcategory.category?.department?.name} <ChevronRight size={10} className="inline mx-0.5" /> {asset.subcategory.category?.name} <ChevronRight size={10} className="inline mx-0.5" /> {asset.subcategory.name}
+            </div>
+          )}
+          {asset.flags?.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pl-[86px]">
+              {asset.flags.map((f) => (
+                <Link
+                  key={f.id}
+                  to={`/painel/os/${f.workOrderId}`}
+                  title={`Flag da OS ${f.osNumber}`}
+                  className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[11px] font-medium px-2 py-0.5 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition"
+                >
+                  <Flag size={10} className="shrink-0" /> {f.label}
+                </Link>
+              ))}
             </div>
           )}
         </div>
