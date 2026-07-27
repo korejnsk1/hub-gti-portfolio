@@ -873,7 +873,7 @@ export default function WorkOrdersPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <main className="max-w-6xl mx-auto p-4 md:p-6 space-y-5">
+      <main className={`mx-auto p-4 md:p-6 space-y-5 ${viewMode === "board" ? "max-w-[1800px]" : "max-w-6xl"}`}>
 
         {/* Cabeçalho */}
         <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1131,7 +1131,7 @@ export default function WorkOrdersPage() {
         {!loading && visible.length > 0 && viewMode === "board" && (
           <div className="flex gap-4 overflow-x-auto pb-2">
             {BOARD_COLUMNS.map((status) => (
-              <div key={status} className="flex flex-col shrink-0 w-[280px] sm:w-[300px]">
+              <div key={status} className="flex flex-col flex-1 min-w-[280px]">
                 <div className={`flex items-center justify-between rounded-t-xl px-3 py-2 ${OS_STATUS_STYLE[status]}`}>
                   <span className="text-sm font-semibold">{OS_STATUS_LABEL[status]}</span>
                   <span className="text-xs font-medium rounded-full bg-white/60 dark:bg-black/20 px-2 py-0.5">
