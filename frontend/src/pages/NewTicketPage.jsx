@@ -1191,6 +1191,22 @@ export default function NewTicketPage() {
                               />
                             );
                           }
+                          if (field.type === "checkbox") {
+                            return (
+                              <div key={field.key} className="flex items-center gap-2 pt-1">
+                                <input
+                                  type="checkbox"
+                                  id={`field-${field.key}`}
+                                  checked={!!val}
+                                  onChange={(e) => setVal(e.target.checked)}
+                                  className="h-4 w-4 rounded"
+                                />
+                                <label htmlFor={`field-${field.key}`} className="text-sm text-slate-700 dark:text-gray-300">
+                                  {field.label} {field.required && <span className="text-red-500">*</span>}
+                                </label>
+                              </div>
+                            );
+                          }
                           return (
                             <div key={field.key}>
                               <label className="field-label">
@@ -1227,6 +1243,10 @@ export default function NewTicketPage() {
                                   })}
                                 </div>
                                 )
+                              ) : field.type === "date" ? (
+                                <input type="date" value={val} onChange={(e) => setVal(e.target.value)} className="field-input" />
+                              ) : field.type === "datetime" ? (
+                                <input type="datetime-local" value={val} onChange={(e) => setVal(e.target.value)} className="field-input" />
                               ) : field.type === "textarea" ? (
                                 <textarea rows={3} value={val} onChange={(e) => setVal(e.target.value)} className="field-input resize-none" />
                               ) : (
