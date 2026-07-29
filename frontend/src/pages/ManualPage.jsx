@@ -142,12 +142,13 @@ export default function ManualPage() {
               (como nome da impressora, localização, CPF, etc.). Preencha com atenção —
               informações completas agilizam o atendimento.
             </Step>
-            <Step number={5} title="Envie o chamado e guarde o protocolo">
+            <Step number={5} title="Envie o chamado e guarde o link de acompanhamento">
               Clique em <span className="font-medium text-brand-600 dark:text-brand-400">Abrir chamado</span>.
               Um número de protocolo será gerado no formato{" "}
               <span className="font-mono text-xs bg-slate-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
                 AAAAMMDD-XXXX
-              </span>. Guarde esse número — você vai precisar dele para acompanhar o atendimento.
+              </span>, mas o que importa guardar é o <strong>link</strong> mostrado na tela de confirmação —
+              é ele que dá acesso ao acompanhamento, não o número sozinho.
             </Step>
           </div>
         </Section>
@@ -167,14 +168,11 @@ export default function ManualPage() {
             <div className="p-4 flex gap-3">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-gray-400 text-sm font-bold">B</div>
               <div>
-                <p className="text-sm font-semibold text-slate-700 dark:text-gray-200">Pelo número do protocolo (sem login)</p>
+                <p className="text-sm font-semibold text-slate-700 dark:text-gray-200">Pelo link de acompanhamento (sem login)</p>
                 <p className="text-sm text-slate-500 dark:text-gray-400 mt-0.5">
-                  Na página inicial, use o campo de busca no topo e digite o número do chamado
-                  (ex:{" "}
-                  <span className="font-mono text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">
-                    20260601-0042
-                  </span>
-                  ) para acompanhar sem precisar fazer login.
+                  Use o link mostrado na tela de confirmação ao abrir o chamado — ele leva direto ao
+                  acompanhamento, sem precisar fazer login. O número do protocolo sozinho não funciona
+                  mais para isso, por segurança: qualquer pessoa poderia adivinhá-lo.
                 </p>
               </div>
             </div>

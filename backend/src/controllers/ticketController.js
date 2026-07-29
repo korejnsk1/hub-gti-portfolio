@@ -1,4 +1,5 @@
 import { z } from "zod";
+import crypto from "crypto";
 import { prisma } from "../config/prisma.js";
 import { maskCpf } from "../utils/cpf.js";
 import { buildTicketNumber } from "../utils/ticketNumber.js";
@@ -8,6 +9,16 @@ import { IMG_PREFIX, saveImageFromDataUrl, resolveImagePath, mimeForFilename, de
 import { sendPushToUser, buildStatusPush, buildMessagePush } from "./pushController.js";
 
 const VALID_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
+
+// Compara o token de acompanhamento em tempo constante — o número do chamado sozinho é
+// sequencial (YYYYMMDD-XXXX) e enumerável, então toda rota pública exige também esse
+// segredo (gerado em createTicket, embutido no link /acompanhar/:numero/:token).
+function isValidTrackToken(ticket, token) {
+  if (!ticket || !token) return false;
+  const a = Buffer.from(String(ticket.trackToken));
+  const b = Buffer.from(String(token));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 
 // Deriva a unidade responsável a partir do núcleo (Unit.name segue a convenção de
 // nomear as unidades igual ao enum Nucleo — ex: unidade "NIR" para o núcleo NIR).
@@ -198,7 +209,10 @@ export async function createTicket(req, res) {
 
   const seq          = await nextTicketSeq();
   const ticketNumber = buildTicketNumber(seq);
-  const ticket       = await prisma.ticket.create({ data: { ticketNumber, ...ticketPayload } });
+  // Segredo não-adivinhável exigido junto do número em toda ação pública de acompanhamento
+  // (ver/chat/avaliar) — o número sozinho é sequencial (YYYYMMDD-XXXX) e enumerável.
+  const trackToken    = crypto.randomBytes(24).toString("hex");
+  const ticket        = await prisma.ticket.create({ data: { ticketNumber, trackToken, ...ticketPayload } });
 
   const io = req.app.get("io");
   io?.emit("ticket:created", {
@@ -230,6 +244,7 @@ export async function createTicket(req, res) {
 
   res.status(201).json({
     ticketNumber: ticket.ticketNumber,
+    trackToken:   ticket.trackToken,
     openedAt:     ticket.openedAt,
     approvalStatus: ticket.approvalStatus,
   });
@@ -237,7 +252,7 @@ export async function createTicket(req, res) {
 
 // ── GET público ──────────────────────────────────────────────────────────────
 export async function getTicketPublic(req, res) {
-  const { ticketNumber } = req.params;
+  const { ticketNumber, token } = req.params;
   const ticket = await prisma.ticket.findUnique({
     where: { ticketNumber },
     include: {
@@ -259,7 +274,7 @@ export async function getTicketPublic(req, res) {
       },
     },
   });
-  if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+  if (!isValidTrackToken(ticket, token)) return res.status(404).json({ error: "Chamado não encontrado" });
 
   res.json({
     ticketNumber:        ticket.ticketNumber,
@@ -305,7 +320,7 @@ export async function getTicketPublic(req, res) {
 
 // ── LIST ─────────────────────────────────────────────────────────────────────
 export async function listTickets(req, res) {
-  const { status, unitId, technicianId, from, to, categoryId, cursor, limit, search, pendingForDept, department, pendingGti, reopened } = req.query;
+  const { status, unitId, technicianId, from, to, categoryId, cursor, limit, search, pendingForDept, department, pendingGti, reopened, nucleoResponsavel } = req.query;
 
   // Retorno antecipado para Chefe da GTI buscando aprovações de eventos pendentes
   if (pendingGti === "true") {
@@ -341,6 +356,11 @@ export async function listTickets(req, res) {
   if (technicianId) where.assignedTechId = Number(technicianId);
   if (categoryId)   where.categoryId  = Number(categoryId);
   if (department)   where.department  = department;
+  if (nucleoResponsavel === "__null__") {
+    where.nucleoResponsavel = null;
+  } else if (nucleoResponsavel) {
+    where.nucleoResponsavel = nucleoResponsavel;
+  }
   // Chamados reabertos: openedAt continua sendo a data original (nunca é atualizada na
   // reabertura), então a ordenação por recência do painel deixa esses chamados fora da
   // janela de 200 registros por trás do que abriu depois — daí essa busca dedicada, sem
@@ -864,14 +884,14 @@ export async function submitFeedback(req, res) {
   if (process.env.FEEDBACK_ENABLED !== "true") {
     return res.status(404).json({ error: "Módulo de avaliação desativado" });
   }
-  const { ticketNumber } = req.params;
+  const { ticketNumber, token } = req.params;
   const { rating, comment } = req.body || {};
   const r = Number(rating);
   if (!Number.isInteger(r) || r < 1 || r > 5) {
     return res.status(400).json({ error: "Avaliação deve ser entre 1 e 5" });
   }
   const ticket = await prisma.ticket.findUnique({ where: { ticketNumber } });
-  if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+  if (!isValidTrackToken(ticket, token)) return res.status(404).json({ error: "Chamado não encontrado" });
   if (ticket.status !== STATUS.COMPLETED) {
     return res.status(400).json({ error: "Chamado ainda não foi concluído" });
   }
@@ -1269,13 +1289,13 @@ export async function deleteMessage(req, res) {
   res.json({ ok: true });
 }
 
-// GET /tickets/track/:ticketNumber/messages/:msgId/image — público
+// GET /tickets/track/:ticketNumber/:token/messages/:msgId/image — público
 export async function getMessageImagePublic(req, res) {
   const ticket = await prisma.ticket.findUnique({
     where: { ticketNumber: req.params.ticketNumber },
-    select: { id: true },
+    select: { id: true, trackToken: true },
   });
-  if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+  if (!isValidTrackToken(ticket, req.params.token)) return res.status(404).json({ error: "Chamado não encontrado" });
   return serveMessageImage(res, ticket.id, Number(req.params.msgId));
 }
 
@@ -1295,14 +1315,14 @@ async function serveMessageImage(res, ticketId, msgId) {
   });
 }
 
-// GET /tickets/track/:ticketNumber/messages — público
+// GET /tickets/track/:ticketNumber/:token/messages — público
 export async function listMessagesPublic(req, res) {
-  const { ticketNumber } = req.params;
+  const { ticketNumber, token } = req.params;
   const ticket = await prisma.ticket.findUnique({
     where: { ticketNumber },
-    select: { id: true },
+    select: { id: true, trackToken: true },
   });
-  if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+  if (!isValidTrackToken(ticket, token)) return res.status(404).json({ error: "Chamado não encontrado" });
 
   const msgs = await prisma.ticketMessage.findMany({
     where: { ticketId: ticket.id },
@@ -1312,15 +1332,15 @@ export async function listMessagesPublic(req, res) {
     },
     orderBy: { createdAt: "asc" },
   });
-  res.json(msgs.map((m) => withImageUrl(m, `/api/tickets/track/${ticketNumber}/messages`)));
+  res.json(msgs.map((m) => withImageUrl(m, `/api/tickets/track/${ticketNumber}/${token}/messages`)));
 }
 
 // Subcategorias que permitem o solicitante enviar a primeira mensagem
 const COUNTER_SUBCATEGORY_CODES = ["PRINTER_NO_PAPER", "PRINTER_TONER"];
 
-// POST /tickets/track/:ticketNumber/messages — solicitante responde (ou inicia, para subcategorias de contador)
+// POST /tickets/track/:ticketNumber/:token/messages — solicitante responde (ou inicia, para subcategorias de contador)
 export async function sendMessagePublic(req, res) {
-  const { ticketNumber } = req.params;
+  const { ticketNumber, token } = req.params;
   const { content } = req.body || {};
   if (!content?.trim()) return res.status(400).json({ error: "Mensagem vazia" });
 
@@ -1328,10 +1348,10 @@ export async function sendMessagePublic(req, res) {
     where: { ticketNumber },
     select: {
       id: true, ticketNumber: true, requesterName: true, assignedTechId: true,
-      nucleoResponsavel: true, subcategory: { select: { code: true } },
+      nucleoResponsavel: true, subcategory: { select: { code: true } }, trackToken: true,
     },
   });
-  if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+  if (!isValidTrackToken(ticket, token)) return res.status(404).json({ error: "Chamado não encontrado" });
 
   const isCounterTicket = COUNTER_SUBCATEGORY_CODES.includes(ticket.subcategory?.code);
 
@@ -1359,7 +1379,7 @@ export async function sendMessagePublic(req, res) {
     nucleoResponsavel: ticket.nucleoResponsavel ?? null,
   });
   if (ticket.assignedTechId) sendPushToUser(ticket.assignedTechId, buildMessagePush(ticket, false)).catch(() => {});
-  res.status(201).json(withImageUrl(msg, `/api/tickets/track/${ticketNumber}/messages`));
+  res.status(201).json(withImageUrl(msg, `/api/tickets/track/${ticketNumber}/${token}/messages`));
 }
 
 // ── PAUSAR / MANUTENÇÃO / RETOMAR ──────────────────────────────────────────────

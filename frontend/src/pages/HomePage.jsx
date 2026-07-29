@@ -7,8 +7,8 @@ import { maskCpf, isValidCpf } from "../lib/cpf";
 import { Alert, Spinner, StatusBadge } from "../components/ui";
 import {
   Headset, Sun, Moon, LogIn, UserPlus, PlusCircle,
-  LogOut, Clock, ChevronRight, Ticket, KeyRound, Search,
-  BookOpen, X, AlertTriangle,
+  LogOut, Clock, ChevronRight, Ticket, KeyRound,
+  BookOpen, X, AlertTriangle, Link2,
 } from "lucide-react";
 
 const STAFF_ROLES = ["TECHNICIAN", "ADMIN", "CHEFE_SETOR"];
@@ -24,7 +24,6 @@ export default function HomePage() {
   const [err, setErr]           = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const [trackNum, setTrackNum] = useState("");
   const [alertMessage, setAlertMessage] = useState("");
 
   const [tickets, setTickets]           = useState([]);
@@ -182,29 +181,13 @@ export default function HomePage() {
             <p className="mt-1 text-slate-500 dark:text-gray-400 text-sm">ORGAO</p>
           </div>
 
-          {/* ── Acompanhar chamado (sempre visível) ── */}
+          {/* ── Acompanhar chamado — só pelo link enviado na abertura, não pelo
+               número sozinho (é sequencial e não deve autenticar ninguém) ── */}
           {!user && (
-            <form
-              onSubmit={(e) => { e.preventDefault(); if (trackNum.trim()) nav(`/acompanhar/${trackNum.trim().toUpperCase()}`); }}
-              className="card p-4 flex gap-2 mb-2"
-            >
-              <div className="relative flex-1">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                <input
-                  className="field-input pl-8 py-2 text-sm w-full font-mono"
-                  placeholder="Número do chamado (ex: 20250513-0001)"
-                  value={trackNum}
-                  onChange={(e) => setTrackNum(e.target.value)}
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={!trackNum.trim()}
-                className="btn-secondary py-2 px-4 text-sm shrink-0 disabled:opacity-40"
-              >
-                Acompanhar
-              </button>
-            </form>
+            <div className="card p-4 flex items-center gap-2.5 mb-2 text-xs text-slate-500 dark:text-gray-400">
+              <Link2 size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
+              Para acompanhar um chamado já aberto, use o link recebido na tela de confirmação.
+            </div>
           )}
 
           {!user ? (
@@ -338,7 +321,7 @@ export default function HomePage() {
                     {tickets.map((t) => (
                       <Link
                         key={t.id}
-                        to={`/acompanhar/${t.ticketNumber}`}
+                        to={`/acompanhar/${t.ticketNumber}/${t.trackToken}`}
                         className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50 dark:hover:bg-gray-800/60 transition"
                       >
                         <div className="flex-1 min-w-0">

@@ -138,11 +138,14 @@ router.delete("/categories/:catId/subcategories/:subId",     authRequired, requi
 router.get("/units",           listUnits);
 router.get("/departments", listDepartments);
 router.post("/tickets",  authRequired, createTicket);
-router.get("/tickets/track/:ticketNumber",                  publicTicketLimiter, getTicketPublic);
-router.post("/tickets/track/:ticketNumber/feedback",        publicTicketLimiter, submitFeedback);
-router.get("/tickets/track/:ticketNumber/messages",         publicTicketLimiter, listMessagesPublic);
-router.post("/tickets/track/:ticketNumber/messages",        publicTicketLimiter, sendMessagePublic);
-router.get("/tickets/track/:ticketNumber/messages/:msgId/image", publicTicketLimiter, getMessageImagePublic);
+// Todas exigem :token (segredo gerado em createTicket) além do número — o número sozinho é
+// sequencial (YYYYMMDD-XXXX) e enumerável, então não pode ser o único fator de acesso a
+// ações públicas como responder o chat ou enviar avaliação em nome do solicitante.
+router.get("/tickets/track/:ticketNumber/:token",                  publicTicketLimiter, getTicketPublic);
+router.post("/tickets/track/:ticketNumber/:token/feedback",        publicTicketLimiter, submitFeedback);
+router.get("/tickets/track/:ticketNumber/:token/messages",         publicTicketLimiter, listMessagesPublic);
+router.post("/tickets/track/:ticketNumber/:token/messages",        publicTicketLimiter, sendMessagePublic);
+router.get("/tickets/track/:ticketNumber/:token/messages/:msgId/image", publicTicketLimiter, getMessageImagePublic);
 
 // ── Autenticação ──────────────────────────────────────────────────────────────
 router.post("/auth/login",           authLimiter, login);

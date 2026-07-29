@@ -376,7 +376,7 @@ export default function MyTicketsPage() {
             {visible.map((t) => (
               <Link
                 key={t.id}
-                to={`/acompanhar/${t.ticketNumber}`}
+                to={`/acompanhar/${t.ticketNumber}/${t.trackToken}`}
                 className="flex items-center gap-4 bg-white dark:bg-gray-900 rounded-xl border border-slate-200 dark:border-gray-700 px-4 py-3.5 hover:border-brand-300 dark:hover:border-brand-700 hover:shadow-sm transition group"
               >
                 <div className="flex-1 min-w-0">

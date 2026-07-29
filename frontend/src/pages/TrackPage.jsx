@@ -44,7 +44,7 @@ function getInitials(name) {
 }
 
 export default function TrackPage() {
-  const { ticketNumber } = useParams();
+  const { ticketNumber, token } = useParams();
   const [ticket,       setTicket]       = useState(null);
   const [error,        setError]        = useState("");
   useServerTick(60000);
@@ -76,7 +76,7 @@ export default function TrackPage() {
     const t  = setInterval(load, 30000);
     const tm = setInterval(loadMessages, 15000); // poll mais rápido
     return () => { clearInterval(t); clearInterval(tm); };
-  }, [ticketNumber]);
+  }, [ticketNumber, token]);
 
   // Recarrega imediatamente quando este chamado é atualizado em tempo real
   // (ex: concluído enquanto o usuário está com a página aberta), em vez de
@@ -108,7 +108,7 @@ export default function TrackPage() {
 
   async function load() {
     try {
-      const { data } = await api.get(`/tickets/track/${ticketNumber}`);
+      const { data } = await api.get(`/tickets/track/${ticketNumber}/${token}`);
       setTicket(data);
     } catch (e) {
       setError(e.response?.data?.error || "Chamado não encontrado");
@@ -117,7 +117,7 @@ export default function TrackPage() {
 
   async function loadMessages() {
     try {
-      const { data } = await api.get(`/tickets/track/${ticketNumber}/messages`);
+      const { data } = await api.get(`/tickets/track/${ticketNumber}/${token}/messages`);
       const prevCount = prevMsgCountRef.current;
       prevMsgCountRef.current = data.length;
       setMessages(data);
@@ -143,7 +143,7 @@ export default function TrackPage() {
     setReplySending(true);
     setReplyErr("");
     try {
-      const { data } = await api.post(`/tickets/track/${ticketNumber}/messages`, { content: replyText });
+      const { data } = await api.post(`/tickets/track/${ticketNumber}/${token}/messages`, { content: replyText });
       scrollFlagRef.current = true;
       setMessages((prev) => [...prev, data]);
       setReplyText("");
@@ -167,7 +167,7 @@ export default function TrackPage() {
         reader.onload = async (ev) => {
           setReplySending(true); setReplyErr("");
           try {
-            const { data } = await api.post(`/tickets/track/${ticketNumber}/messages`, { content: ev.target.result });
+            const { data } = await api.post(`/tickets/track/${ticketNumber}/${token}/messages`, { content: ev.target.result });
             scrollFlagRef.current = true;
             setMessages((prev) => [...prev, data]);
           } catch (err) {
@@ -193,7 +193,7 @@ export default function TrackPage() {
       setReplySending(true);
       setReplyErr("");
       try {
-        const { data } = await api.post(`/tickets/track/${ticketNumber}/messages`, { content: ev.target.result });
+        const { data } = await api.post(`/tickets/track/${ticketNumber}/${token}/messages`, { content: ev.target.result });
         scrollFlagRef.current = true;
         setMessages((prev) => [...prev, data]);
       } catch (err) {
@@ -857,6 +857,7 @@ export default function TrackPage() {
         >
           <FeedbackForm
             ticketNumber={ticket.ticketNumber}
+            token={token}
             onSaved={() => { load(); setShowFeedbackModal(false); }}
             onClose={() => setShowFeedbackModal(false)}
           />
@@ -866,7 +867,7 @@ export default function TrackPage() {
   );
 }
 
-function FeedbackForm({ ticketNumber, onSaved, onClose }) {
+function FeedbackForm({ ticketNumber, token, onSaved, onClose }) {
   const [rating,  setRating]  = useState(0);
   const [hover,   setHover]   = useState(0);
   const [comment, setComment] = useState("");
@@ -877,7 +878,7 @@ function FeedbackForm({ ticketNumber, onSaved, onClose }) {
     setErr("");
     setSaving(true);
     try {
-      await api.post(`/tickets/track/${ticketNumber}/feedback`, { rating, comment });
+      await api.post(`/tickets/track/${ticketNumber}/${token}/feedback`, { rating, comment });
       onSaved();
     } catch (e) {
       setErr(e.response?.data?.error || "Erro ao enviar");

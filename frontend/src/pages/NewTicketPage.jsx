@@ -837,6 +837,7 @@ export default function NewTicketPage() {
       const { data } = await api.post("/tickets", payload);
       setCreatedTicket({
         ticketNumber:       data.ticketNumber,
+        trackToken:         data.trackToken,
         isRemote,
         approvalStatus:     data.approvalStatus,
         isPrinterCounter:   formType === "printer_counter",
@@ -859,19 +860,21 @@ export default function NewTicketPage() {
     if (createdTicket.isWhatsappPrint) return (
       <WhatsappPrintSuccessScreen
         ticketNumber={createdTicket.ticketNumber}
+        trackToken={createdTicket.trackToken}
         wppPhone={createdTicket.wppPhone}
         userName={user?.name || ""}
       />
     );
-    if (createdTicket.isRemote) return <RemoteSuccessScreen ticketNumber={createdTicket.ticketNumber} />;
+    if (createdTicket.isRemote) return <RemoteSuccessScreen ticketNumber={createdTicket.ticketNumber} trackToken={createdTicket.trackToken} />;
     if (createdTicket.isPrinterCounter) return (
       <PrinterCounterSuccessScreen
         ticketNumber={createdTicket.ticketNumber}
+        trackToken={createdTicket.trackToken}
         printerModel={createdTicket.printerModel}
         subcategoryCode={createdTicket.subcategoryCode}
       />
     );
-    if (createdTicket.approvalStatus === "PENDING") return <ApprovalPendingScreen ticketNumber={createdTicket.ticketNumber} />;
+    if (createdTicket.approvalStatus === "PENDING") return <ApprovalPendingScreen ticketNumber={createdTicket.ticketNumber} trackToken={createdTicket.trackToken} />;
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-gray-950 flex items-center justify-center p-4">
         <div className="card p-8 text-center max-w-sm w-full space-y-4">
@@ -882,10 +885,10 @@ export default function NewTicketPage() {
             <h2 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Chamado aberto!</h2>
             <p className="font-mono text-sm text-brand-600 dark:text-brand-400 mt-1">{createdTicket.ticketNumber}</p>
             <p className="text-sm text-slate-500 dark:text-gray-400 mt-2">
-              Guarde o protocolo para acompanhar o andamento.
+              Guarde este link para acompanhar o andamento — o número sozinho não é suficiente.
             </p>
           </div>
-          <Link to={`/acompanhar/${createdTicket.ticketNumber}`} className="btn-primary w-full justify-center">
+          <Link to={`/acompanhar/${createdTicket.ticketNumber}/${createdTicket.trackToken}`} className="btn-primary w-full justify-center">
             Acompanhar chamado
           </Link>
           <Link to="/" className="block text-sm text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition">
@@ -1467,7 +1470,7 @@ export default function NewTicketPage() {
 }
 
 // ── Tela: chamado de impressão via WhatsApp aberto ────────────────────────────
-function WhatsappPrintSuccessScreen({ ticketNumber, wppPhone, userName }) {
+function WhatsappPrintSuccessScreen({ ticketNumber, trackToken, wppPhone, userName }) {
   const msg = `Olá! Sou *${userName}*, protocolo do chamado: *${ticketNumber}*. Segue o arquivo solicitado para impressão.`;
   const wppUrl = wppPhone
     ? `https://wa.me/${wppPhone}?text=${encodeURIComponent(msg)}`
@@ -1522,7 +1525,7 @@ function WhatsappPrintSuccessScreen({ ticketNumber, wppPhone, userName }) {
           )}
         </div>
 
-        <Link to={`/acompanhar/${ticketNumber}`} className="block text-center text-sm text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition">
+        <Link to={`/acompanhar/${ticketNumber}/${trackToken}`} className="block text-center text-sm text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition">
           Acompanhar chamado
         </Link>
         <Link to="/" className="block text-center text-sm text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300 transition">
@@ -1534,7 +1537,7 @@ function WhatsappPrintSuccessScreen({ ticketNumber, wppPhone, userName }) {
 }
 
 // ── Tela: chamado de impressora aberto — enviar screenshot do contador ────────
-function PrinterCounterSuccessScreen({ ticketNumber, printerModel, subcategoryCode }) {
+function PrinterCounterSuccessScreen({ ticketNumber, trackToken, printerModel, subcategoryCode }) {
   const model      = PRINTER_COUNTER_MODELS.find((m) => m.id === printerModel);
   const supplyWord = subcategoryCode === "PRINTER_TONER" ? "toners" : "resmas de papel";
 
@@ -1585,7 +1588,7 @@ function PrinterCounterSuccessScreen({ ticketNumber, printerModel, subcategoryCo
           </span>
         </div>
 
-        <Link to={`/acompanhar/${ticketNumber}`} className="btn-primary w-full justify-center">
+        <Link to={`/acompanhar/${ticketNumber}/${trackToken}`} className="btn-primary w-full justify-center">
           Ir para o chat e enviar screenshot <ArrowRight size={16} />
         </Link>
         <Link to="/" className="block text-center text-sm text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition">
@@ -1597,7 +1600,7 @@ function PrinterCounterSuccessScreen({ ticketNumber, printerModel, subcategoryCo
 }
 
 // ── Tela: aguardando aprovação do chefe ──────────────────────────────────────
-function ApprovalPendingScreen({ ticketNumber }) {
+function ApprovalPendingScreen({ ticketNumber, trackToken }) {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950 flex items-center justify-center p-4">
       <div className="card p-8 text-center max-w-sm w-full space-y-4">
@@ -1614,7 +1617,7 @@ function ApprovalPendingScreen({ ticketNumber }) {
         <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 px-4 py-3 text-xs text-amber-800 dark:text-amber-300 text-left">
           ⚠️ Você receberá atualização sobre o andamento da sua solicitação.
         </div>
-        <Link to={`/acompanhar/${ticketNumber}`} className="btn-primary w-full justify-center">
+        <Link to={`/acompanhar/${ticketNumber}/${trackToken}`} className="btn-primary w-full justify-center">
           Acompanhar solicitação
         </Link>
         <Link to="/" className="block text-sm text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition">
@@ -1671,7 +1674,7 @@ function AnyDeskStep({ value, onChange, description, onDescriptionChange }) {
 }
 
 // ── Remote success ────────────────────────────────────────────────────────────
-function RemoteSuccessScreen({ ticketNumber }) {
+function RemoteSuccessScreen({ ticketNumber, trackToken }) {
   const [copied, setCopied] = useState(false);
   async function copyProtocol() {
     if (!(await copyText(ticketNumber))) return;
@@ -1711,7 +1714,7 @@ function RemoteSuccessScreen({ ticketNumber }) {
           🔒 Apenas aceite conexões de técnicos da GTI/ORGAO que você conheça.
         </p>
         <div className="flex flex-col gap-2">
-          <Link to={`/acompanhar/${ticketNumber}`} className="btn-primary w-full justify-center">
+          <Link to={`/acompanhar/${ticketNumber}/${trackToken}`} className="btn-primary w-full justify-center">
             Acompanhar chamado
           </Link>
           <Link to="/" className="text-sm text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition">

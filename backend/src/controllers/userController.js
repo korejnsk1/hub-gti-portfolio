@@ -361,6 +361,7 @@ export async function myTickets(req, res) {
   res.json(tickets.map((t) => ({
     id: t.id,
     ticketNumber: t.ticketNumber,
+    trackToken: t.trackToken,
     status: t.status,
     priority: t.priority,
     category: t.category?.name,

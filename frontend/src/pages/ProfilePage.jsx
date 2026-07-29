@@ -444,7 +444,7 @@ export default function ProfilePage() {
                 return (
                   <div key={t.id} className="divide-y divide-slate-50 dark:divide-gray-800">
                     <Link
-                      to={`/acompanhar/${t.ticketNumber}`}
+                      to={`/acompanhar/${t.ticketNumber}/${t.trackToken}`}
                       className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50 dark:hover:bg-gray-800/60 transition"
                     >
                       <div className="flex-1 min-w-0">

@@ -140,7 +140,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                       {/* Público */}
                       <Route path="/"              element={<HomePage />} />
                       <Route path="/novo-chamado"  element={<Protected><NewTicketPage /></Protected>} />
-                      <Route path="/acompanhar/:ticketNumber" element={<TrackPage />} />
+                      <Route path="/acompanhar/:ticketNumber/:token" element={<TrackPage />} />
                       <Route path="/login"         element={<Navigate to="/" replace />} />
                       <Route path="/cadastro"      element={<RegisterPage />} />
                       <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />

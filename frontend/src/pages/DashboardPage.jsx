@@ -14,7 +14,7 @@ import {
   Ticket, AlertCircle, Activity, CheckCircle2,
   ChevronRight, ChevronUp, ChevronDown, Clock, RefreshCw, Filter, History,
   ShieldCheck, ThumbsUp, ThumbsDown, X, Search, Download, Megaphone, CalendarDays,
-  ClipboardList, UserCheck, PackageCheck, RotateCcw,
+  ClipboardList, UserCheck, PackageCheck, RotateCcw, LayoutGrid, List,
 } from "lucide-react";
 
 function exportCsv(tickets) {
@@ -56,6 +56,43 @@ const FILTER_TABS = [
   { key: "cancelled", label: "Cancelados" },
   { key: "all",       label: "Todos" },
 ];
+
+// ── Quadro kanban por núcleo → status ─────────────────────────────────────────
+const VIEW_MODE_KEY  = "hd_dashboard_view_mode";
+const NUCLEO_TAB_KEY = "hd_dashboard_nucleo_tab";
+
+const NUCLEO_TABS = [
+  { key: "NMT",     label: "NMT" },
+  { key: "NIR",     label: "NIR" },
+  { key: "NSS",     label: "NSS" },
+  { key: "__null__", label: "Sem núcleo" },
+];
+
+// Duas colunas mesclam múltiplos status crus (Em Atendimento/Pausado) — por isso o
+// StatusBadge continua aparecendo no card, diferente do quadro de OS (1:1 com o status)
+const TICKET_BOARD_COLUMNS = [
+  { key: "OPEN",           label: "Aberto",         statuses: ["OPEN"] },
+  { key: "EM_ATENDIMENTO", label: "Em Atendimento", statuses: ["VIEWED", "EN_ROUTE", "IN_SERVICE"] },
+  { key: "PAUSADO",        label: "Pausado",        statuses: ["PAUSADO", "MANUTENCAO"] },
+  { key: "COMPLETED",      label: "Concluído",      statuses: ["COMPLETED"] },
+  { key: "CANCELADO",      label: "Cancelado",      statuses: ["CANCELADO"] },
+];
+const STATUS_TO_COLUMN = TICKET_BOARD_COLUMNS.reduce((acc, col) => {
+  col.statuses.forEach((s) => { acc[s] = col.key; });
+  return acc;
+}, {});
+const COLUMN_STYLE = {
+  OPEN:           "bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-gray-300",
+  EM_ATENDIMENTO: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
+  PAUSADO:        "bg-zinc-100 text-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-300",
+  COMPLETED:      "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
+  CANCELADO:      "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+};
+
+function fmtDateShort(d) {
+  if (!d) return null;
+  return new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
 
 const HIST_RANGES = [
   { key: "7",  label: "7 dias"  },
@@ -727,6 +764,17 @@ export default function DashboardPage() {
   const isTechnician = user?.role === "TECHNICIAN";
   useServerTick(60000);
 
+  // ── Quadro kanban por núcleo → status ──
+  const [viewMode, setViewMode] = useState(() => localStorage.getItem(VIEW_MODE_KEY) || "board");
+  useEffect(() => { localStorage.setItem(VIEW_MODE_KEY, viewMode); }, [viewMode]);
+
+  const [nucleoTab, setNucleoTab] = useState(() => localStorage.getItem(NUCLEO_TAB_KEY) || "NMT");
+  useEffect(() => { localStorage.setItem(NUCLEO_TAB_KEY, nucleoTab); }, [nucleoTab]);
+
+  // Técnico: sempre escopado ao seu próprio núcleo (nunca cai pro quadro geral se null).
+  // Admin: escopado pela aba selecionada.
+  const effectiveNucleo = isTechnician ? (user?.nucleoResponsavel || null) : (isAdmin ? nucleoTab : null);
+
   // ── Aprovações pendentes apenas para ADMIN que também é chefe de setor ──
   const adminDeptId = isAdmin ? (user?.department?.id ?? null) : null;
   const [pendingApprovals, setPendingApprovals]   = useState([]);
@@ -843,6 +891,12 @@ export default function DashboardPage() {
         activeParams.categoryId = categoryFilter;
         completedParams.categoryId = categoryFilter;
       }
+      // Núcleo só escopa o quadro — a lista (agrupada por Unidade) continua mostrando
+      // tudo que o escopo de role já permite, sem essa restrição adicional
+      if (viewMode === "board" && effectiveNucleo) {
+        activeParams.nucleoResponsavel = effectiveNucleo;
+        completedParams.nucleoResponsavel = effectiveNucleo;
+      }
 
       // Ativos: sem filtro de data (mostra todos em aberto independente de quando foram criados)
       // Concluídos: apenas os de hoje
@@ -868,7 +922,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [categoryFilter]);
+  }, [categoryFilter, viewMode, effectiveNucleo]);
 
   const loadHistory = useCallback(async (append = false, cursor = null) => {
     setHistLoading(true);
@@ -1011,8 +1065,11 @@ export default function DashboardPage() {
 
   // Filtro de exibição + ordenação por prioridade
   const PRIORITY_WEIGHT = { URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+  const boardBlocked = viewMode === "board" && filter !== "history" && isTechnician && !effectiveNucleo;
+
   const visible = useMemo(() => {
-    let result = filter === "active"    ? active
+    let result = (viewMode === "board" && filter !== "history") ? tickets
+               : filter === "active"    ? active
                : filter === "completed" ? completed
                : filter === "cancelled" ? cancelled
                : filter === "history"   ? history
@@ -1048,9 +1105,9 @@ export default function DashboardPage() {
       });
     }
     return result;
-  }, [filter, active, completed, history, tickets, categoryFilter, deptFilter, unitFilter, techFilter, dateFrom, dateTo, priorityFilter, slaFilter, searchQuery]);
+  }, [viewMode, filter, active, completed, history, tickets, categoryFilter, deptFilter, unitFilter, techFilter, dateFrom, dateTo, priorityFilter, slaFilter, searchQuery]);
 
-  // Agrupar por unidade
+  // Agrupar por unidade (modo lista)
   const byUnit = useMemo(() => visible.reduce((acc, t) => {
     const key = t.unit?.name || "__sem_unidade__";
     (acc[key] = acc[key] || []).push(t);
@@ -1061,6 +1118,12 @@ export default function DashboardPage() {
     Object.entries(byUnit).sort(([a]) => a === "__sem_unidade__" ? -1 : 1),
   [byUnit]);
 
+  // Bucketizar por coluna de status (modo quadro)
+  const columns = useMemo(() => TICKET_BOARD_COLUMNS.reduce((acc, col) => {
+    acc[col.key] = visible.filter((t) => STATUS_TO_COLUMN[t.status] === col.key);
+    return acc;
+  }, {}), [visible]);
+
   const now = new Date();
   const dateLabel = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
   const hasFilters = deptFilter || categoryFilter || priorityFilter || dateFrom || dateTo || unitFilter || techFilter || slaFilter;
@@ -1069,24 +1132,44 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
       <AlertBalloon />
 
-      <main className="max-w-6xl mx-auto p-4 md:p-6 space-y-5">
+      <main className={`mx-auto p-4 md:p-6 space-y-5 ${viewMode === "board" && filter !== "history" ? "max-w-[1800px]" : "max-w-6xl"}`}>
 
         {/* Cabeçalho */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
             <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100 capitalize">{dateLabel}</h1>
             <p className="text-xs text-slate-400 dark:text-gray-500 mt-0.5 flex items-center gap-1.5">
               <Clock size={11} />
               Atualizado às {lastUpdated.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+              <span className="text-slate-300 dark:text-gray-600">·</span>
+              {visible.length} chamado{visible.length !== 1 ? "s" : ""}
             </p>
           </div>
-          <button
-            onClick={load}
-            className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition"
-          >
-            <RefreshCw size={13} />
-            Atualizar
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 p-0.5">
+              {[["board", LayoutGrid, "Quadro"], ["list", List, "Lista"]].map(([v, Icon, label]) => (
+                <button
+                  key={v}
+                  onClick={() => setViewMode(v)}
+                  title={label}
+                  className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition ${
+                    viewMode === v
+                      ? "bg-white dark:bg-gray-700 shadow-sm text-brand-600 dark:text-brand-400"
+                      : "text-slate-400 hover:text-slate-600 dark:hover:text-gray-300"
+                  }`}
+                >
+                  <Icon size={13} /> {label}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={load}
+              className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition"
+            >
+              <RefreshCw size={13} />
+              Atualizar
+            </button>
+          </div>
         </div>
 
         {/* KPIs */}
@@ -1218,7 +1301,8 @@ export default function DashboardPage() {
         {/* Filtros */}
         <div className="space-y-2">
           <div className="flex items-center gap-2 border-b border-slate-200 dark:border-gray-700 pb-1">
-            {FILTER_TABS.map((tab) => (
+            {/* No modo quadro as colunas já são o agrupamento por status — abas ficam redundantes */}
+            {viewMode === "list" && FILTER_TABS.map((tab) => (
               <button
                 key={tab.key}
                 onClick={() => changeFilter(tab.key)}
@@ -1234,11 +1318,10 @@ export default function DashboardPage() {
                 )}
               </button>
             ))}
-            <span className="ml-auto text-xs text-slate-400 dark:text-gray-500">{visible.length} chamado{visible.length !== 1 ? "s" : ""}</span>
             {(isAdmin || isTechnician) && (
               <button
                 onClick={() => changeFilter(filter === "history" ? "active" : "history")}
-                className={`relative pb-2 text-sm font-medium transition flex items-center gap-1 ${
+                className={`relative pb-2 text-sm font-medium transition flex items-center gap-1 ${viewMode === "board" ? "ml-auto" : ""} ${
                   filter === "history"
                     ? "text-brand-600 dark:text-brand-400"
                     : "text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200"
@@ -1323,8 +1406,8 @@ export default function DashboardPage() {
 
             {/* Linha: Categoria */}
             {categories.length > 0 && (
-              <div className="flex items-start gap-3 px-3 py-2.5">
-                <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide pt-1 w-16 shrink-0">Categoria</span>
+              <div className="px-3 py-2">
+                <span className="block text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">Categoria</span>
                 <div className="flex flex-wrap gap-1">
                   <button
                     type="button"
@@ -1355,90 +1438,97 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* Linha: Prioridade */}
-            <div className="flex items-center gap-3 px-3 py-2.5">
-              <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide w-16 shrink-0">Prioridade</span>
-              <div className="flex flex-wrap gap-1">
-                {[
-                  { value: "",       label: "Todas",   on: "bg-slate-600 dark:bg-gray-300 text-white dark:text-gray-900 border-slate-600",   off: "border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-800" },
-                  { value: "URGENT", label: "Urgente", on: "bg-red-500    text-white border-red-500",    off: "border-red-200    dark:border-red-800/60    text-red-600    dark:text-red-400    hover:bg-red-50    dark:hover:bg-red-900/20"    },
-                  { value: "HIGH",   label: "Alta",    on: "bg-orange-500 text-white border-orange-500", off: "border-orange-200 dark:border-orange-800/60 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20" },
-                  { value: "MEDIUM", label: "Média",   on: "bg-blue-500   text-white border-blue-500",   off: "border-blue-200   dark:border-blue-800/60   text-blue-600   dark:text-blue-400   hover:bg-blue-50   dark:hover:bg-blue-900/20"   },
-                  { value: "LOW",    label: "Baixa",   on: "bg-slate-400  text-white border-slate-400",  off: "border-slate-200  dark:border-gray-700      text-slate-500  dark:text-gray-400   hover:bg-slate-50  dark:hover:bg-gray-800"      },
-                ].map(({ value, label, on, off }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setPriorityFilter(value)}
-                    className={`text-xs px-2.5 py-1 rounded-full border font-medium transition ${priorityFilter === value ? on : off}`}
-                  >
-                    {label}
-                  </button>
-                ))}
+            {/* Prioridade + SLA lado a lado — economiza uma linha inteira */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-gray-700/50">
+              <div className="px-3 py-2">
+                <span className="block text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">Prioridade</span>
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    { value: "",       label: "Todas",   on: "bg-slate-600 dark:bg-gray-300 text-white dark:text-gray-900 border-slate-600",   off: "border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-800" },
+                    { value: "URGENT", label: "Urgente", on: "bg-red-500    text-white border-red-500",    off: "border-red-200    dark:border-red-800/60    text-red-600    dark:text-red-400    hover:bg-red-50    dark:hover:bg-red-900/20"    },
+                    { value: "HIGH",   label: "Alta",    on: "bg-orange-500 text-white border-orange-500", off: "border-orange-200 dark:border-orange-800/60 text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20" },
+                    { value: "MEDIUM", label: "Média",   on: "bg-blue-500   text-white border-blue-500",   off: "border-blue-200   dark:border-blue-800/60   text-blue-600   dark:text-blue-400   hover:bg-blue-50   dark:hover:bg-blue-900/20"   },
+                    { value: "LOW",    label: "Baixa",   on: "bg-slate-400  text-white border-slate-400",  off: "border-slate-200  dark:border-gray-700      text-slate-500  dark:text-gray-400   hover:bg-slate-50  dark:hover:bg-gray-800"      },
+                  ].map(({ value, label, on, off }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setPriorityFilter(value)}
+                      className={`text-xs px-2.5 py-1 rounded-full border font-medium transition ${priorityFilter === value ? on : off}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="px-3 py-2">
+                <span className="block text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">SLA</span>
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    { value: "",         label: "Todos",     on: "bg-slate-600 dark:bg-gray-300 text-white dark:text-gray-900 border-slate-600", off: "border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-800" },
+                    { value: "atrasado", label: "Atrasados", on: "bg-red-500   text-white border-red-500",   off: "border-red-200   dark:border-red-800/60   text-red-600   dark:text-red-400   hover:bg-red-50   dark:hover:bg-red-900/20"   },
+                    { value: "no_prazo", label: "No prazo",  on: "bg-emerald-500 text-white border-emerald-500", off: "border-emerald-200 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20" },
+                  ].map(({ value, label, on, off }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setSlaFilter(value)}
+                      className={`text-xs px-2.5 py-1 rounded-full border font-medium transition ${slaFilter === value ? on : off}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
-            {/* Linha: SLA */}
-            <div className="flex items-center gap-3 px-3 py-2.5">
-              <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide w-16 shrink-0">SLA</span>
-              <div className="flex flex-wrap gap-1">
-                {[
-                  { value: "",         label: "Todos",     on: "bg-slate-600 dark:bg-gray-300 text-white dark:text-gray-900 border-slate-600", off: "border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-800" },
-                  { value: "atrasado", label: "Atrasados", on: "bg-red-500   text-white border-red-500",   off: "border-red-200   dark:border-red-800/60   text-red-600   dark:text-red-400   hover:bg-red-50   dark:hover:bg-red-900/20"   },
-                  { value: "no_prazo", label: "No prazo",  on: "bg-emerald-500 text-white border-emerald-500", off: "border-emerald-200 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20" },
-                ].map(({ value, label, on, off }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setSlaFilter(value)}
-                    className={`text-xs px-2.5 py-1 rounded-full border font-medium transition ${slaFilter === value ? on : off}`}
-                  >
-                    {label}
-                  </button>
-                ))}
+            {/* Setor / Núcleo / Técnico — grade alinhada em vez de linha única quebrando */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 px-3 py-2">
+              <div>
+                <span className="block text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">Setor</span>
+                <select
+                  value={deptFilter}
+                  onChange={(e) => setDeptFilter(e.target.value)}
+                  className="field-input py-1.5 text-xs w-full"
+                >
+                  <option value="">Todos</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.name}>{d.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <span className="block text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">Núcleo</span>
+                <select
+                  value={unitFilter}
+                  onChange={(e) => setUnitFilter(e.target.value)}
+                  className="field-input py-1.5 text-xs w-full"
+                >
+                  <option value="">Todos</option>
+                  {units.map((u) => (
+                    <option key={u.id} value={String(u.id)}>{u.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <span className="block text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">Técnico</span>
+                <select
+                  value={techFilter}
+                  onChange={(e) => setTechFilter(e.target.value)}
+                  className="field-input py-1.5 text-xs w-full"
+                >
+                  <option value="">Todos</option>
+                  {technicians.map((t) => (
+                    <option key={t.id} value={String(t.id)}>{t.name}</option>
+                  ))}
+                </select>
               </div>
             </div>
 
-            {/* Linha: Setor + Núcleo + Técnico */}
-            <div className="flex items-center gap-2 px-3 py-2.5 flex-wrap">
-              <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide w-16 shrink-0">Setor</span>
-              <select
-                value={deptFilter}
-                onChange={(e) => setDeptFilter(e.target.value)}
-                className="field-input py-1.5 text-xs w-auto min-w-0 max-w-[200px]"
-              >
-                <option value="">Todos</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.name}>{d.name}</option>
-                ))}
-              </select>
-              <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide shrink-0">Núcleo</span>
-              <select
-                value={unitFilter}
-                onChange={(e) => setUnitFilter(e.target.value)}
-                className="field-input py-1.5 text-xs w-auto min-w-0 max-w-[180px]"
-              >
-                <option value="">Todos</option>
-                {units.map((u) => (
-                  <option key={u.id} value={String(u.id)}>{u.name}</option>
-                ))}
-              </select>
-              <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide shrink-0">Técnico</span>
-              <select
-                value={techFilter}
-                onChange={(e) => setTechFilter(e.target.value)}
-                className="field-input py-1.5 text-xs w-auto min-w-0 max-w-[180px]"
-              >
-                <option value="">Todos</option>
-                {technicians.map((t) => (
-                  <option key={t.id} value={String(t.id)}>{t.name}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Linha: Data + ações */}
-            <div className="flex items-center gap-2 px-3 py-2.5 flex-wrap">
-              <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide w-16 shrink-0">Aberto</span>
+            {/* Data + ações */}
+            <div className="flex items-center gap-2 px-3 py-2 flex-wrap">
+              <span className="text-[10px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide shrink-0">Aberto</span>
               <span className="text-[10px] text-slate-400 dark:text-gray-500 shrink-0">De</span>
               <input
                 type="date"
@@ -1485,8 +1575,23 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {/* Técnico sem núcleo definido — não cai pro quadro geral, mostra explicação */}
+        {!(loading || (filter === "history" && histLoading)) && boardBlocked && (
+          <div className="card p-10 text-center space-y-3">
+            <div className="flex items-center justify-center">
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-50 dark:bg-amber-900/20">
+                <AlertCircle className="h-8 w-8 text-amber-500" />
+              </span>
+            </div>
+            <p className="font-medium text-slate-700 dark:text-gray-300">Seu usuário não tem núcleo definido</p>
+            <p className="text-sm text-slate-400 dark:text-gray-500">
+              Peça a um administrador para configurar seu núcleo em Usuários, ou alterne para a visualização em lista.
+            </p>
+          </div>
+        )}
+
         {/* Empty state */}
-        {!(loading || (filter === "history" && histLoading)) && visible.length === 0 && (() => {
+        {!(loading || (filter === "history" && histLoading)) && !boardBlocked && visible.length === 0 && (() => {
           const hasActiveFilters = deptFilter || categoryFilter || unitFilter || techFilter || priorityFilter || slaFilter || dateFrom || dateTo || searchQuery;
           const EmptyIcon = hasActiveFilters ? Search
             : filter === "completed" ? CheckCircle2
@@ -1542,8 +1647,52 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {/* Abas de núcleo — só admin, só no quadro */}
+        {!(loading || (filter === "history" && histLoading)) && !boardBlocked && viewMode === "board" && filter !== "history" && isAdmin && (
+          <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 p-0.5 w-fit">
+            {NUCLEO_TABS.map((n) => (
+              <button
+                key={n.key}
+                onClick={() => setNucleoTab(n.key)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                  nucleoTab === n.key
+                    ? "bg-white dark:bg-gray-700 shadow-sm text-brand-600 dark:text-brand-400"
+                    : "text-slate-400 hover:text-slate-600 dark:hover:text-gray-300"
+                }`}
+              >
+                {n.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Quadro — núcleo → status */}
+        {!(loading || (filter === "history" && histLoading)) && !boardBlocked && viewMode === "board" && filter !== "history" && visible.length > 0 && (
+          <div className="flex gap-4 overflow-x-auto pb-2">
+            {TICKET_BOARD_COLUMNS.map((col) => (
+              <div key={col.key} className="flex flex-col flex-1 min-w-[200px] md:min-w-0">
+                <div className={`flex items-center justify-between rounded-t-xl px-3 py-2 ${COLUMN_STYLE[col.key]}`}>
+                  <span className="text-sm font-semibold">{col.label}</span>
+                  <span className="text-xs font-medium rounded-full bg-white/60 dark:bg-black/20 px-2 py-0.5">
+                    {columns[col.key].length}
+                  </span>
+                </div>
+                <div className="flex-1 space-y-2 rounded-b-xl border border-t-0 border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/40 p-2 min-h-[80px]">
+                  {columns[col.key].length === 0 ? (
+                    <p className="text-xs text-slate-400 dark:text-gray-500 text-center py-6">Nenhum chamado</p>
+                  ) : (
+                    columns[col.key].map((t) => (
+                      <TicketKanbanCard key={t.id} ticket={t} unreadMsgCount={unreadMsgs[t.id] || 0} onClearUnread={() => clearTicketUnread(t.id)} />
+                    ))
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Tickets por unidade */}
-        {!(loading || (filter === "history" && histLoading)) && sortedUnits.map(([unit, list]) => {
+        {!(loading || (filter === "history" && histLoading)) && (viewMode === "list" || filter === "history") && sortedUnits.map(([unit, list]) => {
           const noUnitSection   = unit === "__sem_unidade__";
           const activeInSection = list.filter((t) => ACTIVE_STATUSES.includes(t.status)).length;
           const doneInSection   = list.filter((t) => t.status === "COMPLETED").length;
@@ -1602,11 +1751,11 @@ function PriorityBadge({ priority }) {
   );
 }
 
-function ApprovalBadge({ approvalStatus }) {
+function ApprovalBadge({ approvalStatus, compact = false }) {
   if (approvalStatus === "PENDING") {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 text-[10px] font-medium">
-        <Clock size={10} /> Aguardando aprovação do chefe
+        <Clock size={10} /> {compact ? "Pendente" : "Aguardando aprovação do chefe"}
       </span>
     );
   }
@@ -1618,6 +1767,54 @@ function ApprovalBadge({ approvalStatus }) {
     );
   }
   return null;
+}
+
+// Card compacto do quadro — sem chevron/drag: o clique navega igual à linha da
+// lista, mudar de status continua exclusivamente pela tela do chamado (as regras
+// de transição estão espalhadas em 4 endpoints diferentes, ver ticketStateMachine.js)
+function TicketKanbanCard({ ticket: t, unreadMsgCount = 0, onClearUnread }) {
+  const overdue = isSlaBreached(t, serverNow());
+  return (
+    <Link
+      to={`/painel/chamado/${t.id}`}
+      onClick={onClearUnread}
+      className={`flex gap-2 rounded-xl border p-2.5 transition ${
+        overdue
+          ? "bg-red-50/60 dark:bg-red-900/10 border-red-200 dark:border-red-900/40 hover:bg-red-50 dark:hover:bg-red-900/20"
+          : "bg-white dark:bg-gray-900 border-slate-200 dark:border-gray-700 hover:border-brand-300 dark:hover:border-brand-700"
+      }`}
+    >
+      <div className={`w-1 self-stretch rounded-full shrink-0 ${statusColor(t.status)}`} />
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[11px] font-mono text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
+          <StatusBadge status={t.status} />
+          <PriorityBadge priority={t.priority} />
+          {unreadMsgCount > 0 && (
+            <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none animate-pulse">
+              {unreadMsgCount > 9 ? "9+" : unreadMsgCount}
+            </span>
+          )}
+        </div>
+        <div className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate">{t.requesterName}</div>
+        <div className="text-[11px] text-slate-400 dark:text-gray-500 truncate">
+          {t.category?.name}{t.subcategory ? ` · ${t.subcategory.name}` : ""}
+        </div>
+        {(t.activeWorkOrder || t.approvalStatus === "PENDING" || t.approvalStatus === "APPROVED") && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <ActiveOsTag activeWorkOrder={t.activeWorkOrder} />
+            <ApprovalBadge approvalStatus={t.approvalStatus} compact />
+          </div>
+        )}
+        <div className={`text-[11px] flex items-center justify-between gap-1 ${overdue ? "text-red-500 dark:text-red-400 font-medium" : "text-slate-400 dark:text-gray-500"}`}>
+          <span className="flex items-center gap-1">
+            <Clock size={10} /> {fmtDateShort(t.openedAt)} {overdue && <span className="uppercase tracking-wide">atrasado</span>}
+          </span>
+          <span className="truncate max-w-[100px] text-right">{t.technician?.name || "—"}</span>
+        </div>
+      </div>
+    </Link>
+  );
 }
 
 function TicketRow({ ticket: t, unreadMsgCount = 0, onClearUnread }) {
