@@ -1652,10 +1652,15 @@ function AnyDeskStep({ value, onChange, description, onDescriptionChange }) {
         <p className="mt-1 text-xs text-slate-400 dark:text-gray-500">Apenas números, como exibido no AnyDesk</p>
       </div>
       <div>
-        <label className="field-label">Descreva o problema <span className="text-slate-400 dark:text-gray-500 font-normal">(opcional)</span></label>
-        <textarea rows={3} className="field-input resize-none"
+        <label className="field-label">Descreva o problema</label>
+        <textarea 
+          rows={3} 
+          className="field-input resize-none"
           placeholder="Ex: Chrome não abre, preciso instalar um programa."
-          value={description} onChange={(e) => onDescriptionChange(e.target.value)} />
+          value={description} 
+          onChange={(e) => onDescriptionChange(e.target.value)} 
+          required 
+        />
       </div>
       <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 px-4 py-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
         <span className="text-base shrink-0 mt-0.5">⚠️</span>
