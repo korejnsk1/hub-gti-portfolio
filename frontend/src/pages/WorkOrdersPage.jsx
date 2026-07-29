@@ -1138,7 +1138,7 @@ export default function WorkOrdersPage() {
                     {columns[status].length}
                   </span>
                 </div>
-                <div className="flex-1 space-y-2 rounded-b-xl border border-t-0 border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/40 p-2 min-h-[80px]">
+                <div className="flex-1 space-y-2 overflow-y-auto rounded-b-xl border border-t-0 border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/40 p-2 min-h-[80px] max-h-[65vh]">
                   {columns[status].length === 0 ? (
                     <p className="text-xs text-slate-400 dark:text-gray-500 text-center py-6">Nenhuma OS</p>
                   ) : (

@@ -65,7 +65,7 @@ const NUCLEO_TABS = [
   { key: "NMT",     label: "NMT" },
   { key: "NIR",     label: "NIR" },
   { key: "NSS",     label: "NSS" },
-  { key: "__null__", label: "Sem núcleo" },
+  { key: "__null__", label: "GTI" },
 ];
 
 // Duas colunas mesclam múltiplos status crus (Em Atendimento/Pausado) — por isso o
@@ -1145,31 +1145,13 @@ export default function DashboardPage() {
               {visible.length} chamado{visible.length !== 1 ? "s" : ""}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 p-0.5">
-              {[["board", LayoutGrid, "Quadro"], ["list", List, "Lista"]].map(([v, Icon, label]) => (
-                <button
-                  key={v}
-                  onClick={() => setViewMode(v)}
-                  title={label}
-                  className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition ${
-                    viewMode === v
-                      ? "bg-white dark:bg-gray-700 shadow-sm text-brand-600 dark:text-brand-400"
-                      : "text-slate-400 hover:text-slate-600 dark:hover:text-gray-300"
-                  }`}
-                >
-                  <Icon size={13} /> {label}
-                </button>
-              ))}
-            </div>
-            <button
-              onClick={load}
-              className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition"
-            >
-              <RefreshCw size={13} />
-              Atualizar
-            </button>
-          </div>
+          <button
+            onClick={load}
+            className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition"
+          >
+            <RefreshCw size={13} />
+            Atualizar
+          </button>
         </div>
 
         {/* KPIs */}
@@ -1647,24 +1629,42 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Abas de núcleo — só admin, só no quadro */}
-        {!(loading || (filter === "history" && histLoading)) && !boardBlocked && viewMode === "board" && filter !== "history" && isAdmin && (
-          <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 p-0.5 w-fit">
-            {NUCLEO_TABS.map((n) => (
+        {/* Alternância de visão + abas de núcleo (admin, só no quadro) lado a lado */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 p-0.5">
+            {[["board", LayoutGrid, "Quadro"], ["list", List, "Lista"]].map(([v, Icon, label]) => (
               <button
-                key={n.key}
-                onClick={() => setNucleoTab(n.key)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                  nucleoTab === n.key
+                key={v}
+                onClick={() => setViewMode(v)}
+                title={label}
+                className={`flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition ${
+                  viewMode === v
                     ? "bg-white dark:bg-gray-700 shadow-sm text-brand-600 dark:text-brand-400"
                     : "text-slate-400 hover:text-slate-600 dark:hover:text-gray-300"
                 }`}
               >
-                {n.label}
+                <Icon size={13} /> {label}
               </button>
             ))}
           </div>
-        )}
+          {!boardBlocked && viewMode === "board" && filter !== "history" && isAdmin && (
+            <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 p-0.5">
+              {NUCLEO_TABS.map((n) => (
+                <button
+                  key={n.key}
+                  onClick={() => setNucleoTab(n.key)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                    nucleoTab === n.key
+                      ? "bg-white dark:bg-gray-700 shadow-sm text-brand-600 dark:text-brand-400"
+                      : "text-slate-400 hover:text-slate-600 dark:hover:text-gray-300"
+                  }`}
+                >
+                  {n.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Quadro — núcleo → status */}
         {!(loading || (filter === "history" && histLoading)) && !boardBlocked && viewMode === "board" && filter !== "history" && visible.length > 0 && (
@@ -1677,7 +1677,7 @@ export default function DashboardPage() {
                     {columns[col.key].length}
                   </span>
                 </div>
-                <div className="flex-1 space-y-2 rounded-b-xl border border-t-0 border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/40 p-2 min-h-[80px]">
+                <div className="flex-1 space-y-2 overflow-y-auto rounded-b-xl border border-t-0 border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/40 p-2 min-h-[80px] max-h-[65vh]">
                   {columns[col.key].length === 0 ? (
                     <p className="text-xs text-slate-400 dark:text-gray-500 text-center py-6">Nenhum chamado</p>
                   ) : (
@@ -1796,7 +1796,10 @@ function TicketKanbanCard({ ticket: t, unreadMsgCount = 0, onClearUnread }) {
             </span>
           )}
         </div>
-        <div className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate">{t.requesterName}</div>
+        <div className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate">
+          {t.requesterName}
+          {t.department && <span className="text-slate-400 dark:text-gray-500 font-normal"> · {t.department}</span>}
+        </div>
         <div className="text-[11px] text-slate-400 dark:text-gray-500 truncate">
           {t.category?.name}{t.subcategory ? ` · ${t.subcategory.name}` : ""}
         </div>
