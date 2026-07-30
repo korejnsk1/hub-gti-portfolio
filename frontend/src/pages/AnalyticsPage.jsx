@@ -714,6 +714,22 @@ function TypeToggle({ type, onChange }) {
   );
 }
 
+// Nomes longos (técnicos, subcategorias) não cabem em nenhuma altura fixa de eixo
+// razoável — trunca com reticências; o nome completo continua no Tooltip ao passar o mouse.
+function truncateLabel(str, max = 15) {
+  const s = String(str ?? "");
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+}
+
+function RotatedTick({ x, y, payload, fill, angled }) {
+  return (
+    <text x={x} y={y} dy={angled ? 4 : 12} fontSize={11} fill={fill}
+      textAnchor={angled ? "end" : "middle"} transform={angled ? `rotate(-35, ${x}, ${y})` : undefined}>
+      {truncateLabel(payload.value)}
+    </text>
+  );
+}
+
 function ChartCard({ title, data, xKey, yKey = "total", loading, onlyBar = false }) {
   const storageKey = `chart-type-${title.replace(/\s+/g, "-").toLowerCase()}`;
   const [type, setType] = useState(() => localStorage.getItem(storageKey) || "bar");
@@ -723,6 +739,8 @@ function ChartCard({ title, data, xKey, yKey = "total", loading, onlyBar = false
     setType(v);
     localStorage.setItem(storageKey, v);
   }
+
+  const angled = data.length > 5;
 
   return (
     <div className="card p-5">
@@ -735,26 +753,26 @@ function ChartCard({ title, data, xKey, yKey = "total", loading, onlyBar = false
       ) : data.length === 0 ? (
         <div className="flex items-center justify-center h-40 text-sm text-slate-400 dark:text-gray-500">Sem dados no período</div>
       ) : type === "bar" ? (
-        <ResponsiveContainer width="100%" height={240}>
-          <BarChart data={data} margin={{ top: 0, right: 0, left: -10, bottom: 0 }}>
+        <ResponsiveContainer width="100%" height={360}>
+          <BarChart data={data} margin={{ top: 0, right: 0, left: -10, bottom: 8 }}>
             <CartesianGrid strokeDasharray="3 3" stroke={grid} />
-            <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: tick }} tickLine={false} axisLine={false} interval={0}
-              angle={data.length > 4 ? -25 : 0} textAnchor={data.length > 4 ? "end" : "middle"} height={data.length > 4 ? 50 : 30} />
+            <XAxis dataKey={xKey} tick={<RotatedTick fill={tick} angled={angled} />} tickLine={false} axisLine={false} interval={0}
+              height={angled ? 78 : 30} />
             <YAxis tick={{ fontSize: 11, fill: tick }} tickLine={false} axisLine={false} />
             <Tooltip contentStyle={tooltip} cursor={false} />
-            <Bar dataKey={yKey} radius={[6, 6, 0, 0]} maxBarSize={48}>
+            <Bar dataKey={yKey} radius={[6, 6, 0, 0]} maxBarSize={64}>
               {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
       ) : (
-        <ResponsiveContainer width="100%" height={260}>
+        <ResponsiveContainer width="100%" height={340}>
           <PieChart>
             <Pie data={data} dataKey={yKey} nameKey={xKey} cx="50%" cy="44%" innerRadius={55} outerRadius={90} paddingAngle={2}>
               {data.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
             </Pie>
             <Tooltip contentStyle={tooltip} />
-            <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, paddingTop: 8 }} />
+            <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11, paddingTop: 8, width: "100%" }} />
           </PieChart>
         </ResponsiveContainer>
       )}
@@ -1303,7 +1321,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <main className="max-w-6xl mx-auto p-4 md:p-6 space-y-5">
+      <main className="max-w-[1800px] mx-auto p-4 md:p-6 space-y-5">
 
         {/* Filtro de período + PDF */}
         <div className="card px-5 py-4 flex flex-wrap items-end gap-4">
@@ -1396,17 +1414,17 @@ export default function AnalyticsPage() {
               <MonthlyChart data={monthly} loading={loading} />
             )}
             <DailyChart data={daily} loading={loading} />
-            <div className="grid md:grid-cols-2 gap-5">
-              <ChartCard title="Chamados por Núcleo"           data={data.byUnit  || []} xKey="unit"        loading={loading} />
-              <ChartCard title="Chamados por técnico"           data={data.byTech  || []} xKey="technician"  loading={loading} />
+            <div className="space-y-5">
+              <ChartCard title="Chamados por Núcleo (Top 10)"        data={(data.byUnit  || []).slice(0, 10)} xKey="unit"        loading={loading} />
+              <ChartCard title="Chamados por técnico (Top 10)"       data={(data.byTech  || []).slice(0, 10)} xKey="technician"  loading={loading} />
               <ChartCard title="Setores mais solicitantes (Top 10)"  data={(data.byDept || []).slice(0, 10)} xKey="department"  loading={loading} />
-              <ChartCard title="Categorias mais solicitadas"    data={data.byCat   || []} xKey="category"    loading={loading} />
-              <ChartCard title="Subcategorias mais utilizadas"  data={data.bySubcat || []} xKey="subcategory" loading={loading} />
+              <ChartCard title="Categorias mais solicitadas (Top 10)"    data={(data.byCat   || []).slice(0, 10)} xKey="category"    loading={loading} />
+              <ChartCard title="Subcategorias mais utilizadas (Top 10)"  data={(data.bySubcat || []).slice(0, 10)} xKey="subcategory" loading={loading} />
               <ChartCard title="Usuários mais solicitantes (Top 10)" data={(data.topRequesters || []).slice(0, 10)} xKey="name"  loading={loading} />
             </div>
             <ChartCard
-              title="Tempo médio de resolução por núcleo (minutos)"
-              data={data.avgByUnit || []} xKey="unit" yKey="avgMinutes"
+              title="Tempo médio de resolução por núcleo (minutos) (Top 10)"
+              data={(data.avgByUnit || []).slice(0, 10)} xKey="unit" yKey="avgMinutes"
               loading={loading} onlyBar
             />
             <div className="card p-5">
@@ -1449,11 +1467,11 @@ export default function AnalyticsPage() {
             {(osMonthly.length > 1 || osLoading) && (
               <MonthlyChart data={osMonthly} loading={osLoading} title="Volume mensal de OS" />
             )}
-            <div className="grid md:grid-cols-2 gap-5">
-              <ChartCard title="OS por Status"    data={(osData.byStatus  || []).map((r) => ({ ...r, label: r.label }))} xKey="label"   loading={osLoading} />
-              <ChartCard title="OS por Tipo"      data={(osData.byTipo    || []).map((r) => ({ ...r, label: r.label }))} xKey="label"   loading={osLoading} />
-              <ChartCard title="OS por Núcleo"    data={osData.byUnit    || []} xKey="unit"    loading={osLoading} />
-              <ChartCard title="OS por Técnico"   data={osData.byTecnico || []} xKey="tecnico" loading={osLoading} />
+            <div className="space-y-5">
+              <ChartCard title="OS por Status (Top 10)"    data={(osData.byStatus  || []).slice(0, 10).map((r) => ({ ...r, label: r.label }))} xKey="label"   loading={osLoading} />
+              <ChartCard title="OS por Tipo (Top 10)"      data={(osData.byTipo    || []).slice(0, 10).map((r) => ({ ...r, label: r.label }))} xKey="label"   loading={osLoading} />
+              <ChartCard title="OS por Núcleo (Top 10)"    data={(osData.byUnit    || []).slice(0, 10)} xKey="unit"    loading={osLoading} />
+              <ChartCard title="OS por Técnico (Top 10)"   data={(osData.byTecnico || []).slice(0, 10)} xKey="tecnico" loading={osLoading} />
             </div>
           </>
         )}
@@ -1479,13 +1497,13 @@ export default function AnalyticsPage() {
                 <KpiCard key={s.label} label={s.label} loading={assetsLoading} value={s.total} delta={null} />
               ))}
             </div>
-            <div className="grid md:grid-cols-2 gap-5">
-              <ChartCard title="Itens por Status"       data={assetsData.byStatus      || []} xKey="label" loading={assetsLoading} />
-              <ChartCard title="Itens por Departamento" data={assetsData.byDepartment  || []} xKey="label" loading={assetsLoading} />
-              <ChartCard title="Itens por Categoria"    data={assetsData.byCategory    || []} xKey="label" loading={assetsLoading} />
-              <ChartCard title="Itens por Subcategoria (Top 15)" data={assetsData.bySubcategory || []} xKey="label" loading={assetsLoading} />
+            <div className="space-y-5">
+              <ChartCard title="Itens por Status (Top 10)"       data={(assetsData.byStatus      || []).slice(0, 10)} xKey="label" loading={assetsLoading} />
+              <ChartCard title="Itens por Departamento (Top 10)" data={(assetsData.byDepartment  || []).slice(0, 10)} xKey="label" loading={assetsLoading} />
+              <ChartCard title="Itens por Categoria (Top 10)"    data={(assetsData.byCategory    || []).slice(0, 10)} xKey="label" loading={assetsLoading} />
+              <ChartCard title="Itens por Subcategoria (Top 10)" data={(assetsData.bySubcategory || []).slice(0, 10)} xKey="label" loading={assetsLoading} />
             </div>
-            <ChartCard title="Itens por Setor (Top 10)" data={assetsData.bySetor || []} xKey="label" loading={assetsLoading} onlyBar />
+            <ChartCard title="Itens por Setor (Top 10)" data={(assetsData.bySetor || []).slice(0, 10)} xKey="label" loading={assetsLoading} onlyBar />
           </>
         )}
 
