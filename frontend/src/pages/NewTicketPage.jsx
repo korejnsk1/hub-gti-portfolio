@@ -763,7 +763,7 @@ export default function NewTicketPage() {
 
   function canSubmit() {
     if (forOther && (!beneficiary.name.trim() || !beneficiary.deptId)) return false;
-    if (isRemote) return form.anyDeskCode.trim().length >= 3;
+    if (isRemote) return form.anyDeskCode.trim().length >= 3 && form.freeTextDescription.trim().length >= 5;
     if (selectedCategory?.allowsFreeText) return form.freeTextDescription.trim().length >= 5;
     if (!form.subcategoryId) return false;
     // Solicitação de Evento: exige preenchimento dos dados da OS
@@ -1656,14 +1656,21 @@ function AnyDeskStep({ value, onChange, description, onDescriptionChange }) {
       </div>
       <div>
         <label className="field-label">Descreva o problema</label>
-        <textarea 
-          rows={3} 
+        <textarea
+          rows={3}
           className="field-input resize-none"
           placeholder="Ex: Chrome não abre, preciso instalar um programa."
-          value={description} 
-          onChange={(e) => onDescriptionChange(e.target.value)} 
-          required 
+          value={description}
+          onChange={(e) => onDescriptionChange(e.target.value)}
+          required
         />
+        {description.length > 0 && (
+          <p className={`mt-1 text-xs ${description.length < 5 ? "text-amber-600 dark:text-amber-400" : "text-slate-400 dark:text-gray-500"}`}>
+            {description.length < 5
+              ? `${description.length} / 5 mínimo`
+              : `${description.length} caracteres`}
+          </p>
+        )}
       </div>
       <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 px-4 py-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
         <span className="text-base shrink-0 mt-0.5">⚠️</span>

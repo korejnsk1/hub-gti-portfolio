@@ -94,6 +94,9 @@ export async function createTicket(req, res) {
     if (!data.anyDeskCode || data.anyDeskCode.trim().length < 3) {
       return res.status(400).json({ error: "Informe o código do AnyDesk (mínimo 3 caracteres)" });
     }
+    if (!data.freeTextDescription || data.freeTextDescription.trim().length < 5) {
+      return res.status(400).json({ error: "Descreva o problema (mínimo 5 caracteres)" });
+    }
   } else if (category.allowsFreeText) {
     if (!data.freeTextDescription || data.freeTextDescription.trim().length < 5) {
       return res.status(400).json({ error: "Descreva o problema (mínimo 5 caracteres)" });
