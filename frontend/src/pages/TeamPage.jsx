@@ -22,7 +22,7 @@ const TEAM = [
   },
   {
     name:     "Ricardo Costa",
-    role:     "Desenvolvedor e Analista de Cibersehurança",
+    role:     "Desenvolvedor e Analista de Cibersegurança",
     linkedin: "https://www.linkedin.com/in/termist0r",
     avatar:   "https://unavatar.io/linkedin/termist0r",
     initials: "RC",
@@ -95,12 +95,12 @@ export default function TeamPage() {
           Equipe
         </p>
 
-        <div className="flex flex-wrap justify-center gap-5 max-w-3xl mx-auto">
+        <div className="flex flex-wrap justify-center gap-5 max-w-4xl mx-auto">
           {TEAM.map((member) => (
             <div
               key={member.name}
               className={`
-                w-full sm:w-64
+                w-full sm:max-w-64
                 bg-white dark:bg-gray-900 rounded-2xl shadow-md
                 flex flex-col items-center text-center px-6 py-7
                 border transition-all duration-200 hover:shadow-xl hover:-translate-y-1
