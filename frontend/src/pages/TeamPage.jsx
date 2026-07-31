@@ -20,6 +20,14 @@ const TEAM = [
     color:    "from-violet-500 to-violet-700",
     highlight: true,
   },
+  {
+    name:     "Ricardo Costa",
+    role:     "Desenvolvedor e Analista de Cibersehurança",
+    linkedin: "https://www.linkedin.com/in/termist0r",
+    avatar:   "https://unavatar.io/linkedin/termist0r",
+    initials: "RC",
+    color:    "from-green-500 to-green-700",
+  },
 ];
 
 function Avatar({ member }) {
