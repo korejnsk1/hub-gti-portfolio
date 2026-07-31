@@ -11,7 +11,7 @@ import {
 import {
   Calendar, BarChart2, PieChart as PieChartIcon, TrendingUp,
   FileText, Ticket, ClipboardList, Layers, Star, Monitor, RefreshCw,
-  ChevronLeft, ChevronRight, AlertTriangle, Search, X,
+  ChevronLeft, ChevronRight, AlertTriangle, Search, X, Ban,
 } from "lucide-react";
 import DateInput from "../components/DateInput";
 
@@ -900,11 +900,14 @@ function sortRankRows(rows, sort, nameKey) {
 }
 
 // ── Comentário de avaliação, com resposta do admin ────────────────────────────
-function FeedbackCommentCard({ c, onResponded }) {
+function FeedbackCommentCard({ c, onResponded, onVoided }) {
   const [editing, setEditing] = useState(false);
   const [text,    setText]    = useState(c.adminResponse || "");
   const [saving,  setSaving]  = useState(false);
   const [error,   setError]   = useState("");
+  const [confirmingVoid, setConfirmingVoid] = useState(false);
+  const [voiding,        setVoiding]        = useState(false);
+  const [voidError,      setVoidError]      = useState("");
 
   async function save() {
     setSaving(true); setError("");
@@ -923,6 +926,17 @@ function FeedbackCommentCard({ c, onResponded }) {
     setText(c.adminResponse || "");
     setEditing(false);
     setError("");
+  }
+
+  async function confirmVoid() {
+    setVoiding(true); setVoidError("");
+    try {
+      await api.delete(`/analytics/feedback/${c.id}`);
+      onVoided(c.id);
+    } catch {
+      setVoidError("Não foi possível anular a avaliação.");
+      setVoiding(false);
+    }
   }
 
   return (
@@ -955,12 +969,48 @@ function FeedbackCommentCard({ c, onResponded }) {
             {c.technician && <span>· Técnico: {c.technician}</span>}
           </div>
         </div>
-        <div className="text-xs text-slate-400 dark:text-gray-500 shrink-0 whitespace-nowrap">
-          {new Date(c.createdAt).toLocaleDateString("pt-BR")}
+        <div className="flex flex-col items-end gap-1 shrink-0">
+          <span className="text-xs text-slate-400 dark:text-gray-500 whitespace-nowrap">
+            {new Date(c.createdAt).toLocaleDateString("pt-BR")}
+          </span>
+          {!confirmingVoid && (
+            <button
+              onClick={() => setConfirmingVoid(true)}
+              title="Anular avaliação"
+              className="flex items-center gap-1 text-[11px] text-slate-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 transition"
+            >
+              <Ban size={11} /> Anular
+            </button>
+          )}
         </div>
       </div>
 
-      {!editing && c.adminResponse && (
+      {confirmingVoid && (
+        <div className="mt-2.5 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-3 py-2.5 space-y-1.5">
+          <p className="text-xs text-red-700 dark:text-red-400">
+            Anular esta avaliação a remove definitivamente das médias e estatísticas, e libera o chamado para uma nova avaliação. Essa ação não pode ser desfeita.
+          </p>
+          {voidError && <p className="text-xs text-red-600 dark:text-red-400 font-medium">{voidError}</p>}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={confirmVoid}
+              disabled={voiding}
+              className="text-xs font-semibold text-red-600 dark:text-red-400 hover:underline disabled:opacity-50"
+            >
+              {voiding ? "Anulando..." : "Confirmar anulação"}
+            </button>
+            <button
+              onClick={() => { setConfirmingVoid(false); setVoidError(""); }}
+              disabled={voiding}
+              className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-gray-300"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!confirmingVoid && !editing && c.adminResponse && (
         <div className="mt-2.5 pl-3 border-l-2 border-brand-200 dark:border-brand-800">
           <p className="text-xs font-semibold text-brand-600 dark:text-brand-400">
             Resposta da equipe{c.adminResponseBy ? ` · ${c.adminResponseBy}` : ""}
@@ -972,7 +1022,7 @@ function FeedbackCommentCard({ c, onResponded }) {
         </div>
       )}
 
-      {!editing && !c.adminResponse && (
+      {!confirmingVoid && !editing && !c.adminResponse && (
         <button onClick={() => setEditing(true)} className="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline mt-2">
           + Responder
         </button>
@@ -1290,6 +1340,14 @@ export default function AnalyticsPage() {
         : c
     )));
   }, []);
+
+  // Anular muda as médias/estatísticas (não só o comentário), então recarrega os
+  // agregados junto — diferente de handleFeedbackResponded, que só ajusta o card local.
+  const handleFeedbackVoided = useCallback((id) => {
+    setFbComments((prev) => prev.filter((c) => c.id !== id));
+    setFbCommentsTotal((prev) => Math.max(0, prev - 1));
+    loadFeedbackMain();
+  }, [loadFeedbackMain]);
 
   const loadFbAnnual = useCallback((year) => {
     setFbAnnualLoading(true);
@@ -1882,7 +1940,7 @@ export default function AnalyticsPage() {
                   ) : (
                     <div className="space-y-3">
                       {fbComments.map((c) => (
-                        <FeedbackCommentCard key={c.id} c={c} onResponded={handleFeedbackResponded} />
+                        <FeedbackCommentCard key={c.id} c={c} onResponded={handleFeedbackResponded} onVoided={handleFeedbackVoided} />
                       ))}
                     </div>
                   )}

@@ -38,7 +38,7 @@ import {
   topRequesters, ticketsByDay, ticketsByMonth,
   osByStatus, osByTipo, osByUnit, osByTecnico, osByMonth,
   feedbackSummary, feedbackByTechnician, feedbackByCategory, feedbackByDepartment, feedbackByNucleo, feedbackByMonth,
-  feedbackComments, respondToFeedback,
+  feedbackComments, respondToFeedback, voidFeedback,
   ticketsSla, ticketsSlaByUnit, ticketsDetail, osDetail, periodTotals,
   assetsSummary,
 } from "../controllers/analyticsController.js";
@@ -346,5 +346,6 @@ router.get("/analytics/feedback/by-nucleo",     ...feedbackAccess, feedbackByNuc
 router.get("/analytics/feedback/by-month",      ...feedbackAccess, feedbackByMonth);
 router.get("/analytics/feedback/comments",      ...feedbackAccess, feedbackComments);
 router.patch("/analytics/feedback/:id/response", ...feedbackAccess, respondToFeedback);
+router.delete("/analytics/feedback/:id",         ...feedbackAccess, voidFeedback);
 
 export default router;

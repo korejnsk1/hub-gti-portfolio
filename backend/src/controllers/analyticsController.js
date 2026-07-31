@@ -786,6 +786,19 @@ export async function respondToFeedback(req, res) {
   });
 }
 
+// Anula (remove) uma avaliação — o ticket volta a poder ser avaliado, e a nota
+// some das médias/estatísticas. Sem flag de "voided" no schema — feedback ruim
+// tem valor legítimo para a gestão, então isso é reservado para casos de
+// avaliação indevida (ex: enviada por alguém que não era o solicitante real).
+export async function voidFeedback(req, res) {
+  const id = Number(req.params.id);
+  const feedback = await prisma.feedback.findUnique({ where: { id } });
+  if (!feedback) return res.status(404).json({ error: "Avaliação não encontrada" });
+
+  await prisma.feedback.delete({ where: { id } });
+  res.json({ ok: true });
+}
+
 // ── OS Analytics ──────────────────────────────────────────────────────────────
 
 function parseOsRange(q) {
