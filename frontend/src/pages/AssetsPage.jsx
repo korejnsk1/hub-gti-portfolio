@@ -8,7 +8,7 @@ import { SetorPicker, ResponsavelPicker } from "../components/LocationPickers";
 import {
   Monitor, Plus, Search, RefreshCw, ChevronRight, Store, Boxes, Layers, Package,
   MapPin, User, AlertTriangle, X, Check, ClipboardList, Download, Image as ImageIcon, ArrowLeft,
-  LayoutGrid, List, Flag,
+  LayoutGrid, List, Flag, Trash2,
 } from "lucide-react";
 
 const VIEW_MODE_KEY = "hd_assets_view_mode";
@@ -368,12 +368,23 @@ function LevelRow({ icon: Icon, item, countLabel, onClick }) {
 }
 
 // ── Cartão de item (alternativa em quadrados) ───────────────────────────────────
-function ItemCard({ asset, searching }) {
+function ItemCard({ asset, searching, selected, onToggleSelect }) {
   return (
     <Link
       to={`/painel/ativos/${asset.id}`}
-      className="card p-3 flex flex-col gap-2 hover:border-brand-300 dark:hover:border-brand-700 hover:shadow-sm transition group"
+      className={`card p-3 flex flex-col gap-2 hover:border-brand-300 dark:hover:border-brand-700 hover:shadow-sm transition group relative ${
+        selected ? "ring-2 ring-brand-500 border-brand-300 dark:border-brand-700" : ""
+      }`}
     >
+      {onToggleSelect && (
+        <input
+          type="checkbox"
+          checked={!!selected}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => { e.stopPropagation(); onToggleSelect(asset.id); }}
+          className="absolute top-2 left-2 z-10 h-4 w-4 rounded border-slate-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500 bg-white dark:bg-gray-900 shadow-sm"
+        />
+      )}
       <div className="aspect-square w-full rounded-lg overflow-hidden bg-slate-100 dark:bg-gray-800 flex items-center justify-center">
         {asset.photoUrl ? (
           <img src={asset.photoUrl} alt="" className="w-full h-full object-cover" />
@@ -444,9 +455,16 @@ export default function AssetsPage() {
   const [showCreate, setCreate] = useState(false);
   const [err, setErr]           = useState("");
   const [backfilling, setBackfilling] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [viewMode, setViewMode] = useState(() => localStorage.getItem(VIEW_MODE_KEY) || "grid");
 
   useEffect(() => { localStorage.setItem(VIEW_MODE_KEY, viewMode); }, [viewMode]);
+
+  // Limpa a seleção sempre que a navegação/busca muda a lista exibida — evita "excluir
+  // selecionados" agir sobre itens que não estão mais visíveis na tela
+  useEffect(() => { setSelectedIds(new Set()); }, [selectedSub, search, statusFilter, subFilterId, setorFilter]);
 
   const filtersActive = setorFilter.trim().length > 0 || subFilterId !== "";
   const searching = search.trim().length > 0 || filtersActive;
@@ -544,6 +562,42 @@ export default function AssetsPage() {
       return;
     }
     nav(`/painel/ativos/${result.id}`);
+  }
+
+  function refreshItems() {
+    return selectedSub
+      ? loadItems({ subcategoryId: selectedSub.id, status: statusFilter })
+      : loadItems({ searchTerm: search.trim() || undefined, status: statusFilter || undefined, subcategoryId: subFilterId || undefined, setor: setorFilter.trim() || undefined });
+  }
+
+  function toggleSelect(id) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    setSelectedIds((prev) => (prev.size === items.length ? new Set() : new Set(items.map((a) => a.id))));
+  }
+
+  async function handleBulkDelete() {
+    setBulkDeleting(true);
+    const ids = [...selectedIds];
+    const results = await Promise.allSettled(ids.map((id) => api.delete(`/assets/${id}`)));
+    const failed    = results.filter((r) => r.status === "rejected").length;
+    const succeeded = ids.length - failed;
+    setShowBulkDeleteConfirm(false);
+    setSelectedIds(new Set());
+    setBulkDeleting(false);
+    addToast({
+      message: failed === 0
+        ? `${succeeded} ${succeeded === 1 ? "item excluído" : "itens excluídos"} com sucesso.`
+        : `${succeeded} excluído${succeeded === 1 ? "" : "s"}, ${failed} falharam.`,
+      type: failed === 0 ? "success" : "error",
+    });
+    refreshItems();
   }
 
   function openDepartment(dept) { setSelectedDept(dept); setSelectedCat(null); setSelectedSub(null); }
@@ -754,6 +808,41 @@ export default function AssetsPage() {
           </div>
         )}
 
+        {/* Seleção em massa — só admin, só listando itens */}
+        {isAdmin && !loading && showingItems && items.length > 0 && (
+          <div className="flex items-center gap-3 px-1">
+            <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-gray-400 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={selectedIds.size > 0 && selectedIds.size === items.length}
+                ref={(el) => { if (el) el.indeterminate = selectedIds.size > 0 && selectedIds.size < items.length; }}
+                onChange={toggleSelectAll}
+                className="h-4 w-4 rounded border-slate-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500"
+              />
+              Selecionar todos
+            </label>
+            {selectedIds.size > 0 && (
+              <>
+                <span className="text-xs text-slate-400 dark:text-gray-500">
+                  {selectedIds.size} selecionado{selectedIds.size !== 1 ? "s" : ""}
+                </span>
+                <button
+                  onClick={() => setShowBulkDeleteConfirm(true)}
+                  className="flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:underline ml-auto"
+                >
+                  <Trash2 size={13} /> Excluir selecionados
+                </button>
+                <button
+                  onClick={() => setSelectedIds(new Set())}
+                  className="text-xs text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300 transition"
+                >
+                  Cancelar
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
         {err && (
           <div className="flex items-center gap-2 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 text-sm text-red-700 dark:text-red-300">
             <AlertTriangle size={15} /> {err}
@@ -834,7 +923,13 @@ export default function AssetsPage() {
         {!loading && showingItems && items.length > 0 && viewMode === "grid" && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {items.map((asset) => (
-              <ItemCard key={asset.id} asset={asset} searching={searching} />
+              <ItemCard
+                key={asset.id}
+                asset={asset}
+                searching={searching}
+                selected={selectedIds.has(asset.id)}
+                onToggleSelect={isAdmin ? toggleSelect : undefined}
+              />
             ))}
           </div>
         )}
@@ -845,8 +940,19 @@ export default function AssetsPage() {
               <Link
                 key={asset.id}
                 to={`/painel/ativos/${asset.id}`}
-                className="group flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50 dark:hover:bg-gray-800/60 transition"
+                className={`group flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50 dark:hover:bg-gray-800/60 transition ${
+                  selectedIds.has(asset.id) ? "bg-brand-50/60 dark:bg-brand-900/10" : ""
+                }`}
               >
+                {isAdmin && (
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(asset.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => { e.stopPropagation(); toggleSelect(asset.id); }}
+                    className="h-4 w-4 shrink-0 rounded border-slate-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500"
+                  />
+                )}
                 {asset.photoUrl ? (
                   <img src={asset.photoUrl} alt="" className="h-9 w-9 rounded-lg object-cover border border-slate-200 dark:border-gray-700 shrink-0" />
                 ) : (
@@ -912,6 +1018,42 @@ export default function AssetsPage() {
 
       {showCreate && selectedSub && (
         <CreateAssetModal subcategory={selectedSub} onClose={() => setCreate(false)} onCreate={handleCreated} />
+      )}
+
+      {showBulkDeleteConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          onClick={(e) => { if (e.target === e.currentTarget && !bulkDeleting) setShowBulkDeleteConfirm(false); }}
+        >
+          <div className="card w-full max-w-sm p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400">
+                <Trash2 size={20} />
+              </span>
+              <div>
+                <h3 className="font-semibold text-slate-900 dark:text-gray-100">
+                  Excluir {selectedIds.size} {selectedIds.size === 1 ? "item" : "itens"}?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-gray-400">Esta ação não pode ser desfeita.</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-700 dark:text-gray-300">
+              Todo o histórico dos itens selecionados será removido junto.
+            </p>
+            <div className="flex gap-2 justify-end">
+              <button onClick={() => setShowBulkDeleteConfirm(false)} disabled={bulkDeleting} className="btn-secondary text-sm py-2 px-4">
+                Cancelar
+              </button>
+              <button
+                onClick={handleBulkDelete} disabled={bulkDeleting}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"
+              >
+                {bulkDeleting ? <Spinner className="h-4 w-4" /> : <Trash2 size={14} />}
+                Excluir
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

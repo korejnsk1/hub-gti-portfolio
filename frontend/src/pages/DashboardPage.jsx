@@ -912,11 +912,17 @@ export default function DashboardPage() {
       const reopenedActive = reopenedRes.data.tickets.filter((t) => ACTIVE_STATUSES.includes(t.status));
       const reopenedIds    = new Set(reopenedActive.map((t) => t.id));
 
-      // Exclui os reabertos da lista geral — eles ganham sua própria seção, sem duplicar
+      // Exclui os reabertos da busca geral aqui só pra não duplicar linhas dentro do
+      // MESMO array (reopenedAt nunca é limpo — ver comentário no reopenTicket — então um
+      // chamado reaberto fica pra sempre na busca "reopened=true", mesmo depois de mudar de
+      // status várias vezes). Eles voltam logo abaixo via reopenedActive, agora computados
+      // à parte, pra também aparecerem na coluna/seção do status atual (pausado, em
+      // atendimento etc.) — não só na seção "Chamados reabertos", que continua existindo
+      // como destaque, sem ser o único lugar onde o chamado aparece.
       const activeTickets    = activeRes.data.tickets.filter((t) => (ACTIVE_STATUSES.includes(t.status) || t.status === "CANCELADO") && !reopenedIds.has(t.id));
       const completedTickets = completedRes.data.tickets;
 
-      setTickets([...activeTickets, ...completedTickets]);
+      setTickets([...activeTickets, ...completedTickets, ...reopenedActive]);
       setReopenedTickets(reopenedActive);
       setLastUpdated(new Date());
     } finally {
