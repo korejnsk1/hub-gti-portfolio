@@ -1472,19 +1472,21 @@ export default function AnalyticsPage() {
               <MonthlyChart data={monthly} loading={loading} />
             )}
             <DailyChart data={daily} loading={loading} />
-            <div className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <ChartCard title="Chamados por Núcleo (Top 10)"        data={(data.byUnit  || []).slice(0, 10)} xKey="unit"        loading={loading} />
+              <ChartCard
+                title="Tempo médio de resolução por núcleo (minutos) (Top 10)"
+                data={(data.avgByUnit || []).slice(0, 10)} xKey="unit" yKey="avgMinutes"
+                loading={loading} onlyBar
+              />
+            </div>
+            <div className="space-y-5">
               <ChartCard title="Chamados por técnico (Top 10)"       data={(data.byTech  || []).slice(0, 10)} xKey="technician"  loading={loading} />
               <ChartCard title="Setores mais solicitantes (Top 10)"  data={(data.byDept || []).slice(0, 10)} xKey="department"  loading={loading} />
               <ChartCard title="Categorias mais solicitadas (Top 10)"    data={(data.byCat   || []).slice(0, 10)} xKey="category"    loading={loading} />
               <ChartCard title="Subcategorias mais utilizadas (Top 10)"  data={(data.bySubcat || []).slice(0, 10)} xKey="subcategory" loading={loading} />
               <ChartCard title="Usuários mais solicitantes (Top 10)" data={(data.topRequesters || []).slice(0, 10)} xKey="name"  loading={loading} />
             </div>
-            <ChartCard
-              title="Tempo médio de resolução por núcleo (minutos) (Top 10)"
-              data={(data.avgByUnit || []).slice(0, 10)} xKey="unit" yKey="avgMinutes"
-              loading={loading} onlyBar
-            />
             <div className="card p-5">
               <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-100 mb-1">
                 Chamados "Outro" — para reclassificação
