@@ -108,6 +108,7 @@ function Protected({ children, adminOnly = false, staffOnly = false, fullStaffOn
 // ── Rodapé com padding lateral nas rotas com sidebar ──────────────────────────
 function FooterBar() {
   const loc = useLocation();
+  if (loc.pathname === "/equipe") return null; // já é a página que o link abriria
   return (
     <div className={isChromeRoute(loc.pathname) ? "md:pl-64" : ""}>
       <Footer />

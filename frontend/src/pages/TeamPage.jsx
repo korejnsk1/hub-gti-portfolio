@@ -88,7 +88,7 @@ export default function TeamPage() {
       {/* ── Hero ── */}
       <div className="relative z-10 flex flex-col items-center text-center px-4 pt-20 pb-10 md:pt-24 md:pb-12">
         <h1 className="animate-float text-3xl md:text-5xl font-black tracking-wide bg-gradient-to-r from-brand-400 to-emerald-400 bg-clip-text text-transparent">
-          HUB GTI - ORGAO
+          HUB GTI
         </h1>
         <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">
           Desenvolvido pelo time de Desenvolvimento da<br />

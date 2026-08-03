@@ -159,22 +159,18 @@ const assetSelect = {
   },
 };
 
+// Include enxuto para listagem (board/lista de OS e calendário) — carrega só o que essas
+// telas realmente exibem. authorizer/recipient/createdBy/flags/preVisita e a cadeia
+// subcategory→category→department dos ativos são coisas de tela de detalhe; cada uma
+// vira uma query separada no Prisma (relações são resolvidas com round-trips próprios,
+// não em uma única query), então incluí-las aqui só pra listar OS multiplicava o tempo
+// de resposta sem nenhum dado a mais sendo mostrado.
 const osListInclude = {
   tipo:      { select: tipoSelect },
   unit:      { select: { id: true, name: true } },
-  createdBy: { select: { id: true, name: true } },
-  authorizer: { select: { id: true, name: true } },
-  recipient: { select: { id: true, name: true } },
   tecnicos:  { include: { user: { select: { id: true, name: true, unitId: true } } } },
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
-  assets:    { include: { asset: { select: assetSelect } } },
-  flags:     { where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, include: { createdBy: { select: { id: true, name: true } } } },
-  preVisita: {
-    select: {
-      id: true, osNumber: true, formData: true, status: true,
-      tipo: { select: { id: true, name: true, color: true } },
-    },
-  },
+  assets:    { include: { asset: { select: { id: true, tombo: true, hostname: true } } } },
 };
 
 const osInclude = {
