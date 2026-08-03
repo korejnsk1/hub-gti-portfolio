@@ -75,10 +75,6 @@ import {
   listUnits as listInventoryUnits,
   createUnit, updateUnit, deleteUnit,
 } from "../controllers/inventoryController.js";
-import {
-  listChecklists, getChecklist, createChecklist, approveChecklist,
-  rejectChecklist, returnChecklist, deleteChecklist, downloadChecklistDocx,
-} from "../controllers/checklistController.js";
 import { authRequired, optionalAuth, requireRole } from "../middleware/auth.js";
 
 const isTest = () => process.env.NODE_ENV === "test";
@@ -280,14 +276,6 @@ router.delete("/assets/:id/photo",      ...staffAccess, deleteAssetPhoto);
 // ── Inventário ─────────────────────────────────────────────────────────────────
 router.get("/inventory/search-lite",                      authRequired,   searchInventoryLite);
 router.get("/inventory/categories",                       ...staffAccess, listInventoryCategories);
-router.get("/inventory/checklists",                       ...staffAccess, listChecklists);
-router.post("/inventory/checklists",                      ...staffAccess, createChecklist);
-router.get("/inventory/checklists/:id",                   ...staffAccess, getChecklist);
-router.get("/inventory/checklists/:id/docx",              ...staffAccess, downloadChecklistDocx);
-router.post("/inventory/checklists/:id/approve",          ...staffAccess, approveChecklist);
-router.post("/inventory/checklists/:id/reject",           ...staffAccess, rejectChecklist);
-router.post("/inventory/checklists/:id/return",           ...staffAccess, returnChecklist);
-router.delete("/inventory/checklists/:id",                ...adminOnly,   deleteChecklist);
 router.get("/inventory",                                  ...staffAccess, listInventory);
 router.post("/inventory",                                 ...staffAccess, createInventoryItem);
 router.get("/inventory/:id",                              ...staffAccess, getInventoryItem);

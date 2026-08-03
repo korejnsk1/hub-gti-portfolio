@@ -70,12 +70,6 @@ enum Nucleo {
   NSS
 }
 
-enum ChecklistStatus {
-  PENDENTE
-  APROVADO
-  REJEITADO
-}
-
 enum UnitStatus {
   DISPONIVEL
   EM_USO
@@ -159,8 +153,6 @@ model User {
   inventoryUnits     InventoryUnit[]  @relation("InventoryUnitCreator")
   inventoryMovements InventoryMovement[] @relation("MovementCreator")
   nucleoResponsavel  Nucleo?
-  checklistsCreated  InventoryChecklist[] @relation("ChecklistCreator")
-  checklistsApproved InventoryChecklist[] @relation("ChecklistApprover")
   ticketMessages     TicketMessage[]      @relation("MessageAuthor")
   pushSubscription   PushSubscription?
   assetsCreated      Asset[]              @relation("AssetCreatedBy")
@@ -513,14 +505,11 @@ model WorkOrder {
   concludedAt   DateTime?
   cancelledAt   DateTime?
 
-  // Link to inventory checklist (1:1)
-  checklistId   Int?               @unique
-  checklist     InventoryChecklist? @relation("OsChecklist", fields: [checklistId], references: [id])
-
   // Ativos vinculados à OS (entrega/recolhimento podem envolver mais de um item —
   // ver termo físico com tabela de itens). Substituiu o antigo assetId único.
   assets        WorkOrderAsset[]
   assetAllocations AssetAllocation[]
+  inventoryMovements InventoryMovement[]
   images        WorkOrderImage[]
   flags         WorkOrderFlag[]
 
@@ -755,7 +744,6 @@ model InventoryUnit {
   updatedAt   DateTime      @updatedAt
   createdById Int
   createdBy   User          @relation("InventoryUnitCreator", fields: [createdById], references: [id])
-  checklistItems InventoryChecklistItem[]
 
   @@index([itemId])
   @@index([status])
@@ -776,41 +764,13 @@ model InventoryMovement {
   ticket        Ticket?       @relation(fields: [ticketId], references: [id], onDelete: SetNull)
   deliveredToId Int?
   deliveredTo   User?         @relation("MovementDeliveredTo", fields: [deliveredToId], references: [id], onDelete: SetNull)
+  workOrderId   Int?
+  workOrder     WorkOrder?    @relation(fields: [workOrderId], references: [id], onDelete: SetNull)
 
   @@index([itemId])
   @@index([createdAt])
   @@index([ticketId])
   @@index([deliveredToId])
+  @@index([workOrderId])
 }
 
-model InventoryChecklist {
-  id           Int                      @id @default(autoincrement())
-  title        String
-  nucleo       Nucleo
-  note         String?                  @db.Text
-  status       ChecklistStatus          @default(PENDENTE)
-  approvedById Int?
-  approvedBy   User?                    @relation("ChecklistApprover", fields: [approvedById], references: [id])
-  approvedAt   DateTime?
-  rejectedNote String?                  @db.Text
-  createdAt    DateTime                 @default(now())
-  createdById  Int
-  createdBy    User                     @relation("ChecklistCreator", fields: [createdById], references: [id])
-  items        InventoryChecklistItem[]
-  workOrder    WorkOrder?               @relation("OsChecklist")
-
-  @@index([status])
-  @@index([nucleo])
-  @@index([createdAt])
-}
-
-model InventoryChecklistItem {
-  id          Int                @id @default(autoincrement())
-  checklistId Int
-  checklist   InventoryChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
-  unitId      Int
-  unit        InventoryUnit      @relation(fields: [unitId], references: [id])
-
-  @@index([checklistId])
-  @@index([unitId])
-}

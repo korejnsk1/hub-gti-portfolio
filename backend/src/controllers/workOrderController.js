@@ -95,20 +95,6 @@ function formatOs(os) {
     solucao:     os.solucao  ?? null,
     assets:      (os.assets ?? []).map((wa) => formatOsAsset(wa.asset)).filter(Boolean),
     images:      os.images?.map(fmtImage) ?? [],
-    checklist:   os.checklist ? {
-      id:        os.checklist.id,
-      title:     os.checklist.title,
-      nucleo:    os.checklist.nucleo,
-      status:    os.checklist.status,
-      itemCount: os.checklist.items?.length ?? 0,
-      items:     os.checklist.items?.map((ci) => ({
-        id:     ci.id,
-        unitId: ci.unit?.id,
-        tombo:  ci.unit?.tombo,
-        status: ci.unit?.status,
-        item:   ci.unit?.item ? { id: ci.unit.item.id, name: ci.unit.item.name, unitMeasure: ci.unit.item.unitMeasure } : null,
-      })) ?? [],
-    } : null,
     preVisita:   os.preVisita ? {
       id:       os.preVisita.id,
       osNumber: os.preVisita.osNumber,
@@ -181,7 +167,6 @@ const osListInclude = {
   recipient: { select: { id: true, name: true } },
   tecnicos:  { include: { user: { select: { id: true, name: true, unitId: true } } } },
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
-  checklist: { select: { id: true, title: true, status: true, nucleo: true } },
   assets:    { include: { asset: { select: assetSelect } } },
   flags:     { where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, include: { createdBy: { select: { id: true, name: true } } } },
   preVisita: {
@@ -200,7 +185,6 @@ const osInclude = {
   recipient: { select: { id: true, name: true } },
   tecnicos:  { include: { user: { select: { id: true, name: true, unitId: true } } } },
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
-  checklist: { include: { items: { include: { unit: { include: { item: { select: { id: true, name: true, unitMeasure: true } } } } } } } },
   assets:    { include: { asset: { select: assetSelect } } },
   flags:     { where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, include: { createdBy: { select: { id: true, name: true } } } },
   images:    { select: { id: true, workOrderId: true, filename: true, originalName: true, size: true, createdAt: true, createdBy: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
@@ -221,6 +205,7 @@ export async function createWorkOrder(req, res) {
     tecnicoIds:  z.array(z.number().int().positive()).optional(),
     preVisitaId: z.number().int().positive().optional().nullable(),
     assetIds:    z.array(z.number().int().positive()).optional().default([]),
+    inventoryUnitIds: z.array(z.number().int().positive()).optional().default([]),
     authorizerId: z.number().int().positive().optional().nullable(),
     recipientId: z.number().int().positive().optional().nullable(),
   });
@@ -229,6 +214,7 @@ export async function createWorkOrder(req, res) {
   if (!parsed.success) return res.status(400).json({ error: "Dados inválidos", details: parsed.error.issues });
   const data = parsed.data;
   const assetIds = [...new Set(data.assetIds)];
+  const inventoryUnitIds = [...new Set(data.inventoryUnitIds)];
 
   const tipo = await prisma.workOrderType.findUnique({ where: { id: data.tipoId } });
   if (!tipo || !tipo.active) return res.status(400).json({ error: "Tipo de OS não encontrado ou inativo" });
@@ -248,6 +234,11 @@ export async function createWorkOrder(req, res) {
   if (assetIds.length > 0) {
     const found = await prisma.asset.count({ where: { id: { in: assetIds } } });
     if (found !== assetIds.length) return res.status(400).json({ error: "Um ou mais ativos selecionados não foram encontrados" });
+  }
+
+  if (inventoryUnitIds.length > 0) {
+    const found = await prisma.inventoryUnit.count({ where: { id: { in: inventoryUnitIds } } });
+    if (found !== inventoryUnitIds.length) return res.status(400).json({ error: "Uma ou mais unidades de estoque não foram encontradas" });
   }
 
   let authorizationStatus = "NOT_REQUIRED";
@@ -280,44 +271,98 @@ export async function createWorkOrder(req, res) {
   const seq = await nextOsSeq();
   const osNumber = buildOsNumber(seq);
 
-  const os = await prisma.$transaction(async (tx) => {
-    const created = await tx.workOrder.create({
-      data: {
-        osNumber,
-        tipoId:      data.tipoId,
-        formData:    data.formData,
-        unitId:      data.unitId      ?? null,
-        createdById: req.user.id,
-        preVisitaId: data.preVisitaId ?? null,
-        authorizerId: tipo.requiresRecipientAuth ? data.authorizerId : null,
-        authorizationStatus,
-        recipientId: tipo.requiresDeliveryTerm ? data.recipientId : null,
-        deliveryTermStatus,
-        history:     { create: { toStatus: "ABERTA", actorId: req.user.id } },
-        ...(data.ticketId ? { tickets: { create: { ticketId: data.ticketId } } } : {}),
-        ...(data.tecnicoIds?.length
-          ? { tecnicos: { createMany: { data: data.tecnicoIds.map((uid) => ({ userId: uid })), skipDuplicates: true } } }
-          : {}),
-        ...(assetIds.length > 0
-          ? { assets: { createMany: { data: assetIds.map((assetId) => ({ assetId })) } } }
-          : {}),
-      },
-      include: osInclude,
-    });
-
-    for (const assetId of assetIds) {
-      const releasesAsset = tipo.releasesAssetOnLink;
-      const newStatus = releasesAsset ? "ATIVO" : "RECOLHIDO";
-      const noteText  = releasesAsset ? `Entregue — ${created.osNumber}` : `Recolhido — ${created.osNumber}`;
-      await tx.assetAllocation.updateMany({ where: { assetId, endedAt: null }, data: { endedAt: new Date() } });
-      await tx.assetAllocation.create({
-        data: { assetId, workOrderId: created.id, notes: noteText, createdById: req.user.id },
+  let os;
+  try {
+    os = await prisma.$transaction(async (tx) => {
+      const created = await tx.workOrder.create({
+        data: {
+          osNumber,
+          tipoId:      data.tipoId,
+          formData:    data.formData,
+          unitId:      data.unitId      ?? null,
+          createdById: req.user.id,
+          preVisitaId: data.preVisitaId ?? null,
+          authorizerId: tipo.requiresRecipientAuth ? data.authorizerId : null,
+          authorizationStatus,
+          recipientId: tipo.requiresDeliveryTerm ? data.recipientId : null,
+          deliveryTermStatus,
+          history:     { create: { toStatus: "ABERTA", actorId: req.user.id } },
+          ...(data.ticketId ? { tickets: { create: { ticketId: data.ticketId } } } : {}),
+          ...(data.tecnicoIds?.length
+            ? { tecnicos: { createMany: { data: data.tecnicoIds.map((uid) => ({ userId: uid })), skipDuplicates: true } } }
+            : {}),
+          ...(assetIds.length > 0
+            ? { assets: { createMany: { data: assetIds.map((assetId) => ({ assetId })) } } }
+            : {}),
+        },
+        include: osInclude,
       });
-      await tx.asset.update({ where: { id: assetId }, data: { status: newStatus } });
-    }
 
-    return created;
-  });
+      // Promove unidades do Estoque selecionadas a Ativos de verdade (Parqueamento),
+      // reaproveitando o mesmo loop de alocação abaixo para os recém-criados. O
+      // updateMany com where:status:"DISPONIVEL" toma o lock da linha atomicamente —
+      // é o que garante que duas OS criadas ao mesmo tempo não consumam a mesma unidade
+      // (uma simples leitura antes da transação não protegeria contra isso).
+      const promotedAssetIds = [];
+      for (const unitId of inventoryUnitIds) {
+        const guard = await tx.inventoryUnit.updateMany({
+          where: { id: unitId, status: "DISPONIVEL" },
+          data:  { status: "EM_USO" },
+        });
+        if (guard.count !== 1) {
+          throw new Error(`UNIT_UNAVAILABLE:${unitId}`);
+        }
+        const unit = await tx.inventoryUnit.findUnique({ where: { id: unitId }, include: { item: true } });
+        const item = unit.item;
+
+        await tx.inventoryItem.update({
+          where: { id: item.id },
+          data:  { quantity: Math.max(0, item.quantity - 1) },
+        });
+        await tx.inventoryMovement.create({
+          data: {
+            itemId:      item.id,
+            type:        "SAIDA",
+            quantity:    1,
+            note:        `${created.osNumber} — ${item.name}`.trim(),
+            createdById: req.user.id,
+            workOrderId: created.id,
+          },
+        });
+        const newAsset = await tx.asset.create({
+          data: {
+            tombo:           unit.tombo ?? null,
+            hostname:        item.name,
+            status:          "ATIVO",
+            inventoryItemId: item.id,
+            subcategoryId:   item.defaultAssetSubcategoryId,
+            attributes:      {},
+            createdById:     req.user.id,
+          },
+        });
+        await tx.workOrderAsset.create({ data: { workOrderId: created.id, assetId: newAsset.id } });
+        promotedAssetIds.push(newAsset.id);
+      }
+
+      for (const assetId of [...assetIds, ...promotedAssetIds]) {
+        const releasesAsset = tipo.releasesAssetOnLink;
+        const newStatus = releasesAsset ? "ATIVO" : "RECOLHIDO";
+        const noteText  = releasesAsset ? `Entregue — ${created.osNumber}` : `Recolhido — ${created.osNumber}`;
+        await tx.assetAllocation.updateMany({ where: { assetId, endedAt: null }, data: { endedAt: new Date() } });
+        await tx.assetAllocation.create({
+          data: { assetId, workOrderId: created.id, notes: noteText, createdById: req.user.id },
+        });
+        await tx.asset.update({ where: { id: assetId }, data: { status: newStatus } });
+      }
+
+      return created;
+    });
+  } catch (err) {
+    if (typeof err.message === "string" && err.message.startsWith("UNIT_UNAVAILABLE:")) {
+      return res.status(400).json({ error: "Uma ou mais unidades de estoque não estão mais disponíveis" });
+    }
+    throw err;
+  }
 
   req.app.get("io")?.emit("workorder:created", { osNumber: os.osNumber });
   if (authorizationStatus === "PENDING") {

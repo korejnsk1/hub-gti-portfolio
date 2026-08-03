@@ -38,7 +38,6 @@ const AssetsPage              = lazy(() => import("./pages/AssetsPage"));
 const AssetDetailPage         = lazy(() => import("./pages/AssetDetailPage"));
 const InventoryPage           = lazy(() => import("./pages/InventoryPage"));
 const InventoryItemDetailPage = lazy(() => import("./pages/InventoryItemDetailPage"));
-const ChecklistDetailPage     = lazy(() => import("./pages/ChecklistDetailPage"));
 
 // Chunk mais pesado — recharts + jspdf, carregado só ao acessar /relatorios
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
@@ -167,7 +166,6 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                         {/* Inventário */}
                         <Route path="/painel/inventario"     element={<Protected fullStaffOnly><InventoryPage /></Protected>} />
                         <Route path="/painel/inventario/:id" element={<Protected fullStaffOnly><InventoryItemDetailPage /></Protected>} />
-                        <Route path="/painel/checklists/:id" element={<Protected fullStaffOnly><ChecklistDetailPage /></Protected>} />
 
                         {/* Admin only */}
                         <Route path="/painel/usuarios"         element={<Protected adminOnly><UsersPage /></Protected>} />

@@ -22,7 +22,7 @@ const TEAM = [
   },
   {
     name:     "Ricardo Costa",
-    role:     "Desenvolvedor e Analista de Cibersegurança",
+    role:     "Desenvolvedor & Analista de Cibersegurança",
     linkedin: "https://www.linkedin.com/in/termist0r",
     avatar:   "https://unavatar.io/linkedin/termist0r",
     initials: "RC",

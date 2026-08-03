@@ -8,7 +8,7 @@ import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import {
   ClipboardList, Plus, ChevronRight, MapPin,
   Users, Filter, RefreshCw, Clock, Monitor, X, Check, Search, Image as ImageIcon, UserCheck,
-  ArrowUpDown, ArrowUp, ArrowDown, PackageCheck, LayoutGrid, List,
+  ArrowUpDown, ArrowUp, ArrowDown, PackageCheck, LayoutGrid, List, Package,
 } from "lucide-react";
 
 const STATUS_TABS = [
@@ -373,6 +373,10 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
   const [selectedAssets, setSelectedAssets] = useState([]);
   const [userAssets, setUserAssets] = useState([]);
   const [showQuickAsset, setShowQuickAsset] = useState(false);
+  const [unitSearch, setUnitSearch]     = useState("");
+  const [unitResults, setUnitResults]   = useState([]);
+  const [unitLoading, setUnitLoading]   = useState(false);
+  const [selectedUnits, setSelectedUnits] = useState([]);
   const [authSearch, setAuthSearch]     = useState("");
   const [authResults, setAuthResults]   = useState([]);
   const [authLoading, setAuthLoading]   = useState(false);
@@ -429,6 +433,23 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
   }, [assetSearch]);
 
   useEffect(() => {
+    if (!unitSearch.trim()) { setUnitResults([]); setUnitLoading(false); return; }
+    setUnitLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.get("/inventory", { params: { search: unitSearch, status: "ATIVO", limit: 20, withUnits: true } });
+        const flattened = (res.data.items ?? []).flatMap((item) =>
+          (item.units ?? [])
+            .filter((u) => u.status === "DISPONIVEL")
+            .map((u) => ({ id: u.id, tombo: u.tombo, itemName: item.name, unitMeasure: item.unitMeasure })),
+        );
+        setUnitResults(flattened);
+      } catch {} finally { setUnitLoading(false); }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [unitSearch]);
+
+  useEffect(() => {
     if (!authSearch.trim()) { setAuthResults([]); setAuthLoading(false); return; }
     setAuthLoading(true);
     const t = setTimeout(async () => {
@@ -474,6 +495,7 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
         formData,
         unitId:   unitId ? Number(unitId) : null,
         assetIds: selectedAssets.map((a) => a.id),
+        inventoryUnitIds: selectedUnits.map((u) => u.id),
         ticketId: preTicketId ? Number(preTicketId) : null,
         authorizerId: selectedType?.requiresRecipientAuth ? selectedAuthorizer?.id ?? null : null,
         recipientId: selectedType?.requiresDeliveryTerm ? selectedRecipient?.id ?? null : null,
@@ -508,7 +530,7 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
               <label className="field-label">Tipo *</label>
               <select
                 value={tipoId}
-                onChange={(e) => { setTipoId(e.target.value); setFormData({}); setSelectedAuthorizer(null); setAuthSearch(""); setAuthResults([]); setSelectedRecipient(null); setRecipientSearch(""); setRecipientResults([]); setSelectedReturnRecipient(null); setReturnRecipientSearch(""); setReturnRecipientResults([]); }}
+                onChange={(e) => { setTipoId(e.target.value); setFormData({}); setSelectedAuthorizer(null); setAuthSearch(""); setAuthResults([]); setSelectedRecipient(null); setRecipientSearch(""); setRecipientResults([]); setSelectedUnits([]); setUnitSearch(""); setUnitResults([]); }}
                 className="field-input"
                 required
               >
@@ -618,6 +640,73 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
               </button>
             )}
           </div>
+
+          {/* Estoque — puxa unidades disponíveis direto do almoxarifado, promovendo-as a
+              Ativo ao criar a OS. Só faz sentido em tipos que liberam o ativo (entrega). */}
+          {selectedType?.releasesAssetOnLink && (
+            <div>
+              <label className="field-label flex items-center gap-1.5"><Package size={12} /> Itens do Estoque <span className="text-slate-400 font-normal">(opcional)</span></label>
+
+              {selectedUnits.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {selectedUnits.map((u) => (
+                    <span key={u.id} className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-2.5 py-1.5">
+                      <Package size={12} className="text-brand-500 shrink-0" />
+                      {u.tombo && <span className="text-xs font-mono text-slate-500 dark:text-gray-400">{u.tombo}</span>}
+                      <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{u.itemName}</span>
+                      <button type="button" onClick={() => setSelectedUnits((prev) => prev.filter((x) => x.id !== u.id))} className="text-slate-400 hover:text-red-500 transition">
+                        <X size={13} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="relative">
+                <input
+                  type="text"
+                  value={unitSearch}
+                  onChange={(e) => setUnitSearch(e.target.value)}
+                  placeholder="Buscar por item ou tombo para adicionar..."
+                  className="field-input pr-8"
+                />
+                {unitLoading && (
+                  <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+                    <Spinner className="h-4 w-4" />
+                  </div>
+                )}
+                {unitResults.filter((u) => !selectedUnits.some((s) => s.id === u.id)).length > 0 && (
+                  <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+                    {unitResults.filter((u) => !selectedUnits.some((s) => s.id === u.id)).map((u) => (
+                      <button
+                        type="button"
+                        key={u.id}
+                        onClick={() => { setSelectedUnits((prev) => [...prev, u]); setUnitSearch(""); setUnitResults([]); }}
+                        className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition flex items-center gap-2"
+                      >
+                        {u.tombo && <span className="text-xs font-mono text-slate-400 dark:text-gray-500">{u.tombo}</span>}
+                        <span className="text-sm text-slate-700 dark:text-gray-300">{u.itemName}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {!unitLoading && unitSearch.trim() && unitResults.length === 0 && (
+                <div className="mt-1.5 flex items-center justify-between">
+                  <span className="text-xs text-slate-400 dark:text-gray-500">Nenhum item disponível encontrado.</span>
+                  <a
+                    href="/painel/inventario"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5"
+                  >
+                    <Plus size={11} /> Ver Estoque
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Autorizador (obrigatório para tipos que exigem autorização do destinatário) */}
           {selectedType?.requiresRecipientAuth && (

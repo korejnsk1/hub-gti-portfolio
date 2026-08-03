@@ -63,7 +63,7 @@ function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = 
 function SidebarNavContent({
   expanded, onNavigate, onToggleCollapse,
   isStaff, isFullStaff, isAdmin,
-  unreadCount, osOpenCount, pendingChecklists, resetCount,
+  unreadCount, osOpenCount, resetCount,
 }) {
   const loc = useLocation();
   const [configOpen, setConfigOpen] = useState(false);
@@ -118,9 +118,9 @@ function SidebarNavContent({
       {isFullStaff && (
         <NavItem
           to="/painel/inventario"
-          active={loc.pathname.startsWith("/painel/inventario") || loc.pathname.startsWith("/painel/checklists")}
+          active={loc.pathname.startsWith("/painel/inventario")}
           expanded={expanded} icon={Package} label="Estoque"
-          badge={pendingChecklists} badgeColor="amber" onNavigate={onNavigate}
+          onNavigate={onNavigate}
         />
       )}
 
@@ -256,7 +256,6 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [resetCount, setResetCount] = useState(0);
   const [osOpenCount, setOsOpenCount] = useState(0);
-  const [pendingChecklists, setPendingChecklists] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
@@ -284,15 +283,6 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
     return () => clearInterval(t);
   }, [isFullStaff]);
 
-  useEffect(() => {
-    if (!isFullStaff || !user?.nucleoResponsavel) return;
-    const fetchPending = () => api.get(`/inventory/checklists?status=PENDENTE&nucleo=${user.nucleoResponsavel}`)
-      .then((r) => setPendingChecklists(r.data.length)).catch(() => {});
-    fetchPending();
-    const t = setInterval(fetchPending, 30000);
-    return () => clearInterval(t);
-  }, [isFullStaff, user?.nucleoResponsavel]);
-
   // ── Ctrl+K + busca debounced (idêntico ao original) ──
   useEffect(() => {
     if (!isFullStaff) return;
@@ -316,7 +306,7 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
     return () => clearTimeout(t);
   }, [searchQuery, isFullStaff]);
 
-  const navProps = { isStaff, isFullStaff, isAdmin, unreadCount, osOpenCount, pendingChecklists, resetCount };
+  const navProps = { isStaff, isFullStaff, isAdmin, unreadCount, osOpenCount, resetCount };
   const footerProps = { isStaff, isFullStaff, onOpenSearch: () => setSearchOpen(true) };
 
   return (

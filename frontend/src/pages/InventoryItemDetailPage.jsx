@@ -7,7 +7,7 @@ import { Spinner } from "../components/ui";
 import {
   Package, ArrowLeft, Edit2, Save, X, Plus, Tag,
   AlertTriangle, User, Trash2, CheckCircle, XCircle,
-  Hash, Clock, Wifi,
+  Hash, Clock,
 } from "lucide-react";
 
 const UNIT_OPTIONS = ["un", "cx", "par", "rolo", "m", "kg", "L", "pç"];
@@ -574,12 +574,6 @@ export default function InventoryItemDetailPage() {
               <div className="text-xs text-slate-500 dark:text-gray-400 mb-0.5">Em uso</div>
               <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">
                 {emUso}
-                {emUso > 0 && (
-                  <span className="ml-2 inline-flex items-center gap-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
-                    <Wifi size={10} className="animate-pulse" />
-                    checklist
-                  </span>
-                )}
               </div>
             </div>
 
