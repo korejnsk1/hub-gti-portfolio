@@ -642,7 +642,7 @@ export default function WorkOrderDetailPage() {
         const res = await api.get("/work-orders", { params: { ticketId: ticket.id } });
         relatedOrders = res.data;
       }
-      await generateDeliveryTermPdf(os, relatedOrders, { name: user?.name, cpf: user?.cpf });
+      await generateDeliveryTermPdf(os, relatedOrders, os.tecnicos);
     } catch (e) {
       console.error("Erro ao gerar termo de entrega:", e);
     } finally {
@@ -1729,10 +1729,18 @@ export default function WorkOrderDetailPage() {
                       {DELIVERY_STATUS_LABEL[os.deliveryTermStatus] || os.deliveryTermStatus}
                     </span>
                     {os.recipient && (
-                      <div className="flex justify-between text-xs pt-1">
-                        <span className="text-slate-400 dark:text-gray-500">Destinatário</span>
-                        <span className="text-slate-700 dark:text-gray-300">{os.recipient.name}</span>
-                      </div>
+                      <>
+                        <div className="flex justify-between text-xs pt-1">
+                          <span className="text-slate-400 dark:text-gray-500">Destinatário</span>
+                          <span className="text-slate-700 dark:text-gray-300">{os.recipient.name}</span>
+                        </div>
+                        {os.recipient.telefone && (
+                          <div className="flex justify-between text-xs">
+                            <span className="text-slate-400 dark:text-gray-500">Telefone</span>
+                            <span className="text-slate-700 dark:text-gray-300">{os.recipient.telefone}</span>
+                          </div>
+                        )}
+                      </>
                     )}
                     {!os.recipient && os.guestRecipientName && (
                       <>
