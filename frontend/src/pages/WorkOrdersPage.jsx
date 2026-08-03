@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { api } from "../lib/api";
 import { useSocket } from "../context/SocketContext";
@@ -20,6 +20,7 @@ const STATUS_TABS = [
 
 const OS_FILTERS_KEY = "hd_os_filters";
 const VIEW_MODE_KEY  = "hd_os_view_mode";
+const OS_CACHE_KEY   = "hd_os_cache";
 const STATUS_ORDER = { ABERTA: 0, EM_ANDAMENTO: 1, CONCLUIDA: 2, CANCELADA: 3 };
 const BOARD_COLUMNS = Object.keys(STATUS_ORDER);
 const SORT_FIELDS = [
@@ -34,6 +35,16 @@ function loadSavedFilters() {
     return JSON.parse(localStorage.getItem(OS_FILTERS_KEY)) || {};
   } catch {
     return {};
+  }
+}
+
+// Mostra a última lista carregada na hora (mesmo antes da requisição responder) e
+// atualiza por trás — evita a tela em branco/spinner a cada visita à página de OS.
+function loadCachedOrders() {
+  try {
+    return JSON.parse(localStorage.getItem(OS_CACHE_KEY)) || [];
+  } catch {
+    return [];
   }
 }
 
@@ -898,11 +909,13 @@ export default function WorkOrdersPage() {
   const nav      = useNavigate();
   const location = useLocation();
 
-  const [orders, setOrders]         = useState([]);
+  const [orders, setOrders]         = useState(loadCachedOrders);
   const [units, setUnits]           = useState([]);
   const [types, setTypes]           = useState([]);
   const [technicians, setTechnicians] = useState([]);
-  const [loading, setLoading]       = useState(true);
+  const [loading, setLoading]       = useState(() => loadCachedOrders().length === 0);
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedOnceRef = useRef(loadCachedOrders().length > 0);
   const saved = useState(loadSavedFilters)[0];
   const [statusFilter, setStatus]   = useState(saved.statusFilter ?? "");
   const [tipoFilter, setTipo]       = useState(saved.tipoFilter   ?? "");
@@ -929,7 +942,11 @@ export default function WorkOrdersPage() {
   }, [location.search]);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    // Se já tem alguma lista na tela (do cache ou de uma busca anterior), não esconde
+    // ela atrás de um spinner de tela cheia — só mostra o indicador discreto de
+    // atualização e troca os dados quando a resposta chegar.
+    if (hasLoadedOnceRef.current) setRefreshing(true);
+    else setLoading(true);
     try {
       const params = {};
       if (tipoFilter)  params.tipoId = tipoFilter;
@@ -940,8 +957,11 @@ export default function WorkOrdersPage() {
       }
       const res = await api.get("/work-orders", { params });
       setOrders(res.data);
+      hasLoadedOnceRef.current = true;
+      try { localStorage.setItem(OS_CACHE_KEY, JSON.stringify(res.data)); } catch {}
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [tipoFilter, unitFilter, dateFilter]);
 
@@ -1019,6 +1039,11 @@ export default function WorkOrdersPage() {
             <ClipboardList size={20} className="text-brand-600" />
             <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Ordens de Serviço</h1>
             <span className="text-xs text-slate-400 dark:text-gray-500">{visible.length} OS</span>
+            {refreshing && (
+              <span className="flex items-center gap-1 text-xs text-slate-400 dark:text-gray-500">
+                <RefreshCw size={11} className="animate-spin" /> Atualizando…
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-0.5 rounded-lg bg-slate-100 dark:bg-gray-800 p-0.5">
