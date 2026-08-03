@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 
 const PARTICLE_COUNT = 55;
 const LINK_DIST = 120;
-const MOUSE_DIST = 140;
+const MOUSE_DIST = 180;
+const ATTRACT_FORCE = 2.6;
 
 // Campo de partículas em canvas que reagem sutilmente ao mouse — sem depender de
 // nenhuma lib externa (o app não tem tsparticles/three instalado, e não vale a pena
@@ -49,7 +50,7 @@ export default function InteractiveParticles({ className = "" }) {
         const dist = Math.hypot(dx, dy);
         const reach = MOUSE_DIST * dpr;
         if (dist < reach && dist > 0.01) {
-          const force = (1 - dist / reach) * 0.6;
+          const force = (1 - dist / reach) * ATTRACT_FORCE;
           p.x += (dx / dist) * force;
           p.y += (dy / dist) * force;
         }
