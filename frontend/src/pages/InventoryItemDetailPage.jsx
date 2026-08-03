@@ -212,7 +212,7 @@ function EditModal({ item, onClose, onSaved, categories, assetSubcategories }) {
               {assetSubcategories.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
             <p className="mt-1 text-xs text-slate-400 dark:text-gray-500">
-              Ao entregar este item por um chamado, o ativo criado no Parqueamento cai automaticamente nessa subcategoria.
+              Quando esse item sair do estoque — por um chamado ou por uma OS de entrega — o ativo criado no Parqueamento cai automaticamente nessa subcategoria.
             </p>
           </div>
 

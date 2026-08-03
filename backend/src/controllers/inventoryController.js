@@ -120,6 +120,11 @@ export async function createInventoryItem(req, res) {
 
   const { name, description, unitMeasure, quantity, requestable, category, nucleo, defaultAssetSubcategoryId } = parsed.data;
 
+  if (defaultAssetSubcategoryId) {
+    const sub = await prisma.assetSubcategory.findUnique({ where: { id: defaultAssetSubcategoryId } });
+    if (!sub) return res.status(400).json({ error: "Subcategoria do Parqueamento não encontrada" });
+  }
+
   const item = await prisma.inventoryItem.create({
     data: {
       name,
@@ -161,6 +166,11 @@ export async function updateInventoryItem(req, res) {
   const parsed = partial.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
+  }
+
+  if (parsed.data.defaultAssetSubcategoryId) {
+    const sub = await prisma.assetSubcategory.findUnique({ where: { id: parsed.data.defaultAssetSubcategoryId } });
+    if (!sub) return res.status(400).json({ error: "Subcategoria do Parqueamento não encontrada" });
   }
 
   const updated = await prisma.inventoryItem.update({

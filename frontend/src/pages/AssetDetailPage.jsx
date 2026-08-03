@@ -750,11 +750,34 @@ export default function AssetDetailPage() {
               </span>
             </div>
           </div>
-          {asset.subcategory && (
-            <div className="text-xs text-slate-400 dark:text-gray-500 pl-[86px]">
-              {asset.subcategory.category?.department?.name} <ChevronRight size={10} className="inline mx-0.5" /> {asset.subcategory.category?.name} <ChevronRight size={10} className="inline mx-0.5" /> {asset.subcategory.name}
-            </div>
-          )}
+          {asset.subcategory && (() => {
+            const dept = asset.subcategory.category?.department ?? null;
+            const cat  = asset.subcategory.category ?? null;
+            const sub  = asset.subcategory;
+            function goTo(nextDept, nextCat, nextSub) {
+              sessionStorage.setItem(NAV_STORAGE_KEY, JSON.stringify({ dept: nextDept, cat: nextCat, sub: nextSub }));
+              nav("/painel/ativos");
+            }
+            return (
+              <div className="text-xs text-slate-400 dark:text-gray-500 pl-[86px] flex items-center gap-0.5">
+                {dept && (
+                  <button type="button" onClick={() => goTo(dept, null, null)} className="hover:text-brand-600 dark:hover:text-brand-400 hover:underline transition">
+                    {dept.name}
+                  </button>
+                )}
+                {dept && cat && <ChevronRight size={10} className="shrink-0" />}
+                {cat && (
+                  <button type="button" onClick={() => goTo(dept, cat, null)} className="hover:text-brand-600 dark:hover:text-brand-400 hover:underline transition">
+                    {cat.name}
+                  </button>
+                )}
+                {cat && <ChevronRight size={10} className="shrink-0" />}
+                <button type="button" onClick={() => goTo(dept, cat, sub)} className="hover:text-brand-600 dark:hover:text-brand-400 hover:underline transition">
+                  {sub.name}
+                </button>
+              </div>
+            );
+          })()}
           {asset.flags?.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pl-[86px]">
               {asset.flags.map((f) => (

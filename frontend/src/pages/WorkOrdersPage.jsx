@@ -377,6 +377,7 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
   const [unitResults, setUnitResults]   = useState([]);
   const [unitLoading, setUnitLoading]   = useState(false);
   const [selectedUnits, setSelectedUnits] = useState([]);
+  const [selectedItems, setSelectedItems] = useState([]);
   const [authSearch, setAuthSearch]     = useState("");
   const [authResults, setAuthResults]   = useState([]);
   const [authLoading, setAuthLoading]   = useState(false);
@@ -438,11 +439,19 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
     const t = setTimeout(async () => {
       try {
         const res = await api.get("/inventory", { params: { search: unitSearch, status: "ATIVO", limit: 20, withUnits: true } });
-        const flattened = (res.data.items ?? []).flatMap((item) =>
-          (item.units ?? [])
-            .filter((u) => u.status === "DISPONIVEL")
-            .map((u) => ({ id: u.id, tombo: u.tombo, itemName: item.name, unitMeasure: item.unitMeasure })),
-        );
+        const flattened = (res.data.items ?? []).flatMap((item) => {
+          // Itens com unidade individual (tombo/SN) — um resultado por unidade disponível.
+          if ((item.totalUnits ?? 0) > 0) {
+            return (item.units ?? [])
+              .filter((u) => u.status === "DISPONIVEL")
+              .map((u) => ({ kind: "unit", id: u.id, tombo: u.tombo, itemName: item.name, unitMeasure: item.unitMeasure }));
+          }
+          // Itens só por quantidade (sem tombo) — um resultado representando o item inteiro.
+          if ((item.quantity ?? 0) > 0) {
+            return [{ kind: "item", itemId: item.id, itemName: item.name, unitMeasure: item.unitMeasure, available: item.quantity }];
+          }
+          return [];
+        });
         setUnitResults(flattened);
       } catch {} finally { setUnitLoading(false); }
     }, 350);
@@ -496,6 +505,7 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
         unitId:   unitId ? Number(unitId) : null,
         assetIds: selectedAssets.map((a) => a.id),
         inventoryUnitIds: selectedUnits.map((u) => u.id),
+        inventoryItemQuantities: selectedItems.map((it) => ({ itemId: it.itemId, quantity: it.quantity })),
         ticketId: preTicketId ? Number(preTicketId) : null,
         authorizerId: selectedType?.requiresRecipientAuth ? selectedAuthorizer?.id ?? null : null,
         recipientId: selectedType?.requiresDeliveryTerm ? selectedRecipient?.id ?? null : null,
@@ -530,7 +540,7 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
               <label className="field-label">Tipo *</label>
               <select
                 value={tipoId}
-                onChange={(e) => { setTipoId(e.target.value); setFormData({}); setSelectedAuthorizer(null); setAuthSearch(""); setAuthResults([]); setSelectedRecipient(null); setRecipientSearch(""); setRecipientResults([]); setSelectedUnits([]); setUnitSearch(""); setUnitResults([]); }}
+                onChange={(e) => { setTipoId(e.target.value); setFormData({}); setSelectedAuthorizer(null); setAuthSearch(""); setAuthResults([]); setSelectedRecipient(null); setRecipientSearch(""); setRecipientResults([]); setSelectedUnits([]); setSelectedItems([]); setUnitSearch(""); setUnitResults([]); }}
                 className="field-input"
                 required
               >
@@ -641,20 +651,41 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
             )}
           </div>
 
-          {/* Estoque — puxa unidades disponíveis direto do almoxarifado, promovendo-as a
+          {/* Estoque — puxa unidades/itens disponíveis direto do almoxarifado, promovendo-os a
               Ativo ao criar a OS. Só faz sentido em tipos que liberam o ativo (entrega). */}
           {selectedType?.releasesAssetOnLink && (
             <div>
               <label className="field-label flex items-center gap-1.5"><Package size={12} /> Itens do Estoque <span className="text-slate-400 font-normal">(opcional)</span></label>
 
-              {selectedUnits.length > 0 && (
+              {(selectedUnits.length > 0 || selectedItems.length > 0) && (
                 <div className="flex flex-wrap gap-1.5 mb-2">
                   {selectedUnits.map((u) => (
-                    <span key={u.id} className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-2.5 py-1.5">
+                    <span key={`unit-${u.id}`} className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-2.5 py-1.5">
                       <Package size={12} className="text-brand-500 shrink-0" />
                       {u.tombo && <span className="text-xs font-mono text-slate-500 dark:text-gray-400">{u.tombo}</span>}
                       <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{u.itemName}</span>
                       <button type="button" onClick={() => setSelectedUnits((prev) => prev.filter((x) => x.id !== u.id))} className="text-slate-400 hover:text-red-500 transition">
+                        <X size={13} />
+                      </button>
+                    </span>
+                  ))}
+                  {selectedItems.map((it) => (
+                    <span key={`item-${it.itemId}`} className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-2.5 py-1.5">
+                      <Package size={12} className="text-brand-500 shrink-0" />
+                      <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{it.itemName}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={it.available}
+                        value={it.quantity}
+                        onChange={(e) => {
+                          const v = Math.max(1, Math.min(it.available, Number(e.target.value) || 1));
+                          setSelectedItems((prev) => prev.map((x) => x.itemId === it.itemId ? { ...x, quantity: v } : x));
+                        }}
+                        className="w-12 rounded border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-1 py-0.5 text-xs text-center"
+                      />
+                      <span className="text-xs text-slate-400 dark:text-gray-500">{it.unitMeasure}</span>
+                      <button type="button" onClick={() => setSelectedItems((prev) => prev.filter((x) => x.itemId !== it.itemId))} className="text-slate-400 hover:text-red-500 transition">
                         <X size={13} />
                       </button>
                     </span>
@@ -675,21 +706,39 @@ function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, pr
                     <Spinner className="h-4 w-4" />
                   </div>
                 )}
-                {unitResults.filter((u) => !selectedUnits.some((s) => s.id === u.id)).length > 0 && (
-                  <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
-                    {unitResults.filter((u) => !selectedUnits.some((s) => s.id === u.id)).map((u) => (
-                      <button
-                        type="button"
-                        key={u.id}
-                        onClick={() => { setSelectedUnits((prev) => [...prev, u]); setUnitSearch(""); setUnitResults([]); }}
-                        className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition flex items-center gap-2"
-                      >
-                        {u.tombo && <span className="text-xs font-mono text-slate-400 dark:text-gray-500">{u.tombo}</span>}
-                        <span className="text-sm text-slate-700 dark:text-gray-300">{u.itemName}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                {(() => {
+                  const pending = unitResults.filter((r) =>
+                    r.kind === "unit"
+                      ? !selectedUnits.some((s) => s.id === r.id)
+                      : !selectedItems.some((s) => s.itemId === r.itemId),
+                  );
+                  if (pending.length === 0) return null;
+                  return (
+                    <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+                      {pending.map((r) => (
+                        <button
+                          type="button"
+                          key={r.kind === "unit" ? `unit-${r.id}` : `item-${r.itemId}`}
+                          onClick={() => {
+                            if (r.kind === "unit") {
+                              setSelectedUnits((prev) => [...prev, r]);
+                            } else {
+                              setSelectedItems((prev) => [...prev, { itemId: r.itemId, itemName: r.itemName, unitMeasure: r.unitMeasure, available: r.available, quantity: 1 }]);
+                            }
+                            setUnitSearch(""); setUnitResults([]);
+                          }}
+                          className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition flex items-center gap-2"
+                        >
+                          {r.kind === "unit"
+                            ? (r.tombo && <span className="text-xs font-mono text-slate-400 dark:text-gray-500">{r.tombo}</span>)
+                            : <span className="text-xs text-slate-400 dark:text-gray-500">{r.available} {r.unitMeasure}</span>
+                          }
+                          <span className="text-sm text-slate-700 dark:text-gray-300">{r.itemName}</span>
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
               {!unitLoading && unitSearch.trim() && unitResults.length === 0 && (

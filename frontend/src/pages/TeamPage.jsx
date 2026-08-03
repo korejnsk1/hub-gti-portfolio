@@ -9,7 +9,7 @@ const TEAM = [
     linkedin: "https://www.linkedin.com/in/gabriel-nery-b87a0b258/",
     avatar:   "https://unavatar.io/linkedin/gabriel-nery-b87a0b258",
     initials: "GN",
-    color:    "from-brand-500 to-brand-700",
+    gradient: "linear-gradient(135deg, #06b6d4, #3b82f6)",
   },
   {
     name:     "Guilherme Oliveira",
@@ -17,7 +17,7 @@ const TEAM = [
     linkedin: "https://www.linkedin.com/in/oliveiraguilherme03",
     avatar:   "https://unavatar.io/linkedin/oliveiraguilherme03",
     initials: "GO",
-    color:    "from-violet-500 to-violet-700",
+    gradient: "linear-gradient(135deg, #a855f7, #ec4899)",
     highlight: true,
   },
   {
@@ -26,7 +26,7 @@ const TEAM = [
     linkedin: "https://www.linkedin.com/in/termist0r",
     avatar:   "https://unavatar.io/linkedin/termist0r",
     initials: "RC",
-    color:    "from-green-500 to-green-700",
+    gradient: "linear-gradient(135deg, #22c55e, #15803d)",
   },
 ];
 
@@ -34,19 +34,22 @@ function Avatar({ member }) {
   const [failed, setFailed] = useState(false);
 
   return (
-    <div className={`h-24 w-24 rounded-full bg-gradient-to-br ${member.color} p-0.5 shadow-lg`}>
-      {failed ? (
-        <div className="h-full w-full rounded-full bg-gray-900 flex items-center justify-center">
-          <span className="text-2xl font-bold text-white">{member.initials}</span>
-        </div>
-      ) : (
-        <img
-          src={member.avatar}
-          alt={member.name}
-          onError={() => setFailed(true)}
-          className="h-full w-full rounded-full object-cover bg-gray-800"
-        />
-      )}
+    <div
+      className="h-14 w-14 sm:h-28 sm:w-28 rounded-full p-0.5 shadow-lg shrink-0"
+      style={{ background: member.gradient }}
+    >
+      <div className="h-full w-full rounded-full bg-slate-900 flex items-center justify-center overflow-hidden">
+        {failed ? (
+          <span className="text-xs sm:text-2xl font-bold text-white">{member.initials}</span>
+        ) : (
+          <img
+            src={member.avatar}
+            alt={member.name}
+            onError={() => setFailed(true)}
+            className="h-full w-full object-cover"
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -65,54 +68,57 @@ export default function TeamPage() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-gray-950 flex flex-col">
+    <div className="relative min-h-screen flex flex-col overflow-hidden bg-gradient-to-br from-slate-950 via-gray-900 to-indigo-950 text-white">
+
+      {/* Grid de pontos sutil no fundo */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-60"
+        style={{
+          backgroundImage: "radial-gradient(circle at 1px 1px, rgb(96 165 250 / .08) 1px, transparent 0)",
+          backgroundSize: "22px 22px",
+        }}
+      />
+
+      {/* Glow decorativo */}
+      <div className="pointer-events-none absolute -top-32 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-brand-500/20 blur-[100px]" />
+
+      <button
+        onClick={() => navigate(-1)}
+        className="absolute top-5 left-5 z-10 flex items-center gap-1.5 text-slate-400 hover:text-white text-sm font-medium transition-all hover:-translate-x-0.5"
+      >
+        <ArrowLeft size={16} />
+        Voltar
+      </button>
 
       {/* ── Hero ── */}
-      <div className="relative bg-gradient-to-b from-brand-700 to-brand-500 px-6 py-14 text-center">
-        <button
-          onClick={() => navigate(-1)}
-          className="absolute top-5 left-5 flex items-center gap-1.5 text-white/70 hover:text-white text-sm transition-colors"
-        >
-          <ArrowLeft size={15} />
-          Voltar
-        </button>
-
-        <p className="text-brand-200 text-xs font-semibold uppercase tracking-widest mb-3">
-          Gerência de Tecnologia da Informação
-        </p>
-        <h1 className="text-2xl sm:text-3xl font-bold text-white mb-3">
+      <div className="relative z-10 flex flex-col items-center text-center px-4 pt-20 pb-10 md:pt-24 md:pb-12">
+        <h1 className="animate-float text-3xl md:text-5xl font-black tracking-wide bg-gradient-to-r from-brand-400 to-emerald-400 bg-clip-text text-transparent">
           HUB GTI - ORGAO
         </h1>
-        <p className="text-brand-100 text-sm max-w-xs mx-auto leading-relaxed">
+        <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">
           Desenvolvido pelo time de Desenvolvimento da<br />
-          Secretaria de Estado (órgão de exemplo) -  ORGAO
+          Secretaria de Estado (órgão de exemplo) — ORGAO
         </p>
       </div>
 
       {/* ── Cards ── */}
-      <div className="flex-1 px-4 py-10 pb-16">
-        <p className="text-center text-xs font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-widest mb-8">
+      <div className="relative z-10 flex-1 flex flex-col items-center px-4 pb-16">
+        <p className="mb-8 text-xs font-bold uppercase tracking-[0.2em] text-brand-400">
           Equipe
         </p>
 
-        <div className="flex flex-wrap justify-center gap-5 max-w-4xl mx-auto">
+        <div className="grid grid-cols-3 gap-2 sm:gap-5 max-w-4xl w-full">
           {TEAM.map((member) => (
             <div
               key={member.name}
-              className={`
-                w-full sm:max-w-64
-                bg-white dark:bg-gray-900 rounded-2xl shadow-md
-                flex flex-col items-center text-center px-6 py-7
-                border transition-all duration-200 hover:shadow-xl hover:-translate-y-1
-                border-slate-200 dark:border-gray-800
-              `}
+              className="flex flex-col items-center text-center rounded-xl sm:rounded-2xl border border-white/10 bg-slate-800/40 px-2 py-4 sm:px-6 sm:py-8 backdrop-blur-md shadow-2xl shadow-black/25 transition-all duration-200 hover:-translate-y-1 hover:border-brand-400/40 hover:shadow-brand-500/15"
             >
               <Avatar member={member} />
 
-              <h2 className="mt-4 text-sm font-bold text-slate-800 dark:text-gray-100">
+              <h2 className="mt-2 sm:mt-4 text-[11px] sm:text-base font-extrabold text-white leading-tight">
                 {member.name}
               </h2>
-              <p className="mt-1 text-xs text-slate-400 dark:text-gray-500">
+              <p className="mt-1 mb-2 sm:mb-5 text-[9px] sm:text-xs font-medium text-slate-400 leading-tight sm:min-h-[2.5rem] sm:flex sm:items-center">
                 {member.role}
               </p>
 
@@ -120,11 +126,11 @@ export default function TeamPage() {
                 href={member.linkedin}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0A66C2] hover:bg-[#004182] text-white text-xs font-semibold transition-colors shadow-sm"
+                className="inline-flex w-full items-center justify-center gap-1 sm:gap-2 rounded-full bg-[#0A66C2] hover:bg-[#004182] active:scale-[.98] text-white text-[9px] sm:text-xs font-bold px-1.5 py-1.5 sm:px-4 sm:py-2.5 transition-all"
               >
-                <LinkedinIcon size={13} />
-                Ver LinkedIn
-                <ExternalLink size={10} className="opacity-70" />
+                <LinkedinIcon size={11} />
+                <span className="hidden sm:inline">Ver </span>LinkedIn
+                <ExternalLink size={9} className="hidden sm:inline opacity-70" />
               </a>
             </div>
           ))}
@@ -132,9 +138,14 @@ export default function TeamPage() {
       </div>
 
       {/* ── Rodapé ── */}
-      <p className="text-center text-xs text-slate-300 dark:text-gray-700 pb-20">
-        © {new Date().getFullYear()} GTI · ORGAO — Todos os direitos reservados
-      </p>
+      <div className="relative z-10 flex flex-col items-center gap-1 pb-8 text-center">
+        <p className="text-xs text-slate-500">
+          © {new Date().getFullYear()} GTI · ORGAO — Todos os direitos reservados
+        </p>
+        <p className="text-xs font-semibold text-slate-500">
+          {"</>"} Desenvolvido pela Gerência de Tecnologia da Informação - GTI
+        </p>
+      </div>
     </div>
   );
 }

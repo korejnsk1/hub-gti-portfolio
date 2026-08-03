@@ -106,6 +106,18 @@
 }
 .animate-slide-in { animation: slide-in 0.2s ease-out; }
 
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+.animate-float { animation: float 6s ease-in-out infinite; }
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 4px 14px rgb(59 130 246 / .35); }
+  50%      { box-shadow: 0 8px 28px rgb(59 130 246 / .6), 0 0 18px rgb(16 185 129 / .35); }
+}
+.animate-pulse-glow { animation: pulse-glow 4s ease-in-out infinite; }
+
 /* ── Focus visible ring global ──────────────────────────────────────────── */
 button:focus-visible,
 a:focus-visible {

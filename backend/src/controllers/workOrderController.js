@@ -206,6 +206,10 @@ export async function createWorkOrder(req, res) {
     preVisitaId: z.number().int().positive().optional().nullable(),
     assetIds:    z.array(z.number().int().positive()).optional().default([]),
     inventoryUnitIds: z.array(z.number().int().positive()).optional().default([]),
+    inventoryItemQuantities: z.array(z.object({
+      itemId:   z.number().int().positive(),
+      quantity: z.number().int().positive(),
+    })).optional().default([]),
     authorizerId: z.number().int().positive().optional().nullable(),
     recipientId: z.number().int().positive().optional().nullable(),
   });
@@ -215,6 +219,13 @@ export async function createWorkOrder(req, res) {
   const data = parsed.data;
   const assetIds = [...new Set(data.assetIds)];
   const inventoryUnitIds = [...new Set(data.inventoryUnitIds)];
+  // Soma quantidades repetidas do mesmo item (ex: selecionado duas vezes no picker)
+  const inventoryItemQuantities = Object.values(
+    data.inventoryItemQuantities.reduce((acc, r) => {
+      acc[r.itemId] = { itemId: r.itemId, quantity: (acc[r.itemId]?.quantity ?? 0) + r.quantity };
+      return acc;
+    }, {}),
+  );
 
   const tipo = await prisma.workOrderType.findUnique({ where: { id: data.tipoId } });
   if (!tipo || !tipo.active) return res.status(400).json({ error: "Tipo de OS não encontrado ou inativo" });
@@ -239,6 +250,11 @@ export async function createWorkOrder(req, res) {
   if (inventoryUnitIds.length > 0) {
     const found = await prisma.inventoryUnit.count({ where: { id: { in: inventoryUnitIds } } });
     if (found !== inventoryUnitIds.length) return res.status(400).json({ error: "Uma ou mais unidades de estoque não foram encontradas" });
+  }
+
+  if (inventoryItemQuantities.length > 0) {
+    const found = await prisma.inventoryItem.count({ where: { id: { in: inventoryItemQuantities.map((r) => r.itemId) } } });
+    if (found !== inventoryItemQuantities.length) return res.status(400).json({ error: "Um ou mais itens de estoque não foram encontrados" });
   }
 
   let authorizationStatus = "NOT_REQUIRED";
@@ -344,6 +360,45 @@ export async function createWorkOrder(req, res) {
         promotedAssetIds.push(newAsset.id);
       }
 
+      // Itens do Estoque sem unidade individual (só quantidade) — mesmo princípio do
+      // loop acima, mas o guard é no próprio InventoryItem.quantity: o updateMany com
+      // where:quantity >= qty só afeta a linha se ainda houver saldo suficiente,
+      // travando a linha atomicamente contra outra OS concorrente.
+      for (const { itemId, quantity } of inventoryItemQuantities) {
+        const guard = await tx.inventoryItem.updateMany({
+          where: { id: itemId, quantity: { gte: quantity } },
+          data:  { quantity: { decrement: quantity } },
+        });
+        if (guard.count !== 1) {
+          throw new Error(`ITEM_INSUFFICIENT:${itemId}`);
+        }
+        const item = await tx.inventoryItem.findUnique({ where: { id: itemId } });
+
+        await tx.inventoryMovement.create({
+          data: {
+            itemId,
+            type:        "SAIDA",
+            quantity,
+            note:        `${created.osNumber} — ${item.name}`.trim(),
+            createdById: req.user.id,
+            workOrderId: created.id,
+          },
+        });
+        const newAsset = await tx.asset.create({
+          data: {
+            hostname:        item.name,
+            status:          "ATIVO",
+            notes:           `Qtd: ${quantity} ${item.unitMeasure || ""}`.trim(),
+            inventoryItemId: itemId,
+            subcategoryId:   item.defaultAssetSubcategoryId,
+            attributes:      {},
+            createdById:     req.user.id,
+          },
+        });
+        await tx.workOrderAsset.create({ data: { workOrderId: created.id, assetId: newAsset.id } });
+        promotedAssetIds.push(newAsset.id);
+      }
+
       for (const assetId of [...assetIds, ...promotedAssetIds]) {
         const releasesAsset = tipo.releasesAssetOnLink;
         const newStatus = releasesAsset ? "ATIVO" : "RECOLHIDO";
@@ -360,6 +415,9 @@ export async function createWorkOrder(req, res) {
   } catch (err) {
     if (typeof err.message === "string" && err.message.startsWith("UNIT_UNAVAILABLE:")) {
       return res.status(400).json({ error: "Uma ou mais unidades de estoque não estão mais disponíveis" });
+    }
+    if (typeof err.message === "string" && err.message.startsWith("ITEM_INSUFFICIENT:")) {
+      return res.status(400).json({ error: "Quantidade insuficiente em estoque para um ou mais itens selecionados" });
     }
     throw err;
   }
