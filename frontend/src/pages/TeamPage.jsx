@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ExternalLink } from "lucide-react";
+import InteractiveParticles from "../components/InteractiveParticles";
 
 const TEAM = [
   {
@@ -70,21 +71,15 @@ export default function TeamPage() {
   return (
     <div className="relative min-h-screen flex flex-col overflow-hidden bg-gradient-to-br from-slate-950 via-gray-900 to-indigo-950 text-white">
 
-      {/* Grid de pontos sutil no fundo */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-60"
-        style={{
-          backgroundImage: "radial-gradient(circle at 1px 1px, rgb(96 165 250 / .08) 1px, transparent 0)",
-          backgroundSize: "22px 22px",
-        }}
-      />
+      {/* Fundo de partículas interativo */}
+      <InteractiveParticles />
 
       {/* Glow decorativo */}
       <div className="pointer-events-none absolute -top-32 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-brand-500/20 blur-[100px]" />
 
       <button
         onClick={() => navigate(-1)}
-        className="absolute top-5 left-5 z-10 flex items-center gap-1.5 text-slate-400 hover:text-white text-sm font-medium transition-all hover:-translate-x-0.5"
+        className="absolute top-5 left-5 z-20 flex items-center gap-1.5 text-slate-400 hover:text-white text-sm font-medium transition-all hover:-translate-x-0.5"
       >
         <ArrowLeft size={16} />
         Voltar
