@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { api } from "../lib/api";
-import { useAuth } from "../context/AuthContext";
 import { generateGuestReceiptPdf } from "../lib/guestReceiptPdf";
 import { Spinner } from "./ui";
 import { X, AlertTriangle, FileDown, Check, UserCircle } from "lucide-react";
@@ -9,7 +8,6 @@ import { X, AlertTriangle, FileDown, Check, UserCircle } from "lucide-react";
 // há como aceitar o termo digitalmente, então o técnico colhe nome/setor/contato, gera um
 // documento pra imprimir e assinar na hora, e só então confirma a retirada no sistema.
 export default function GuestPickupModal({ os, onClose, onConfirmed }) {
-  const { user } = useAuth();
   const [name, setName]       = useState("");
   const [setor, setSetor]     = useState("");
   const [contact, setContact] = useState("");
@@ -29,7 +27,7 @@ export default function GuestPickupModal({ os, onClose, onConfirmed }) {
         const res = await api.get("/work-orders", { params: { ticketId: ticket.id } });
         relatedOrders = res.data;
       }
-      await generateGuestReceiptPdf(os, { name: name.trim(), setor: setor.trim(), contact: contact.trim() }, relatedOrders, { name: user?.name, cpf: user?.cpf });
+      await generateGuestReceiptPdf(os, { name: name.trim(), setor: setor.trim(), contact: contact.trim() }, relatedOrders, os.tecnicos);
       setGenerated(true);
     } catch {
       setErr("Erro ao gerar o documento.");
