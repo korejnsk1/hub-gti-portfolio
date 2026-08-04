@@ -1,8 +1,11 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
 import { Spinner } from "../components/ui";
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Bell, Trash2, X } from "lucide-react";
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Bell, Trash2, X, Check, Globe, Megaphone } from "lucide-react";
+
+const FULL_STAFF_ROLES = ["TECHNICIAN", "ADMIN"];
 
 const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const BAR_HEIGHT = 18;
@@ -57,14 +60,48 @@ function layoutWeekBars(week, events) {
   return items;
 }
 
+// ── Opção estilo checkbox (compacta, com ícone) ──────────────────────────────
+function ToggleOption({ icon: Icon, label, checked, onChange, disabled }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      aria-pressed={checked}
+      className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition ${
+        disabled
+          ? "opacity-50 cursor-not-allowed border-slate-200 dark:border-gray-700"
+          : checked
+            ? "border-brand-300 bg-brand-50 dark:border-brand-700/60 dark:bg-brand-900/20"
+            : "border-slate-200 dark:border-gray-700 hover:border-slate-300 dark:hover:border-gray-600"
+      }`}
+    >
+      <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded transition ${
+        checked ? "bg-brand-600 text-white" : "border border-slate-300 dark:border-gray-600"
+      }`}>
+        {checked && <Check size={12} strokeWidth={3} />}
+      </span>
+      <Icon size={14} className={`shrink-0 ${checked ? "text-brand-600 dark:text-brand-400" : "text-slate-400 dark:text-gray-500"}`} />
+      <span className="text-sm font-medium text-slate-700 dark:text-gray-200 truncate">{label}</span>
+    </button>
+  );
+}
+
 // ── Modal: criar lembrete ────────────────────────────────────────────────────
 function CreateReminderModal({ initialDate, onClose, onCreated }) {
   const [title, setTitle] = useState("");
   const [note, setNote]   = useState("");
   const [date, setDate]   = useState(initialDate);
   const [color, setColor] = useState(REMINDER_COLORS[0]);
+  const [isPublic, setIsPublic] = useState(false);
+  const [isAnnouncement, setIsAnnouncement] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr]     = useState("");
+
+  function handlePublicChange(next) {
+    setIsPublic(next);
+    if (!next) setIsAnnouncement(false);
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -73,7 +110,9 @@ function CreateReminderModal({ initialDate, onClose, onCreated }) {
     if (!date) { setErr("Informe uma data"); return; }
     setSaving(true);
     try {
-      const res = await api.post("/reminders", { title: title.trim(), note: note.trim() || null, date, color });
+      const res = await api.post("/reminders", {
+        title: title.trim(), note: note.trim() || null, date, color, isPublic, isAnnouncement,
+      });
       onCreated(res.data);
     } catch (ex) {
       setErr(ex.response?.data?.error || "Erro ao criar lembrete");
@@ -145,6 +184,20 @@ function CreateReminderModal({ initialDate, onClose, onCreated }) {
             </div>
           </div>
 
+          <div className="space-y-1.5">
+            <ToggleOption icon={Globe} label="Visível para todos" checked={isPublic} onChange={handlePublicChange} />
+            <ToggleOption
+              icon={Megaphone}
+              label="Anunciar no dia"
+              checked={isAnnouncement}
+              onChange={setIsAnnouncement}
+              disabled={!isPublic}
+            />
+            <p className="text-xs text-slate-400 dark:text-gray-500 pl-0.5">
+              {!isPublic ? "Anunciar exige que o lembrete seja público" : "Aparece só no dia do evento"}
+            </p>
+          </div>
+
           {err && <p className="text-sm text-red-600 dark:text-red-400">{err}</p>}
 
           <div className="flex gap-2 pt-1">
@@ -163,7 +216,7 @@ function CreateReminderModal({ initialDate, onClose, onCreated }) {
 }
 
 // ── Modal: visualizar / excluir lembrete ─────────────────────────────────────
-function ViewReminderModal({ reminder, onClose, onDeleted }) {
+function ViewReminderModal({ reminder, canDelete, onClose, onDeleted }) {
   const [deleting, setDeleting] = useState(false);
   const [err, setErr] = useState("");
 
@@ -196,8 +249,20 @@ function ViewReminderModal({ reminder, onClose, onDeleted }) {
           </button>
         </div>
 
-        <div className="text-sm text-slate-500 dark:text-gray-400">
-          {parseDay(reminder.date).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}
+        <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-gray-400">
+          <span>{parseDay(reminder.date).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}</span>
+          <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${
+            reminder.isPublic
+              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+              : "bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"
+          }`}>
+            {reminder.isPublic ? "Público" : "Restrito"}
+          </span>
+          {reminder.isAnnouncement && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+              <Megaphone size={11} /> Anúncio
+            </span>
+          )}
         </div>
 
         {reminder.note && (
@@ -210,16 +275,18 @@ function ViewReminderModal({ reminder, onClose, onDeleted }) {
 
         {err && <p className="text-sm text-red-600 dark:text-red-400">{err}</p>}
 
-        <div className="flex justify-end pt-1">
-          <button
-            onClick={handleDelete}
-            disabled={deleting}
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition disabled:opacity-50"
-          >
-            {deleting ? <Spinner className="h-3.5 w-3.5" /> : <Trash2 size={14} />}
-            Excluir lembrete
-          </button>
-        </div>
+        {canDelete && (
+          <div className="flex justify-end pt-1">
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition disabled:opacity-50"
+            >
+              {deleting ? <Spinner className="h-3.5 w-3.5" /> : <Trash2 size={14} />}
+              Excluir lembrete
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -228,6 +295,8 @@ function ViewReminderModal({ reminder, onClose, onDeleted }) {
 // ── Página ────────────────────────────────────────────────────────────────
 export default function CalendarPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isFullStaff = FULL_STAFF_ROLES.includes(user?.role);
 
   const [month, setMonth]   = useState(() => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d; });
   const [events, setEvents] = useState([]);
@@ -256,7 +325,7 @@ export default function CalendarPage() {
     setLoading(true);
     try {
       const [osRes, remRes] = await Promise.all([
-        api.get("/work-orders/calendar", { params: { from, to } }),
+        isFullStaff ? api.get("/work-orders/calendar", { params: { from, to } }) : Promise.resolve({ data: [] }),
         api.get("/reminders", { params: { from, to } }),
       ]);
       setEvents(osRes.data);
@@ -264,7 +333,7 @@ export default function CalendarPage() {
     } finally {
       setLoading(false);
     }
-  }, [from, to]);
+  }, [from, to, isFullStaff]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -320,10 +389,12 @@ export default function CalendarPage() {
                 <ChevronRight size={16} />
               </button>
             </div>
-            <button onClick={() => setModalDate(today)} className="btn-primary gap-1.5 text-sm py-1.5">
-              <Plus size={15} />
-              Novo lembrete
-            </button>
+            {isFullStaff && (
+              <button onClick={() => setModalDate(today)} className="btn-primary gap-1.5 text-sm py-1.5">
+                <Plus size={15} />
+                Novo lembrete
+              </button>
+            )}
           </div>
         </div>
 
@@ -364,6 +435,8 @@ export default function CalendarPage() {
                           key={ymd(day)}
                           className={`group border-slate-100 dark:border-gray-700/60 p-1.5 [&:not(:nth-child(7n))]:border-r ${
                             inMonth ? "" : "bg-slate-50/60 dark:bg-gray-900/40"
+                          } ${
+                            isToday ? "bg-white dark:bg-gray-900 ring-2 ring-inset ring-brand-500" : ""
                           }`}
                         >
                           <div className="flex items-center justify-between">
@@ -374,13 +447,15 @@ export default function CalendarPage() {
                             }`}>
                               {day.getDate()}
                             </div>
-                            <button
-                              onClick={() => setModalDate(ymd(day))}
-                              title="Novo lembrete neste dia"
-                              className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition rounded p-0.5 text-slate-400 hover:text-brand-600 hover:bg-slate-100 dark:hover:bg-gray-800"
-                            >
-                              <Plus size={12} />
-                            </button>
+                            {isFullStaff && (
+                              <button
+                                onClick={() => setModalDate(ymd(day))}
+                                title="Novo lembrete neste dia"
+                                className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition rounded p-0.5 text-slate-400 hover:text-brand-600 hover:bg-slate-100 dark:hover:bg-gray-800"
+                              >
+                                <Plus size={12} />
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -428,6 +503,7 @@ export default function CalendarPage() {
       {viewReminder && (
         <ViewReminderModal
           reminder={viewReminder}
+          canDelete={user?.role === "ADMIN" || viewReminder.createdById === user?.id}
           onClose={() => setViewReminder(null)}
           onDeleted={(id) => { setReminders((prev) => prev.filter((r) => r.id !== id)); setViewReminder(null); }}
         />

@@ -95,10 +95,8 @@ function SidebarNavContent({
           icon={LayoutDashboard} label="Painel" badge={unreadCount} onNavigate={onNavigate} />
       )}
 
-      {isFullStaff && (
-        <NavItem to="/painel/calendario" active={isActive(loc, "/painel/calendario")} expanded={expanded}
-          icon={Calendar} label="Calendário" badge={0} onNavigate={onNavigate} />
-      )}
+      <NavItem to="/painel/calendario" active={isActive(loc, "/painel/calendario")} expanded={expanded}
+        icon={Calendar} label="Calendário" badge={0} onNavigate={onNavigate} />
 
       {isFullStaff && (
         <NavItem to="/painel/relatorios" active={isActive(loc, "/painel/relatorios")} expanded={expanded}

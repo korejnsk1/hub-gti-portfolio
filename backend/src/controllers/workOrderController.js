@@ -502,6 +502,9 @@ export async function listCalendarWorkOrders(req, res) {
   try {
     const { from, to, mine } = req.query;
     if (!from || !to) return res.status(400).json({ error: "Parâmetros 'from' e 'to' são obrigatórios" });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+      return res.status(400).json({ error: "Parâmetros 'from'/'to' devem estar no formato YYYY-MM-DD" });
+    }
 
     const calendarTypes = await prisma.workOrderType.findMany({
       where: { calendarDateField: { not: null } },
