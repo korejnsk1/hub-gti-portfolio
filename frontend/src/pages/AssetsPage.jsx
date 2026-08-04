@@ -52,6 +52,15 @@ function DynamicField({ field, value, onChange }) {
   const cls = "field-input text-sm";
   const val = value ?? "";
   const [imgErr, setImgErr] = useState("");
+  // Sugestões de autopreenchimento: valores já digitados nesse mesmo campo (por chave,
+  // ex: "marca") em QUALQUER subcategoria — evita redigitar "DELL" toda vez.
+  const [suggestions, setSuggestions] = useState([]);
+  useEffect(() => {
+    if (field.type !== "text") return;
+    api.get("/assets/attribute-suggestions", { params: { key: field.key } })
+      .then((res) => setSuggestions(res.data))
+      .catch(() => {});
+  }, [field.key, field.type]);
 
   function handleImageFile(e) {
     const file = e.target.files[0];
@@ -143,10 +152,20 @@ function DynamicField({ field, value, onChange }) {
   }
 
   const inputType = field.type === "number" ? "number" : field.type === "date" ? "date" : field.type === "datetime" ? "datetime-local" : "text";
+  const listId = field.type === "text" ? `dyn-suggest-${field.key}` : undefined;
   return (
     <div>
       <label className="field-label">{field.label}{field.required && " *"}</label>
-      <input type={inputType} value={val} onChange={(e) => onChange(e.target.value)} required={field.required} className={cls} />
+      <input
+        type={inputType} value={val} onChange={(e) => onChange(e.target.value)}
+        required={field.required} className={cls}
+        list={suggestions.length > 0 ? listId : undefined}
+      />
+      {listId && suggestions.length > 0 && (
+        <datalist id={listId}>
+          {suggestions.map((s) => <option key={s} value={s} />)}
+        </datalist>
+      )}
     </div>
   );
 }
@@ -213,10 +232,7 @@ export function CreateAssetModal({ subcategory, onClose, onCreate, bulkEnabled =
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
       <div className="card w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400">

@@ -52,7 +52,7 @@ import {
 } from "../controllers/workOrderController.js";
 import {
   listAssets, getAsset, createAsset, updateAsset, deleteAsset, allocateAsset,
-  backfillAssetsFromTickets, uploadAssetPhoto, deleteAssetPhoto,
+  backfillAssetsFromTickets, uploadAssetPhoto, deleteAssetPhoto, getAttributeSuggestions,
 } from "../controllers/assetController.js";
 import {
   listDepartments as listAssetDepartments, createDepartment as createAssetDepartment,
@@ -266,6 +266,7 @@ router.delete("/asset-subcategories/:id/photo", ...adminOnly, deleteSubcategoryP
 router.get("/assets",                   ...staffAccess, listAssets);
 router.post("/assets",                  ...staffAccess, createAsset);
 router.post("/assets/backfill-from-tickets", ...adminOnly, backfillAssetsFromTickets);
+router.get("/assets/attribute-suggestions", ...staffAccess, getAttributeSuggestions);
 router.get("/assets/:id",               ...staffAccess, getAsset);
 router.patch("/assets/:id",             ...staffAccess, updateAsset);
 router.delete("/assets/:id",            ...adminOnly,   deleteAsset);

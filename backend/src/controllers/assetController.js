@@ -139,6 +139,30 @@ function validateAttributes(subcategory, attributes) {
   return null;
 }
 
+// GET /api/assets/attribute-suggestions?key=marca — valores já digitados nesse campo em
+// QUALQUER subcategoria (a chave é a mesma se o label do campo foi digitado igual, ex:
+// "Marca" em Notebook e em Monitor), pra sugerir autopreenchimento tipo "DELL" ao digitar
+// "D" num item de categoria totalmente diferente. Dataset pequeno (poucas centenas de
+// ativos) — mais simples e robusto filtrar/deduplicar em JS do que brigar com filtro de
+// JSON path do Prisma no MySQL.
+export async function getAttributeSuggestions(req, res) {
+  const key = String(req.query.key || "");
+  if (!/^[a-zA-Z0-9_]+$/.test(key)) return res.status(400).json({ error: "Chave de campo inválida" });
+
+  const rows = await prisma.asset.findMany({
+    where: { attributes: { not: null } },
+    select: { attributes: true },
+    take: 5000,
+  });
+
+  const values = new Set();
+  for (const row of rows) {
+    const v = row.attributes?.[key];
+    if (typeof v === "string" && v.trim()) values.add(v.trim());
+  }
+  res.json([...values].sort((a, b) => a.localeCompare(b, "pt-BR")));
+}
+
 export async function listAssets(req, res) {
   const { status, search, departmentId, categoryId, subcategoryId, setor, assignedUserId, page = "1", limit = "50" } = req.query;
   const skip = (Number(page) - 1) * Number(limit);

@@ -44,6 +44,34 @@ async function getChiefDeptIds(userId, ownDepartmentId) {
   return [...new Set(ids)];
 }
 
+// Mesmas regras de escopo do técnico usadas em listTickets (OR de atribuído/unidade/núcleo/
+// cancelado/aprovação GTI pendente) — repetidas aqui porque getTicket e transitionTicket
+// hoje só checam o cargo, não o escopo, deixando um técnico ver ou agir em chamados de
+// outro núcleo só sabendo o id (sequencial, fácil de adivinhar).
+async function isTicketInTechnicianScope(ticket, techUserId) {
+  if (ticket.assignedTechId === techUserId) return true;
+  if (ticket.status === STATUS.CANCELADO) return true;
+
+  const techUser = await prisma.user.findUnique({
+    where: { id: techUserId },
+    select: { unitId: true, nucleoResponsavel: true, isGtiChief: true },
+  });
+  if (!techUser) return false;
+
+  if (techUser.unitId != null && ticket.unitId === techUser.unitId) return true;
+  if (techUser.nucleoResponsavel && ticket.nucleoResponsavel === techUser.nucleoResponsavel) return true;
+
+  if (techUser.isGtiChief) {
+    const hasGtiApproval = await prisma.ticketApproval.findFirst({
+      where: { ticketId: ticket.id, isGtiApproval: true },
+      select: { id: true },
+    });
+    if (hasGtiApproval) return true;
+  }
+
+  return false;
+}
+
 const createTicketSchema = z.object({
   departmentId:         z.number().int().positive().optional().nullable(),
   categoryId:           z.number().int().positive(),
@@ -524,6 +552,11 @@ export async function getTicket(req, res) {
     },
   });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+
+  if (req.user.role === "TECHNICIAN" && !(await isTicketInTechnicianScope(ticket, req.user.id))) {
+    return res.status(403).json({ error: "Este chamado não está no seu escopo de atendimento" });
+  }
+
   res.json({
     ...formatTicket(ticket),
     anyDeskCode:  ticket.anyDeskCode || null,
@@ -695,8 +728,13 @@ export async function transitionTicket(req, res) {
     return res.status(403).json({ error: "Apenas técnicos e administradores podem alterar o status" });
   }
 
-  if (req.user.role === "TECHNICIAN" && ticket.assignedTechId !== null && ticket.assignedTechId !== req.user.id) {
-    return res.status(403).json({ error: "Este chamado está atribuído a outro técnico" });
+  if (req.user.role === "TECHNICIAN") {
+    if (ticket.assignedTechId !== null && ticket.assignedTechId !== req.user.id) {
+      return res.status(403).json({ error: "Este chamado está atribuído a outro técnico" });
+    }
+    if (!(await isTicketInTechnicianScope(ticket, req.user.id))) {
+      return res.status(403).json({ error: "Este chamado não está no seu escopo de atendimento" });
+    }
   }
 
   // Bloqueia transição se aprovação ainda pendente ou rejeitada
