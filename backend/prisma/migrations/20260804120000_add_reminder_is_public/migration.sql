@@ -1,0 +1,1 @@
+ALTER TABLE `CalendarReminder` ADD COLUMN `isPublic` BOOLEAN NOT NULL DEFAULT false;

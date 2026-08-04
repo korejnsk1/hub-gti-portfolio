@@ -427,6 +427,8 @@ model CalendarReminder {
   note        String?  @db.Text
   date        DateTime @db.Date
   color       String   @default("#f59e0b")
+  isPublic    Boolean  @default(false) // true = visível para todos os usuários; false = apenas técnicos e administração
+  isAnnouncement Boolean @default(false) // true = aparece em GET /announcements (exige isPublic=true também)
   createdById Int?
   createdBy   User?    @relation("ReminderCreator", fields: [createdById], references: [id])
   createdAt   DateTime @default(now())

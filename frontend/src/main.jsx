@@ -155,8 +155,10 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                         {/* Staff (TECHNICIAN, ADMIN, CHEFE_SETOR) */}
                         <Route path="/painel" element={<Protected staffOnly><DashboardPage /></Protected>} />
 
+                        {/* Calendário — qualquer usuário logado (reminders não-públicos e OS ficam restritos dentro da própria página) */}
+                        <Route path="/painel/calendario"  element={<Protected><CalendarPage /></Protected>} />
+
                         {/* Staff completo — CHEFE_SETOR é redirecionado para /painel */}
-                        <Route path="/painel/calendario"  element={<Protected fullStaffOnly><CalendarPage /></Protected>} />
                         <Route path="/painel/chamado/:id" element={<Protected fullStaffOnly><TicketDetailPage /></Protected>} />
                         <Route path="/painel/relatorios"  element={<Protected fullStaffOnly><AnalyticsPage /></Protected>} />
                         <Route path="/painel/os"          element={<Protected fullStaffOnly><WorkOrdersPage /></Protected>} />

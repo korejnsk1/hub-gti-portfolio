@@ -3,15 +3,27 @@ import { prisma } from "../config/prisma.js";
 
 const reminderInclude = { createdBy: { select: { id: true, name: true } } };
 
+const FULL_STAFF_ROLES = ["TECHNICIAN", "ADMIN"];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 // GET /reminders?from=YYYY-MM-DD&to=YYYY-MM-DD
-// Agenda compartilhada — visível para todos os técnicos e admins, sem filtro por criador.
+// Agenda compartilhada entre técnicos/admin (todos os lembretes) — demais usuários
+// (CHEFE_SETOR, USER) só enxergam os lembretes marcados como isPublic.
 export async function listReminders(req, res) {
   try {
     const { from, to } = req.query;
     if (!from || !to) return res.status(400).json({ error: "Parâmetros 'from' e 'to' são obrigatórios" });
+    if (!DATE_RE.test(from) || !DATE_RE.test(to)) {
+      return res.status(400).json({ error: "Parâmetros 'from'/'to' devem estar no formato YYYY-MM-DD" });
+    }
+
+    const isFullStaff = FULL_STAFF_ROLES.includes(req.user.role);
 
     const reminders = await prisma.calendarReminder.findMany({
-      where: { date: { gte: new Date(`${from}T00:00:00`), lte: new Date(`${to}T23:59:59.999`) } },
+      where: {
+        date: { gte: new Date(`${from}T00:00:00`), lte: new Date(`${to}T23:59:59.999`) },
+        ...(isFullStaff ? {} : { isPublic: true }),
+      },
       include: reminderInclude,
       orderBy: { date: "asc" },
     });
@@ -28,6 +40,8 @@ const createSchema = z.object({
   note:  z.string().trim().max(1000).optional().nullable(),
   date:  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida"),
   color: z.string().trim().max(20).optional(),
+  isPublic: z.boolean().optional(),
+  isAnnouncement: z.boolean().optional(),
 });
 
 // POST /reminders
@@ -37,7 +51,7 @@ export async function createReminder(req, res) {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || "Dados inválidos" });
     }
-    const { title, note, date, color } = parsed.data;
+    const { title, note, date, color, isPublic, isAnnouncement } = parsed.data;
 
     const reminder = await prisma.calendarReminder.create({
       data: {
@@ -45,16 +59,46 @@ export async function createReminder(req, res) {
         note: note || null,
         date: new Date(`${date}T00:00:00`),
         color: color || undefined,
+        isPublic: isPublic ?? false,
+        // Anúncio só faz sentido se o lembrete também for público — GET /announcements exige os dois
+        isAnnouncement: (isPublic ?? false) && (isAnnouncement ?? false),
         createdById: req.user.id,
       },
       include: reminderInclude,
     });
 
-    req.app.get("io")?.emit("reminder:created", reminder);
+    // Emite só um sinal de invalidação (sem título/nota/cor) — o socket é global,
+    // sem salas por papel, então o payload completo vazaria o conteúdo de lembretes
+    // não-públicos para todo mundo conectado (inclusive USER/CHEFE_SETOR). Quem
+    // escuta deve reconsultar GET /reminders, que já aplica o filtro de isPublic.
+    req.app.get("io")?.emit("reminder:created", { id: reminder.id });
     res.status(201).json(reminder);
   } catch (e) {
     console.error("createReminder:", e);
     res.status(500).json({ error: "Erro ao criar lembrete" });
+  }
+}
+
+// GET /announcements
+// Rota pública (sem autenticação) — retorna exclusivamente lembretes marcados como
+// isPublic E isAnnouncement, e só no dia em que o evento acontece (data == hoje).
+// Não aceita from/to: um anúncio não deve continuar aparecendo antes/depois do seu dia.
+export async function listAnnouncements(req, res) {
+  try {
+    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Manaus" }).format(new Date());
+    const dayStart = new Date(`${todayStr}T00:00:00`);
+    const dayEnd   = new Date(`${todayStr}T23:59:59.999`);
+
+    const announcements = await prisma.calendarReminder.findMany({
+      where: { isPublic: true, isAnnouncement: true, date: { gte: dayStart, lte: dayEnd } },
+      include: reminderInclude,
+      orderBy: { date: "asc" },
+    });
+
+    res.json(announcements);
+  } catch (e) {
+    console.error("listAnnouncements:", e);
+    res.status(500).json({ error: "Erro ao listar anúncios" });
   }
 }
 

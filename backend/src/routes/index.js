@@ -67,7 +67,7 @@ import {
   uploadPhotoMiddleware,
 } from "../controllers/assetCatalogController.js";
 import {
-  listReminders, createReminder, deleteReminder,
+  listReminders, createReminder, deleteReminder, listAnnouncements,
 } from "../controllers/reminderController.js";
 import {
   listInventory, getInventoryItem, createInventoryItem, updateInventoryItem,
@@ -133,6 +133,7 @@ router.patch("/categories/:catId/subcategories/:subId",      authRequired, requi
 router.delete("/categories/:catId/subcategories/:subId",     authRequired, requireRole("ADMIN"), deleteSubcategory);
 router.get("/units",           listUnits);
 router.get("/departments", listDepartments);
+router.get("/announcements", listAnnouncements);
 router.post("/tickets",  authRequired, createTicket);
 // Todas exigem :token (segredo gerado em createTicket) além do número — o número sozinho é
 // sequencial (YYYYMMDD-XXXX) e enumerável, então não pode ser o único fator de acesso a
@@ -236,7 +237,7 @@ router.post("/work-orders/:id/images",              ...staffAccess, uploadMiddle
 router.delete("/work-orders/:id/images/:imageId",   ...staffAccess, deleteImage);
 
 // ── Lembretes do calendário ──────────────────────────────────────────────────────
-router.get("/reminders",           ...staffAccess, listReminders);
+router.get("/reminders",           authRequired,  listReminders);
 router.post("/reminders",          ...staffAccess, createReminder);
 router.delete("/reminders/:id",    ...staffAccess, deleteReminder);
 
