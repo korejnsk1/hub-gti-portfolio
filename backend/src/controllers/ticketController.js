@@ -1352,7 +1352,7 @@ export async function deleteMessage(req, res) {
   res.json({ ok: true });
 }
 
-// GET /tickets/track/:ticketNumber/:token/messages/:msgId/image — público
+// GET /tickets/track/:ticketNumber/:token/messages/:msgId/image — exige login (authRequired)
 export async function getMessageImagePublic(req, res) {
   const ticket = await prisma.ticket.findUnique({
     where: { ticketNumber: req.params.ticketNumber },
@@ -1378,7 +1378,7 @@ async function serveMessageImage(res, ticketId, msgId) {
   });
 }
 
-// GET /tickets/track/:ticketNumber/:token/messages — público
+// GET /tickets/track/:ticketNumber/:token/messages — exige login (authRequired)
 export async function listMessagesPublic(req, res) {
   const { ticketNumber, token } = req.params;
   const ticket = await prisma.ticket.findUnique({

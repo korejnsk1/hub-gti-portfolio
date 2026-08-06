@@ -8,11 +8,16 @@ import { StatusBadge, InfoItem, Spinner } from "../components/ui";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import { isImageMessage } from "../lib/messages";
 import { useSocket } from "../context/SocketContext";
+import { useAuth } from "../context/AuthContext";
 import { playNewMessage } from "../lib/sounds";
 import {
   Home, Clock, CheckCircle2, Circle, Star, MonitorSmartphone, Wifi,
   Shield, ShieldCheck, ShieldX, MessageSquare, Send, UserCheck,
+<<<<<<< HEAD
   ImageIcon, X, Copy, Check, ChevronRight, Wrench, CalendarDays,
+=======
+  ImageIcon, X, Copy, Check, ChevronRight, Wrench, EyeOff, LogIn,
+>>>>>>> 1cf2301bb1ce92505096504cce4976a6ba4bc9ed
 } from "lucide-react";
 
 // Formata o valor cru de um campo dinâmico da OS conforme o tipo declarado no tipo de OS.
@@ -71,9 +76,13 @@ export default function TrackPage() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const imgInputRef      = useRef(null);
   const msgEndRef        = useRef(null);
-  const prevMsgCountRef  = useRef(0);
+  const prevTechCountRef = useRef(0);
+  const loadedOnceRef    = useRef(false);
   const scrollFlagRef    = useRef(true);
   const socket            = useSocket();
+  // O chat só existe para quem tem sessão ativa — o link de acompanhamento
+  // sozinho não dá acesso ao histórico de conversas (a API também exige login)
+  const { user, loading: authLoading } = useAuth();
 
   const COUNTER_SUBCATEGORY_CODES = ["PRINTER_NO_PAPER", "PRINTER_TONER"];
   const isCounterTicket = COUNTER_SUBCATEGORY_CODES.includes(ticket?.subcategoryCode);
@@ -83,11 +92,22 @@ export default function TrackPage() {
   useEffect(() => {
     api.get("/config").then((r) => setConfig(r.data));
     load();
-    loadMessages();
-    const t  = setInterval(load, 30000);
-    const tm = setInterval(loadMessages, 15000); // poll mais rápido
-    return () => { clearInterval(t); clearInterval(tm); };
+    const t = setInterval(load, 30000);
+    return () => clearInterval(t);
   }, [ticketNumber, token]);
+
+  // Mensagens: só carrega (e faz polling) com o usuário logado
+  useEffect(() => {
+    if (!user) {
+      setMessages([]);
+      prevTechCountRef.current = 0;
+      loadedOnceRef.current = false;
+      return;
+    }
+    loadMessages();
+    const tm = setInterval(loadMessages, 15000); // poll mais rápido
+    return () => clearInterval(tm);
+  }, [ticketNumber, token, user]);
 
   // Recarrega imediatamente quando este chamado é atualizado em tempo real
   // (ex: concluído enquanto o usuário está com a página aberta), em vez de
@@ -129,12 +149,15 @@ export default function TrackPage() {
   async function loadMessages() {
     try {
       const { data } = await api.get(`/tickets/track/${ticketNumber}/${token}/messages`);
-      const prevCount = prevMsgCountRef.current;
-      prevMsgCountRef.current = data.length;
+      // Só conta mensagens do técnico: as do próprio solicitante já aparecem na
+      // hora do envio e não podem disparar o aviso de "nova mensagem"
+      const techCount = data.filter((m) => !m.fromUser).length;
+      const isNewTechMsg = loadedOnceRef.current && techCount > prevTechCountRef.current;
+      prevTechCountRef.current = techCount;
+      loadedOnceRef.current = true;
       setMessages(data);
       setLastUpdated(new Date());
-      // Detecta nova mensagem do técnico chegando durante poll
-      if (data.length > prevCount && prevCount > 0) {
+      if (isNewTechMsg) {
         scrollFlagRef.current = true;
         setHasNewMsg(true);
         playNewMessage();
@@ -676,7 +699,8 @@ export default function TrackPage() {
           <div className="lg:col-span-1">
             <div className="lg:sticky lg:top-4 space-y-4">
 
-              {/* Card de mensagens */}
+              {/* Card de mensagens — só aparece com sessão ativa */}
+              {user && (
               <div className={`card flex flex-col overflow-hidden transition-shadow duration-500 ${
                 hasNewMsg ? "ring-2 ring-emerald-400 dark:ring-emerald-500 shadow-lg shadow-emerald-500/20" : ""
               }`} style={{ maxHeight: "calc(100vh - 5.5rem)" }}>
@@ -810,6 +834,31 @@ export default function TrackPage() {
                   </div>
                 )}
               </div>
+              )}
+
+              {/* Deslogado — histórico de conversas fica oculto */}
+              {!user && !authLoading && (
+                <div className="card flex flex-col overflow-hidden">
+                  <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-gray-700/60">
+                    <MessageSquare size={14} className="text-slate-400 dark:text-gray-500" />
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-gray-100 flex-1">
+                      Mensagens
+                    </h2>
+                  </div>
+                  <div className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center">
+                    <EyeOff size={28} className="text-slate-200 dark:text-gray-700" />
+                    <p className="text-sm font-medium text-slate-500 dark:text-gray-400">
+                      Histórico de conversas ocultado.
+                    </p>
+                    <p className="text-xs text-slate-400 dark:text-gray-500 leading-relaxed max-w-[200px]">
+                      Entre na sua conta para ver e responder as mensagens do técnico.
+                    </p>
+                    <Link to="/" className="btn-primary mt-2 justify-center">
+                      <LogIn size={15} /> Entrar
+                    </Link>
+                  </div>
+                </div>
+              )}
 
               {/* Feedback */}
               {ticket.status === "COMPLETED" && config.feedbackEnabled && !ticket.hasFeedback && (

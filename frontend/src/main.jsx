@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { SocketProvider } from "./context/SocketContext";
 import { ToastProvider } from "./context/ToastContext";
+import { SidebarProvider, useSidebar } from "./context/SidebarContext";
 import Footer from "./components/Footer";
 import AppLayout from "./components/AppLayout";
 import ChunkErrorBoundary from "./components/ChunkErrorBoundary";
@@ -106,11 +107,15 @@ function Protected({ children, adminOnly = false, staffOnly = false, fullStaffOn
 }
 
 // ── Rodapé com padding lateral nas rotas com sidebar ──────────────────────────
+// O padding precisa acompanhar o mesmo estado de colapso da sidebar (AppLayout/AppSidebar),
+// senão o rodapé fica com uma faixa em branco (ou desalinhado) quando ela é recolhida.
 function FooterBar() {
   const loc = useLocation();
+  const { collapsed } = useSidebar();
   if (loc.pathname === "/equipe") return null; // já é a página que o link abriria
+  const padding = isChromeRoute(loc.pathname) ? (collapsed ? "md:pl-16" : "md:pl-64") : "";
   return (
-    <div className={isChromeRoute(loc.pathname) ? "md:pl-64" : ""}>
+    <div className={`transition-[padding] duration-200 ${padding}`}>
       <Footer />
     </div>
   );
@@ -132,6 +137,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         <AuthProvider>
           <SocketProvider>
             <ToastProvider>
+            <SidebarProvider>
               <div className="flex flex-col min-h-screen">
                 <div className="flex-1">
                   <ChunkErrorBoundary>
@@ -189,6 +195,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                 </div>
                 <FooterBar />
               </div>
+            </SidebarProvider>
             </ToastProvider>
           </SocketProvider>
         </AuthProvider>
