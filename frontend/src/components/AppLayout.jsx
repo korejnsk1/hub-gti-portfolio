@@ -1,8 +1,7 @@
 import { Outlet } from "react-router-dom";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense } from "react";
 import AppSidebar from "./AppSidebar";
-
-const COLLAPSE_KEY = "hd_sidebar_collapsed";
+import { useSidebar } from "../context/SidebarContext";
 
 function ContentSpinner() {
   return (
@@ -13,15 +12,11 @@ function ContentSpinner() {
 }
 
 export default function AppLayout() {
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "true");
-
-  useEffect(() => {
-    localStorage.setItem(COLLAPSE_KEY, String(collapsed));
-  }, [collapsed]);
+  const { collapsed, toggleCollapsed } = useSidebar();
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
-      <AppSidebar collapsed={collapsed} onToggleCollapse={() => setCollapsed((c) => !c)} />
+      <AppSidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
       <div className={`transition-[padding] duration-200 ${collapsed ? "md:pl-16" : "md:pl-64"}`}>
         <Suspense fallback={<ContentSpinner />}>
           <Outlet />
