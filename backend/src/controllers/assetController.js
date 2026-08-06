@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import { saveCatalogPhoto, catalogPhotoUrl, deleteCatalogPhoto } from "../utils/catalogPhoto.js";
+import { extractInventoryRequests } from "../utils/inventoryRequests.js";
 
 const assetSchema = z.object({
   tombo:         z.string().min(1).max(100).trim().nullish(),
@@ -395,8 +396,7 @@ export async function backfillAssetsFromTickets(req, res) {
   let skipped  = 0;
 
   for (const ticket of tickets) {
-    const requests = Object.values(ticket.extraData || {})
-      .filter((v) => v && typeof v === "object" && v.__type === "inventory_item" && v.itemId);
+    const requests = extractInventoryRequests(ticket.extraData);
 
     for (const r of requests) {
       const item = await prisma.inventoryItem.findUnique({ where: { id: r.itemId } });

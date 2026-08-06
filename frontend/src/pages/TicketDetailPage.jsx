@@ -143,7 +143,10 @@ export default function TicketDetailPage() {
   const [editSubcategoryId, setEditSubcategoryId] = useState("");
   const [catSaving,         setCatSaving]         = useState(false);
 
+  // O campo de item guarda uma lista (vários itens por chamado); chamados antigos gravaram
+  // um objeto só, então os dois formatos são achatados aqui.
   const inventoryRequests = Object.values(ticket?.extraData || {})
+    .flatMap((v) => (Array.isArray(v) ? v : [v]))
     .filter((v) => v && typeof v === "object" && v.__type === "inventory_item" && v.itemId);
 
   const [unitOptions, setUnitOptions] = useState({}); // { [itemId]: InventoryUnit[] disponíveis }

@@ -46,14 +46,25 @@ function RoleBadge({ role }) {
 // ── Componente principal ─────────────────────────────────────────────────────
 export default function UsersPage() {
   const { user: me } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [users,          setUsers]          = useState([]);
   const [units,          setUnits]          = useState([]);
   const [departments,    setDepartments]    = useState([]);
   const [loading,        setLoading]        = useState(true);
   const [err,            setErr]            = useState("");
-  const [tab,            setTab]            = useState(searchParams.get("tab") || "all");
   const [selectedUser,   setSelectedUser]   = useState(null);   // painel lateral
+
+  // A URL é a fonte da verdade da aba: a lista de usuários e a de redefinições vivem na
+  // mesma rota, então o React Router não remonta a página ao alternar entre os dois links
+  // da sidebar. Guardar a aba em useState só lia o parâmetro na montagem, deixando a tela
+  // congelada na aba em que se entrou (só destravava com F5).
+  const tab = searchParams.get("tab") || "all";
+  function setTab(next) {
+    setSearchParams(next === "all" ? {} : { tab: next }, { replace: true });
+  }
+
+  // Fecha o painel lateral ao trocar de aba, inclusive quando a troca vem da sidebar
+  useEffect(() => { setSelectedUser(null); }, [tab]);
   const [confirmDelete,  setConfirmDelete]  = useState(null);
   const [confirmAdmin,   setConfirmAdmin]   = useState(null);
   const [resetResult,    setResetResult]    = useState(null);
@@ -295,7 +306,7 @@ export default function UsersPage() {
             {tabs.map((t) => (
               <button
                 key={t.key}
-                onClick={() => { setTab(t.key); setSelectedUser(null); }}
+                onClick={() => setTab(t.key)}
                 className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
                   tab === t.key
                     ? t.alert ? "bg-amber-500 text-white" : "bg-brand-600 text-white"

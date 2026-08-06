@@ -12,8 +12,19 @@ import { playNewMessage } from "../lib/sounds";
 import {
   Home, Clock, CheckCircle2, Circle, Star, MonitorSmartphone, Wifi,
   Shield, ShieldCheck, ShieldX, MessageSquare, Send, UserCheck,
-  ImageIcon, X, Copy, Check, ChevronRight, Wrench,
+  ImageIcon, X, Copy, Check, ChevronRight, Wrench, CalendarDays,
 } from "lucide-react";
+
+// Formata o valor cru de um campo dinâmico da OS conforme o tipo declarado no tipo de OS.
+// Datas chegam cruas do backend de propósito, para serem exibidas no fuso do usuário.
+function fmtEventValue({ type, value }) {
+  if (type === "image")     return `${value} ${value === 1 ? "imagem anexada" : "imagens anexadas"}`;
+  if (type === "multiselect") return Array.isArray(value) ? value.join(", ") : String(value);
+  if (type === "checkbox")  return value ? "Sim" : "Não";
+  if (type === "date")      return new Date(`${value}T00:00:00`).toLocaleDateString("pt-BR");
+  if (type === "datetime")  return new Date(value).toLocaleString("pt-BR");
+  return String(value);
+}
 
 const STATUS_DESC = {
   OPEN:       "Chamado registrado, aguardando análise",
@@ -437,6 +448,30 @@ export default function TrackPage() {
                 </div>
               )}
             </div>
+
+            {/* Dados preenchidos na solicitação de evento — visíveis desde a abertura, sem
+                depender das aprovações nem da OS já ter sido criada */}
+            {ticket.eventFields?.length > 0 && (
+              <div className="card p-5">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-gray-100 mb-1 flex items-center gap-2">
+                  <CalendarDays size={14} className="text-violet-500" />
+                  Dados da solicitação
+                </h2>
+                {ticket.eventTypeName && (
+                  <p className="text-xs text-slate-400 dark:text-gray-500 mb-3">{ticket.eventTypeName}</p>
+                )}
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                  {ticket.eventFields.map((f, i) => (
+                    <div key={i}>
+                      <dt className="text-xs text-slate-500 dark:text-gray-400">{f.label}</dt>
+                      <dd className="text-sm font-medium text-slate-700 dark:text-gray-200 break-words">
+                        {fmtEventValue(f)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
 
             {/* Andamento do equipamento — histórico simples das OS's vinculadas ao chamado */}
             {ticket.osChain?.length > 0 && (

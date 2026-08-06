@@ -7,6 +7,7 @@ import { nextTicketSeq, nextOsSeq } from "../utils/nextSequence.js";
 import { STATUS, canTransition, allowedNext, canReopen, canPause, canResume } from "../utils/ticketStateMachine.js";
 import { IMG_PREFIX, saveImageFromDataUrl, resolveImagePath, mimeForFilename, deleteTicketImages, deleteSingleImage } from "../utils/messageImages.js";
 import { sendPushToUser, buildStatusPush, buildMessagePush } from "./pushController.js";
+import { extractInventoryRequests } from "../utils/inventoryRequests.js";
 
 const VALID_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
@@ -288,7 +289,7 @@ export async function getTicketPublic(req, res) {
     where: { ticketNumber },
     include: {
       category:     true,
-      subcategory:  true,
+      subcategory:  { include: { linkedOsType: { select: { name: true, fields: true } } } },
       unit:         true,
       assignedTech: { select: { name: true } },
       feedback:     true,
@@ -306,6 +307,26 @@ export async function getTicketPublic(req, res) {
     },
   });
   if (!isValidTrackToken(ticket, token)) return res.status(404).json({ error: "Chamado não encontrado" });
+
+  // Preview dos dados do evento (data, hora, local...). O solicitante preenche esses campos
+  // na abertura, mas eles só ficavam visíveis depois que todas as aprovações saíam e a OS era
+  // criada. Manda o valor cru + o tipo para o navegador formatar datas no fuso do usuário;
+  // imagens viram só a contagem, para não trafegar base64 num endpoint público.
+  const osTypeFields = Array.isArray(ticket.subcategory?.linkedOsType?.fields)
+    ? ticket.subcategory.linkedOsType.fields
+    : [];
+  const preFillData = ticket.extraData?.osPreFill?.formData ?? {};
+  const eventFields = osTypeFields
+    .map((f) => {
+      const raw = preFillData[f.key];
+      if (f.type === "image") {
+        return { label: f.label, type: "image", value: Array.isArray(raw) ? raw.length : (raw ? 1 : 0) };
+      }
+      return { label: f.label, type: f.type, value: raw ?? null };
+    })
+    .filter((f) => (f.type === "image"
+      ? f.value > 0
+      : f.value !== null && f.value !== "" && !(Array.isArray(f.value) && f.value.length === 0)));
 
   res.json({
     ticketNumber:        ticket.ticketNumber,
@@ -346,6 +367,8 @@ export async function getTicketPublic(req, res) {
       adminResponseAt: ticket.feedback.adminResponseAt,
     } : null,
     osChain: ticket.workOrders.map((tw) => ({ tipo: tw.workOrder.tipo?.name || "OS", status: tw.workOrder.status })),
+    eventTypeName: ticket.subcategory?.linkedOsType?.name || null,
+    eventFields,
   });
 }
 
@@ -779,8 +802,7 @@ export async function transitionTicket(req, res) {
     updateData.solution       = solution       || null;
     updateData.completionNote = completionNote || null;
 
-    const inventoryRequests = Object.values(ticket.extraData || {})
-      .filter((v) => v && typeof v === "object" && v.__type === "inventory_item" && v.itemId);
+    const inventoryRequests = extractInventoryRequests(ticket.extraData);
 
     if (inventoryRequests.length > 0) {
       const writes = [];

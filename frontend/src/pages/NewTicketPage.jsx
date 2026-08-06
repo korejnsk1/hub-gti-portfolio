@@ -504,67 +504,86 @@ function InventoryItemPicker({ value, onChange }) {
     return () => clearTimeout(t);
   }, [search]);
 
-  function selectItem(item) {
-    onChange({ __type: "inventory_item", itemId: item.id, itemName: item.name, unitMeasure: item.unitMeasure, quantity: 1 });
+  // Um chamado pode pedir vários itens: o valor é uma lista. Chamados antigos gravaram um
+  // único objeto, então normalizamos aqui para os dois formatos conviverem.
+  const items = Array.isArray(value) ? value : (value?.itemId ? [value] : []);
+
+  function addItem(item) {
     setSearch("");
     setResults([]);
+    if (items.some((i) => i.itemId === item.id)) return;
+    onChange([...items, { __type: "inventory_item", itemId: item.id, itemName: item.name, unitMeasure: item.unitMeasure, quantity: 1 }]);
   }
 
-  if (value && value.itemId) {
-    return (
-      <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2 gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Package size={13} className="text-brand-500 shrink-0" />
-          <span className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate">{value.itemName}</span>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <input
-            type="number"
-            min="1"
-            className="field-input w-20 py-1 text-sm"
-            value={value.quantity ?? 1}
-            onChange={(e) => onChange({ ...value, quantity: Number(e.target.value) || 1 })}
-          />
-          <span className="text-xs text-slate-400 dark:text-gray-500">{value.unitMeasure}</span>
-          <button type="button" onClick={() => onChange(null)} className="text-slate-400 hover:text-red-500 transition">
-            <XIcon size={14} />
-          </button>
-        </div>
-      </div>
-    );
+  function updateItem(itemId, patch) {
+    onChange(items.map((i) => (i.itemId === itemId ? { ...i, ...patch } : i)));
+  }
+
+  function removeItem(itemId) {
+    const rest = items.filter((i) => i.itemId !== itemId);
+    onChange(rest.length > 0 ? rest : null);
   }
 
   return (
-    <div className="relative">
-      <input
-        type="text"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Buscar item do inventário..."
-        className="field-input pr-8"
-      />
-      {loading && (
-        <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
-          <Spinner className="h-4 w-4" />
-        </div>
-      )}
-      {results.length > 0 && (
-        <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
-          {results.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              onClick={() => selectItem(item)}
-              className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition"
-            >
-              <span className="text-sm text-slate-700 dark:text-gray-300">{item.name}</span>
+    <div className="space-y-2">
+      {items.map((it) => (
+        <div key={it.itemId} className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2 gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Package size={13} className="text-brand-500 shrink-0" />
+            <span className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate">{it.itemName}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <input
+              type="number"
+              min="1"
+              className="field-input w-20 py-1 text-sm"
+              value={it.quantity ?? 1}
+              onChange={(e) => updateItem(it.itemId, { quantity: Number(e.target.value) || 1 })}
+            />
+            <span className="text-xs text-slate-400 dark:text-gray-500">{it.unitMeasure}</span>
+            <button type="button" onClick={() => removeItem(it.itemId)} className="text-slate-400 hover:text-red-500 transition">
+              <XIcon size={14} />
             </button>
-          ))}
+          </div>
         </div>
-      )}
-      {!loading && search.trim() && results.length === 0 && (
-        <p className="mt-1.5 text-xs text-slate-400 dark:text-gray-500">Nenhum item encontrado.</p>
-      )}
+      ))}
+
+      <div className="relative">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={items.length > 0 ? "Adicionar outro item..." : "Buscar item do inventário..."}
+          className="field-input pr-8"
+        />
+        {loading && (
+          <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+            <Spinner className="h-4 w-4" />
+          </div>
+        )}
+        {results.length > 0 && (
+          <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+            {results.map((item) => {
+              const alreadyAdded = items.some((i) => i.itemId === item.id);
+              return (
+                <button
+                  type="button"
+                  key={item.id}
+                  onClick={() => addItem(item)}
+                  disabled={alreadyAdded}
+                  className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition disabled:opacity-50 disabled:hover:bg-transparent flex items-center justify-between gap-2"
+                >
+                  <span className="text-sm text-slate-700 dark:text-gray-300">{item.name}</span>
+                  {alreadyAdded && <span className="text-xs text-slate-400 dark:text-gray-500 shrink-0">já adicionado</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!loading && search.trim() && results.length === 0 && (
+          <p className="mt-1.5 text-xs text-slate-400 dark:text-gray-500">Nenhum item encontrado.</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -778,6 +797,7 @@ export default function NewTicketPage() {
       const requiredFields = parsedCustomFields.filter(f => f.required);
       return requiredFields.every(f => {
         const val = extraFields[`custom_${f.key}`];
+        if (Array.isArray(val)) return val.length > 0 && val.every((i) => i.itemId && Number(i.quantity) > 0);
         if (val && typeof val === "object") return !!val.itemId && Number(val.quantity) > 0;
         return val !== undefined && String(val).trim().length > 0;
       });
@@ -807,10 +827,14 @@ export default function NewTicketPage() {
       } else if (subcatHasFreeText) {
         payload.freeTextDescription = extraFields.subcatFreetext?.trim() || null;
       } else if (formType === "custom") {
+        const fmtInventoryItem = (i) => `${i.itemName} (Quantidade: ${i.quantity} ${i.unitMeasure || ""})`.trim();
         const lines = parsedCustomFields.map(f => {
           const val = extraFields[`custom_${f.key}`];
+          if (Array.isArray(val) && val.length > 0 && val[0]?.__type === "inventory_item") {
+            return `${f.label}:\n${val.map((i) => `  • ${fmtInventoryItem(i)}`).join("\n")}`;
+          }
           if (val && typeof val === "object" && val.__type === "inventory_item") {
-            return `${f.label}: ${val.itemName} (Quantidade: ${val.quantity} ${val.unitMeasure || ""})`.trim();
+            return `${f.label}: ${fmtInventoryItem(val)}`;
           }
           return `${f.label}: ${val ?? ""}`;
         }).filter(Boolean);
