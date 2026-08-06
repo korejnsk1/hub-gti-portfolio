@@ -1,18 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { copyText } from "../lib/clipboard";
-import { STATUS_ORDER, STATUS_LABEL, statusIndex, formatElapsed, formatTicketOpenElapsed, formatSentTime } from "../lib/statuses";
+import { STATUS_ORDER, STATUS_LABEL, statusIndex, formatElapsed, formatTicketOpenElapsed } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { StatusBadge, InfoItem, Spinner } from "../components/ui";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
-import { isImageMessage } from "../lib/messages";
 import { useSocket } from "../context/SocketContext";
-import { playNewMessage } from "../lib/sounds";
 import {
   Home, Clock, CheckCircle2, Circle, Star, MonitorSmartphone, Wifi,
-  Shield, ShieldCheck, ShieldX, MessageSquare, Send, UserCheck,
-  ImageIcon, X, Copy, Check, ChevronRight, Wrench,
+  Shield, ShieldCheck, ShieldX, MessageSquare, EyeOff, UserCheck,
+  X, Copy, Check, ChevronRight, Wrench,
 } from "lucide-react";
 
 const STATUS_DESC = {
@@ -34,48 +32,21 @@ const PRIORITY_COLOR  = {
   URGENT: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 font-semibold",
 };
 
-// Retorna 1-2 iniciais de um nome completo
-function getInitials(name) {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/);
-  return parts.length === 1
-    ? parts[0][0].toUpperCase()
-    : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
 export default function TrackPage() {
   const { ticketNumber, token } = useParams();
   const [ticket,       setTicket]       = useState(null);
   const [error,        setError]        = useState("");
   useServerTick(60000);
   const [config,       setConfig]       = useState({ feedbackEnabled: false });
-  const [messages,     setMessages]     = useState([]);
-  const [replyText,    setReplyText]    = useState("");
-  const [replySending, setReplySending] = useState(false);
-  const [replyErr,     setReplyErr]     = useState("");
-  const [lightbox,     setLightbox]     = useState(null);
   const [copied,       setCopied]       = useState(false);
-  const [lastUpdated,  setLastUpdated]  = useState(null);
-  const [hasNewMsg,    setHasNewMsg]    = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
-  const imgInputRef      = useRef(null);
-  const msgEndRef        = useRef(null);
-  const prevMsgCountRef  = useRef(0);
-  const scrollFlagRef    = useRef(true);
   const socket            = useSocket();
-
-  const COUNTER_SUBCATEGORY_CODES = ["PRINTER_NO_PAPER", "PRINTER_TONER"];
-  const isCounterTicket = COUNTER_SUBCATEGORY_CODES.includes(ticket?.subcategoryCode);
-  const techMessages = messages.filter((m) => !m.fromUser);
-  const canReply = ticket?.status !== "CANCELADO" && (isCounterTicket || techMessages.length > 0);
 
   useEffect(() => {
     api.get("/config").then((r) => setConfig(r.data));
     load();
-    loadMessages();
     const t  = setInterval(load, 30000);
-    const tm = setInterval(loadMessages, 15000); // poll mais rápido
-    return () => { clearInterval(t); clearInterval(tm); };
+    return () => clearInterval(t);
   }, [ticketNumber, token]);
 
   // Recarrega imediatamente quando este chamado é atualizado em tempo real
@@ -99,13 +70,6 @@ export default function TrackPage() {
     }
   }, [ticket?.status, ticket?.hasFeedback, config.feedbackEnabled]);
 
-  // Rola para o fim apenas quando há mensagens novas (não em cada poll)
-  useEffect(() => {
-    if (!scrollFlagRef.current) return;
-    scrollFlagRef.current = false;
-    msgEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
   async function load() {
     try {
       const { data } = await api.get(`/tickets/track/${ticketNumber}/${token}`);
@@ -115,95 +79,10 @@ export default function TrackPage() {
     }
   }
 
-  async function loadMessages() {
-    try {
-      const { data } = await api.get(`/tickets/track/${ticketNumber}/${token}/messages`);
-      const prevCount = prevMsgCountRef.current;
-      prevMsgCountRef.current = data.length;
-      setMessages(data);
-      setLastUpdated(new Date());
-      // Detecta nova mensagem do técnico chegando durante poll
-      if (data.length > prevCount && prevCount > 0) {
-        scrollFlagRef.current = true;
-        setHasNewMsg(true);
-        playNewMessage();
-        setTimeout(() => setHasNewMsg(false), 8000);
-      }
-    } catch (_) {}
-  }
-
   async function copyTicketNumber() {
     if (!(await copyText(ticket.ticketNumber))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-  }
-
-  async function sendReply() {
-    if (!replyText.trim()) return;
-    setReplySending(true);
-    setReplyErr("");
-    try {
-      const { data } = await api.post(`/tickets/track/${ticketNumber}/${token}/messages`, { content: replyText });
-      scrollFlagRef.current = true;
-      setMessages((prev) => [...prev, data]);
-      setReplyText("");
-    } catch (e) {
-      setReplyErr(e.response?.data?.error || "Erro ao enviar resposta");
-    } finally {
-      setReplySending(false);
-    }
-  }
-
-  function handlePaste(e) {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (const item of items) {
-      if (item.type.startsWith("image/")) {
-        e.preventDefault();
-        const file = item.getAsFile();
-        if (!file) return;
-        if (file.size > 3 * 1024 * 1024) { setReplyErr("Imagem muito grande. Máximo 3 MB."); return; }
-        const reader = new FileReader();
-        reader.onload = async (ev) => {
-          setReplySending(true); setReplyErr("");
-          try {
-            const { data } = await api.post(`/tickets/track/${ticketNumber}/${token}/messages`, { content: ev.target.result });
-            scrollFlagRef.current = true;
-            setMessages((prev) => [...prev, data]);
-          } catch (err) {
-            setReplyErr(err.response?.data?.error || "Erro ao enviar imagem");
-          } finally { setReplySending(false); }
-        };
-        reader.readAsDataURL(file);
-        return;
-      }
-    }
-  }
-
-  function handleImageSelect(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (file.size > 3 * 1024 * 1024) {
-      setReplyErr("Imagem muito grande. Máximo 3 MB.");
-      e.target.value = "";
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = async (ev) => {
-      setReplySending(true);
-      setReplyErr("");
-      try {
-        const { data } = await api.post(`/tickets/track/${ticketNumber}/${token}/messages`, { content: ev.target.result });
-        scrollFlagRef.current = true;
-        setMessages((prev) => [...prev, data]);
-      } catch (err) {
-        setReplyErr(err.response?.data?.error || "Erro ao enviar imagem");
-      } finally {
-        setReplySending(false);
-        e.target.value = "";
-      }
-    };
-    reader.readAsDataURL(file);
   }
 
   if (error) {
@@ -637,143 +516,27 @@ export default function TrackPage() {
 
           </div>{/* fim coluna principal */}
 
-          {/* ── Coluna lateral — Chat + Feedback ── */}
+          {/* ── Coluna lateral — Feedback ── */}
           <div className="lg:col-span-1">
             <div className="lg:sticky lg:top-4 space-y-4">
 
-              {/* Card de mensagens */}
-              <div className={`card flex flex-col overflow-hidden transition-shadow duration-500 ${
-                hasNewMsg ? "ring-2 ring-emerald-400 dark:ring-emerald-500 shadow-lg shadow-emerald-500/20" : ""
-              }`} style={{ maxHeight: "calc(100vh - 5.5rem)" }}>
-                {/* Banner de nova mensagem */}
-                {hasNewMsg && (
-                  <div className="flex items-center gap-2 bg-emerald-500 text-white text-xs font-semibold px-4 py-2 shrink-0 animate-pulse">
-                    <MessageSquare size={13} />
-                    Nova mensagem do técnico!
-                  </div>
-                )}
-                {/* Header */}
-                <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-gray-700/60 shrink-0">
-                  <MessageSquare size={14} className="text-brand-600 dark:text-brand-400" />
+              {/* Chat e histórico de conversas ocultos na rota pública */}
+              <div className="card flex flex-col overflow-hidden">
+                <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-gray-700/60">
+                  <MessageSquare size={14} className="text-slate-400 dark:text-gray-500" />
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-gray-100 flex-1">
-                    {isCounterTicket ? "Envio do contador" : "Mensagens do técnico"}
+                    Mensagens
                   </h2>
-                  {messages.length > 0 && (
-                    <span className="rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-400 text-[10px] font-bold px-2 py-0.5">
-                      {messages.length}
-                    </span>
-                  )}
-                  {/* Horário da última atualização */}
-                  {lastUpdated && (
-                    <span className="text-[10px] text-slate-400 dark:text-gray-500" title="Última atualização">
-                      ↻ {lastUpdated.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-                    </span>
-                  )}
                 </div>
-
-                {/* Corpo rolável */}
-                <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5 min-h-0">
-                  {messages.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full py-8 text-center gap-2">
-                      <MessageSquare size={28} className="text-slate-200 dark:text-gray-700" />
-                      <p className="text-xs text-slate-400 dark:text-gray-500 leading-relaxed max-w-[180px]">
-                        {isCounterTicket
-                          ? "Envie o screenshot do contador da impressora pelo campo abaixo."
-                          : "O técnico pode enviar atualizações por aqui durante o atendimento."}
-                      </p>
-                    </div>
-                  ) : (
-                    messages.map((m) => (
-                      <div key={m.id} className={`flex gap-2 ${m.fromUser ? "flex-row-reverse" : ""}`}>
-                        {/* Avatar com iniciais reais */}
-                        <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                          m.fromUser
-                            ? "bg-slate-200 dark:bg-gray-700 text-slate-600 dark:text-gray-300"
-                            : "bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-400"
-                        }`}>
-                          {m.fromUser
-                            ? getInitials(ticket.requesterName)
-                            : getInitials(m.author?.name || "Técnico")}
-                        </div>
-                        <div className={`flex flex-col max-w-[80%] ${m.fromUser ? "items-end" : "items-start"}`}>
-                          <div className={`rounded-xl text-sm leading-relaxed overflow-hidden ${
-                            isImageMessage(m.content) ? "p-1" :
-                            m.fromUser
-                              ? "bg-slate-100 dark:bg-gray-800 text-slate-800 dark:text-gray-200 px-3 py-2"
-                              : "bg-brand-50 dark:bg-brand-900/20 text-brand-900 dark:text-brand-100 px-3 py-2"
-                          }`}>
-                            {isImageMessage(m.content)
-                              ? <img src={m.content} alt="imagem" className="max-w-[220px] max-h-60 rounded-lg object-contain cursor-zoom-in" onClick={() => setLightbox(m.content)} />
-                              : m.content}
-                          </div>
-                          {/* Horário de envio, com data completa no hover */}
-                          <div
-                            className="text-[10px] text-slate-400 dark:text-gray-500 mt-0.5 px-1 cursor-default"
-                            title={new Date(m.createdAt).toLocaleString("pt-BR")}
-                          >
-                            {m.fromUser
-                              ? ticket.requesterName.split(" ")[0]
-                              : (m.author?.name?.split(" ")[0] || "Técnico GTI")}
-                            {" · "}
-                            {formatSentTime(m.createdAt)}
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                  {/* Âncora para auto-scroll */}
-                  <div ref={msgEndRef} />
+                <div className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center">
+                  <EyeOff size={28} className="text-slate-200 dark:text-gray-700" />
+                  <p className="text-sm font-medium text-slate-500 dark:text-gray-400">
+                    Histórico de conversas ocultado.
+                  </p>
+                  <p className="text-xs text-slate-400 dark:text-gray-500 leading-relaxed max-w-[200px]">
+                    Para ver ou responder as mensagens do técnico, acesse o chamado pela sua conta.
+                  </p>
                 </div>
-
-                {/* Rodapé — resposta */}
-                {canReply && (
-                  <div className="shrink-0 border-t border-slate-100 dark:border-gray-700/60 px-4 py-3 space-y-2">
-                    <input
-                      ref={imgInputRef}
-                      type="file"
-                      accept="image/*"
-                      className="sr-only"
-                      onChange={handleImageSelect}
-                    />
-                    <div className="flex gap-2">
-                      <textarea
-                        rows={2}
-                        className="flex-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-slate-800 dark:text-gray-100 placeholder-slate-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
-                        placeholder={isCounterTicket && techMessages.length === 0 ? "Descreva e envie o screenshot do contador..." : "Responder ao técnico..."}
-                        value={replyText}
-                        onChange={(e) => setReplyText(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendReply(); }}
-                        onPaste={handlePaste}
-                      />
-                      <div className="flex flex-col gap-1.5 self-end">
-                        <button
-                          type="button"
-                          onClick={() => imgInputRef.current?.click()}
-                          disabled={replySending}
-                          className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-700 disabled:opacity-50 transition"
-                          title="Enviar imagem (máx. 3 MB)"
-                        >
-                          <ImageIcon size={15} />
-                        </button>
-                        <button
-                          onClick={sendReply}
-                          disabled={!replyText.trim() || replySending}
-                          className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 transition"
-                          title="Enviar (Ctrl+Enter)"
-                        >
-                          {replySending
-                            ? <div className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                            : <Send size={15} />}
-                        </button>
-                      </div>
-                    </div>
-                    {replyErr && <p className="text-xs text-red-500 dark:text-red-400">{replyErr}</p>}
-                    {/* Dica de atalho */}
-                    <p className="text-[10px] text-slate-400 dark:text-gray-500">
-                      Ctrl+Enter para enviar · Cole imagens com Ctrl+V
-                    </p>
-                  </div>
-                )}
               </div>
 
               {/* Feedback */}
@@ -827,27 +590,6 @@ export default function TrackPage() {
 
         </div>
       </main>
-
-      {/* Lightbox */}
-      {lightbox && (
-        <div
-          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
-          onClick={() => setLightbox(null)}
-        >
-          <button
-            className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition"
-            onClick={() => setLightbox(null)}
-          >
-            <X size={18} />
-          </button>
-          <img
-            src={lightbox}
-            alt="imagem ampliada"
-            className="max-w-full max-h-full object-contain rounded-lg shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
-      )}
 
       {/* Pop-up de avaliação */}
       {showFeedbackModal && ticket && !ticket.hasFeedback && (

@@ -137,12 +137,14 @@ router.get("/announcements", listAnnouncements);
 router.post("/tickets",  authRequired, createTicket);
 // Todas exigem :token (segredo gerado em createTicket) além do número — o número sozinho é
 // sequencial (YYYYMMDD-XXXX) e enumerável, então não pode ser o único fator de acesso a
-// ações públicas como responder o chat ou enviar avaliação em nome do solicitante.
+// ações públicas como enviar avaliação em nome do solicitante.
 router.get("/tickets/track/:ticketNumber/:token",                  publicTicketLimiter, getTicketPublic);
 router.post("/tickets/track/:ticketNumber/:token/feedback",        publicTicketLimiter, submitFeedback);
-router.get("/tickets/track/:ticketNumber/:token/messages",         publicTicketLimiter, listMessagesPublic);
-router.post("/tickets/track/:ticketNumber/:token/messages",        publicTicketLimiter, sendMessagePublic);
-router.get("/tickets/track/:ticketNumber/:token/messages/:msgId/image", publicTicketLimiter, getMessageImagePublic);
+// O chat não é público: ler o histórico ou responder exige sessão ativa, mesmo com o token
+// em mãos. A tela pública de acompanhamento não expõe as mensagens.
+router.get("/tickets/track/:ticketNumber/:token/messages",         authRequired, publicTicketLimiter, listMessagesPublic);
+router.post("/tickets/track/:ticketNumber/:token/messages",        authRequired, publicTicketLimiter, sendMessagePublic);
+router.get("/tickets/track/:ticketNumber/:token/messages/:msgId/image", authRequired, publicTicketLimiter, getMessageImagePublic);
 
 // ── Autenticação ──────────────────────────────────────────────────────────────
 router.post("/auth/login",           authLimiter, login);
@@ -238,8 +240,8 @@ router.delete("/work-orders/:id/images/:imageId",   ...staffAccess, deleteImage)
 
 // ── Lembretes do calendário ──────────────────────────────────────────────────────
 router.get("/reminders",           authRequired,  listReminders);
-router.post("/reminders",          ...staffAccess, createReminder);
-router.delete("/reminders/:id",    ...staffAccess, deleteReminder);
+router.post("/reminders",          authRequired, requireRole("ADMIN"), createReminder);
+router.delete("/reminders/:id",    authRequired, requireRole("ADMIN"), deleteReminder);
 
 // ── Catálogo de ativos (Departamento > Categoria > Subcategoria) ────────────────
 router.get("/asset-departments",              ...staffAccess, listAssetDepartments);
