@@ -13,11 +13,7 @@ import { playNewMessage } from "../lib/sounds";
 import {
   Home, Clock, CheckCircle2, Circle, Star, MonitorSmartphone, Wifi,
   Shield, ShieldCheck, ShieldX, MessageSquare, Send, UserCheck,
-<<<<<<< HEAD
-  ImageIcon, X, Copy, Check, ChevronRight, Wrench, CalendarDays,
-=======
-  ImageIcon, X, Copy, Check, ChevronRight, Wrench, EyeOff, LogIn,
->>>>>>> 1cf2301bb1ce92505096504cce4976a6ba4bc9ed
+  ImageIcon, X, Copy, Check, ChevronRight, Wrench, CalendarDays, EyeOff, LogIn,
 } from "lucide-react";
 
 // Formata o valor cru de um campo dinâmico da OS conforme o tipo declarado no tipo de OS.
