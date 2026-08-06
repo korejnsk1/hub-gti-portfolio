@@ -61,7 +61,8 @@ export default function TrackPage() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const imgInputRef      = useRef(null);
   const msgEndRef        = useRef(null);
-  const prevMsgCountRef  = useRef(0);
+  const prevTechCountRef = useRef(0);
+  const loadedOnceRef    = useRef(false);
   const scrollFlagRef    = useRef(true);
   const socket            = useSocket();
   // O chat só existe para quem tem sessão ativa — o link de acompanhamento
@@ -84,7 +85,8 @@ export default function TrackPage() {
   useEffect(() => {
     if (!user) {
       setMessages([]);
-      prevMsgCountRef.current = 0;
+      prevTechCountRef.current = 0;
+      loadedOnceRef.current = false;
       return;
     }
     loadMessages();
@@ -132,12 +134,15 @@ export default function TrackPage() {
   async function loadMessages() {
     try {
       const { data } = await api.get(`/tickets/track/${ticketNumber}/${token}/messages`);
-      const prevCount = prevMsgCountRef.current;
-      prevMsgCountRef.current = data.length;
+      // Só conta mensagens do técnico: as do próprio solicitante já aparecem na
+      // hora do envio e não podem disparar o aviso de "nova mensagem"
+      const techCount = data.filter((m) => !m.fromUser).length;
+      const isNewTechMsg = loadedOnceRef.current && techCount > prevTechCountRef.current;
+      prevTechCountRef.current = techCount;
+      loadedOnceRef.current = true;
       setMessages(data);
       setLastUpdated(new Date());
-      // Detecta nova mensagem do técnico chegando durante poll
-      if (data.length > prevCount && prevCount > 0) {
+      if (isNewTechMsg) {
         scrollFlagRef.current = true;
         setHasNewMsg(true);
         playNewMessage();
