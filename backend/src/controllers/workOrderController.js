@@ -168,6 +168,7 @@ const assetSelect = {
 const osListInclude = {
   tipo:      { select: tipoSelect },
   unit:      { select: { id: true, name: true } },
+  recipient: { select: { id: true, name: true } },
   tecnicos:  { include: { user: { select: { id: true, name: true, unitId: true } } } },
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
   assets:    { include: { asset: { select: { id: true, tombo: true, hostname: true } } } },

@@ -40,6 +40,9 @@ function loadSavedFilters() {
 
 // Mostra a última lista carregada na hora (mesmo antes da requisição responder) e
 // atualiza por trás — evita a tela em branco/spinner a cada visita à página de OS.
+// Só vale a pena cachear a busca SEM filtros de servidor (tipo/núcleo/data): com
+// filtro aplicado, mostrar de cara a lista de uma combinação diferente da que está
+// selecionada é pior que esperar — parece OS do tipo errado até a busca real responder.
 function loadCachedOrders() {
   try {
     return JSON.parse(localStorage.getItem(OS_CACHE_KEY)) || [];
@@ -47,6 +50,11 @@ function loadCachedOrders() {
     return [];
   }
 }
+
+function osFiltersKey(tipoFilter, unitFilter, dateFilter) {
+  return JSON.stringify({ tipoFilter, unitFilter, dateFilter });
+}
+const NO_SERVER_FILTERS_KEY = osFiltersKey("", "", "");
 
 const MAX_FIELD_IMG_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -120,11 +128,18 @@ function KanbanCard({ os }) {
           )}
           {os.tickets.length > 0 && <span>{os.tickets.length} chamado{os.tickets.length !== 1 ? "s" : ""}</span>}
           {os.assets?.length > 0 && (
-            <span className="flex items-center gap-1">
-              <Monitor size={10} className="shrink-0" /> {os.assets.length}
+            <span className="flex items-center gap-1 truncate">
+              <Monitor size={10} className="shrink-0" />
+              {os.assets[0].hostname || os.assets[0].tombo}{os.assets.length > 1 && ` +${os.assets.length - 1}`}
             </span>
           )}
         </div>
+        {(os.recipient || os.guestRecipientName) && (
+          <div className="flex items-center gap-1 text-[11px] text-slate-400 dark:text-gray-500 truncate">
+            <PackageCheck size={10} className="text-emerald-500 dark:text-emerald-400 shrink-0" />
+            {os.recipient?.name || os.guestRecipientName}
+          </div>
+        )}
         <div className={`text-[11px] flex items-center gap-1 ${overdue ? "text-red-500 dark:text-red-400 font-medium" : "text-slate-400 dark:text-gray-500"}`}>
           {prazo ? (
             <><Clock size={10} /> {fmtDate(prazo)} {overdue && <span className="uppercase tracking-wide">vencido</span>}</>
@@ -909,14 +924,21 @@ export default function WorkOrdersPage() {
   const nav      = useNavigate();
   const location = useLocation();
 
-  const [orders, setOrders]         = useState(loadCachedOrders);
+  const saved = useState(loadSavedFilters)[0];
+  // A combinação de filtros restaurada do último acesso — só reaproveita o cache
+  // instantâneo se ela bater com "sem filtro de servidor" (ver loadCachedOrders acima).
+  const savedFiltersKey = osFiltersKey(saved.tipoFilter ?? "", saved.unitFilter ?? "", saved.dateFilter ?? "");
+  const cacheMatchesSavedFilters = savedFiltersKey === NO_SERVER_FILTERS_KEY;
+  const [orders, setOrders]         = useState(() => (cacheMatchesSavedFilters ? loadCachedOrders() : []));
   const [units, setUnits]           = useState([]);
   const [types, setTypes]           = useState([]);
   const [technicians, setTechnicians] = useState([]);
-  const [loading, setLoading]       = useState(() => loadCachedOrders().length === 0);
+  const [loading, setLoading]       = useState(() => !cacheMatchesSavedFilters || loadCachedOrders().length === 0);
   const [refreshing, setRefreshing] = useState(false);
-  const hasLoadedOnceRef = useRef(loadCachedOrders().length > 0);
-  const saved = useState(loadSavedFilters)[0];
+  const hasLoadedOnceRef = useRef(cacheMatchesSavedFilters && loadCachedOrders().length > 0);
+  // Filtros da lista que está atualmente em `orders` — enquanto não bater com os filtros
+  // selecionados agora, os dados em tela não servem de "stale" válido pra eles.
+  const loadedFiltersKeyRef = useRef(cacheMatchesSavedFilters ? savedFiltersKey : null);
   const [statusFilter, setStatus]   = useState(saved.statusFilter ?? "");
   const [tipoFilter, setTipo]       = useState(saved.tipoFilter   ?? "");
   const [unitFilter, setUnit]       = useState(saved.unitFilter   ?? "");
@@ -942,10 +964,13 @@ export default function WorkOrdersPage() {
   }, [location.search]);
 
   const load = useCallback(async () => {
-    // Se já tem alguma lista na tela (do cache ou de uma busca anterior), não esconde
-    // ela atrás de um spinner de tela cheia — só mostra o indicador discreto de
-    // atualização e troca os dados quando a resposta chegar.
-    if (hasLoadedOnceRef.current) setRefreshing(true);
+    const filtersKey = osFiltersKey(tipoFilter, unitFilter, dateFilter);
+    // Só usa o indicador discreto de "atualizando" (mantendo a lista atual visível) quando
+    // os dados já em tela são da MESMA combinação de filtros que está sendo buscada agora.
+    // Se o filtro acabou de mudar, o que está em `orders` é de outro filtro — mostrar isso
+    // por baixo do filtro novo é enganoso (ex: Manutenção listada com "Evento" selecionado),
+    // então volta a mostrar o spinner cheio até a resposta certa chegar.
+    if (hasLoadedOnceRef.current && loadedFiltersKeyRef.current === filtersKey) setRefreshing(true);
     else setLoading(true);
     try {
       const params = {};
@@ -958,7 +983,10 @@ export default function WorkOrdersPage() {
       const res = await api.get("/work-orders", { params });
       setOrders(res.data);
       hasLoadedOnceRef.current = true;
-      try { localStorage.setItem(OS_CACHE_KEY, JSON.stringify(res.data)); } catch {}
+      loadedFiltersKeyRef.current = filtersKey;
+      if (filtersKey === NO_SERVER_FILTERS_KEY) {
+        try { localStorage.setItem(OS_CACHE_KEY, JSON.stringify(res.data)); } catch {}
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
