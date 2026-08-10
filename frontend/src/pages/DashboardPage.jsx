@@ -213,6 +213,19 @@ function ChefeDashboard() {
   const [deliveryLoading,       setDeliveryLoading]       = useState(true);
   const [activeDeliveryOs,      setActiveDeliveryOs]      = useState(null);
 
+  // Chamados abertos do setor — somente acompanhamento, sem chat (chefe não é atribuído
+  // a chamados nem tem acesso à tela de detalhe/mensagens, que é fullStaffOnly)
+  const [openTickets,        setOpenTickets]        = useState([]);
+  const [openTicketsLoading, setOpenTicketsLoading]  = useState(true);
+
+  async function loadOpenTickets() {
+    try {
+      const { data } = await api.get("/tickets", { params: { openDept: "true", limit: 100 } });
+      setOpenTickets(data.tickets ?? []);
+    } catch {}
+    finally { setOpenTicketsLoading(false); }
+  }
+
   async function loadDeliveryConfirmations() {
     try {
       const { data } = await api.get("/users/me/delivery-confirmations");
@@ -277,7 +290,8 @@ function ChefeDashboard() {
     loadGti();
     loadAuthorizations();
     loadDeliveryConfirmations();
-    const timer = setInterval(() => { load(); loadGti(); loadAuthorizations(); loadDeliveryConfirmations(); }, 60_000);
+    loadOpenTickets();
+    const timer = setInterval(() => { load(); loadGti(); loadAuthorizations(); loadDeliveryConfirmations(); loadOpenTickets(); }, 60_000);
     return () => clearInterval(timer);
   }, []);
 
@@ -290,6 +304,8 @@ function ChefeDashboard() {
     s.on("workorder:updated", loadAuthorizations);
     s.on("workorder:delivery-term-needed", loadDeliveryConfirmations);
     s.on("workorder:updated", loadDeliveryConfirmations);
+    s.on("ticket:created", loadOpenTickets);
+    s.on("ticket:updated", loadOpenTickets);
     return () => {
       s.off("ticket:approval-needed", load);
       s.off("ticket:gti-approval-needed", loadGti);
@@ -297,6 +313,8 @@ function ChefeDashboard() {
       s.off("workorder:updated", loadAuthorizations);
       s.off("workorder:delivery-term-needed", loadDeliveryConfirmations);
       s.off("workorder:updated", loadDeliveryConfirmations);
+      s.off("ticket:created", loadOpenTickets);
+      s.off("ticket:updated", loadOpenTickets);
     };
   }, [socketRef?.current]);
 
@@ -605,6 +623,45 @@ function ChefeDashboard() {
             ))}
           </div>
         )}
+
+        {/* Chamados abertos do setor — acompanhamento, sem ação (aprovação é a seção acima) */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Ticket size={15} className="text-brand-500" />
+            <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-100">
+              Chamados abertos do setor {!openTicketsLoading && `(${openTickets.length})`}
+            </h2>
+          </div>
+          {openTicketsLoading ? (
+            <div className="flex justify-center py-8"><Spinner className="h-6 w-6" /></div>
+          ) : openTickets.length === 0 ? (
+            <div className="card p-6 text-center text-sm text-slate-400 dark:text-gray-500">
+              Nenhum chamado aberto no seu setor no momento.
+            </div>
+          ) : (
+            <div className="card divide-y divide-slate-100 dark:divide-gray-800 overflow-hidden">
+              {openTickets.map((t) => (
+                <div key={t.id} className="px-4 py-3 flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
+                      <StatusBadge status={t.status} />
+                    </div>
+                    <p className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate mt-0.5">
+                      {t.category?.name}{t.subcategory ? ` · ${t.subcategory.name}` : ""}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-gray-400 truncate">
+                      {t.requesterName}{t.technician ? ` · técnico: ${t.technician.name}` : ""}
+                    </p>
+                  </div>
+                  <div className="text-xs text-slate-400 dark:text-gray-500 shrink-0">
+                    {t.openedAt ? new Date(t.openedAt).toLocaleDateString("pt-BR") : ""}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );

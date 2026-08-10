@@ -374,7 +374,7 @@ export async function getTicketPublic(req, res) {
 
 // ── LIST ─────────────────────────────────────────────────────────────────────
 export async function listTickets(req, res) {
-  const { status, unitId, technicianId, from, to, categoryId, cursor, limit, search, pendingForDept, department, pendingGti, reopened, nucleoResponsavel } = req.query;
+  const { status, unitId, technicianId, from, to, categoryId, cursor, limit, search, pendingForDept, department, pendingGti, reopened, nucleoResponsavel, openDept } = req.query;
 
   // Retorno antecipado para Chefe da GTI buscando aprovações de eventos pendentes
   if (pendingGti === "true") {
@@ -441,15 +441,23 @@ export async function listTickets(req, res) {
 
   // ── Filtros por role ────────────────────────────────────────────────────
   if (req.user.role === "CHEFE_SETOR") {
-    // Chefe vê apenas chamados PENDENTES da aprovação dos setores sob sua chefia (pode ser mais de um)
     const actor = await prisma.user.findUnique({ where: { id: req.user.id }, select: { departmentId: true } });
     const chiefDeptIds = await getChiefDeptIds(req.user.id, actor?.departmentId);
     if (chiefDeptIds.length === 0) return res.json({ tickets: [], nextCursor: null });
 
-    where.approvalStatus = "PENDING";
-    where.approvals = {
-      some: { chefDeptId: { in: chiefDeptIds }, status: "PENDING" },
-    };
+    if (openDept === "true") {
+      // Visão somente-leitura: todos os chamados abertos do(s) setor(es) sob sua chefia,
+      // não só os que aguardam a aprovação dele (que é o filtro padrão abaixo). Chefe não
+      // é atribuído a chamados nem tem acesso ao chat — só acompanhamento.
+      where.departmentId = { in: chiefDeptIds };
+      where.status = { notIn: [STATUS.COMPLETED, STATUS.CANCELADO] };
+    } else {
+      // Chefe vê apenas chamados PENDENTES da aprovação dos setores sob sua chefia (pode ser mais de um)
+      where.approvalStatus = "PENDING";
+      where.approvals = {
+        some: { chefDeptId: { in: chiefDeptIds }, status: "PENDING" },
+      };
+    }
   } else if (req.user.role === "ADMIN") {
     // Filtro especial: admin visualizando aprovações pendentes do seu setor
     if (pendingForDept) {

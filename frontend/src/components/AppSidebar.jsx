@@ -251,6 +251,7 @@ function SidebarFooter({ expanded, onNavigate, isStaff, isFullStaff, onOpenSearc
 // ── Componente principal ────────────────────────────────────────────────────
 export default function AppSidebar({ collapsed, onToggleCollapse }) {
   const { user } = useAuth();
+  const loc = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [resetCount, setResetCount] = useState(0);
   const [osOpenCount, setOsOpenCount] = useState(0);
@@ -263,6 +264,16 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
   const isFullStaff = FULL_STAFF_ROLES.includes(user?.role);
   const isAdmin     = user?.role === "ADMIN";
   const unreadCount = useUnreadCount();
+
+  // Clicar no logo várias vezes rápido (ex: duplo clique) dispara navegações repetidas
+  // pro mesmo destino em sequência — sem efeito visível na maioria das vezes, mas às
+  // vezes um clique "extra" chega no meio da resolução de um redirect antigo (ex: da
+  // rota pública "/" pra "/painel" logo após o login) e acaba levando pra rota errada.
+  // Vira no-op se já estamos no destino, eliminando essa janela de corrida.
+  const logoTarget = isStaff ? "/painel" : "/";
+  function handleLogoClick(e) {
+    if (loc.pathname === logoTarget) e.preventDefault();
+  }
 
   // ── polling (idêntico ao AppHeader original, ficam só aqui — nunca em SidebarNavContent) ──
   useEffect(() => {
@@ -311,7 +322,7 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
     <>
       {/* ── Desktop: aside fixo ── */}
       <aside className={`hidden md:flex flex-col fixed left-0 top-0 h-screen z-30 bg-white/90 dark:bg-gray-900/95 backdrop-blur-md border-r border-slate-200 dark:border-gray-700 transition-[width] duration-200 ${collapsed ? "w-16" : "w-64"}`}>
-        <Link to={isStaff ? "/painel" : "/"} className={`flex items-center gap-2 h-14 border-b border-slate-200 dark:border-gray-700 shrink-0 ${collapsed ? "justify-center px-0" : "px-4"}`}>
+        <Link to={logoTarget} onClick={handleLogoClick} className={`flex items-center gap-2 h-14 border-b border-slate-200 dark:border-gray-700 shrink-0 ${collapsed ? "justify-center px-0" : "px-4"}`}>
           <LogoMark />
           {!collapsed && <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">HUB <span className="text-slate-400 dark:text-gray-500 font-normal">GTI</span></span>}
         </Link>
@@ -326,7 +337,7 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
         <button onClick={() => setMobileOpen(true)} aria-label="Abrir menu" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-gray-800">
           <Menu size={20} />
         </button>
-        <Link to={isStaff ? "/painel" : "/"} className="flex items-center gap-2">
+        <Link to={logoTarget} onClick={handleLogoClick} className="flex items-center gap-2">
           <LogoMark />
           <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">HUB <span className="text-slate-400 dark:text-gray-500 font-normal">GTI</span></span>
         </Link>

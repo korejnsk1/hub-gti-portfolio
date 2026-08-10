@@ -132,14 +132,10 @@ export function SocketProvider({ children }) {
           nucleoResponsavel !== u.nucleoResponsavel
         ) return;
 
-        // Técnico só é notificado de chamados que ele mesmo está atendendo — chamado
-        // ainda sem técnico atribuído (assignedTechId nulo) continua avisando o núcleo
-        // inteiro, já que ninguém "puxou" ele ainda.
-        if (
-          u.role === "TECHNICIAN" &&
-          assignedTechId != null &&
-          Number(assignedTechId) !== u.id
-        ) return;
+        // Só é notificado de chamados que a própria pessoa está atendendo (técnico OU
+        // admin) — chamado ainda sem técnico atribuído (assignedTechId nulo) continua
+        // avisando o núcleo inteiro, já que ninguém "puxou" ele ainda.
+        if (assignedTechId != null && Number(assignedTechId) !== u.id) return;
 
         playNewMessage();
         if (!document.hasFocus()) setUnread((n) => n + 1);
