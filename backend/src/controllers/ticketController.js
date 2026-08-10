@@ -1439,6 +1439,8 @@ export async function sendMessagePublic(req, res) {
     ticketId: ticket.id,
     ticketNumber: ticket.ticketNumber,
     fromUserId: null,
+    requesterName: ticket.requesterName,
+    assignedTechId: ticket.assignedTechId ?? null,
     nucleoResponsavel: ticket.nucleoResponsavel ?? null,
   });
   if (ticket.assignedTechId) sendPushToUser(ticket.assignedTechId, buildMessagePush(ticket, false)).catch(() => {});

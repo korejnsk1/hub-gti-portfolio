@@ -5,6 +5,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-route
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { SocketProvider } from "./context/SocketContext";
+import { MessagePopupProvider } from "./context/MessagePopupContext";
 import { ToastProvider } from "./context/ToastContext";
 import { SidebarProvider, useSidebar } from "./context/SidebarContext";
 import Footer from "./components/Footer";
@@ -135,6 +136,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     <ThemeProvider>
       <BrowserRouter>
         <AuthProvider>
+          <MessagePopupProvider>
           <SocketProvider>
             <ToastProvider>
             <SidebarProvider>
@@ -198,6 +200,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             </SidebarProvider>
             </ToastProvider>
           </SocketProvider>
+          </MessagePopupProvider>
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>

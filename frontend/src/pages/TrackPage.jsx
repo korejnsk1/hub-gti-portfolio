@@ -9,6 +9,7 @@ import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import { isImageMessage } from "../lib/messages";
 import { useSocket } from "../context/SocketContext";
 import { useAuth } from "../context/AuthContext";
+import { useMessagePopups } from "../context/MessagePopupContext";
 import { playNewMessage } from "../lib/sounds";
 import {
   Home, Clock, CheckCircle2, Circle, Star, MonitorSmartphone, Wifi,
@@ -60,6 +61,10 @@ export default function TrackPage() {
   const [ticket,       setTicket]       = useState(null);
   const [error,        setError]        = useState("");
   useServerTick(60000);
+  const { dismissByTicketNumber } = useMessagePopups();
+  // Abrir a tela de acompanhamento conta como "ler a mensagem" — dispensa o popup de
+  // nova resposta desse chamado, se houver algum pendente.
+  useEffect(() => { dismissByTicketNumber(ticketNumber); }, [ticketNumber, dismissByTicketNumber]);
   const [config,       setConfig]       = useState({ feedbackEnabled: false });
   const [messages,     setMessages]     = useState([]);
   const [replyText,    setReplyText]    = useState("");

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
@@ -21,11 +21,16 @@ function isActive(status) {
 export default function MyTicketsPage() {
   const { user } = useAuth();
   const socket = useSocket();
+  const nav = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Vindo de um popup de "nova mensagem" (?q=NUMERO) — pré-preenche a busca e, assim
+  // que a lista carregar, pula direto pro chamado em vez de deixar procurar na lista.
+  const qParam = searchParams.get("q") || "";
   const [tickets,     setTickets]     = useState([]);
   const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState("");
   const [tab,         setTab]         = useState("");
-  const [search,      setSearch]      = useState("");
+  const [search,      setSearch]      = useState(qParam);
   const [refreshing,  setRefreshing]  = useState(false);
 
   const [authorizations, setAuthorizations] = useState([]);
@@ -71,6 +76,12 @@ export default function MyTicketsPage() {
   }, []);
 
   useEffect(() => { load(); loadAuthorizations(); loadDeliveryConfirmations(); }, [load, loadAuthorizations, loadDeliveryConfirmations]);
+
+  useEffect(() => {
+    if (!qParam || tickets.length === 0) return;
+    const match = tickets.find((t) => t.ticketNumber === qParam);
+    if (match) nav(`/acompanhar/${match.ticketNumber}/${match.trackToken}`, { replace: true });
+  }, [qParam, tickets, nav]);
 
   useEffect(() => {
     const s = socket?.current;

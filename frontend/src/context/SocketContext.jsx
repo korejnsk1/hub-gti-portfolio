@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { useAuth } from "./AuthContext";
+import { useMessagePopups } from "./MessagePopupContext";
 import { playNewTicket, playNewMessage, playApproval, setCustomSoundAvailable } from "../lib/sounds";
 import { registerPushSubscription } from "../lib/pushSubscription";
 
@@ -16,6 +17,7 @@ const BASE_TITLE = document.title || "HelpDesk";
 
 export function SocketProvider({ children }) {
   const { user, refreshUser } = useAuth();
+  const messagePopups = useMessagePopups();
   const socketRef   = useRef(null);
   const userRef     = useRef(user);       // evita closure stale no handler do socket
   const [connected, setConnected] = useState(false);
@@ -112,7 +114,7 @@ export function SocketProvider({ children }) {
       }
     });
 
-    socket.on("ticket:message", ({ ticketId, ticketNumber, fromUserId, openedById, nucleoResponsavel }) => {
+    socket.on("ticket:message", ({ ticketId, ticketNumber, fromUserId, openedById, nucleoResponsavel, assignedTechId, requesterName }) => {
       const u = userRef.current;
       if (!u) return;
 
@@ -130,6 +132,15 @@ export function SocketProvider({ children }) {
           nucleoResponsavel !== u.nucleoResponsavel
         ) return;
 
+        // Técnico só é notificado de chamados que ele mesmo está atendendo — chamado
+        // ainda sem técnico atribuído (assignedTechId nulo) continua avisando o núcleo
+        // inteiro, já que ninguém "puxou" ele ainda.
+        if (
+          u.role === "TECHNICIAN" &&
+          assignedTechId != null &&
+          Number(assignedTechId) !== u.id
+        ) return;
+
         playNewMessage();
         if (!document.hasFocus()) setUnread((n) => n + 1);
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
@@ -140,6 +151,13 @@ export function SocketProvider({ children }) {
           });
           notif.onclick = () => { window.focus(); notif.close(); };
         }
+        messagePopups?.addPopup({
+          ticketId,
+          ticketNumber,
+          title: `💬 Nova mensagem — ${ticketNumber || ticketId}`,
+          body: requesterName ? `${requesterName} respondeu no chamado.` : "O solicitante respondeu no chamado.",
+          href: `/painel/chamado/${ticketId}`,
+        });
         return;
       }
 
@@ -160,6 +178,13 @@ export function SocketProvider({ children }) {
           });
           notif.onclick = () => { window.focus(); notif.close(); };
         }
+        messagePopups?.addPopup({
+          ticketId,
+          ticketNumber,
+          title: "Nova resposta no seu chamado",
+          body: `O técnico respondeu sua solicitação — ${ticketNumber}.`,
+          href: `/meus-chamados?q=${encodeURIComponent(ticketNumber || "")}`,
+        });
       }
     });
 

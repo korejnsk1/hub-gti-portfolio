@@ -329,10 +329,35 @@ export async function updateAsset(req, res) {
     if (dup) return res.status(400).json({ error: `Tombo "${data.tombo}" já está em uso` });
   }
 
-  const asset = await prisma.asset.update({
-    where: { id },
-    data: { ...data, ...(newAttributes !== undefined ? { attributes: newAttributes } : {}) },
-    include,
+  // Editar o status por aqui (em vez de via allocateAsset) não mexia no histórico de
+  // alocação — o registro aberto continuava com as notas antigas (ex: "Recolhido —
+  // OS-X"), e a tela de detalhe mostra justamente essas notas como badge de status
+  // atual (asset.allocations.find(a => !a.endedAt)?.notes), então ficava desatualizado
+  // mesmo com o status já corrigido. Fecha o registro aberto e abre um novo condizente
+  // sempre que o status muda por aqui, igual o allocateAsset já faz.
+  const statusChanged = data.status !== undefined && data.status !== existing.status;
+
+  const asset = await prisma.$transaction(async (tx) => {
+    if (statusChanged) {
+      await tx.assetAllocation.updateMany({
+        where: { assetId: id, endedAt: null },
+        data:  { endedAt: new Date() },
+      });
+      await tx.assetAllocation.create({
+        data: {
+          assetId:     id,
+          setor:       data.setor       !== undefined ? data.setor       : existing.setor,
+          responsavel: data.responsavel !== undefined ? data.responsavel : existing.responsavel,
+          notes:       `Status ajustado manualmente para ${data.status} por ${req.user.name}`,
+          createdById: req.user.id,
+        },
+      });
+    }
+    return tx.asset.update({
+      where: { id },
+      data: { ...data, ...(newAttributes !== undefined ? { attributes: newAttributes } : {}) },
+      include,
+    });
   });
   res.json(fmt(asset));
 }

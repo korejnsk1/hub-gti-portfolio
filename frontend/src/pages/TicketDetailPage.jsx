@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { useMessagePopups } from "../context/MessagePopupContext";
 import { StatusBadge, InfoItem, Alert, Spinner, ActiveOsTag } from "../components/ui";
 import { formatElapsed, formatTicketOpenElapsed, formatSentTime, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
@@ -66,7 +67,12 @@ export default function TicketDetailPage() {
   const nav = useNavigate();
   const { user } = useAuth();
   const addToast = useToast();
+  const { dismissByTicket } = useMessagePopups();
   useServerTick(60000); // re-render every minute for live elapsed time
+
+  // Abrir o chamado conta como "ler a mensagem" — dispensa o popup de nova mensagem
+  // dele, se houver algum pendente.
+  useEffect(() => { dismissByTicket(Number(id)); }, [id, dismissByTicket]);
   const [ticket, setTicket] = useState(null);
   const [units, setUnits] = useState([]);
   const [techs, setTechs] = useState([]);
