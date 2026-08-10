@@ -701,7 +701,6 @@ export default function NewTicketPage() {
   const { user, logout } = useAuth();
   const [categories,   setCategories]   = useState([]);
   const [departments,  setDepartments]  = useState([]);
-  const [screen,       setScreen]       = useState("category");
   const [form,         setForm]         = useState({ categoryId: null, subcategoryId: null, anyDeskCode: "", freeTextDescription: "" });
   const [extraFields,  setExtraFields]  = useState({});
   const [dataConfirmed, setDataConfirmed] = useState(false);
@@ -713,27 +712,12 @@ export default function NewTicketPage() {
   const [linkedOsType,  setLinkedOsType]  = useState(null);
   const [osPreFill,     setOsPreFill]     = useState({ problema: "", formData: {} });
 
-  const continueRef = useRef(null); // botão "Continuar" na tela 1
-  const extraRef    = useRef(null); // bloco de campos extras na tela 2
+  const extraRef = useRef(null); // bloco de campos extras no painel de detalhes
 
   useEffect(() => {
     api.get("/categories").then((r)   => setCategories(r.data));
     api.get("/departments").then((r)  => setDepartments(r.data)).catch(() => {});
   }, []);
-
-  // Rola até o botão "Continuar" ao selecionar uma categoria
-  useEffect(() => {
-    if (!form.categoryId) return;
-    const id = setTimeout(() => {
-      if (!continueRef.current) return;
-      const rect = continueRef.current.getBoundingClientRect();
-      const offset = rect.bottom - window.innerHeight;
-      if (offset > 0) {
-        window.scrollBy({ top: offset + 16, behavior: "smooth" });
-      }
-    }, 80);
-    return () => clearTimeout(id);
-  }, [form.categoryId]);
 
   // Rola até os campos extras ao selecionar uma subcategoria
   useEffect(() => {
@@ -760,8 +744,8 @@ export default function NewTicketPage() {
     ? (() => { try { return JSON.parse(selectedSubcategory.customFields); } catch { return []; } })()
     : [];
 
-  const steps      = ["Tipo do problema", "Detalhes"];
-  const currentStep = screen === "category" ? 1 : 2;
+  const steps       = ["Tipo do problema", "Detalhes"];
+  const currentStep = selectedCategory ? 2 : 1;
 
   // Busca o tipo de OS vinculado quando a subcategoria tem linkedOsTypeId
   useEffect(() => {
@@ -928,10 +912,7 @@ export default function NewTicketPage() {
       {/* Header */}
       <header className="bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-700 px-4 h-14 flex items-center gap-3">
         <button
-          onClick={() => {
-            if (screen === "details") setScreen("category");
-            else nav("/");
-          }}
+          onClick={() => nav("/")}
           className="flex items-center gap-1.5 text-sm text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition"
         >
           <ArrowLeft size={16} /> Voltar
@@ -948,7 +929,7 @@ export default function NewTicketPage() {
         </div>
       </header>
 
-      <main className="flex-1 p-4 md:p-8 max-w-2xl w-full mx-auto">
+      <main className="flex-1 p-4 md:p-8 max-w-6xl w-full mx-auto">
 
         {/* Solicitante */}
         <div className="mb-5 rounded-xl bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-700 px-4 py-3 flex items-center justify-between gap-4">
@@ -990,10 +971,10 @@ export default function NewTicketPage() {
           })}
         </div>
 
-        <div className="card p-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-6 items-start">
 
-          {/* ── TELA 1: Tipo do problema ── */}
-          {screen === "category" && (
+          {/* ── Coluna esquerda: Tipo do problema ── */}
+          <div className="card p-6 lg:sticky lg:top-8">
             <div className="space-y-4">
               <div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">Tipo do problema</h2>
@@ -1075,20 +1056,17 @@ export default function NewTicketPage() {
                   );
                 })}
               </div>
-
-              <button
-                ref={continueRef}
-                disabled={!form.categoryId}
-                onClick={() => setScreen("details")}
-                className="btn-primary w-full py-3"
-              >
-                Continuar <ArrowRight size={16} />
-              </button>
             </div>
-          )}
+          </div>
 
-          {/* ── TELA 2: Detalhes ── */}
-          {screen === "details" && selectedCategory && (
+          {/* ── Coluna direita: Detalhes (atualiza dinamicamente) ── */}
+          <div className="card p-6 min-h-[420px]">
+            {!selectedCategory ? (
+              <div className="flex flex-col items-center justify-center text-center gap-3 py-16 text-slate-400 dark:text-gray-600">
+                <ArrowLeft size={22} className="rotate-180 lg:rotate-90 opacity-60" />
+                <p className="text-sm">Selecione uma categoria ao lado para ver os detalhes</p>
+              </div>
+            ) : (
             <div className="space-y-4">
 
               {/* Dicas N1 — por categoria (só para texto livre / remote) */}
@@ -1144,43 +1122,54 @@ export default function NewTicketPage() {
                 <div className="space-y-2">
                   {selectedCategory.subcategories.filter((s) => s.code !== "SIGED_SECTOR_CREATE").map((s) => {
                     const selected = form.subcategoryId === s.id;
-                    return (
-                      <label
-                        key={s.id}
-                        className={`flex items-center gap-3 rounded-xl border cursor-pointer p-3.5 transition ${
-                          selected
-                            ? "border-brand-500 bg-brand-50 dark:bg-brand-900/20 ring-1 ring-brand-500/30"
-                            : "border-slate-200 dark:border-gray-700 hover:border-slate-300 dark:hover:border-gray-600 hover:bg-slate-50 dark:hover:bg-gray-800"
-                        }`}
-                      >
-                        <div className={`h-4 w-4 shrink-0 rounded-full border-2 flex items-center justify-center transition ${
-                          selected ? "border-brand-600 bg-brand-600" : "border-slate-300 dark:border-gray-600"
-                        }`}>
-                          {selected && <div className="h-1.5 w-1.5 rounded-full bg-white" />}
-                        </div>
-                        <input type="radio" name="sub" className="sr-only" checked={selected}
-                          onChange={() => selectSub(s.id)} />
-                        <div className="flex-1 min-w-0">
-                          <span className="text-sm text-slate-700 dark:text-gray-200">{s.name}</span>
-                          {s.requiresApproval && !s.linkedOsTypeId && (
-                            <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-400 ring-1 ring-amber-200 dark:ring-amber-700">
-                              <ShieldCheck size={9} /> Requer aprovação
-                            </span>
-                          )}
-                          {s.linkedOsTypeId && (
-                            <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-violet-50 dark:bg-violet-900/20 px-2 py-0.5 text-xs text-violet-700 dark:text-violet-400 ring-1 ring-violet-200 dark:ring-violet-700">
-                              <ShieldCheck size={9} /> Evento · Aprovação Setor + GTI
-                            </span>
-                          )}
-                        </div>
-                      </label>
+                    const hasExtra = selected && !!(
+                      selectedSubcategory?.linkedOsTypeId ||
+                      subN1Tips.length > 0 ||
+                      subcatHasFreeText ||
+                      (formType && formType !== "none")
                     );
-                  })}
+                    return (
+                      <div key={s.id}>
+                        <label
+                          className={`flex items-center gap-3 border cursor-pointer p-3.5 transition ${
+                            selected
+                              ? `border-brand-500 bg-brand-50 dark:bg-brand-900/20 ring-1 ring-brand-500/30 ${hasExtra ? "rounded-t-xl" : "rounded-xl"}`
+                              : "rounded-xl border-slate-200 dark:border-gray-700 hover:border-slate-300 dark:hover:border-gray-600 hover:bg-slate-50 dark:hover:bg-gray-800"
+                          }`}
+                        >
+                          <div className={`h-4 w-4 shrink-0 rounded-full border-2 flex items-center justify-center transition ${
+                            selected ? "border-brand-600 bg-brand-600" : "border-slate-300 dark:border-gray-600"
+                          }`}>
+                            {selected && <div className="h-1.5 w-1.5 rounded-full bg-white" />}
+                          </div>
+                          <input type="radio" name="sub" className="sr-only" checked={selected}
+                            onChange={() => selectSub(s.id)} />
+                          <div className="flex-1 min-w-0">
+                            <span className="text-sm text-slate-700 dark:text-gray-200">{s.name}</span>
+                            {s.requiresApproval && !s.linkedOsTypeId && (
+                              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-400 ring-1 ring-amber-200 dark:ring-amber-700">
+                                <ShieldCheck size={9} /> Requer aprovação
+                              </span>
+                            )}
+                            {s.linkedOsTypeId && (
+                              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-violet-50 dark:bg-violet-900/20 px-2 py-0.5 text-xs text-violet-700 dark:text-violet-400 ring-1 ring-violet-200 dark:ring-violet-700">
+                                <ShieldCheck size={9} /> Evento · Aprovação Setor + GTI
+                              </span>
+                            )}
+                          </div>
+                          {hasExtra && (
+                            <ChevronDown size={16} className="shrink-0 text-brand-500 dark:text-brand-400" />
+                          )}
+                        </label>
 
-                  {/* Dicas N1 + campos extras da subcategoria selecionada */}
-                  <div ref={extraRef}>
-                    {form.subcategoryId && selectedSubcategory?.linkedOsTypeId && (
-                      <div className="mt-3 rounded-xl border border-violet-200 dark:border-violet-700 bg-violet-50/60 dark:bg-violet-900/10 p-4 space-y-4">
+                        {/* Expansão inline: dicas N1 + campos extras desta subcategoria */}
+                        {hasExtra && (
+                        <div
+                          ref={extraRef}
+                          className="animate-slide-in -mt-px rounded-b-xl border border-t-0 border-brand-500 dark:border-brand-500/60 bg-brand-50/50 dark:bg-brand-900/10 p-4 space-y-4"
+                        >
+                    {selectedSubcategory?.linkedOsTypeId && (
+                      <div className="rounded-xl border border-violet-200 dark:border-violet-700 bg-violet-50/60 dark:bg-violet-900/10 p-4 space-y-4">
                         {/* Cabeçalho */}
                         <div className="flex gap-3 items-start">
                           <ShieldCheck size={16} className="shrink-0 text-violet-500 mt-0.5" />
@@ -1286,13 +1275,13 @@ export default function NewTicketPage() {
                       </div>
                     )}
 
-                    {form.subcategoryId && subN1Tips.length > 0 && (
+                    {subN1Tips.length > 0 && (
                       <N1TipsBox tips={subN1Tips} title={selectedSubcategory.name} />
                     )}
 
                     {/* Campo livre configurado na subcategoria */}
-                    {form.subcategoryId && subcatHasFreeText && (
-                      <div className="rounded-xl border border-slate-200 dark:border-gray-700 p-4 mt-1 space-y-1">
+                    {subcatHasFreeText && (
+                      <div className="space-y-1">
                         <label className="field-label">
                           {selectedSubcategory.freeTextLabel || "Descreva a solicitação"} *
                         </label>
@@ -1311,8 +1300,8 @@ export default function NewTicketPage() {
                     )}
 
                     {/* Campos personalizados (formType = "custom") */}
-                    {form.subcategoryId && formType === "custom" && parsedCustomFields.length > 0 && (
-                      <div className="rounded-xl border border-slate-200 dark:border-gray-700 p-4 mt-1 space-y-3">
+                    {formType === "custom" && parsedCustomFields.length > 0 && (
+                      <div className="space-y-3">
                         {parsedCustomFields.map((field) => {
                           const fieldKey = `custom_${field.key}`;
                           const val = extraFields[fieldKey] || "";
@@ -1361,7 +1350,7 @@ export default function NewTicketPage() {
                     )}
 
                     {/* WhatsApp print — renderiza sem container extra */}
-                    {form.subcategoryId && formType === "whatsapp_print" && (
+                    {formType === "whatsapp_print" && (
                       <ExtraFields
                         formType="whatsapp_print"
                         fields={extraFields}
@@ -1371,8 +1360,8 @@ export default function NewTicketPage() {
                       />
                     )}
 
-                    {form.subcategoryId && !subcatHasFreeText && formType && formType !== "none" && formType !== "custom" && formType !== "whatsapp_print" && (
-                      <div className="rounded-xl border border-slate-200 dark:border-gray-700 p-4 space-y-1 mt-1">
+                    {!subcatHasFreeText && formType && formType !== "none" && formType !== "custom" && formType !== "whatsapp_print" && (
+                      <div className="space-y-1">
                         <ExtraFields
                           formType={formType}
                           fields={extraFields}
@@ -1395,7 +1384,11 @@ export default function NewTicketPage() {
                         )}
                       </div>
                     )}
-                  </div>
+                        </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -1472,9 +1465,6 @@ export default function NewTicketPage() {
               <Alert message={error} />
 
               <div className="flex gap-2 pt-1">
-                <button onClick={() => setScreen("category")} className="btn-secondary flex-1">
-                  <ArrowLeft size={16} /> Voltar
-                </button>
                 <button
                   disabled={submitting || !canSubmit()}
                   onClick={submit}
@@ -1486,7 +1476,8 @@ export default function NewTicketPage() {
                 </button>
               </div>
             </div>
-          )}
+            )}
+          </div>
         </div>
       </main>
     </div>
