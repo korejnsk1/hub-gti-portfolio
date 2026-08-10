@@ -500,6 +500,8 @@ export async function listTickets(req, res) {
     select: {
       id:                    true,
       ticketNumber:          true,
+      openedById:            true,
+      trackToken:            true,
       requesterName:         true,
       requesterCpf:          true,
       requesterMatricula:    true,
@@ -551,7 +553,16 @@ export async function listTickets(req, res) {
   const tickets   = hasMore ? rows.slice(0, take) : rows;
   const nextCursor = hasMore ? tickets[tickets.length - 1].id : null;
 
-  res.json({ tickets: tickets.map(formatTicket), nextCursor });
+  // trackToken só vai pra quem abriu o próprio chamado — dá pra montar o link de
+  // acompanhamento (com chat) sem expor o token de chamados de outras pessoas que
+  // apareçam na mesma listagem (ex: chefe de setor vendo os chamados do setor dele).
+  const formatted = tickets.map((t) => {
+    const f = formatTicket(t);
+    if (t.openedById === req.user.id) f.trackToken = t.trackToken;
+    return f;
+  });
+
+  res.json({ tickets: formatted, nextCursor });
 }
 
 // ── DETAIL ────────────────────────────────────────────────────────────────────

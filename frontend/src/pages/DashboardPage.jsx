@@ -640,25 +640,42 @@ function ChefeDashboard() {
             </div>
           ) : (
             <div className="card divide-y divide-slate-100 dark:divide-gray-800 overflow-hidden">
-              {openTickets.map((t) => (
-                <div key={t.id} className="px-4 py-3 flex items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
-                      <StatusBadge status={t.status} />
+              {openTickets.map((t) => {
+                // trackToken só vem preenchido quando o próprio chefe abriu o chamado (ver
+                // ticketController.js) — só nesse caso ele pode entrar pra ver os dados e o
+                // andamento; os demais chamados do setor ficam só na visualização da lista.
+                const ownTicket = !!t.trackToken;
+                const Row = ownTicket ? Link : "div";
+                return (
+                  <Row
+                    key={t.id}
+                    {...(ownTicket ? { to: `/acompanhar/${t.ticketNumber}/${t.trackToken}` } : {})}
+                    className={`px-4 py-3 flex items-center gap-3 ${ownTicket ? "hover:bg-slate-50 dark:hover:bg-gray-800 transition" : ""}`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
+                        <StatusBadge status={t.status} />
+                        {ownTicket && (
+                          <span className="rounded-full bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 px-2 py-0.5 text-[11px] font-medium">
+                            Aberto por você
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate mt-0.5">
+                        {t.category?.name}{t.subcategory ? ` · ${t.subcategory.name}` : ""}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-gray-400 truncate">
+                        {t.requesterName}{t.technician ? ` · técnico: ${t.technician.name}` : ""}
+                      </p>
                     </div>
-                    <p className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate mt-0.5">
-                      {t.category?.name}{t.subcategory ? ` · ${t.subcategory.name}` : ""}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-gray-400 truncate">
-                      {t.requesterName}{t.technician ? ` · técnico: ${t.technician.name}` : ""}
-                    </p>
-                  </div>
-                  <div className="text-xs text-slate-400 dark:text-gray-500 shrink-0">
-                    {t.openedAt ? new Date(t.openedAt).toLocaleDateString("pt-BR") : ""}
-                  </div>
-                </div>
-              ))}
+                    <div className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500 shrink-0">
+                      {t.openedAt ? new Date(t.openedAt).toLocaleDateString("pt-BR") : ""}
+                      {ownTicket && <ChevronRight size={14} />}
+                    </div>
+                  </Row>
+                );
+              })}
             </div>
           )}
         </div>
