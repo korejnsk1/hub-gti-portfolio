@@ -69,6 +69,27 @@ function formatOsAsset(a) {
   };
 }
 
+// Remove imagens base64 (campos dinâmicos tipo "image") do formData antes de devolver
+// nas telas de lista/quadro/calendário — essas telas só leem prazo/local/nomeEvento e
+// as chaves de data do calendário, nunca as imagens, mas cada uma pode ter alguns MB
+// embutidos como data URI. A tela de detalhe (getWorkOrder) continua recebendo o
+// formData completo, com imagens, pois é aberta sob demanda para uma única OS.
+function stripInlineImages(formData) {
+  if (!formData || typeof formData !== "object") return formData;
+  const isDataImage = (v) => typeof v === "string" && v.startsWith("data:image");
+  const out = {};
+  for (const [key, value] of Object.entries(formData)) {
+    if (isDataImage(value)) continue;
+    if (Array.isArray(value) && value.some(isDataImage)) {
+      const filtered = value.filter((v) => !isDataImage(v));
+      if (filtered.length > 0) out[key] = filtered;
+      continue;
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
 function buildOsNumber(seq) {
   const d = new Date();
   const y = d.getFullYear();
@@ -486,7 +507,7 @@ export async function listWorkOrders(req, res) {
       skip,
     });
 
-    res.json(rows.map(formatOs));
+    res.json(rows.map((os) => formatOs({ ...os, formData: stripInlineImages(os.formData) })));
   } catch (e) {
     console.error("listWorkOrders:", e);
     res.status(500).json({ error: "Erro ao listar ordens de serviço" });
@@ -543,7 +564,7 @@ export async function listCalendarWorkOrders(req, res) {
 
         const title = (config.calendarTitleField && os.formData?.[config.calendarTitleField]) || os.osNumber;
 
-        return { ...formatOs(os), eventDate: rawStart, eventEndDate, title };
+        return { ...formatOs({ ...os, formData: stripInlineImages(os.formData) }), eventDate: rawStart, eventEndDate, title };
       })
       .filter(Boolean);
 
