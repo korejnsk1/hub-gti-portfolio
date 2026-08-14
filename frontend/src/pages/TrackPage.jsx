@@ -802,7 +802,7 @@ export default function TrackPage() {
                         placeholder={isCounterTicket && techMessages.length === 0 ? "Descreva e envie o screenshot do contador..." : "Responder ao técnico..."}
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendReply(); }}
+                        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendReply(); } }}
                         onPaste={handlePaste}
                       />
                       <div className="flex flex-col gap-1.5 self-end">
@@ -819,7 +819,7 @@ export default function TrackPage() {
                           onClick={sendReply}
                           disabled={!replyText.trim() || replySending}
                           className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 transition"
-                          title="Enviar (Ctrl+Enter)"
+                          title="Enviar (Enter)"
                         >
                           {replySending
                             ? <div className="h-4 w-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
@@ -830,7 +830,7 @@ export default function TrackPage() {
                     {replyErr && <p className="text-xs text-red-500 dark:text-red-400">{replyErr}</p>}
                     {/* Dica de atalho */}
                     <p className="text-[10px] text-slate-400 dark:text-gray-500">
-                      Ctrl+Enter para enviar · Cole imagens com Ctrl+V
+                      Enter para enviar · Shift+Enter para nova linha · Cole imagens com Ctrl+V
                     </p>
                   </div>
                 )}

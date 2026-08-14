@@ -492,7 +492,9 @@ export async function listTickets(req, res) {
 
   if (andClauses.length > 0) where.AND = andClauses;
 
-  const take        = Math.min(Number(limit) || 200, 200);
+  // Cap de 500 pra bater com o limit pedido pelo Dashboard (chamados ativos) sem
+  // permitir que o parâmetro seja usado pra puxar volumes arbitrariamente grandes
+  const take        = Math.min(Number(limit) || 200, 500);
   const cursorClause = cursor ? { cursor: { id: Number(cursor) }, skip: 1 } : {};
 
   const rows = await prisma.ticket.findMany({

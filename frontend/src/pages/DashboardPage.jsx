@@ -965,12 +965,11 @@ export default function DashboardPage() {
         activeParams.categoryId = categoryFilter;
         completedParams.categoryId = categoryFilter;
       }
-      // Núcleo só escopa o quadro — a lista (agrupada por Unidade) continua mostrando
-      // tudo que o escopo de role já permite, sem essa restrição adicional
-      if (viewMode === "board" && effectiveNucleo) {
-        activeParams.nucleoResponsavel = effectiveNucleo;
-        completedParams.nucleoResponsavel = effectiveNucleo;
-      }
+      // Busca sempre completa (sem escopo de núcleo) pra Quadro e Lista partirem do
+      // mesmo conjunto de chamados — o núcleo filtra só na exibição do Quadro (useMemo
+      // "visible" abaixo). Antes essa busca era escopada por núcleo só no modo Quadro,
+      // o que fazia um chamado de outro núcleo nunca ser buscado nesse modo — e por isso
+      // "sumir" do Quadro mas continuar aparecendo na Lista.
 
       // Ativos: sem filtro de data (mostra todos em aberto independente de quando foram criados)
       // Concluídos: apenas os de hoje
@@ -1002,7 +1001,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [categoryFilter, viewMode, effectiveNucleo]);
+  }, [categoryFilter]);
 
   const loadHistory = useCallback(async (append = false, cursor = null) => {
     setHistLoading(true);
@@ -1154,6 +1153,13 @@ export default function DashboardPage() {
                : filter === "cancelled" ? cancelled
                : filter === "history"   ? history
                : tickets;
+    // Núcleo escopa só a exibição do Quadro (client-side) — Lista sempre mostra tudo
+    // que o escopo de role já permite, sem essa restrição adicional
+    if (viewMode === "board" && filter !== "history" && effectiveNucleo) {
+      result = result.filter((t) =>
+        effectiveNucleo === "__null__" ? t.nucleoResponsavel == null : t.nucleoResponsavel === effectiveNucleo
+      );
+    }
     if (categoryFilter && filter !== "history") result = result.filter((t) => String(t.category?.id) === categoryFilter);
     if (deptFilter && filter !== "history") result = result.filter((t) => t.department === deptFilter);
     if (unitFilter && filter !== "history") result = result.filter((t) => String(t.unit?.id) === unitFilter);
@@ -1185,7 +1191,7 @@ export default function DashboardPage() {
       });
     }
     return result;
-  }, [viewMode, filter, active, completed, history, tickets, categoryFilter, deptFilter, unitFilter, techFilter, dateFrom, dateTo, priorityFilter, slaFilter, searchQuery]);
+  }, [viewMode, filter, active, completed, history, tickets, effectiveNucleo, categoryFilter, deptFilter, unitFilter, techFilter, dateFrom, dateTo, priorityFilter, slaFilter, searchQuery]);
 
   // Agrupar por unidade (modo lista)
   const byUnit = useMemo(() => visible.reduce((acc, t) => {
