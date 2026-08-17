@@ -1369,7 +1369,10 @@ export async function deleteMessage(req, res) {
   }
 
   await prisma.ticketMessage.delete({ where: { id: msgId } });
-  req.app.get("io")?.emit("ticket:message", { ticketId: id });
+  // fromUserId presente (é sempre mensagem de staff, ver checagem acima) — sem isso o
+  // payload incompleto passava direto pelo filtro "só notifica resposta do solicitante"
+  // no frontend (fromUserId undefined não é "!= null"), soando como mensagem nova pra todo mundo
+  req.app.get("io")?.emit("ticket:message", { ticketId: id, fromUserId: req.user.id });
   res.json({ ok: true });
 }
 

@@ -1082,8 +1082,13 @@ export default function DashboardPage() {
     const s = socket?.current;
     if (!s) return;
 
-    const onCreated = ({ ticketNumber, fromUserId }) => {
+    // Mesmas regras de escopo do SocketContext (som/notificação do SO): técnico só é
+    // avisado do próprio núcleo, e só de chamados que ele mesmo atende. Sem isso, o toast
+    // e o badge de não lidos aqui do Dashboard disparavam pra QUALQUER chamado, de
+    // qualquer núcleo e atribuído a qualquer pessoa — daí "aparecer" chamado alheio.
+    const onCreated = ({ ticketNumber, fromUserId, nucleoResponsavel }) => {
       if (fromUserId != null && Number(fromUserId) === user?.id) { load(); return; }
+      if (isTechnician && user?.nucleoResponsavel && nucleoResponsavel && nucleoResponsavel !== user.nucleoResponsavel) { load(); return; }
       addToast({ message: `Novo chamado: ${ticketNumber}`, type: "info" });
       load();
     };
@@ -1093,8 +1098,12 @@ export default function DashboardPage() {
       loadDebounceRef.current = setTimeout(() => load(), 300);
     };
     const onDeleted  = ({ id }) => setTickets((prev) => prev.filter((t) => t.id !== id));
-    const onMessage  = ({ ticketId, fromUserId }) => {
-      if (fromUserId != null && Number(fromUserId) === user?.id) return;
+    const onMessage  = ({ ticketId, fromUserId, nucleoResponsavel, assignedTechId }) => {
+      // Mensagem de staff pro solicitante não conta como "não lida" pra equipe — só a
+      // resposta do PRÓPRIO solicitante deve gerar badge (mesma regra do SocketContext)
+      if (fromUserId != null) return;
+      if (isTechnician && user?.nucleoResponsavel && nucleoResponsavel && nucleoResponsavel !== user.nucleoResponsavel) return;
+      if (assignedTechId != null && Number(assignedTechId) !== user?.id) return;
       setUnreadMsgs((prev) => ({ ...prev, [ticketId]: (prev[ticketId] || 0) + 1 }));
     };
 
@@ -1112,7 +1121,7 @@ export default function DashboardPage() {
       s.off("ticket:deleted", onDeleted);
       s.off("ticket:message",  onMessage);
     };
-  }, [socket, load, addToast, user?.id]);
+  }, [socket, load, addToast, user?.id, user?.nucleoResponsavel, isTechnician]);
 
   // KPI counts — respeitam todos os filtros ativos
   const kpiBase = useMemo(() => {
