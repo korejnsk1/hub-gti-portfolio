@@ -807,7 +807,8 @@ export async function transitionWorkOrder(req, res) {
               previousStatus: null,
               pauseNote:      null,
               pausedAt:       null,
-              totalPausedMs:  ticket.totalPausedMs + pausedMs,
+              // totalPausedMs é BigInt no banco — mesma correção do resumeTicket (P2020 com pausas longas)
+              totalPausedMs:  ticket.totalPausedMs + BigInt(pausedMs),
               slaDeadline:    newSlaDeadline,
               history: {
                 create: {

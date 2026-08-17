@@ -349,7 +349,7 @@ export async function getTicketPublic(req, res) {
     previousStatus:      ticket.previousStatus || null,
     pauseNote:           ticket.pauseNote || null,
     pausedAt:            ticket.pausedAt || null,
-    totalPausedMs:       ticket.totalPausedMs ?? 0,
+    totalPausedMs:       Number(ticket.totalPausedMs ?? 0),
     unit:                ticket.unit?.name || null,
     technician:          ticket.assignedTech?.name || null,
     openedAt:            ticket.openedAt,
@@ -1268,7 +1268,7 @@ function formatTicket(t) {
     previousStatus: t.previousStatus || null,
     pauseNote:      t.pauseNote      || null,
     pausedAt:       t.pausedAt       || null,
-    totalPausedMs:  t.totalPausedMs  ?? 0,
+    totalPausedMs:  Number(t.totalPausedMs ?? 0),
     slaDeadline:   t.slaDeadline,
     openedAt:      t.openedAt,
     viewedAt:      t.viewedAt,
@@ -1559,7 +1559,9 @@ export async function resumeTicket(req, res) {
       previousStatus: null,
       pauseNote:      null,
       pausedAt:       null,
-      totalPausedMs:  ticket.totalPausedMs + pausedMs,
+      // totalPausedMs é BigInt no banco (INT estourava com pausas > ~24,8 dias — P2020) —
+      // pausedMs é number normal, precisa converter antes de somar com o BigInt existente
+      totalPausedMs:  ticket.totalPausedMs + BigInt(pausedMs),
       slaDeadline:    newSlaDeadline,
       history: {
         create: {

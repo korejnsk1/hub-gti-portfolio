@@ -372,7 +372,7 @@ export async function myTickets(req, res) {
     openedAt: t.openedAt,
     completedAt: t.completedAt,
     pausedAt: t.pausedAt || null,
-    totalPausedMs: t.totalPausedMs ?? 0,
+    totalPausedMs: Number(t.totalPausedMs ?? 0),
     hasFeedback: !!t.feedback,
     activeWorkOrder: computeActiveWorkOrder(t.workOrders),
   })));
