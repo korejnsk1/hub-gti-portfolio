@@ -152,6 +152,10 @@ model User {
   inventoryItems     InventoryItem[]  @relation("InventoryCreator")
   inventoryUnits     InventoryUnit[]  @relation("InventoryUnitCreator")
   inventoryMovements InventoryMovement[] @relation("MovementCreator")
+  eventItemsAdded    WorkOrderInventoryItem[] @relation("EventItemAddedBy")
+  eventItemsRemoved  WorkOrderInventoryItem[] @relation("EventItemRemovedBy")
+  eventItemReturns   WorkOrderItemReturn[]    @relation("EventItemReturnCreatedBy")
+  eventItemHistoryActions WorkOrderInventoryItemHistory[] @relation("EventItemHistoryActor")
   nucleoResponsavel  Nucleo?
   ticketMessages     TicketMessage[]      @relation("MessageAuthor")
   pushSubscription   PushSubscription?
@@ -515,6 +519,11 @@ model WorkOrder {
   images        WorkOrderImage[]
   flags         WorkOrderFlag[]
 
+  // Itens do estoque vinculados a uma OS de Evento (empréstimo temporário, com devolução)
+  requestedItems        WorkOrderInventoryItem[]
+  requestedItemsHistory WorkOrderInventoryItemHistory[]
+  itemReturns           WorkOrderItemReturn[]
+
   // Link to pre-requisite work order (self-reference)
   preVisitaId   Int?
   preVisita     WorkOrder?         @relation("OsPreVisita", fields: [preVisitaId], references: [id])
@@ -724,6 +733,7 @@ model InventoryItem {
   units       InventoryUnit[]
   movements   InventoryMovement[]
   assets      Asset[]
+  requestedInEvents WorkOrderInventoryItem[]
   // Subcategoria do Parqueamento usada ao criar automaticamente o ativo quando este item é
   // entregue via chamado — sem isso o ativo fica sem subcategoria e não aparece navegando o
   // catálogo (só na busca global). Opcional: sem mapeamento, o ativo entra sem subcategoria.
@@ -774,5 +784,73 @@ model InventoryMovement {
   @@index([ticketId])
   @@index([deliveredToId])
   @@index([workOrderId])
+}
+
+// Item do estoque vinculado a uma OS de Evento (empréstimo temporário — sai e depois
+// volta, diferente de WorkOrderAsset/promoção a Asset usado em entrega/recolhimento
+// permanente). Uma linha ativa por InventoryItem: remoções/re-adições do mesmo item
+// abrem uma linha nova em vez de reaproveitar uma já resolvida, para não embaralhar o
+// histórico. removedAt = removido da OS antes de passar pela devolução (estoque volta
+// na hora). returnedAt = passou pelo passo de devolução (devolvido OU não devolvido
+// com nota) — null enquanto pendente, é o que trava a conclusão da OS.
+model WorkOrderInventoryItem {
+  id               Int                    @id @default(autoincrement())
+  workOrderId      Int
+  workOrder        WorkOrder              @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  inventoryItemId  Int
+  inventoryItem    InventoryItem          @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  quantity         Int
+  addedById        Int
+  addedBy          User                   @relation("EventItemAddedBy", fields: [addedById], references: [id])
+  createdAt        DateTime               @default(now())
+  removedAt        DateTime?
+  removedById      Int?
+  removedBy        User?                  @relation("EventItemRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
+  returnedAt       DateTime?
+  returned         Boolean?               // true = devolvido, false = não devolvido (returnNote obrigatório), null = pendente
+  returnedQuantity Int?
+  returnNote       String?                @db.Text
+  returnEventId    Int?
+  returnEvent      WorkOrderItemReturn?   @relation(fields: [returnEventId], references: [id], onDelete: SetNull)
+  history          WorkOrderInventoryItemHistory[]
+
+  @@index([workOrderId])
+  @@index([inventoryItemId])
+}
+
+// Uma "rodada" de devolução de itens de uma OS de Evento — pode haver mais de uma se
+// itens forem adicionados depois de uma devolução já registrada. Guarda as fotos
+// daquela rodada (1 a 5).
+model WorkOrderItemReturn {
+  id          Int                       @id @default(autoincrement())
+  workOrderId Int
+  workOrder   WorkOrder                 @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  photos      Json
+  createdById Int
+  createdBy   User                      @relation("EventItemReturnCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime                  @default(now())
+  lines       WorkOrderInventoryItem[]
+}
+
+// Log de auditoria append-only dos itens de estoque de uma OS de Evento — nunca editado
+// ou apagado, cobre a rastreabilidade exigida sobre a lista de itens confirmados.
+model WorkOrderInventoryItemHistory {
+  id               Int                     @id @default(autoincrement())
+  workOrderId      Int
+  workOrder        WorkOrder               @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  requestedItemId  Int
+  requestedItem    WorkOrderInventoryItem  @relation(fields: [requestedItemId], references: [id], onDelete: Cascade)
+  inventoryItemId  Int
+  itemNameSnapshot String
+  action           String                  // ADDED | QUANTITY_CHANGED | REMOVED | RETURNED | NOT_RETURNED
+  quantity         Int?
+  previousQuantity Int?
+  note             String?                 @db.Text
+  actorId          Int?
+  actor            User?                   @relation("EventItemHistoryActor", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt        DateTime                @default(now())
+
+  @@index([workOrderId])
+  @@index([requestedItemId])
 }
 

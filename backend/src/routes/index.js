@@ -51,6 +51,9 @@ import {
   confirmGuestDelivery,
 } from "../controllers/workOrderController.js";
 import {
+  addRequestedItems, updateRequestedItemQuantity, removeRequestedItem, submitItemReturn,
+} from "../controllers/workOrderInventoryItemController.js";
+import {
   listAssets, getAsset, createAsset, updateAsset, deleteAsset, allocateAsset,
   backfillAssetsFromTickets, uploadAssetPhoto, deleteAssetPhoto, getAttributeSuggestions,
 } from "../controllers/assetController.js";
@@ -237,6 +240,10 @@ router.post("/work-orders/:id/tickets",             ...staffAccess, linkTicket);
 router.delete("/work-orders/:id/tickets/:ticketId", ...staffAccess, unlinkTicket);
 router.post("/work-orders/:id/images",              ...staffAccess, uploadMiddleware, uploadImages);
 router.delete("/work-orders/:id/images/:imageId",   ...staffAccess, deleteImage);
+router.post("/work-orders/:id/inventory-items",            ...staffAccess, addRequestedItems);
+router.patch("/work-orders/:id/inventory-items/:rowId",    ...staffAccess, updateRequestedItemQuantity);
+router.delete("/work-orders/:id/inventory-items/:rowId",   ...staffAccess, removeRequestedItem);
+router.post("/work-orders/:id/inventory-items/return",     ...staffAccess, submitItemReturn);
 
 // ── Lembretes do calendário ──────────────────────────────────────────────────────
 router.get("/reminders",           authRequired,  listReminders);

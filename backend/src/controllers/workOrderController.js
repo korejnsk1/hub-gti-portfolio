@@ -7,7 +7,7 @@ import { fileURLToPath } from "url";
 import { prisma } from "../config/prisma.js";
 import { allowedOsNext, canOsTransition, canOsReopen } from "../utils/osStateMachine.js";
 import { nextOsSeq } from "../utils/nextSequence.js";
-import { saveDeliveryPhoto, deliveryPhotoUrl } from "../utils/osDeliveryPhoto.js";
+import { saveDeliveryPhoto, deliveryPhotoUrl, osPhotoUrl } from "../utils/osDeliveryPhoto.js";
 import { catalogPhotoUrl } from "../utils/catalogPhoto.js";
 import { canPause } from "../utils/ticketStateMachine.js";
 
@@ -98,7 +98,7 @@ function buildOsNumber(seq) {
   return `OS-${y}${m}${day}-${String(seq).padStart(4, "0")}`;
 }
 
-function formatOs(os) {
+export function formatOs(os) {
   return {
     id:          os.id,
     osNumber:    os.osNumber,
@@ -137,6 +137,40 @@ function formatOs(os) {
     guestRecipientName:     os.guestRecipientName ?? null,
     guestRecipientSetor:    os.guestRecipientSetor ?? null,
     guestRecipientContact:  os.guestRecipientContact ?? null,
+    // Itens do estoque vinculados a uma OS de Evento (empréstimo temporário — ver
+    // WorkOrderInventoryItem). requestedItems inclui linhas ativas e já resolvidas
+    // (removedAt/returnedAt fazem a distinção no frontend); requestedItemsHistory é o
+    // log de auditoria append-only; itemReturns são as "rodadas" de devolução com fotos.
+    requestedItems: (os.requestedItems ?? []).map((r) => ({
+      id:               r.id,
+      inventoryItem:    r.inventoryItem ? { id: r.inventoryItem.id, name: r.inventoryItem.name, unitMeasure: r.inventoryItem.unitMeasure } : null,
+      quantity:         r.quantity,
+      addedBy:          r.addedBy ? { id: r.addedBy.id, name: r.addedBy.name } : null,
+      createdAt:        r.createdAt,
+      removedAt:        r.removedAt,
+      removedBy:        r.removedBy ? { id: r.removedBy.id, name: r.removedBy.name } : null,
+      returnedAt:       r.returnedAt,
+      returned:         r.returned,
+      returnedQuantity: r.returnedQuantity,
+      returnNote:       r.returnNote,
+    })),
+    requestedItemsHistory: (os.requestedItemsHistory ?? []).map((h) => ({
+      id:               h.id,
+      requestedItemId:  h.requestedItemId,
+      itemName:         h.itemNameSnapshot,
+      action:           h.action,
+      quantity:         h.quantity,
+      previousQuantity: h.previousQuantity,
+      note:             h.note,
+      actor:            h.actor ? { id: h.actor.id, name: h.actor.name } : null,
+      createdAt:        h.createdAt,
+    })),
+    itemReturns: (os.itemReturns ?? []).map((ir) => ({
+      id:        ir.id,
+      photoUrls: (Array.isArray(ir.photos) ? ir.photos : []).map((f) => osPhotoUrl(os.id, f)),
+      createdBy: ir.createdBy ? { id: ir.createdBy.id, name: ir.createdBy.name } : null,
+      createdAt: ir.createdAt,
+    })),
     flags: (os.flags ?? []).map((f) => ({
       id:         f.id,
       label:      f.label,
@@ -195,7 +229,7 @@ const osListInclude = {
   assets:    { include: { asset: { select: { id: true, tombo: true, hostname: true } } } },
 };
 
-const osInclude = {
+export const osInclude = {
   tipo:      true,
   unit:      true,
   createdBy: { select: { id: true, name: true } },
@@ -206,6 +240,22 @@ const osInclude = {
   assets:    { include: { asset: { select: assetSelect } } },
   flags:     { where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, include: { createdBy: { select: { id: true, name: true } } } },
   images:    { select: { id: true, workOrderId: true, filename: true, originalName: true, size: true, createdAt: true, createdBy: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
+  requestedItems: {
+    orderBy: { createdAt: "asc" },
+    include: {
+      inventoryItem: { select: { id: true, name: true, unitMeasure: true } },
+      addedBy:       { select: { id: true, name: true } },
+      removedBy:     { select: { id: true, name: true } },
+    },
+  },
+  requestedItemsHistory: {
+    orderBy: { createdAt: "asc" },
+    include: { actor: { select: { id: true, name: true } } },
+  },
+  itemReturns: {
+    orderBy: { createdAt: "asc" },
+    include: { createdBy: { select: { id: true, name: true } } },
+  },
   preVisita: {
     include: {
       tipo:     { select: { id: true, name: true, color: true } },
@@ -709,6 +759,21 @@ export async function transitionWorkOrder(req, res) {
       return res.status(400).json({
         error: "Esta OS aguarda o aceite do termo de recebimento pelo destinatário antes de poder ser concluída.",
       });
+    }
+
+    // OS de Evento só pode ser concluída depois que todo item do estoque vinculado passar
+    // pelo passo de devolução (devolvido ou marcado como não devolvido, com justificativa —
+    // ver submitItemReturn). Contagem dinâmica: se um item for adicionado depois de uma
+    // devolução já registrada, essa trava reativa sozinha, sem precisar de um campo "resetável".
+    if (toStatus === "CONCLUIDA" && os.tipo?.name === "Evento") {
+      const pendingReturn = await prisma.workOrderInventoryItem.count({
+        where: { workOrderId: id, removedAt: null, returnedAt: null },
+      });
+      if (pendingReturn > 0) {
+        return res.status(400).json({
+          error: "Registre a devolução dos itens do estoque antes de concluir esta OS de Evento.",
+        });
+      }
     }
 
     // Ao concluir uma OS com termo de recebimento, o técnico deve anexar a foto de
