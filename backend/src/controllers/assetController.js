@@ -14,6 +14,7 @@ const assetSchema = z.object({
   attributes:    z.record(z.unknown()).default({}),
   quantity:         z.coerce.number().int().min(1).max(500).default(1),
   availableInStock: z.coerce.boolean().default(false),
+  inventoryItemId:  z.number().int().positive().nullable().optional(),
 });
 
 const allocSchema = z.object({
@@ -236,7 +237,10 @@ export async function createAsset(req, res) {
   const parsed = assetSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Dados inválidos", details: parsed.error.issues });
 
-  const { tombo, setor, responsavel, subcategoryId, attributes, quantity, availableInStock, ...rest } = parsed.data;
+  // inventoryItemId não é aceito na criação — vincular a um item de estoque existente
+  // (ou criar um novo) só faz sentido depois que o ativo já existe, via
+  // updateAsset/createInventoryItemForAsset (ver "Vincular ao Estoque" no Parqueamento).
+  const { tombo, setor, responsavel, subcategoryId, attributes, quantity, availableInStock, inventoryItemId: _ignored, ...rest } = parsed.data;
 
   const subcategory = await prisma.assetSubcategory.findUnique({ where: { id: subcategoryId } });
   if (!subcategory) return res.status(400).json({ error: "Subcategoria não encontrada" });
@@ -275,7 +279,7 @@ export async function createAsset(req, res) {
     }
 
     if (availableInStock) {
-      await tx.inventoryItem.create({
+      const invItem = await tx.inventoryItem.create({
         data: {
           name: rest.hostname || subcategory.name,
           unitMeasure: "un",
@@ -285,11 +289,18 @@ export async function createAsset(req, res) {
           createdById: req.user.id,
         },
       });
+      // Vincula cada unidade recém-criada ao item de estoque — sem isso o Parqueamento e
+      // o Estoque ficavam desconectados (mesmo nome, sem relação real), e a origem não
+      // aparecia no card "Origem" do ativo.
+      await tx.asset.updateMany({
+        where: { id: { in: createdAssets.map((a) => a.id) } },
+        data:  { inventoryItemId: invItem.id },
+      });
     }
 
-    if (quantity === 1 && (setor || responsavel)) {
-      const updated = await tx.asset.findUnique({ where: { id: createdAssets[0].id }, include });
-      return [updated];
+    if (availableInStock || (quantity === 1 && (setor || responsavel))) {
+      const updated = await tx.asset.findMany({ where: { id: { in: createdAssets.map((a) => a.id) } }, include });
+      return updated;
     }
     return createdAssets;
   });
@@ -322,6 +333,11 @@ export async function updateAsset(req, res) {
     if (!subcategory) return res.status(400).json({ error: "Subcategoria não encontrada" });
     const fieldError = validateAttributes(subcategory, newAttributes ?? existing.attributes ?? {});
     if (fieldError) return res.status(400).json({ error: fieldError });
+  }
+
+  if (data.inventoryItemId !== undefined && data.inventoryItemId !== null) {
+    const item = await prisma.inventoryItem.findUnique({ where: { id: data.inventoryItemId } });
+    if (!item) return res.status(400).json({ error: "Item de estoque não encontrado" });
   }
 
   if (data.tombo && data.tombo !== existing.tombo) {
@@ -360,6 +376,40 @@ export async function updateAsset(req, res) {
     });
   });
   res.json(fmt(asset));
+}
+
+// POST /api/assets/:id/inventory-item — "Disponibilizar no Estoque" para um ativo que já
+// existe no Parqueamento (fora do fluxo de cadastro em lote, que já tinha essa opção —
+// ver availableInStock em createAsset). Cria um InventoryItem novo com 1 unidade
+// representando este ativo específico e vincula os dois, para que ele passe a aparecer
+// nas buscas de item de estoque (ex: picker de itens de uma OS de Evento) pelo nome.
+export async function createInventoryItemForAsset(req, res) {
+  const id = Number(req.params.id);
+  if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+
+  const asset = await prisma.asset.findUnique({ where: { id }, include: { subcategory: true } });
+  if (!asset) return res.status(404).json({ error: "Ativo não encontrado" });
+  if (asset.inventoryItemId) {
+    return res.status(400).json({ error: "Este ativo já está vinculado a um item de estoque" });
+  }
+
+  const name = asset.hostname || asset.subcategory?.name || asset.tombo || `Ativo #${asset.id}`;
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const item = await tx.inventoryItem.create({
+      data: {
+        name,
+        unitMeasure: "un",
+        quantity: 1,
+        requestable: true,
+        defaultAssetSubcategoryId: asset.subcategoryId,
+        createdById: req.user.id,
+      },
+    });
+    return tx.asset.update({ where: { id }, data: { inventoryItemId: item.id }, include });
+  });
+
+  res.json(fmt(updated));
 }
 
 export async function deleteAsset(req, res) {

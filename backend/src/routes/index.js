@@ -56,6 +56,7 @@ import {
 import {
   listAssets, getAsset, createAsset, updateAsset, deleteAsset, allocateAsset,
   backfillAssetsFromTickets, uploadAssetPhoto, deleteAssetPhoto, getAttributeSuggestions,
+  createInventoryItemForAsset,
 } from "../controllers/assetController.js";
 import {
   listDepartments as listAssetDepartments, createDepartment as createAssetDepartment,
@@ -281,6 +282,7 @@ router.get("/assets/:id",               ...staffAccess, getAsset);
 router.patch("/assets/:id",             ...staffAccess, updateAsset);
 router.delete("/assets/:id",            ...adminOnly,   deleteAsset);
 router.post("/assets/:id/allocate",     ...staffAccess, allocateAsset);
+router.post("/assets/:id/inventory-item", ...staffAccess, createInventoryItemForAsset);
 router.post("/assets/:id/photo",        ...staffAccess, uploadPhotoMiddleware, uploadAssetPhoto);
 router.delete("/assets/:id/photo",      ...staffAccess, deleteAssetPhoto);
 
