@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
-import { StatusBadge, Spinner } from "../components/ui";
+import { StatusBadge, Spinner, Linkify } from "../components/ui";
 import DeliveryTermModal from "../components/DeliveryTermModal";
 import GuestPickupModal from "../components/GuestPickupModal";
 import { generateDeliveryTermPdf } from "../lib/guestReceiptPdf";
@@ -81,7 +81,7 @@ function InfoRow({ label, value }) {
   return (
     <div>
       <div className="text-xs text-slate-400 dark:text-gray-500 mb-0.5">{label}</div>
-      <div className="text-sm text-slate-800 dark:text-gray-100 whitespace-pre-wrap">{value || "—"}</div>
+      <div className="text-sm text-slate-800 dark:text-gray-100 whitespace-pre-wrap">{value ? <Linkify text={value} /> : "—"}</div>
     </div>
   );
 }
@@ -1661,7 +1661,7 @@ export default function WorkOrderDetailPage() {
                     <div>
                       <div className="text-xs text-slate-400 dark:text-gray-500 mb-0.5">Problema identificado</div>
                       <div className="text-sm text-slate-800 dark:text-gray-100 whitespace-pre-wrap bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-800 rounded-lg p-3">
-                        {os.problema}
+                        <Linkify text={os.problema} />
                       </div>
                     </div>
                   )}
@@ -1669,7 +1669,7 @@ export default function WorkOrderDetailPage() {
                     <div>
                       <div className="text-xs text-slate-400 dark:text-gray-500 mb-0.5">Solução aplicada</div>
                       <div className="text-sm text-slate-800 dark:text-gray-100 whitespace-pre-wrap bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-200 dark:border-emerald-800 rounded-lg p-3">
-                        {os.solucao}
+                        <Linkify text={os.solucao} />
                       </div>
                     </div>
                   )}
@@ -1681,7 +1681,7 @@ export default function WorkOrderDetailPage() {
                 <div>
                   <div className="text-xs text-slate-400 dark:text-gray-500 mb-0.5">Relatório de conclusão</div>
                   <div className="text-sm text-slate-800 dark:text-gray-100 whitespace-pre-wrap bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-200 dark:border-emerald-800 rounded-lg p-3">
-                    {os.relatorio}
+                    <Linkify text={os.relatorio} />
                   </div>
                 </div>
               )}

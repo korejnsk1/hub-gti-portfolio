@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { STATUS_ORDER, STATUS_LABEL, statusIndex, formatElapsed, formatTicketOpenElapsed, formatSentTime } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
-import { StatusBadge, InfoItem, Spinner } from "../components/ui";
+import { StatusBadge, InfoItem, Spinner, Linkify } from "../components/ui";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 import { isImageMessage } from "../lib/messages";
 import { useSocket } from "../context/SocketContext";
@@ -369,7 +369,7 @@ export default function TrackPage() {
                       Instruções do técnico
                     </p>
                     <p className="text-sm text-emerald-900 dark:text-emerald-200 whitespace-pre-wrap leading-relaxed">
-                      {ticket.completionNote}
+                      <Linkify text={ticket.completionNote} />
                     </p>
                   </div>
                 )}
@@ -467,7 +467,7 @@ export default function TrackPage() {
                 <div className="mt-4 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-4 py-3">
                   <div className="text-xs font-medium text-slate-500 dark:text-gray-400 mb-1">Descrição</div>
                   <p className="text-sm text-slate-700 dark:text-gray-200 whitespace-pre-wrap">
-                    {ticket.freeTextDescription}
+                    <Linkify text={ticket.freeTextDescription} />
                   </p>
                 </div>
               )}
@@ -764,7 +764,7 @@ export default function TrackPage() {
                           }`}>
                             {isImageMessage(m.content)
                               ? <img src={m.content} alt="imagem" className="max-w-[220px] max-h-60 rounded-lg object-contain cursor-zoom-in" onClick={() => setLightbox(m.content)} />
-                              : m.content}
+                              : <Linkify text={m.content} />}
                           </div>
                           {/* Horário de envio, com data completa no hover */}
                           <div

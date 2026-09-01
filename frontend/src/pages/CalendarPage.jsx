@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
-import { Spinner } from "../components/ui";
+import { Spinner, Linkify } from "../components/ui";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Bell, Trash2, X, Check, Globe, Megaphone } from "lucide-react";
 
 const FULL_STAFF_ROLES = ["TECHNICIAN", "ADMIN"];
@@ -266,7 +266,7 @@ function ViewReminderModal({ reminder, canDelete, onClose, onDeleted }) {
         </div>
 
         {reminder.note && (
-          <p className="text-sm text-slate-700 dark:text-gray-300 whitespace-pre-wrap">{reminder.note}</p>
+          <p className="text-sm text-slate-700 dark:text-gray-300 whitespace-pre-wrap"><Linkify text={reminder.note} /></p>
         )}
 
         {reminder.createdBy?.name && (

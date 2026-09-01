@@ -1,5 +1,35 @@
+import { Fragment } from "react";
 import { Loader2 } from "lucide-react";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
+
+// ── Texto com links clicáveis ────────────────────────────────────────────────
+// Campos de texto livre (descrição de chamado, comentários, mensagens, problema/
+// solução de OS etc.) guardam só a string digitada pelo usuário — um link colado
+// nesses campos fica sem clique, só como texto. Usar no lugar de interpolar a string
+// direto (ex: <p className="whitespace-pre-wrap">{texto}</p> → <Linkify text={texto} />);
+// preserva o texto ao redor e quebra de linha (o whitespace-pre-wrap continua no
+// elemento pai), só troca as URLs por <a>.
+const URL_RE = /(https?:\/\/[^\s<>"')\]]+)/g;
+
+export function Linkify({ text }) {
+  if (text === null || text === undefined || text === "") return null;
+  return String(text)
+    .split(URL_RE)
+    .map((part, i) => {
+      if (i % 2 !== 1) return <Fragment key={i}>{part}</Fragment>;
+      // Tira pontuação de fechamento de frase colada no fim do link (".", ",", "!"...)
+      // pra não incluir ela no href — comum quando o link termina uma frase.
+      const [, url, trail] = part.match(/^(.*?)([.,;:!?]*)$/s);
+      return (
+        <Fragment key={i}>
+          <a href={url} target="_blank" rel="noopener noreferrer" className="text-brand-600 dark:text-brand-400 underline break-all hover:no-underline">
+            {url}
+          </a>
+          {trail}
+        </Fragment>
+      );
+    });
+}
 
 // ── Spinner ────────────────────────────────────────────────────────────────
 export function Spinner({ className = "h-5 w-5" }) {

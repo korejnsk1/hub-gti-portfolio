@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { useSocket } from "../context/SocketContext";
 import { useToast } from "../context/ToastContext";
 import { useAuth } from "../context/AuthContext";
-import { StatusBadge, KpiCard, Spinner, TicketSkeletonRow, ActiveOsTag } from "../components/ui";
+import { StatusBadge, KpiCard, Spinner, TicketSkeletonRow, ActiveOsTag, Linkify } from "../components/ui";
 import DeliveryTermModal from "../components/DeliveryTermModal";
 import { formatTicketOpenElapsed } from "../lib/statuses";
 import { isSlaBreached } from "../lib/sla";
@@ -741,7 +741,7 @@ function ApprovalCard({ ticket, onApprove, onReject, acting }) {
             <div className="px-5 pb-4">
               <div className="rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-4 py-3">
                 <p className="text-xs font-medium text-slate-500 dark:text-gray-400 mb-1">Dados informados pelo solicitante</p>
-                <p className="text-sm text-slate-700 dark:text-gray-200 whitespace-pre-wrap">{ticket.freeTextDescription}</p>
+                <p className="text-sm text-slate-700 dark:text-gray-200 whitespace-pre-wrap"><Linkify text={ticket.freeTextDescription} /></p>
               </div>
             </div>
           )}

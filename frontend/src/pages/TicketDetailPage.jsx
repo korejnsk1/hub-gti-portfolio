@@ -5,7 +5,7 @@ import { copyText } from "../lib/clipboard";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { useMessagePopups } from "../context/MessagePopupContext";
-import { StatusBadge, InfoItem, Alert, Spinner, ActiveOsTag } from "../components/ui";
+import { StatusBadge, InfoItem, Alert, Spinner, ActiveOsTag, Linkify } from "../components/ui";
 import { formatElapsed, formatTicketOpenElapsed, formatSentTime, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { isImageMessage } from "../lib/messages";
@@ -1212,7 +1212,7 @@ export default function TicketDetailPage() {
             {ticket.freeTextDescription && (
               <div className="mt-4 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-4 py-3">
                 <div className="text-xs font-medium text-slate-500 dark:text-gray-400 mb-1">Descrição</div>
-                <p className="text-sm text-slate-700 dark:text-gray-200 whitespace-pre-wrap">{ticket.freeTextDescription}</p>
+                <p className="text-sm text-slate-700 dark:text-gray-200 whitespace-pre-wrap"><Linkify text={ticket.freeTextDescription} /></p>
               </div>
             )}
 
@@ -1386,7 +1386,7 @@ export default function TicketDetailPage() {
                               {s === "COMPLETED" && done && ticket.completionNote && (
                                 <div className="mt-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 px-3 py-2">
                                   <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-0.5">Instruções do técnico</p>
-                                  <p className="text-xs text-emerald-900 dark:text-emerald-200 whitespace-pre-wrap leading-relaxed">{ticket.completionNote}</p>
+                                  <p className="text-xs text-emerald-900 dark:text-emerald-200 whitespace-pre-wrap leading-relaxed"><Linkify text={ticket.completionNote} /></p>
                                 </div>
                               )}
                             </div>
@@ -1927,7 +1927,7 @@ export default function TicketDetailPage() {
                       }`}>
                         {isImageMessage(m.content)
                           ? <img src={m.content} alt="imagem" className="max-w-[260px] max-h-64 rounded-lg object-contain cursor-zoom-in" onClick={() => setLightbox(m.content)} />
-                          : m.content}
+                          : <Linkify text={m.content} />}
                       </div>
                       {/* Horário de envio, com data completa no hover */}
                       <div className="flex items-center gap-1">
@@ -2030,7 +2030,7 @@ export default function TicketDetailPage() {
                             ? "bg-brand-50 dark:bg-brand-900/20 text-brand-900 dark:text-brand-100"
                             : "bg-slate-100 dark:bg-gray-800 text-slate-800 dark:text-gray-200"
                         }`}>
-                          {c.text}
+                          <Linkify text={c.text} />
                         </div>
                         <div className="text-[10px] text-slate-400 dark:text-gray-500 mt-0.5 px-1">
                           {c.author?.name} · {new Date(c.createdAt).toLocaleString("pt-BR")}
