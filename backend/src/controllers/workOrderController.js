@@ -399,10 +399,14 @@ export async function createWorkOrder(req, res) {
         const unit = await tx.inventoryUnit.findUnique({ where: { id: unitId }, include: { item: true } });
         const item = unit.item;
 
-        await tx.inventoryItem.update({
-          where: { id: item.id },
-          data:  { quantity: Math.max(0, item.quantity - 1) },
-        });
+        // Itens controlados por tombo/unidade não mexem em `quantity` — quem representa
+        // a baixa é o status da InventoryUnit (já travado acima pelo updateMany).
+        if (item.trackingMode !== "UNITS") {
+          await tx.inventoryItem.update({
+            where: { id: item.id },
+            data:  { quantity: Math.max(0, item.quantity - 1) },
+          });
+        }
         await tx.inventoryMovement.create({
           data: {
             itemId:      item.id,
@@ -413,6 +417,16 @@ export async function createWorkOrder(req, res) {
             workOrderId: created.id,
           },
         });
+
+        let assetAttributes = {};
+        if (item.defaultAssetSubcategoryId) {
+          const sub = await tx.assetSubcategory.findUnique({ where: { id: item.defaultAssetSubcategoryId } });
+          const allowedKeys = new Set((sub?.fields || []).map((f) => f.key));
+          for (const [k, v] of Object.entries(unit.attributes || {})) {
+            if (allowedKeys.has(k)) assetAttributes[k] = v;
+          }
+        }
+
         const newAsset = await tx.asset.create({
           data: {
             tombo:           unit.tombo ?? null,
@@ -420,7 +434,7 @@ export async function createWorkOrder(req, res) {
             status:          "ATIVO",
             inventoryItemId: item.id,
             subcategoryId:   item.defaultAssetSubcategoryId,
-            attributes:      {},
+            attributes:      assetAttributes,
             createdById:     req.user.id,
           },
         });

@@ -831,7 +831,6 @@ export async function transitionTicket(req, res) {
         const qty = Number(r.quantity) || 0;
         const item = await prisma.inventoryItem.findUnique({ where: { id: r.itemId } });
         if (!item) continue;
-        const newQty = Math.max(0, item.quantity - qty);
 
         let selectedUnit = null;
         const chosenUnitId = unitSelections?.[r.itemId];
@@ -842,8 +841,24 @@ export async function transitionTicket(req, res) {
           }
         }
 
+        // Itens controlados por tombo/unidade não mexem em `quantity` — quem representa
+        // a baixa é o status da InventoryUnit. Misturar os dois deixava `quantity`
+        // decrescendo sem nunca aparecer em lugar nenhum da UI.
+        if (item.trackingMode !== "UNITS") {
+          const newQty = Math.max(0, item.quantity - qty);
+          writes.push(prisma.inventoryItem.update({ where: { id: r.itemId }, data: { quantity: newQty } }));
+        }
+
+        let assetAttributes = {};
+        if (selectedUnit && item.defaultAssetSubcategoryId) {
+          const sub = await prisma.assetSubcategory.findUnique({ where: { id: item.defaultAssetSubcategoryId } });
+          const allowedKeys = new Set((sub?.fields || []).map((f) => f.key));
+          for (const [k, v] of Object.entries(selectedUnit.attributes || {})) {
+            if (allowedKeys.has(k)) assetAttributes[k] = v;
+          }
+        }
+
         writes.push(
-          prisma.inventoryItem.update({ where: { id: r.itemId }, data: { quantity: newQty } }),
           prisma.inventoryMovement.create({
             data: {
               itemId:        r.itemId,
@@ -867,7 +882,7 @@ export async function transitionTicket(req, res) {
               ticketId:        ticket.id,
               inventoryItemId: r.itemId,
               subcategoryId:   item.defaultAssetSubcategoryId,
-              attributes:      {},
+              attributes:      assetAttributes,
               createdById:     req.user.id,
             },
           }),

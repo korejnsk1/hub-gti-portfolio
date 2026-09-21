@@ -455,7 +455,10 @@ function EventItemsCard({ os, canEdit, onUpdated }) {
     const t = setTimeout(async () => {
       try {
         const res = await api.get("/inventory", { params: { search, status: "ATIVO", limit: 20 } });
-        setResults((res.data.items ?? []).filter((it) => (it.quantity ?? 0) > 0));
+        // Itens controlados por tombo/unidade não têm como ser selecionados aqui (esse
+        // fluxo só baixa por quantidade, sem escolha de unidade) — backend rejeita, então
+        // já tiramos da lista pra não levar a um erro no fim do fluxo.
+        setResults((res.data.items ?? []).filter((it) => it.trackingMode !== "UNITS" && (it.quantity ?? 0) > 0));
       } catch {} finally { setSearching(false); }
     }, 350);
     return () => clearTimeout(t);

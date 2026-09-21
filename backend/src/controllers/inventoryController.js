@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 
+const fieldDefSchema = z.object({
+  key:      z.string().min(1).max(100),
+  label:    z.string().min(1).max(191),
+  type:     z.enum(["text", "textarea", "number", "date", "select", "checkbox"]),
+  required: z.boolean().optional(),
+  options:  z.array(z.string()).optional(),
+});
+
 const itemSchema = z.object({
   name:        z.string().min(2, "Nome deve ter ao menos 2 caracteres").max(191),
   description: z.string().max(2000).nullable().optional(),
@@ -9,14 +17,29 @@ const itemSchema = z.object({
   requestable: z.coerce.boolean().optional(),
   category:    z.string().max(191).nullable().optional(),
   nucleo:      z.enum(["NMT", "NIR", "NSS"]).nullable().optional(),
+  trackingMode: z.enum(["QUANTITY", "UNITS"]).optional(),
+  fields:      z.array(fieldDefSchema).optional(),
   defaultAssetSubcategoryId: z.number().int().positive().nullable().optional(),
 });
 
 const unitSchema = z.object({
-  tombo:  z.string().max(191).nullable().optional(),
-  status: z.enum(["DISPONIVEL", "EM_USO", "INATIVO"]).optional(),
-  note:   z.string().max(1000).nullable().optional(),
+  tombo:      z.string().max(191).nullable().optional(),
+  status:     z.enum(["DISPONIVEL", "EM_USO", "INATIVO"]).optional(),
+  note:       z.string().max(1000).nullable().optional(),
+  attributes: z.record(z.string(), z.any()).optional(),
 });
+
+// Só guarda em `attributes` as chaves que o item realmente define em `fields` — evita
+// lixo acumulando se o formulário mudar depois que a definição de campos for editada.
+function sanitizeAttributes(attributes, fieldDefs) {
+  if (!attributes) return undefined;
+  const allowedKeys = new Set((fieldDefs || []).map((f) => f.key));
+  const clean = {};
+  for (const [k, v] of Object.entries(attributes)) {
+    if (allowedKeys.has(k)) clean[k] = v;
+  }
+  return clean;
+}
 
 // GET /api/inventory
 export async function listInventory(req, res) {
@@ -25,7 +48,7 @@ export async function listInventory(req, res) {
   const where = {};
   if (status) where.status = status;
   if (category) where.category = category;
-  if (nucleo) where.nucleo = nucleo;
+  if (nucleo) where.nucleo = nucleo === "NONE" ? null : nucleo;
   if (search) {
     where.OR = [
       { name:     { contains: search } },
@@ -118,7 +141,7 @@ export async function createInventoryItem(req, res) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
   }
 
-  const { name, description, unitMeasure, quantity, requestable, category, nucleo, defaultAssetSubcategoryId } = parsed.data;
+  const { name, description, unitMeasure, quantity, requestable, category, nucleo, trackingMode, fields, defaultAssetSubcategoryId } = parsed.data;
 
   if (defaultAssetSubcategoryId) {
     const sub = await prisma.assetSubcategory.findUnique({ where: { id: defaultAssetSubcategoryId } });
@@ -134,6 +157,8 @@ export async function createInventoryItem(req, res) {
       requestable: requestable ?? true,
       category:    category || null,
       nucleo:      nucleo || null,
+      trackingMode: trackingMode || "QUANTITY",
+      fields:      fields || [],
       defaultAssetSubcategoryId: defaultAssetSubcategoryId || null,
       createdById: req.user.id,
     },
@@ -239,7 +264,7 @@ export async function createUnit(req, res) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
   }
 
-  const { tombo, note } = parsed.data;
+  const { tombo, note, attributes } = parsed.data;
 
   if (tombo) {
     const exists = await prisma.inventoryUnit.findFirst({
@@ -254,6 +279,7 @@ export async function createUnit(req, res) {
       tombo:       tombo || null,
       note:        note || null,
       status:      "DISPONIVEL",
+      attributes:  sanitizeAttributes(attributes, item.fields) || {},
       createdById: req.user.id,
     },
     include: { createdBy: { select: { id: true, name: true } } },
@@ -287,7 +313,7 @@ export async function updateUnit(req, res) {
     return res.status(400).json({ error: parsed.error.issues[0].message });
   }
 
-  const { tombo, status, note } = parsed.data;
+  const { tombo, status, note, attributes } = parsed.data;
 
   if (tombo !== undefined && tombo !== null && tombo !== unit.tombo) {
     const exists = await prisma.inventoryUnit.findFirst({
@@ -297,9 +323,10 @@ export async function updateUnit(req, res) {
   }
 
   const data = {};
-  if (tombo  !== undefined) data.tombo  = tombo || null;
-  if (status !== undefined) data.status = status;
-  if (note   !== undefined) data.note   = note || null;
+  if (tombo      !== undefined) data.tombo      = tombo || null;
+  if (status     !== undefined) data.status     = status;
+  if (note       !== undefined) data.note       = note || null;
+  if (attributes !== undefined) data.attributes = sanitizeAttributes(attributes, unit.item.fields) || {};
 
   const updated = await prisma.inventoryUnit.update({
     where:   { id: unitId },
@@ -333,4 +360,27 @@ export async function deleteUnit(req, res) {
   });
 
   res.json({ ok: true });
+}
+
+// GET /api/inventory/:id/movements
+export async function listMovements(req, res) {
+  const itemId = Number(req.params.id);
+  const item = await prisma.inventoryItem.findUnique({ where: { id: itemId } });
+  if (!item) return res.status(404).json({ error: "Item não encontrado" });
+
+  const limit = Math.min(Number(req.query.limit) || 50, 200);
+
+  const movements = await prisma.inventoryMovement.findMany({
+    where:   { itemId },
+    orderBy: { createdAt: "desc" },
+    take:    limit,
+    include: {
+      createdBy:   { select: { id: true, name: true } },
+      deliveredTo: { select: { id: true, name: true } },
+      ticket:      { select: { id: true, ticketNumber: true } },
+      workOrder:   { select: { id: true, osNumber: true } },
+    },
+  });
+
+  res.json(movements);
 }

@@ -77,7 +77,7 @@ import {
   listInventory, getInventoryItem, createInventoryItem, updateInventoryItem,
   deleteInventoryItem, listInventoryCategories, searchInventoryLite,
   listUnits as listInventoryUnits,
-  createUnit, updateUnit, deleteUnit,
+  createUnit, updateUnit, deleteUnit, listMovements as listInventoryMovements,
 } from "../controllers/inventoryController.js";
 import { authRequired, optionalAuth, requireRole } from "../middleware/auth.js";
 
@@ -295,6 +295,7 @@ router.get("/inventory/:id",                              ...staffAccess, getInv
 router.patch("/inventory/:id",                            ...staffAccess, updateInventoryItem);
 router.delete("/inventory/:id",                           ...adminOnly,   deleteInventoryItem);
 router.get("/inventory/:id/units",                        ...staffAccess, listInventoryUnits);
+router.get("/inventory/:id/movements",                    ...staffAccess, listInventoryMovements);
 router.post("/inventory/:id/units",                       ...staffAccess, createUnit);
 router.patch("/inventory/units/:unitId",                  ...staffAccess, updateUnit);
 router.delete("/inventory/units/:unitId",                 ...staffAccess, deleteUnit);

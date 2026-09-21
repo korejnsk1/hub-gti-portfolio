@@ -64,6 +64,11 @@ enum MovementType {
   AJUSTE
 }
 
+enum InventoryTrackingMode {
+  QUANTITY
+  UNITS
+}
+
 enum Nucleo {
   NMT
   NIR
@@ -726,6 +731,13 @@ model InventoryItem {
   category    String?
   nucleo      Nucleo?
   status      InventoryStatus   @default(ATIVO)
+  // Define se o item é controlado por contador simples (quantity) ou por unidades
+  // individuais com tombo/SN (units). Explícito desde a criação — antes era inferido
+  // por "tem unidade cadastrada?", o que misturava os dois modelos na UI.
+  trackingMode InventoryTrackingMode @default(QUANTITY)
+  // Definição de campos extras (ex: modelo, cor) que as unidades desse item podem
+  // preencher — mesmo formato de AssetSubcategory.fields. Só usado quando trackingMode = UNITS.
+  fields      Json              @default("[]")
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
   createdById Int
@@ -752,6 +764,9 @@ model InventoryUnit {
   tombo       String?
   status      UnitStatus    @default(DISPONIVEL)
   note        String?       @db.Text
+  // Valores dos campos definidos em item.fields para esta unidade específica (ex:
+  // {"modelo": "Dell Latitude 5420", "cor": "Preto"}). Mesmo padrão de Asset.attributes.
+  attributes  Json          @default("{}")
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   createdById Int

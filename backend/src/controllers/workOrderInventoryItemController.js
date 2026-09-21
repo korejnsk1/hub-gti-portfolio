@@ -50,6 +50,13 @@ export async function addRequestedItems(req, res) {
     if (foundCount !== itemIds.length) {
       return res.status(400).json({ error: "Um ou mais itens de estoque não foram encontrados ou estão inativos" });
     }
+    // Empréstimo de Evento só sabe baixar por quantidade — itens controlados por tombo/
+    // unidade individual não têm como ser selecionados aqui (não há escolha de unidade
+    // nesse fluxo), então decrementar `quantity` deles ficaria incorreto e silencioso.
+    const unitsTrackedCount = await prisma.inventoryItem.count({ where: { id: { in: itemIds }, trackingMode: "UNITS" } });
+    if (unitsTrackedCount > 0) {
+      return res.status(400).json({ error: "Itens controlados por tombo/unidade não podem ser vinculados a uma OS de Evento — use a entrega/recolhimento normal" });
+    }
 
     try {
       await prisma.$transaction(async (tx) => {

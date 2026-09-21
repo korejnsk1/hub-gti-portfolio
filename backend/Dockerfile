@@ -19,4 +19,4 @@ EXPOSE 3333
 
 # Na inicialização: gera client, aplica migrations e sobe o servidor
 # O seed é executado apenas uma vez (quando o banco está vazio) via entrypoint
-CMD ["sh", "-c", "npx prisma generate && npx prisma migrate deploy && node prisma/initSeed.js && npm run dev"]
+CMD ["sh", "-c", "npx prisma generate && npx prisma migrate deploy && node prisma/initSeed.js && npm run start"]
