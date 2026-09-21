@@ -3,7 +3,7 @@ import { prisma } from "../config/prisma.js";
 
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
   webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT || "http://hubgti.orgao.local",
+    process.env.VAPID_SUBJECT || "https://hubgti.orgao.local",
     process.env.VAPID_PUBLIC_KEY,
     process.env.VAPID_PRIVATE_KEY,
   );
