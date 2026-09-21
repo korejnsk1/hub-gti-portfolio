@@ -1,7 +1,9 @@
 FROM node:20-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+# O Coolify injeta NODE_ENV=production como build ARG; sem --include=dev o npm
+# pula as devDependencies (vite, tailwind, postcss) e o build falha com exit 127.
+RUN npm install --include=dev
 COPY . .
 RUN npm run build
 
