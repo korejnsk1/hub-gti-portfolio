@@ -253,7 +253,7 @@ function ToggleRow({ label, description, checked, onChange, indent = false }) {
 }
 
 // ── Custom field row (construtor de campos) ───────────────────────────────────
-function CustomFieldRow({ field, onChange, onRemove }) {
+function CustomFieldRow({ field, onChange, onRemove, isDragging, onGripPointerDown }) {
   const [optionsText, setOptionsText] = useState((field.options || []).join("\n"));
 
   function slugify(str) {
@@ -264,9 +264,15 @@ function CustomFieldRow({ field, onChange, onRemove }) {
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-gray-700 p-3 space-y-2.5 bg-white dark:bg-gray-900">
+    <div className={`rounded-xl border border-slate-200 dark:border-gray-700 p-3 space-y-2.5 bg-white dark:bg-gray-900 transition-opacity ${isDragging ? "opacity-30" : ""}`}>
       <div className="flex items-center gap-2">
-        <GripHorizontal size={13} className="text-slate-300 shrink-0" />
+        <div
+          onPointerDown={onGripPointerDown}
+          className="flex h-6 w-5 items-center justify-center cursor-grab active:cursor-grabbing touch-none text-slate-300 hover:text-slate-500 dark:text-gray-600 dark:hover:text-gray-400 shrink-0"
+          title="Arrastar para reordenar"
+        >
+          <GripHorizontal size={13} />
+        </div>
         <input
           className="field-input flex-1 text-sm py-1.5"
           placeholder="Label do campo *"
@@ -281,7 +287,7 @@ function CustomFieldRow({ field, onChange, onRemove }) {
           value={field.type}
           onChange={(e) => {
             setOptionsText("");
-            onChange({ ...field, type: e.target.value, options: [] });
+            onChange({ ...field, type: e.target.value, options: [], inventoryItems: [] });
           }}
         >
           {CUSTOM_FIELD_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -319,6 +325,98 @@ function CustomFieldRow({ field, onChange, onRemove }) {
           />
         </div>
       )}
+      {field.type === "inventory_item" && (
+        <InventoryOptionsEditor
+          value={field.inventoryItems || []}
+          onChange={(inventoryItems) => onChange({ ...field, inventoryItems })}
+        />
+      )}
+    </div>
+  );
+}
+
+// ── Itens de inventário pré-definidos de um campo "Item de inventário" ───────
+// O solicitante só pode escolher entre os itens listados aqui. Lista vazia mantém o
+// comportamento antigo (busca livre em todo o inventário solicitável).
+function InventoryOptionsEditor({ value, onChange }) {
+  const [search,  setSearch]  = useState("");
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!search.trim()) { setResults([]); setLoading(false); return; }
+    setLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await api.get("/inventory/search-lite", { params: { q: search, limit: 10 } });
+        setResults(res.data ?? []);
+      } catch {} finally { setLoading(false); }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  function addItem(item) {
+    setSearch("");
+    setResults([]);
+    if (value.some((i) => i.id === item.id)) return;
+    onChange([...value, { id: item.id, name: item.name, unitMeasure: item.unitMeasure }]);
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <label className="field-label text-[10px]">Itens disponíveis para o solicitante</label>
+      {value.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {value.map((it) => (
+            <span key={it.id} className="inline-flex items-center gap-1 rounded-lg border border-brand-200 dark:border-brand-700 bg-brand-50 dark:bg-brand-900/20 px-2 py-1 text-xs text-brand-700 dark:text-brand-300">
+              <Package size={11} className="shrink-0" />
+              {it.name}
+              <button type="button" onClick={() => onChange(value.filter((i) => i.id !== it.id))} className="text-brand-400 hover:text-red-500 transition">
+                <X size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="relative">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar item do inventário para adicionar..."
+          className="field-input text-xs py-1.5 pr-8"
+        />
+        {loading && (
+          <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+            <Spinner className="h-3.5 w-3.5" />
+          </div>
+        )}
+        {results.length > 0 && (
+          <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+            {results.map((item) => {
+              const added = value.some((i) => i.id === item.id);
+              return (
+                <button
+                  type="button"
+                  key={item.id}
+                  onClick={() => addItem(item)}
+                  disabled={added}
+                  className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition disabled:opacity-50 disabled:hover:bg-transparent flex items-center justify-between gap-2"
+                >
+                  <span className="text-xs text-slate-700 dark:text-gray-300">{item.name}</span>
+                  {added && <span className="text-[10px] text-slate-400 dark:text-gray-500 shrink-0">já adicionado</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!loading && search.trim() && results.length === 0 && (
+          <p className="mt-1 text-[10px] text-slate-400 dark:text-gray-500">Nenhum item solicitável encontrado.</p>
+        )}
+      </div>
+      {value.length === 0 && (
+        <p className="text-[10px] text-slate-400 dark:text-gray-500">Nenhum item definido — o solicitante poderá buscar qualquer item do inventário.</p>
+      )}
     </div>
   );
 }
@@ -352,6 +450,9 @@ function SubEditModal({ sub, catId, onClose, onUpdate }) {
   useEffect(() => {
     api.get("/work-order-types").then((r) => setOsTypes(r.data ?? [])).catch(() => {});
   }, []);
+
+  const { listRef: fieldListRef, startDrag: startFieldDrag, fromIdx: fieldFromIdx, overIdx: fieldOverIdx } =
+    useDragReorder(customFieldsList, setCustomFieldsList);
 
   function addCustomField() {
     const ts = Date.now();
@@ -522,14 +623,19 @@ function SubEditModal({ sub, catId, onClose, onUpdate }) {
                     Nenhum campo. Clique em "Adicionar campo".
                   </p>
                 ) : (
-                  <div className="space-y-2">
+                  <div ref={fieldListRef} className="space-y-2">
                     {customFieldsList.map((field, idx) => (
-                      <CustomFieldRow
-                        key={field.id}
-                        field={field}
-                        onChange={(updated) => setCustomFieldsList(prev => prev.map((f, i) => i === idx ? updated : f))}
-                        onRemove={() => setCustomFieldsList(prev => prev.filter((_, i) => i !== idx))}
-                      />
+                      <div key={field.id}>
+                        <DropLine show={fieldFromIdx !== null && fieldOverIdx === idx && fieldFromIdx > idx} />
+                        <CustomFieldRow
+                          field={field}
+                          isDragging={fieldFromIdx === idx}
+                          onGripPointerDown={(e) => startFieldDrag(e, idx)}
+                          onChange={(updated) => setCustomFieldsList(prev => prev.map((f, i) => i === idx ? updated : f))}
+                          onRemove={() => setCustomFieldsList(prev => prev.filter((_, i) => i !== idx))}
+                        />
+                        <DropLine show={fieldFromIdx !== null && fieldOverIdx === idx && fieldFromIdx < idx} />
+                      </div>
                     ))}
                   </div>
                 )}
