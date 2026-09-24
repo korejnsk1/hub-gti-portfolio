@@ -846,14 +846,17 @@ export async function transitionTicket(req, res) {
         const item = await prisma.inventoryItem.findUnique({ where: { id: r.itemId } });
         if (!item) continue;
 
-        let selectedUnit = null;
-        const chosenUnitId = unitSelections?.[r.itemId];
-        if (chosenUnitId) {
-          const unit = await prisma.inventoryUnit.findUnique({ where: { id: Number(chosenUnitId) } });
-          if (unit && unit.itemId === r.itemId && unit.status === "DISPONIVEL") {
-            selectedUnit = unit;
-          }
-        }
+        // Cada unidade pedida vira um patrimônio próprio no parqueamento. O técnico pode
+        // indicar um tombo por unidade (unitSelections[itemId] é uma lista; chamados
+        // fechados pela versão anterior mandavam um único id).
+        const assetCount = Math.max(1, Math.floor(qty));
+        const chosenIds  = [...new Set([unitSelections?.[r.itemId] ?? []].flat().filter(Boolean).map(Number))];
+        const selectedUnits = chosenIds.length > 0
+          ? await prisma.inventoryUnit.findMany({
+              where: { id: { in: chosenIds }, itemId: r.itemId, status: "DISPONIVEL" },
+              take:  assetCount,
+            })
+          : [];
 
         // Itens controlados por tombo/unidade não mexem em `quantity` — quem representa
         // a baixa é o status da InventoryUnit. Misturar os dois deixava `quantity`
@@ -863,13 +866,10 @@ export async function transitionTicket(req, res) {
           writes.push(prisma.inventoryItem.update({ where: { id: r.itemId }, data: { quantity: newQty } }));
         }
 
-        let assetAttributes = {};
-        if (selectedUnit && item.defaultAssetSubcategoryId) {
+        let allowedKeys = new Set();
+        if (selectedUnits.length > 0 && item.defaultAssetSubcategoryId) {
           const sub = await prisma.assetSubcategory.findUnique({ where: { id: item.defaultAssetSubcategoryId } });
-          const allowedKeys = new Set((sub?.fields || []).map((f) => f.key));
-          for (const [k, v] of Object.entries(selectedUnit.attributes || {})) {
-            if (allowedKeys.has(k)) assetAttributes[k] = v;
-          }
+          allowedKeys = new Set((sub?.fields || []).map((f) => f.key));
         }
 
         writes.push(
@@ -884,27 +884,39 @@ export async function transitionTicket(req, res) {
               deliveredToId: ticket.openedById,
             },
           }),
-          prisma.asset.create({
-            data: {
-              tombo:           selectedUnit?.tombo ?? null,
-              hostname:        r.itemName || item.name,
-              status:          "ATIVO",
-              setor:           ticket.department,
-              responsavel:     ticket.requesterName,
-              notes:           `Entregue via chamado ${ticket.ticketNumber} (qtd: ${qty} ${item.unitMeasure || ""}).`.trim(),
-              assignedUserId:  ticket.openedById,
-              ticketId:        ticket.id,
-              inventoryItemId: r.itemId,
-              subcategoryId:   item.defaultAssetSubcategoryId,
-              attributes:      assetAttributes,
-              createdById:     req.user.id,
-            },
-          }),
         );
-        if (selectedUnit) {
+
+        for (let n = 0; n < assetCount; n++) {
+          const unit = selectedUnits[n] ?? null;
+          const assetAttributes = {};
+          if (unit) {
+            for (const [k, v] of Object.entries(unit.attributes || {})) {
+              if (allowedKeys.has(k)) assetAttributes[k] = v;
+            }
+          }
           writes.push(
-            prisma.inventoryUnit.update({ where: { id: selectedUnit.id }, data: { status: "EM_USO" } }),
+            prisma.asset.create({
+              data: {
+                tombo:           unit?.tombo ?? null,
+                hostname:        r.itemName || item.name,
+                status:          "ATIVO",
+                setor:           ticket.department,
+                responsavel:     ticket.requesterName,
+                notes:           `Entregue via chamado ${ticket.ticketNumber} (${n + 1}/${assetCount}).`,
+                assignedUserId:  ticket.openedById,
+                ticketId:        ticket.id,
+                inventoryItemId: r.itemId,
+                subcategoryId:   item.defaultAssetSubcategoryId,
+                attributes:      assetAttributes,
+                createdById:     req.user.id,
+              },
+            }),
           );
+          if (unit) {
+            writes.push(
+              prisma.inventoryUnit.update({ where: { id: unit.id }, data: { status: "EM_USO" } }),
+            );
+          }
         }
       }
       if (writes.length > 0) await prisma.$transaction(writes);

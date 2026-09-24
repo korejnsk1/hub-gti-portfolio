@@ -156,7 +156,7 @@ export default function TicketDetailPage() {
     .filter((v) => v && typeof v === "object" && v.__type === "inventory_item" && v.itemId);
 
   const [unitOptions, setUnitOptions] = useState({}); // { [itemId]: InventoryUnit[] disponíveis }
-  const [unitSelections, setUnitSelections] = useState({}); // { [itemId]: unitId }
+  const [unitSelections, setUnitSelections] = useState({}); // { [itemId]: unitId[] } — um tombo por unidade pedida
 
   useEffect(() => {
     if (!ticket || ticket.status === "COMPLETED" || inventoryRequests.length === 0) return;
@@ -1745,19 +1745,32 @@ export default function TicketDetailPage() {
                     {inventoryRequests.map((r) => {
                       const options = unitOptions[r.itemId] || [];
                       if (options.length === 0) return null;
+                      const count  = Math.max(1, Math.floor(Number(r.quantity) || 1));
+                      const chosen = unitSelections[r.itemId] || [];
                       return (
-                        <div key={r.itemId}>
-                          <label className="field-label">Unidade entregue — {r.itemName}</label>
-                          <select
-                            className="field-input"
-                            value={unitSelections[r.itemId] || ""}
-                            onChange={(e) => setUnitSelections({ ...unitSelections, [r.itemId]: e.target.value })}
-                          >
-                            <option value="">Não especificar tombo</option>
-                            {options.map((u) => (
-                              <option key={u.id} value={u.id}>{u.tombo || `Unidade #${u.id}`}</option>
-                            ))}
-                          </select>
+                        <div key={r.itemId} className="space-y-1.5">
+                          <label className="field-label">
+                            {count > 1 ? `Unidades entregues — ${r.itemName} (${count})` : `Unidade entregue — ${r.itemName}`}
+                          </label>
+                          {Array.from({ length: count }, (_, n) => (
+                            <select
+                              key={n}
+                              className="field-input"
+                              value={chosen[n] || ""}
+                              onChange={(e) => {
+                                const next = [...chosen];
+                                next[n] = e.target.value;
+                                setUnitSelections({ ...unitSelections, [r.itemId]: next });
+                              }}
+                            >
+                              <option value="">{count > 1 ? `Unidade ${n + 1}: não especificar tombo` : "Não especificar tombo"}</option>
+                              {options
+                                .filter((u) => !chosen.some((c, j) => j !== n && String(c) === String(u.id)))
+                                .map((u) => (
+                                  <option key={u.id} value={u.id}>{u.tombo || `Unidade #${u.id}`}</option>
+                                ))}
+                            </select>
+                          ))}
                         </div>
                       );
                     })}
