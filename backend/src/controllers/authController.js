@@ -7,6 +7,7 @@ import { setAuthCookie } from "../utils/authCookie.js";
 import { formatNotificationPrefs } from "../utils/notificationPrefs.js";
 import { clientIp } from "../utils/clientIp.js";
 import { recordFailedLogin, recentFailedLogins, LOGIN_WINDOW_MS } from "../utils/loginAttempts.js";
+import { registerBlock } from "../utils/loginBlocks.js";
 import { sendPushToUser } from "./pushController.js";
 import { createAuditLog } from "./auditController.js";
 
@@ -221,7 +222,7 @@ const BLOCK_ORIGIN = {
 
 // Chamado pelo limitador de tentativas na primeira requisição bloqueada da janela. O bloqueio
 // é por IP (não por conta): registra o IP e as contas que ele tentou acessar nesse período.
-export async function logLoginBlock(req, { limit, resetTime, windowMs }) {
+export async function logLoginBlock(req, { limit, resetTime, windowMs, key, store }) {
   const ip = clientIp(req);
   const origem = BLOCK_ORIGIN[req.path] ?? req.path;
 
@@ -237,7 +238,7 @@ export async function logLoginBlock(req, { limit, resetTime, windowMs }) {
     : null;
   const unicaConta = contas.length === 1 && contas[0].id ? contas[0] : null;
 
-  await createAuditLog(prisma, {
+  const log = await createAuditLog(prisma, {
     actorId: null, actorName: "Não autenticado",
     action: "LOGIN_BLOCKED",
     targetType: unicaConta ? "User" : "IP",
@@ -258,6 +259,17 @@ export async function logLoginBlock(req, { limit, resetTime, windowMs }) {
       janelaFalhasMinutos: Math.round(LOGIN_WINDOW_MS / 60000),
       userAgent: req.get("user-agent") ?? null,
     },
+  });
+
+  registerBlock({
+    key, store, ip, origem,
+    bloqueadoEm: log.createdAt,
+    bloqueadoAte: log.metadata.bloqueadoAte,
+    limite: limit,
+    janelaMinutos: log.metadata.janelaMinutos,
+    contas,
+    tentativaBloqueada: log.metadata.tentativaBloqueada,
+    auditId: log.id,
   });
 }
 

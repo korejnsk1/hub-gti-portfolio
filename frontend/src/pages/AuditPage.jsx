@@ -3,7 +3,7 @@ import { api } from "../lib/api";
 import { Spinner } from "../components/ui";
 import UserInfoModal from "../components/UserInfoModal";
 import {
-  Shield, ChevronDown, ChevronsUpDown, RefreshCw, Search, X, KeyRound, ShieldCheck, Lock, Users,
+  Shield, ChevronDown, ChevronsUpDown, RefreshCw, Search, X, KeyRound, ShieldCheck, Lock, LockOpen, Users,
 } from "lucide-react";
 
 const ACTION_LABELS = {
@@ -11,6 +11,7 @@ const ACTION_LABELS = {
   PASSWORD_RESET_REQUEST: "Redefinição solicitada",
   PASSWORD_RESET:         "Senha redefinida",
   LOGIN_BLOCKED:          "Bloqueio por excesso de tentativas",
+  LOGIN_UNBLOCKED:        "Desbloqueio manual",
   // Usuários
   UPDATE_USER:            "Usuário atualizado",
   DELETE_USER:            "Usuário excluído",
@@ -46,6 +47,7 @@ function label(action) {
 
 function actionColor(action) {
   if (action === "LOGIN_BLOCKED") return "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 ring-red-200 dark:ring-red-700";
+  if (action === "LOGIN_UNBLOCKED") return "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 ring-emerald-200 dark:ring-emerald-700";
   if (action === "PASSWORD_RESET") return "bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 ring-orange-200 dark:ring-orange-700";
   if (action === "PASSWORD_RESET_REQUEST") return "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 ring-amber-200 dark:ring-amber-700";
   if (action.includes("DELETE")) return "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 ring-red-200 dark:ring-red-700";
@@ -93,6 +95,9 @@ function summary(log) {
       : `Direto pela tela de Usuários · IP ${m.executor?.ip || log.ip || "—"}`;
   }
   if (log.action === "PASSWORD_RESET_REQUEST") return `Formulário "Esqueci minha senha" · IP ${log.ip || "—"}`;
+  if (log.action === "LOGIN_UNBLOCKED") {
+    return `IP ${m.ipLiberado} liberado · ${BLOCK_ORIGIN[m.origem] ?? m.origem} · iria até ${fmt(m.bloqueadoAte).slice(-5)}`;
+  }
   if (log.action === "LOGIN_BLOCKED") {
     // No "Esqueci minha senha" o limite conta pedidos, não senhas erradas: o alvo é a conta do pedido
     if (m.origem === "esqueci-senha") {
@@ -205,10 +210,12 @@ function ResetRequestDetails({ log, onOpenUser }) {
   );
 }
 
-function LoginBlockedDetails({ log, onOpenUser }) {
+function LoginBlockedDetails({ log, onOpenUser, allLogs = [] }) {
   const m = log.metadata ?? {};
   const contas = m.contas ?? [];
   const blocked = m.tentativaBloqueada;
+  // Só aparece se o desbloqueio estiver entre os registros carregados na tela
+  const unblock = allLogs.find((l) => l.action === "LOGIN_UNBLOCKED" && l.metadata?.bloqueioAuditId === log.id);
   return (
     <div className="space-y-3">
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -217,6 +224,14 @@ function LoginBlockedDetails({ log, onOpenUser }) {
         <Field label="Limite">{m.limite} tentativas em {m.janelaMinutos} min</Field>
         <Field label="Bloqueado até">{fmt(m.bloqueadoAte, true)}</Field>
       </dl>
+      {unblock && (
+        <p className="flex flex-wrap items-center gap-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+          <LockOpen size={13} />
+          Desbloqueado manualmente por{" "}
+          <PersonLink id={unblock.actorId} name={unblock.actorName} onOpen={onOpenUser} />
+          em {fmt(unblock.createdAt, true)}{unblock.ip ? <span className="font-mono">(IP {unblock.ip})</span> : null}.
+        </p>
+      )}
       {blocked && (
         <dl>
           <Field label="Tentativa que disparou o bloqueio">
@@ -280,11 +295,42 @@ function GenericDetails({ log, onOpenUser }) {
   );
 }
 
+function UnblockDetails({ log, onOpenUser }) {
+  const m = log.metadata ?? {};
+  const contas = m.contas ?? [];
+  return (
+    <div className="space-y-3">
+      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="IP liberado" mono>{m.ipLiberado || "—"}</Field>
+        <Field label="Onde">{BLOCK_ORIGIN[m.origem] ?? m.origem ?? "—"}</Field>
+        <Field label="Bloqueado em">{fmt(m.bloqueadoEm, true)}</Field>
+        <Field label="Liberaria sozinho em">{fmt(m.bloqueadoAte, true)}</Field>
+        <Field label="Desbloqueado por"><PersonLink id={log.actorId} name={log.actorName} onOpen={onOpenUser} /></Field>
+        <Field label="Em">{fmt(log.createdAt, true)}</Field>
+        <Field label="IP de quem desbloqueou" mono>{log.ip || "—"}</Field>
+      </dl>
+      {contas.length > 0 && (
+        <Box title="Contas que este IP tinha tentado" icon={Users}>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {contas.map((c) => (
+              <li key={c.cpf} className="flex items-center gap-1.5">
+                {c.id ? <PersonLink id={c.id} name={c.nome} onOpen={onOpenUser} /> : <span className="text-slate-500 dark:text-gray-400">Sem conta</span>}
+                <span className="font-mono text-xs text-slate-500 dark:text-gray-400">CPF {c.cpf}</span>
+              </li>
+            ))}
+          </ul>
+        </Box>
+      )}
+    </div>
+  );
+}
+
 function LogDetails(props) {
   switch (props.log.action) {
     case "PASSWORD_RESET":         return <PasswordResetDetails {...props} />;
     case "PASSWORD_RESET_REQUEST": return <ResetRequestDetails {...props} />;
     case "LOGIN_BLOCKED":          return <LoginBlockedDetails {...props} />;
+    case "LOGIN_UNBLOCKED":        return <UnblockDetails {...props} />;
     default:                       return <GenericDetails {...props} />;
   }
 }
@@ -457,6 +503,7 @@ export default function AuditPage() {
                           <td className="px-4 py-3">
                             <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 lg:whitespace-nowrap ${actionColor(log.action)}`}>
                               {log.action === "LOGIN_BLOCKED" && <Lock size={11} />}
+                              {log.action === "LOGIN_UNBLOCKED" && <LockOpen size={11} />}
                               {label(log.action)}
                             </span>
                           </td>
@@ -483,7 +530,7 @@ export default function AuditPage() {
                         {open && (
                           <tr className="bg-slate-50/80 dark:bg-gray-800/40">
                             <td colSpan={6} className="px-4 pb-4 pt-1">
-                              <LogDetails log={log} onOpenUser={setUserModalId} />
+                              <LogDetails log={log} onOpenUser={setUserModalId} allLogs={logs} />
                             </td>
                           </tr>
                         )}

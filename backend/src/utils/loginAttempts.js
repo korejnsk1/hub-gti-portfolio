@@ -25,6 +25,11 @@ export function recordFailedLogin(ip, attempt) {
   if (failures.size > 1000) sweep(now);
 }
 
+// Ao desbloquear um IP, as falhas antigas saem junto: um novo bloqueio lista só as contas da nova rodada
+export function clearFailedLogins(ip) {
+  failures.delete(ip);
+}
+
 export function recentFailedLogins(ip) {
   const now = Date.now();
   const list = prune(failures.get(ip) ?? [], now);

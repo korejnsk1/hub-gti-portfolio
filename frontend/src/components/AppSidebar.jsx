@@ -8,7 +8,7 @@ import {
   LayoutDashboard, BarChart2, LogOut, Users, Crown, Sun, Moon, Building2,
   ChevronDown, ChevronsLeft, ChevronsRight, UserCircle, Ticket, KeyRound,
   ClipboardList, Settings, Tag, Shield, Package, SlidersHorizontal, Monitor,
-  Settings2, Search, X, Calendar, Menu, Store,
+  Settings2, Search, X, Calendar, Menu, Store, Lock,
 } from "lucide-react";
 import QuickSearch from "./QuickSearch";
 
@@ -63,7 +63,7 @@ function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = 
 function SidebarNavContent({
   expanded, onNavigate, onToggleCollapse,
   isStaff, isFullStaff, isAdmin,
-  unreadCount, osOpenCount, resetCount,
+  unreadCount, osOpenCount, resetCount, blockCount,
 }) {
   const loc = useLocation();
   const [configOpen, setConfigOpen] = useState(false);
@@ -71,8 +71,8 @@ function SidebarNavContent({
   const configActive =
     isActive(loc, "/painel/setores") || isActive(loc, "/painel/categorias") ||
     isActive(loc, "/painel/auditoria") || isActive(loc, "/painel/sistema") ||
-    isActiveSearch(loc, "/painel/usuarios", "tab=resets") || isActive(loc, "/painel/admin/tipos-os") ||
-    isActive(loc, "/painel/admin/catalogo-ativos");
+    isActiveSearch(loc, "/painel/usuarios", "tab=resets") || isActiveSearch(loc, "/painel/usuarios", "tab=bloqueios") ||
+    isActive(loc, "/painel/admin/tipos-os") || isActive(loc, "/painel/admin/catalogo-ativos");
 
   useEffect(() => { if (configActive) setConfigOpen(true); }, [configActive]);
 
@@ -144,7 +144,7 @@ function SidebarNavContent({
             <Settings size={18} className="shrink-0" />
             {expanded && <span className="flex-1 text-left truncate">Config</span>}
             {expanded && <ChevronDown size={14} className={`shrink-0 transition-transform duration-200 ${configOpen ? "rotate-180" : ""}`} />}
-            {!expanded && resetCount > 0 && (
+            {!expanded && (resetCount > 0 || blockCount > 0) && (
               <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500 animate-pulse" />
             )}
           </button>
@@ -172,6 +172,15 @@ function SidebarNavContent({
                 {resetCount > 0 && (
                   <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold px-1">
                     {resetCount > 9 ? "9+" : resetCount}
+                  </span>
+                )}
+              </Link>
+              <Link to="/painel/usuarios?tab=bloqueios" onClick={onNavigate} className={subLinkCls(isActiveSearch(loc, "/painel/usuarios", "tab=bloqueios"))}>
+                <Lock size={14} />
+                <span className="flex-1">Bloqueios</span>
+                {blockCount > 0 && (
+                  <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold px-1">
+                    {blockCount > 9 ? "9+" : blockCount}
                   </span>
                 )}
               </Link>
@@ -218,16 +227,23 @@ function SidebarFooter({ expanded, onNavigate, isStaff, isFullStaff, onOpenSearc
         {expanded && <span>{dark ? "Modo claro" : "Modo escuro"}</span>}
       </button>
 
-      <Link to="/perfil" onClick={onNavigate}
-        className={`flex items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-slate-100 dark:hover:bg-gray-800 transition ${expanded ? "" : "justify-center"}`}>
-        {isAdmin && expanded && <Crown size={11} className="text-amber-500 shrink-0" />}
-        {expanded ? (
-          <div className="leading-tight min-w-0">
-            <div className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate">{user?.name?.split(" ")[0]}</div>
-            <div className="text-[11px] text-slate-500 dark:text-gray-400 truncate">{ROLE_LABEL[user?.role] || user?.role}</div>
-          </div>
-        ) : (
-          <UserCircle size={18} className="text-slate-500 dark:text-gray-400 shrink-0" />
+      <Link to="/perfil" onClick={onNavigate} title="Meu perfil e configurações"
+        className={`group flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-slate-100 dark:hover:bg-gray-800 transition ${expanded ? "" : "justify-center"}`}>
+        <UserCircle size={16} className="text-slate-500 dark:text-gray-400 shrink-0" />
+        {expanded && (
+          <>
+            <div className="leading-tight min-w-0 flex-1">
+              <div className="flex items-center gap-1 text-sm font-medium text-slate-800 dark:text-gray-100">
+                <span className="truncate">{user?.name?.split(" ")[0]}</span>
+                {isAdmin && <Crown size={11} className="text-amber-500 shrink-0" />}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-gray-400 truncate">{ROLE_LABEL[user?.role] || user?.role}</div>
+            </div>
+            <Settings
+              size={15}
+              className="shrink-0 text-slate-400 dark:text-gray-500 group-hover:text-slate-700 dark:group-hover:text-gray-200 group-hover:rotate-45 transition duration-300"
+            />
+          </>
         )}
       </Link>
 
@@ -254,6 +270,7 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
   const loc = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [resetCount, setResetCount] = useState(0);
+  const [blockCount, setBlockCount] = useState(0);
   const [osOpenCount, setOsOpenCount] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -275,7 +292,10 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
   // ── polling (idêntico ao AppHeader original, ficam só aqui — nunca em SidebarNavContent) ──
   useEffect(() => {
     if (!isAdmin) return;
-    const fetchCounts = () => api.get("/password-reset-requests").then((r) => setResetCount(r.data.length)).catch(() => {});
+    const fetchCounts = () => {
+      api.get("/password-reset-requests").then((r) => setResetCount(r.data.length)).catch(() => {});
+      api.get("/admin/login-blocks").then((r) => setBlockCount(r.data.length)).catch(() => {});
+    };
     fetchCounts();
     const t = setInterval(fetchCounts, 30000);
     return () => clearInterval(t);
@@ -299,7 +319,7 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
     return () => document.removeEventListener("keydown", handleKey);
   }, [isFullStaff]);
 
-  const navProps = { isStaff, isFullStaff, isAdmin, unreadCount, osOpenCount, resetCount };
+  const navProps = { isStaff, isFullStaff, isAdmin, unreadCount, osOpenCount, resetCount, blockCount };
   const footerProps = { isStaff, isFullStaff, onOpenSearch: () => setSearchOpen(true) };
 
   return (

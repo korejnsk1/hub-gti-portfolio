@@ -4,6 +4,7 @@ import {
   login, me, logout, forgotPassword, listResetRequests, resolveResetRequest, logLoginBlock,
 } from "../controllers/authController.js";
 import { LOGIN_WINDOW_MS } from "../utils/loginAttempts.js";
+import { listLoginBlocks, releaseLoginBlock } from "../controllers/loginBlockController.js";
 import {
   register, listUsers, updateUser, deleteUser,
   resetPassword, changePassword, myTickets,
@@ -97,8 +98,11 @@ const isTest = () => process.env.NODE_ENV === "test";
 function auditedLimitHandler(req, res, next, options) {
   const info = req.rateLimit;
   if (info && info.used === info.limit + 1) {
-    logLoginBlock(req, { limit: info.limit, resetTime: info.resetTime, windowMs: options.windowMs })
-      .catch((err) => console.error("[auditoria] bloqueio por tentativas:", err.message));
+    logLoginBlock(req, {
+      limit: info.limit, resetTime: info.resetTime, windowMs: options.windowMs,
+      // Chave e store exatos deste limitador, para o desbloqueio manual liberar o IP certo
+      key: info.key, store: options.store,
+    }).catch((err) => console.error("[auditoria] bloqueio por tentativas:", err.message));
   }
   res.status(options.statusCode).json(options.message);
 }
@@ -183,6 +187,10 @@ router.post("/auth/change-password", authRequired, changePassword);
 // ── Solicitações de reset de senha ────────────────────────────────────────────
 router.get("/password-reset-requests",              authRequired, requireRole("ADMIN"), listResetRequests);
 router.post("/password-reset-requests/:id/resolve", authRequired, requireRole("ADMIN"), resolveResetRequest);
+
+// ── Bloqueios por excesso de tentativas (ADMIN) ────────────────────────────────
+router.get("/admin/login-blocks",              authRequired, requireRole("ADMIN"), listLoginBlocks);
+router.post("/admin/login-blocks/:id/release", authRequired, requireRole("ADMIN"), releaseLoginBlock);
 
 // ── Perfil do usuário logado ───────────────────────────────────────────────────
 router.get("/users/me/tickets", authRequired, myTickets);
