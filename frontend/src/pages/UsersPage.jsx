@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { Alert, Spinner } from "../components/ui";
+import UserInfoModal from "../components/UserInfoModal";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import {
   CheckCircle2, XCircle, UserCheck, Building2, Shield, Trash2,
   AlertTriangle, Crown, KeyRound, Check as CheckIcon, Phone,
   Bell, Pencil, X, ChevronRight, Mail, Hash, Briefcase, Users, ShieldCheck, Ticket, BarChart2,
+  Lock, LockOpen, RefreshCw,
 } from "lucide-react";
 
 // ── Constantes de label ──────────────────────────────────────────────────────
@@ -70,6 +73,10 @@ export default function UsersPage() {
   const [resetResult,    setResetResult]    = useState(null);
   const [resetRequests,  setResetRequests]  = useState([]);
   const [resolvingId,    setResolvingId]    = useState(null);
+  const [loginBlocks,    setLoginBlocks]    = useState([]);
+  const [releasingId,    setReleasingId]    = useState(null);
+  const [userModalId,    setUserModalId]    = useState(null);
+  const addToast = useToast();
 
   useEffect(() => {
     load();
@@ -77,6 +84,34 @@ export default function UsersPage() {
     api.get("/departments").then((r) => setDepartments(r.data)).catch(() => {});
     loadResetRequests();
   }, []);
+
+  // Bloqueios expiram sozinhos em minutos: enquanto a aba está aberta, a lista se atualiza
+  useEffect(() => {
+    if (tab !== "bloqueios") return;
+    loadLoginBlocks();
+    const t = setInterval(loadLoginBlocks, 30000);
+    return () => clearInterval(t);
+  }, [tab]);
+
+  async function loadLoginBlocks() {
+    try {
+      const { data } = await api.get("/admin/login-blocks");
+      setLoginBlocks(data);
+    } catch {}
+  }
+
+  async function releaseBlock(block) {
+    setReleasingId(block.id);
+    try {
+      await api.post(`/admin/login-blocks/${block.id}/release`);
+      addToast({ type: "success", message: `IP ${block.ip} desbloqueado.` });
+    } catch (e) {
+      addToast({ type: "error", message: e.response?.data?.error || "Erro ao desbloquear" });
+    } finally {
+      setReleasingId(null);
+      loadLoginBlocks();
+    }
+  }
 
   // Ao mudar um usuário, atualiza o painel lateral se ele estiver aberto
   function syncSelected(updated) {
@@ -180,6 +215,8 @@ export default function UsersPage() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
       {/* ── Modal: confirmação de reset ──────────────────────────────────── */}
+      {userModalId && <UserInfoModal userId={userModalId} onClose={() => setUserModalId(null)} />}
+
       {resetResult && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
@@ -301,7 +338,7 @@ export default function UsersPage() {
         <Alert message={err} />
 
         {/* Tabs */}
-        {tab !== "resets" && (
+        {tab !== "resets" && tab !== "bloqueios" && (
           <div className="flex gap-2 flex-wrap">
             {tabs.map((t) => (
               <button
@@ -336,6 +373,15 @@ export default function UsersPage() {
             requests={resetRequests}
             resolvingId={resolvingId}
             onResolve={resolveRequest}
+            onBack={() => setTab("all")}
+          />
+        ) : tab === "bloqueios" ? (
+          <LoginBlocksList
+            blocks={loginBlocks}
+            releasingId={releasingId}
+            onRelease={releaseBlock}
+            onRefresh={loadLoginBlocks}
+            onOpenUser={setUserModalId}
             onBack={() => setTab("all")}
           />
         ) : loading ? (
@@ -906,6 +952,105 @@ function ResetRequestsList({ requests, resolvingId, onResolve, onBack }) {
           </button>
         </div>
       ))}
+    </div>
+  );
+}
+
+const BLOCK_ORIGIN = { login: "Login", cadastro: "Cadastro de conta", "esqueci-senha": "Esqueci minha senha" };
+const hhmm = (d) => new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+function LoginBlocksList({ blocks, releasingId, onRelease, onRefresh, onOpenUser, onBack }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <button
+          onClick={onBack}
+          className="text-sm text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1"
+        >
+          ← Voltar para usuários
+        </button>
+        <button
+          onClick={onRefresh}
+          className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-gray-700 px-3 py-1.5 text-sm text-slate-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800 transition"
+        >
+          <RefreshCw size={13} /> Atualizar
+        </button>
+      </div>
+      <p className="text-xs text-slate-500 dark:text-gray-400">
+        O bloqueio é por endereço IP: enquanto durar, ninguém consegue entrar a partir daquele IP, em nenhuma conta.
+        Ele termina sozinho no horário indicado — desbloquear libera na hora e fica registrado na auditoria.
+      </p>
+      {blocks.length === 0 ? (
+        <div className="card p-10 text-center text-slate-400 dark:text-gray-500">
+          Nenhum IP bloqueado no momento 🎉
+        </div>
+      ) : blocks.map((b) => {
+        const contas = b.contas ?? [];
+        const barrada = b.tentativaBloqueada;
+        return (
+          <div key={b.id} className="card px-5 py-4 flex flex-col lg:flex-row lg:items-center gap-4">
+            <div className="flex items-center gap-3 lg:w-64 shrink-0 min-w-0">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400">
+                <Lock size={18} />
+              </span>
+              <div className="min-w-0">
+                <p className="font-mono font-semibold text-slate-800 dark:text-gray-100 truncate">{b.ip}</p>
+                <p className="text-xs text-slate-500 dark:text-gray-400">
+                  {BLOCK_ORIGIN[b.origem] ?? b.origem} · bloqueado às {hhmm(b.bloqueadoEm)}
+                </p>
+              </div>
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1 text-xs">
+              {contas.length === 0 ? (
+                <p className="text-slate-400 dark:text-gray-500">
+                  Nenhuma senha errada registrada — {b.origem === "esqueci-senha" ? "excesso de pedidos de redefinição" : "excesso de acessos"}.
+                </p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="text-slate-400 dark:text-gray-500">Tentou:</span>
+                  {contas.map((c) => (
+                    <span key={c.cpf} className="inline-flex items-center gap-1.5">
+                      {c.id ? (
+                        <button type="button" onClick={() => onOpenUser(c.id)} className="font-medium text-brand-600 dark:text-brand-400 hover:underline">
+                          {c.nome}
+                        </button>
+                      ) : (
+                        <span className="text-slate-500 dark:text-gray-400">sem conta</span>
+                      )}
+                      <span className="font-mono text-slate-400 dark:text-gray-500">{c.cpf}</span>
+                      <span className="text-slate-400 dark:text-gray-500">({c.tentativas}×)</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {barrada && (
+                <p className="text-slate-400 dark:text-gray-500">
+                  Barrado ao tentar{" "}
+                  {barrada.id ? (
+                    <button type="button" onClick={() => onOpenUser(barrada.id)} className="font-medium text-brand-600 dark:text-brand-400 hover:underline">
+                      {barrada.nome}
+                    </button>
+                  ) : "um CPF sem conta"}{" "}
+                  <span className="font-mono">{barrada.cpf}</span>
+                </p>
+              )}
+            </div>
+
+            <div className="text-xs text-slate-400 dark:text-gray-500 shrink-0">
+              Libera sozinho às {hhmm(b.bloqueadoAte)}
+            </div>
+            <button
+              onClick={() => onRelease(b)}
+              disabled={releasingId === b.id}
+              className="btn-primary text-sm py-2 px-4 shrink-0 flex items-center gap-1.5"
+            >
+              {releasingId === b.id ? <Spinner className="h-4 w-4" /> : <LockOpen size={14} />}
+              Desbloquear
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

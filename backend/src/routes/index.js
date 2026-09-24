@@ -1,11 +1,16 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { login, me, logout, forgotPassword, listResetRequests, resolveResetRequest } from "../controllers/authController.js";
+import {
+  login, me, logout, forgotPassword, listResetRequests, resolveResetRequest, logLoginBlock,
+} from "../controllers/authController.js";
+import { LOGIN_WINDOW_MS } from "../utils/loginAttempts.js";
+import { listLoginBlocks, releaseLoginBlock } from "../controllers/loginBlockController.js";
 import {
   register, listUsers, updateUser, deleteUser,
   resetPassword, changePassword, myTickets,
   myAuthorizations, myDeliveryConfirmations, searchUsers, getUserById,
   uploadNotificationSound, removeNotificationSound, getNotificationSound,
+  updateMyNotifications, lookupUsers,
 } from "../controllers/userController.js";
 import {
   createTicket, getTicketPublic, listTickets, getTicket,
@@ -54,6 +59,10 @@ import {
   addRequestedItems, updateRequestedItemQuantity, removeRequestedItem, submitItemReturn,
 } from "../controllers/workOrderInventoryItemController.js";
 import {
+  listOsWebhooks, listOsWebhookButtons, createOsWebhook, updateOsWebhook, deleteOsWebhook,
+  triggerOsWebhook,
+} from "../controllers/osWebhookController.js";
+import {
   listAssets, getAsset, createAsset, updateAsset, deleteAsset, allocateAsset,
   backfillAssetsFromTickets, uploadAssetPhoto, deleteAssetPhoto, getAttributeSuggestions,
   createInventoryItemForAsset,
@@ -83,13 +92,29 @@ import { authRequired, optionalAuth, requireRole } from "../middleware/auth.js";
 
 const isTest = () => process.env.NODE_ENV === "test";
 
+// Registra na auditoria o início de cada bloqueio. O limitador chama o handler em toda
+// requisição acima do limite, mas used === limit + 1 só acontece na primeira da janela —
+// assim um IP insistindo durante o bloqueio não gera uma entrada por tentativa.
+function auditedLimitHandler(req, res, next, options) {
+  const info = req.rateLimit;
+  if (info && info.used === info.limit + 1) {
+    logLoginBlock(req, {
+      limit: info.limit, resetTime: info.resetTime, windowMs: options.windowMs,
+      // Chave e store exatos deste limitador, para o desbloqueio manual liberar o IP certo
+      key: info.key, store: options.store,
+    }).catch((err) => console.error("[auditoria] bloqueio por tentativas:", err.message));
+  }
+  res.status(options.statusCode).json(options.message);
+}
+
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
+  windowMs: LOGIN_WINDOW_MS,
   max: 10,
   skip: isTest,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Muitas tentativas. Tente novamente em 15 minutos." },
+  handler: auditedLimitHandler,
 });
 
 const forgotLimiter = rateLimit({
@@ -99,6 +124,7 @@ const forgotLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Muitas solicitações. Tente novamente em 1 hora." },
+  handler: auditedLimitHandler,
 });
 
 const publicTicketLimiter = rateLimit({
@@ -162,12 +188,18 @@ router.post("/auth/change-password", authRequired, changePassword);
 router.get("/password-reset-requests",              authRequired, requireRole("ADMIN"), listResetRequests);
 router.post("/password-reset-requests/:id/resolve", authRequired, requireRole("ADMIN"), resolveResetRequest);
 
+// ── Bloqueios por excesso de tentativas (ADMIN) ────────────────────────────────
+router.get("/admin/login-blocks",              authRequired, requireRole("ADMIN"), listLoginBlocks);
+router.post("/admin/login-blocks/:id/release", authRequired, requireRole("ADMIN"), releaseLoginBlock);
+
 // ── Perfil do usuário logado ───────────────────────────────────────────────────
 router.get("/users/me/tickets", authRequired, myTickets);
 router.get("/users/me/authorizations", authRequired, myAuthorizations);
 router.get("/users/me/delivery-confirmations", authRequired, myDeliveryConfirmations);
 router.get("/users/search", authRequired, requireRole("TECHNICIAN", "ADMIN"), searchUsers);
+router.get("/users/lookup", authRequired, requireRole("TECHNICIAN", "ADMIN"), lookupUsers);
 router.get("/users/:id", authRequired, requireRole("TECHNICIAN", "ADMIN"), getUserById);
+router.patch("/users/me/notifications",       authRequired, updateMyNotifications);
 router.get("/users/me/notification-sound",    authRequired, getNotificationSound);
 router.post("/users/me/notification-sound",   authRequired, requireRole("TECHNICIAN", "ADMIN"), uploadNotificationSound);
 router.delete("/users/me/notification-sound", authRequired, requireRole("TECHNICIAN", "ADMIN"), removeNotificationSound);
@@ -245,6 +277,14 @@ router.post("/work-orders/:id/inventory-items",            ...staffAccess, addRe
 router.patch("/work-orders/:id/inventory-items/:rowId",    ...staffAccess, updateRequestedItemQuantity);
 router.delete("/work-orders/:id/inventory-items/:rowId",   ...staffAccess, removeRequestedItem);
 router.post("/work-orders/:id/inventory-items/return",     ...staffAccess, submitItemReturn);
+router.post("/work-orders/:id/webhooks/:webhookId",        ...staffAccess, triggerOsWebhook);
+
+// ── Webhooks de OS (Config → Webhooks) ─────────────────────────────────────────
+router.get("/os-webhooks",          ...adminOnly,   listOsWebhooks);
+router.get("/os-webhooks/buttons",  ...staffAccess, listOsWebhookButtons);
+router.post("/os-webhooks",         ...adminOnly,   createOsWebhook);
+router.patch("/os-webhooks/:id",    ...adminOnly,   updateOsWebhook);
+router.delete("/os-webhooks/:id",   ...adminOnly,   deleteOsWebhook);
 
 // ── Lembretes do calendário ──────────────────────────────────────────────────────
 router.get("/reminders",           authRequired,  listReminders);

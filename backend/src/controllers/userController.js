@@ -1,12 +1,15 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { stripCpf, isValidCpf, maskCpf } from "../utils/cpf.js";
 import { toTitleCase } from "../utils/name.js";
 import { computeActiveWorkOrder } from "./ticketController.js";
 import { createAuditLog } from "./auditController.js";
+import { notifyPasswordReset, auditPasswordReset } from "./authController.js";
 import { setAuthCookie } from "../utils/authCookie.js";
+import { NOTIFICATION_PREFS, formatNotificationPrefs } from "../utils/notificationPrefs.js";
 import {
   saveNotificationSound, resolveNotificationSoundPath,
   deleteNotificationSoundFile, mimeForSoundFilename, MAX_AUDIO_B64,
@@ -306,6 +309,9 @@ export async function resetPassword(req, res) {
     data: { passwordHash, mustChangePassword: true },
   });
 
+  await auditPasswordReset(req, user);
+  notifyPasswordReset(req, user);
+
   res.setHeader("Cache-Control", "no-store");
   res.json({ ok: true });
 }
@@ -497,6 +503,77 @@ export async function removeNotificationSound(req, res) {
     data: { notificationSoundFile: null },
   });
   res.json({ ok: true });
+}
+
+// GET /api/users/lookup?cpf=&telefone=&matricula=&q= — identificação de pessoas pela busca
+// rápida (Ctrl+K). Diferente de /users/search (seletores da OS), inclui contas inativas e
+// devolve os dados de contato. Telefone e matrícula são gravados como digitados, então a
+// comparação ignora pontuação dos dois lados: "(92) 99999-8888" casa com "92999998888".
+const LOOKUP_MIN = { cpf: 3, telefone: 4, matricula: 2 };
+
+export async function lookupUsers(req, res) {
+  const digits = (v) => String(v ?? "").replace(/\D/g, "");
+  const cpf       = digits(req.query.cpf);
+  const telefone  = digits(req.query.telefone);
+  const matricula = String(req.query.matricula ?? "").replace(/[^0-9A-Za-z]/g, "");
+  const q         = String(req.query.q ?? "").trim().replace(/[\\%_]/g, "\\$&");
+
+  if (!cpf && !telefone && !matricula) {
+    return res.status(400).json({ error: "Informe cpf, telefone ou matricula" });
+  }
+  for (const [campo, valor] of Object.entries({ cpf, telefone, matricula })) {
+    if (valor && valor.length < LOOKUP_MIN[campo]) {
+      return res.status(400).json({ error: `Digite pelo menos ${LOOKUP_MIN[campo]} caracteres em ${campo}` });
+    }
+  }
+
+  const conds = [];
+  if (cpf)       conds.push(Prisma.sql`cpf LIKE ${`%${cpf}%`}`);
+  if (telefone)  conds.push(Prisma.sql`REGEXP_REPLACE(COALESCE(telefone, ''), '[^0-9]', '') LIKE ${`%${telefone}%`}`);
+  if (matricula) conds.push(Prisma.sql`REGEXP_REPLACE(COALESCE(matricula, ''), '[^0-9A-Za-z]', '') LIKE ${`%${matricula}%`}`);
+  if (q)         conds.push(Prisma.sql`name LIKE ${`%${q}%`}`);
+
+  const rows = await prisma.$queryRaw`
+    SELECT id FROM User WHERE ${Prisma.join(conds, " AND ")}
+    ORDER BY active DESC, name ASC LIMIT 10`;
+  const ids = rows.map((r) => Number(r.id));
+  if (ids.length === 0) return res.json([]);
+
+  const users = await prisma.user.findMany({
+    where: { id: { in: ids } },
+    select: {
+      id: true, name: true, role: true, active: true, cpf: true, telefone: true, matricula: true,
+      department: { select: { name: true } },
+      unit: { select: { name: true } },
+    },
+  });
+  const byId = new Map(users.map((u) => [u.id, u]));
+  res.json(ids.map((id) => byId.get(id)).filter(Boolean).map((u) => ({ ...u, cpf: maskCpf(u.cpf) })));
+}
+
+// PATCH /api/users/me/notifications — usuário liga/desliga cada categoria de notificação
+const notificationPrefsSchema = z.object({
+  newTickets:     z.boolean(),
+  passwordReset:  z.boolean(),
+  ticketMessages: z.boolean(),
+  ticketStatus:   z.boolean(),
+  approvals:      z.boolean(),
+  whatsapp:       z.boolean(),
+}).partial();
+
+export async function updateMyNotifications(req, res) {
+  const parsed = notificationPrefsSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Preferências inválidas" });
+
+  const data = Object.fromEntries(
+    Object.entries(parsed.data).map(([key, value]) => [NOTIFICATION_PREFS[key], value]),
+  );
+  if (Object.keys(data).length === 0) {
+    return res.status(400).json({ error: "Nenhuma preferência enviada" });
+  }
+
+  const user = await prisma.user.update({ where: { id: req.user.id }, data });
+  res.json(formatNotificationPrefs(user));
 }
 
 // GET /api/users/me/notification-sound — serve o áudio customizado do usuário logado

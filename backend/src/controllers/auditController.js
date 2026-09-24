@@ -23,8 +23,12 @@ export async function listAuditLogs(req, res) {
   res.json({ logs, nextCursor });
 }
 
-export async function createAuditLog(prismaClient, { actorId, actorName, action, targetType, targetId, details }) {
+export async function createAuditLog(prismaClient, { actorId, actorName, action, targetType, targetId, details, ip, metadata }) {
   return prismaClient.auditLog.create({
-    data: { actorId: actorId || null, actorName, action, targetType, targetId: targetId ? String(targetId) : null, details: details || null },
+    data: {
+      actorId: actorId || null, actorName, action, targetType,
+      targetId: targetId ? String(targetId) : null, details: details || null,
+      ip: ip || null, metadata: metadata ?? undefined,
+    },
   });
 }

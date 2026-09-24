@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { StatusBadge, Spinner, Linkify } from "../components/ui";
 import DeliveryTermModal from "../components/DeliveryTermModal";
 import GuestPickupModal from "../components/GuestPickupModal";
@@ -12,6 +13,7 @@ import {
   Plus, Trash2, Link2, Unlink, AlertTriangle, CheckCircle2,
   Play, XCircle, Package, ClipboardCheck, ExternalLink, Monitor,
   ImageIcon, Upload, ZoomIn, UserCheck, RotateCcw, PackageCheck, Flag,
+  Webhook, Send,
 } from "lucide-react";
 
 const STATUS_STYLE = OS_STATUS_STYLE;
@@ -982,6 +984,71 @@ function ReopenOsModal({ osNumber, onConfirm, onClose }) {
   );
 }
 
+// Nova aba quando possível. Alguns navegadores barram o pop-up porque a chamada à API separa o
+// window.open do clique; nesse caso segue na mesma aba em vez de falhar em silêncio.
+function openWebhookPage(url) {
+  if (!/^https?:\/\//i.test(url)) return;
+  const win = window.open(url, "_blank");
+  if (win) win.opener = null;
+  else window.location.assign(url);
+}
+
+function FireWebhookModal({ webhook, osNumber, onConfirm, onClose }) {
+  const [sending, setSending] = useState(false);
+  const [err, setErr]         = useState("");
+  const opensPage = webhook.openInBrowser;
+
+  async function confirm() {
+    setSending(true);
+    setErr("");
+    try { await onConfirm(); }
+    catch (e) { setErr(e.response?.data?.error || (opensPage ? "Não foi possível abrir a página" : "Não foi possível enviar os dados da OS")); }
+    finally { setSending(false); }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      onClick={(e) => { if (e.target === e.currentTarget && !sending) onClose(); }}
+    >
+      <div className="card w-full max-w-sm p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/40 text-brand-600">
+            {opensPage ? <ExternalLink size={20} /> : <Webhook size={20} />}
+          </span>
+          <div className="min-w-0">
+            <h3 className="font-semibold text-slate-900 dark:text-gray-100 truncate">{webhook.label}</h3>
+            <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
+              {opensPage ? (
+                <>A página de destino será aberta em nova aba com os dados da <span className="font-mono font-medium">{osNumber}</span>.</>
+              ) : (
+                <>Os dados da <span className="font-mono font-medium">{osNumber}</span> serão enviados para a integração.</>
+              )}
+            </p>
+          </div>
+        </div>
+
+        <p className="text-xs text-slate-500 dark:text-gray-400">
+          Inclui técnicos, equipamentos (tombo), chamados vinculados e os campos preenchidos na OS.
+        </p>
+
+        {err && <p className="text-sm text-red-600 dark:text-red-400">{err}</p>}
+
+        <div className="flex gap-2 justify-end">
+          <button onClick={onClose} disabled={sending} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+          <button
+            onClick={confirm} disabled={sending}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"
+          >
+            {sending ? <Spinner className="h-4 w-4" /> : opensPage ? <ExternalLink size={14} /> : <Send size={14} />}
+            {opensPage ? (sending ? "Abrindo…" : "Abrir página") : (sending ? "Enviando…" : "Enviar")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Página ────────────────────────────────────────────────────────────────────
 export default function WorkOrderDetailPage() {
   const { id }   = useParams();
@@ -1027,6 +1094,25 @@ export default function WorkOrderDetailPage() {
   const [flagInput,  setFlagInput]  = useState("");
   const [savingFlag, setSavingFlag] = useState(false);
   const [showReturnModal, setShowReturnModal] = useState(false);
+  const [webhooks, setWebhooks]           = useState([]);
+  const [webhookToFire, setWebhookToFire] = useState(null);
+  const addToast = useToast();
+
+  // Fora do load(): se a lista de webhooks falhar, a OS precisa abrir mesmo assim
+  useEffect(() => {
+    api.get("/os-webhooks/buttons").then((r) => setWebhooks(r.data)).catch(() => {});
+  }, []);
+
+  async function fireWebhook() {
+    const w = webhookToFire;
+    const res = await api.post(`/work-orders/${id}/webhooks/${w.id}`);
+    setWebhookToFire(null);
+    if (res.data.redirectUrl) {
+      openWebhookPage(res.data.redirectUrl);
+      return;
+    }
+    addToast({ type: "success", message: `"${w.label}": dados da OS enviados (HTTP ${res.data.status}).` });
+  }
 
   async function handleGenerateDeliveryTerm() {
     setGeneratingTerm(true);
@@ -1510,6 +1596,15 @@ export default function WorkOrderDetailPage() {
               <RotateCcw size={14} /> Reabrir OS
             </button>
           )}
+          {webhooks.map((w) => (
+            <button
+              key={w.id}
+              onClick={() => setWebhookToFire(w)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-gray-700 px-4 py-2 text-sm font-semibold transition"
+            >
+              {w.openInBrowser ? <ExternalLink size={14} /> : <Webhook size={14} />} {w.label}
+            </button>
+          ))}
           {isAdmin && (
             <button
               onClick={() => setShowDelete(true)}
@@ -2372,6 +2467,14 @@ export default function WorkOrderDetailPage() {
       )}
       {showReopen && (
         <ReopenOsModal osNumber={os.osNumber} onConfirm={doReopen} onClose={() => setShowReopen(false)} />
+      )}
+      {webhookToFire && (
+        <FireWebhookModal
+          webhook={webhookToFire}
+          osNumber={os.osNumber}
+          onConfirm={fireWebhook}
+          onClose={() => setWebhookToFire(null)}
+        />
       )}
 
       {confirmDeleteImage && (

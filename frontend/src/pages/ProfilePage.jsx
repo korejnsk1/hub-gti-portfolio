@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge, Spinner } from "../components/ui";
+import NotificationPreferences from "../components/NotificationPreferences";
 import { User, Building2, Shield, Clock, Ticket, KeyRound, ChevronRight, Search, X, Star, Volume2, Play, Upload, Trash2 } from "lucide-react";
 import { maskCpf } from "../lib/cpf";
 import { SOUND_THEMES, CUSTOM_THEME_ID, getSelectedThemeId, setSelectedThemeId } from "../lib/sounds";
@@ -245,6 +246,9 @@ export default function ProfilePage() {
             </Link>
           </div>
         </div>
+
+        {/* Preferências de notificação */}
+        <NotificationPreferences />
 
         {/* Sons de Notificação */}
         <div className="card p-5">

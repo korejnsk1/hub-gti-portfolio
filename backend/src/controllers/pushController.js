@@ -40,8 +40,15 @@ const STATUS_PT = {
   MANUTENCAO: "Em manutenção",
 };
 
-export async function sendPushToUser(userId, payload) {
+// pref: coluna de preferência em User (ver utils/notificationPrefs.js). Quando informada, o
+// push só sai se o usuário mantiver aquela categoria ligada no perfil.
+export async function sendPushToUser(userId, payload, pref) {
   if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return;
+
+  if (pref) {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { [pref]: true } });
+    if (!user || user[pref] === false) return;
+  }
 
   const sub = await prisma.pushSubscription.findUnique({ where: { userId } });
   if (!sub) return;

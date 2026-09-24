@@ -4,6 +4,12 @@ import { prisma } from "../config/prisma.js";
 import { stripCpf, isValidCpf, maskCpf } from "../utils/cpf.js";
 import { RESET_STATUS } from "../constants/index.js";
 import { setAuthCookie } from "../utils/authCookie.js";
+import { formatNotificationPrefs } from "../utils/notificationPrefs.js";
+import { clientIp } from "../utils/clientIp.js";
+import { recordFailedLogin, recentFailedLogins, LOGIN_WINDOW_MS } from "../utils/loginAttempts.js";
+import { registerBlock } from "../utils/loginBlocks.js";
+import { sendPushToUser } from "./pushController.js";
+import { createAuditLog } from "./auditController.js";
 
 const normalize = (s) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
@@ -26,10 +32,17 @@ export async function login(req, res) {
     },
   });
   if (!user || !user.active) {
+    recordFailedLogin(clientIp(req), {
+      cpf: cleanCpf, userId: user?.id ?? null, userName: user?.name ?? null,
+      reason: user ? "conta_inativa" : "cpf_sem_conta",
+    });
     return res.status(401).json({ error: "Credenciais inválidas ou conta inativa" });
   }
   const ok = await bcrypt.compare(password, user.passwordHash);
-  if (!ok) return res.status(401).json({ error: "Credenciais inválidas ou conta inativa" });
+  if (!ok) {
+    recordFailedLogin(clientIp(req), { cpf: cleanCpf, userId: user.id, userName: user.name, reason: "senha_incorreta" });
+    return res.status(401).json({ error: "Credenciais inválidas ou conta inativa" });
+  }
 
   const expiresIn = process.env.JWT_EXPIRES_IN || "8h";
   const token = jwt.sign(
@@ -55,6 +68,7 @@ export async function login(req, res) {
       isGtiChief: user.isGtiChief,
       nucleoResponsavel: user.nucleoResponsavel,
       hasCustomNotificationSound: !!user.notificationSoundFile,
+      notifications: formatNotificationPrefs(user),
       unit: user.unit ? { id: user.unit.id, name: user.unit.name } : null,
       department: user.department ? { id: user.department.id, name: user.department.name } : null,
       chiefDepartments: user.chiefDepartments.map((cd) => cd.department),
@@ -91,9 +105,42 @@ export async function forgotPassword(req, res) {
     data: { status: "CANCELLED" },
   });
 
-  await prisma.passwordResetRequest.create({
-    data: { cpf: cleanCpf, name: user.name, phone: phone.replace(/\D/g, "") },
+  const ip = clientIp(req);
+  const request = await prisma.passwordResetRequest.create({
+    data: { cpf: cleanCpf, name: user.name, phone: phone.replace(/\D/g, ""), requestIp: ip },
   });
+
+  // O formulário é público: qualquer pessoa que saiba nome e CPF pede por qualquer conta, então
+  // não há autor identificável — a conta é só o alvo ("solicitada para") e o que se sabe de quem
+  // pediu é o IP e o telefone informado.
+  await createAuditLog(prisma, {
+    actorId: null, actorName: "Não autenticado",
+    action: "PASSWORD_RESET_REQUEST", targetType: "User", targetId: user.id,
+    ip,
+    details: `Redefinição de senha solicitada para ${user.name} pelo formulário "Esqueci minha senha"`,
+    metadata: {
+      via: "esqueci-minha-senha",
+      solicitacaoId: request.id,
+      conta: { id: user.id, nome: user.name },
+      telefoneInformado: request.phone,
+    },
+  });
+
+  // Avisa a administração. O push já sai filtrado pela preferência de cada admin; o evento do
+  // socket vai para todos e o frontend filtra por papel e preferência.
+  req.app.get("io")?.emit("password-reset:requested", { name: user.name });
+  const admins = await prisma.user.findMany({
+    where:  { role: "ADMIN", active: true, notifyPasswordReset: true },
+    select: { id: true },
+  });
+  for (const admin of admins) {
+    sendPushToUser(admin.id, {
+      title: "Redefinição de senha solicitada",
+      body:  `Pedido de redefinição de senha para ${user.name}.`,
+      tag:   `password-reset-${request.id}`,
+      url:   "/painel/usuarios?tab=resets",
+    }).catch(() => {});
+  }
 
   res.json({ ok: true });
 }
@@ -136,8 +183,106 @@ export async function resolveResetRequest(req, res) {
     data: { status: RESET_STATUS.RESOLVED, resolvedAt: new Date(), resolvedById: req.user.id },
   });
 
+  await auditPasswordReset(req, user, request);
+  notifyPasswordReset(req, user);
+
   res.setHeader("Cache-Control", "no-store");
   res.json({ ok: true, name: request.name });
+}
+
+// Uma entrada só com as duas pontas da redefinição: o pedido (para qual conta, quando, de qual
+// IP e com qual telefone — sem nome de quem pediu, que no formulário público pode ser qualquer
+// pessoa) e quem executou. request = null quando o admin redefiniu direto pela tela de Usuários.
+export async function auditPasswordReset(req, user, request = null) {
+  const ip = clientIp(req);
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name,
+    action: "PASSWORD_RESET", targetType: "User", targetId: user.id,
+    ip,
+    details: request
+      ? `Senha de ${user.name} redefinida a pedido (solicitação #${request.id})`
+      : `Senha de ${user.name} redefinida diretamente pela tela de Usuários`,
+    metadata: {
+      origem: request ? "solicitacao" : "direto",
+      solicitacaoId: request?.id ?? null,
+      conta: { id: user.id, nome: user.name },
+      solicitacao: request
+        ? { em: request.createdAt, ip: request.requestIp ?? null, telefoneInformado: request.phone }
+        : null,
+      executor: { id: req.user.id, nome: req.user.name, ip },
+    },
+  });
+}
+
+const BLOCK_ORIGIN = {
+  "/auth/login":           "login",
+  "/auth/register":        "cadastro",
+  "/auth/forgot-password": "esqueci-senha",
+};
+
+// Chamado pelo limitador de tentativas na primeira requisição bloqueada da janela. O bloqueio
+// é por IP (não por conta): registra o IP e as contas que ele tentou acessar nesse período.
+export async function logLoginBlock(req, { limit, resetTime, windowMs, key, store }) {
+  const ip = clientIp(req);
+  const origem = BLOCK_ORIGIN[req.path] ?? req.path;
+
+  const falhas = recentFailedLogins(ip);
+  const contas = [...new Map(falhas.map((f) => [f.cpf, f])).values()].map((f) => ({
+    id: f.userId, nome: f.userName, cpf: maskCpf(f.cpf), motivo: f.reason,
+    tentativas: falhas.filter((x) => x.cpf === f.cpf).length,
+  }));
+
+  const cpfBloqueado = stripCpf(String(req.body?.cpf ?? ""));
+  const contaBloqueada = isValidCpf(cpfBloqueado)
+    ? await prisma.user.findUnique({ where: { cpf: cpfBloqueado }, select: { id: true, name: true } })
+    : null;
+  const unicaConta = contas.length === 1 && contas[0].id ? contas[0] : null;
+
+  const log = await createAuditLog(prisma, {
+    actorId: null, actorName: "Não autenticado",
+    action: "LOGIN_BLOCKED",
+    targetType: unicaConta ? "User" : "IP",
+    targetId: unicaConta ? unicaConta.id : ip,
+    ip,
+    details: `IP ${ip} bloqueado após ${limit} tentativas (${origem})` +
+      (contas.length ? ` · contas tentadas: ${contas.map((c) => c.nome ?? c.cpf).join(", ")}` : ""),
+    metadata: {
+      origem,
+      limite: limit,
+      janelaMinutos: Math.round(windowMs / 60000),
+      bloqueadoAte: resetTime ? new Date(resetTime).toISOString() : null,
+      tentativaBloqueada: cpfBloqueado
+        ? { cpf: maskCpf(cpfBloqueado), id: contaBloqueada?.id ?? null, nome: contaBloqueada?.name ?? null }
+        : null,
+      contas,
+      falhas: falhas.length,
+      janelaFalhasMinutos: Math.round(LOGIN_WINDOW_MS / 60000),
+      userAgent: req.get("user-agent") ?? null,
+    },
+  });
+
+  registerBlock({
+    key, store, ip, origem,
+    bloqueadoEm: log.createdAt,
+    bloqueadoAte: log.metadata.bloqueadoAte,
+    limite: limit,
+    janelaMinutos: log.metadata.janelaMinutos,
+    contas,
+    tentativaBloqueada: log.metadata.tentativaBloqueada,
+    auditId: log.id,
+  });
+}
+
+// Avisa o dono da conta que a senha foi redefinida. Nunca leva a senha provisória: ela é
+// entregue pela equipe, e notificação fica armazenada no dispositivo.
+export function notifyPasswordReset(req, user) {
+  req.app.get("io")?.emit("password-reset:resolved", { userId: user.id });
+  sendPushToUser(user.id, {
+    title: "Senha redefinida",
+    body:  "Sua senha foi redefinida pela GTI. Entre com a senha provisória informada pela equipe e cadastre uma nova.",
+    tag:   `password-reset-done-${user.id}`,
+    url:   "/",
+  }, "notifyPasswordReset").catch(() => {});
 }
 
 export async function me(req, res) {
@@ -164,6 +309,7 @@ export async function me(req, res) {
     isGtiChief: user.isGtiChief,
     nucleoResponsavel: user.nucleoResponsavel,
     hasCustomNotificationSound: !!user.notificationSoundFile,
+    notifications: formatNotificationPrefs(user),
     unit: user.unit ? { id: user.unit.id, name: user.unit.name } : null,
     department: user.department ? { id: user.department.id, name: user.department.name } : null,
     chiefDepartments: user.chiefDepartments.map((cd) => cd.department),

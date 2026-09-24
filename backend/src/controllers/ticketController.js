@@ -948,7 +948,7 @@ export async function transitionTicket(req, res) {
 
   // Notificação push para o solicitante
   if (ticket.openedById) {
-    sendPushToUser(ticket.openedById, buildStatusPush(ticket, toStatus)).catch(() => {});
+    sendPushToUser(ticket.openedById, buildStatusPush(ticket, toStatus), "notifyTicketStatus").catch(() => {});
   }
 
   res.json({ ok: true, status: updated.status });
@@ -1388,7 +1388,7 @@ export async function sendMessage(req, res) {
     openedById: ticket.openedById,
     nucleoResponsavel: ticket.nucleoResponsavel ?? null,
   });
-  if (ticket.openedById) sendPushToUser(ticket.openedById, buildMessagePush(ticket, true)).catch(() => {});
+  if (ticket.openedById) sendPushToUser(ticket.openedById, buildMessagePush(ticket, true), "notifyTicketMessages").catch(() => {});
   res.status(201).json(withImageUrl(msg, `/api/tickets/${id}/messages`));
 }
 
@@ -1508,7 +1508,7 @@ export async function sendMessagePublic(req, res) {
     assignedTechId: ticket.assignedTechId ?? null,
     nucleoResponsavel: ticket.nucleoResponsavel ?? null,
   });
-  if (ticket.assignedTechId) sendPushToUser(ticket.assignedTechId, buildMessagePush(ticket, false)).catch(() => {});
+  if (ticket.assignedTechId) sendPushToUser(ticket.assignedTechId, buildMessagePush(ticket, false), "notifyTicketMessages").catch(() => {});
   res.status(201).json(withImageUrl(msg, `/api/tickets/track/${ticketNumber}/${token}/messages`));
 }
 
@@ -1542,7 +1542,7 @@ export async function pauseTicket(req, res) {
   });
 
   req.app.get("io")?.emit("ticket:updated", { id });
-  if (ticket.openedById) sendPushToUser(ticket.openedById, buildStatusPush(ticket, "PAUSADO")).catch(() => {});
+  if (ticket.openedById) sendPushToUser(ticket.openedById, buildStatusPush(ticket, "PAUSADO"), "notifyTicketStatus").catch(() => {});
   res.json({ ok: true });
 }
 
@@ -1575,7 +1575,7 @@ export async function setTicketMaintenance(req, res) {
   });
 
   req.app.get("io")?.emit("ticket:updated", { id });
-  if (ticket.openedById) sendPushToUser(ticket.openedById, buildStatusPush(ticket, "MANUTENCAO")).catch(() => {});
+  if (ticket.openedById) sendPushToUser(ticket.openedById, buildStatusPush(ticket, "MANUTENCAO"), "notifyTicketStatus").catch(() => {});
   res.json({ ok: true });
 }
 
@@ -1616,7 +1616,7 @@ export async function resumeTicket(req, res) {
   });
 
   req.app.get("io")?.emit("ticket:updated", { id });
-  if (ticket.openedById) sendPushToUser(ticket.openedById, buildStatusPush(ticket, target)).catch(() => {});
+  if (ticket.openedById) sendPushToUser(ticket.openedById, buildStatusPush(ticket, target), "notifyTicketStatus").catch(() => {});
   res.json({ ok: true, status: target });
 }
 

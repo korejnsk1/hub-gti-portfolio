@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { Spinner } from "../components/ui";
-import { Save, RotateCcw, SlidersHorizontal } from "lucide-react";
+import OsWebhooksSettings from "../components/OsWebhooksSettings";
+import { Save, RotateCcw, SlidersHorizontal, Settings2, Webhook } from "lucide-react";
+
+const TABS = [
+  { key: "geral",    label: "Geral",    icon: Settings2 },
+  { key: "webhooks", label: "Webhooks", icon: Webhook },
+];
 
 const DEFAULTS = {
   HOME_ALERT_MESSAGE: "",
@@ -11,6 +18,13 @@ const DEFAULTS = {
 };
 
 export default function SystemConfigPage() {
+  // Aba na URL (?tab=webhooks), mesmo padrão da tela de usuários: sobrevive ao F5 e permite link direto
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get("tab") === "webhooks" ? "webhooks" : "geral";
+  function setTab(next) {
+    setSearchParams(next === "geral" ? {} : { tab: next }, { replace: true });
+  }
+
   const [flags,   setFlags]   = useState(null);
   const [draft,   setDraft]   = useState(null);
   const [saving,  setSaving]  = useState(false);
@@ -53,16 +67,6 @@ export default function SystemConfigPage() {
 
   const dirty = draft && flags && JSON.stringify(draft) !== JSON.stringify(flags);
 
-  if (!draft) {
-    return (
-      <>
-        <div className="flex items-center justify-center min-h-[60vh]">
-          <Spinner className="h-8 w-8" />
-        </div>
-      </>
-    );
-  }
-
   return (
     <>
       <main className="max-w-2xl mx-auto px-4 py-8 space-y-6">
@@ -77,6 +81,31 @@ export default function SystemConfigPage() {
           </div>
         </div>
 
+        <div className="flex gap-2 flex-wrap">
+          {TABS.map(({ key, label, icon: Icon }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
+                tab === key
+                  ? "bg-brand-600 text-white"
+                  : "bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-300 ring-1 ring-slate-200 dark:ring-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700"
+              }`}
+            >
+              <Icon size={15} />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "webhooks" ? (
+          <OsWebhooksSettings />
+        ) : !draft ? (
+          <div className="flex items-center justify-center py-16">
+            <Spinner className="h-8 w-8" />
+          </div>
+        ) : (
         <form onSubmit={save} className="space-y-5">
 
           {/* Aviso na home */}
@@ -195,6 +224,7 @@ export default function SystemConfigPage() {
           </div>
 
         </form>
+        )}
       </main>
     </>
   );

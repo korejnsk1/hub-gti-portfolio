@@ -88,6 +88,11 @@ enum Priority {
   URGENT
 }
 
+enum WebhookMethod {
+  GET
+  POST
+}
+
 model Department {
   id              Int              @id @default(autoincrement())
   name            String           @unique
@@ -142,6 +147,16 @@ model User {
   isGtiChief         Boolean    @default(false)
   mustChangePassword Boolean    @default(false)
   notificationSoundFile String?
+  // Preferências de notificação (Perfil → Receber notificações). Valem para o push e para os
+  // avisos do navegador. Padrão ligado, para manter o comportamento de quem já usa o sistema.
+  notifyNewTickets     Boolean  @default(true)
+  notifyPasswordReset  Boolean  @default(true)
+  notifyTicketMessages Boolean  @default(true)
+  notifyTicketStatus   Boolean  @default(true)
+  notifyApprovals      Boolean  @default(true)
+  // Canal ainda sem envio implementado (webhook/WAHA virão depois): guarda só a opção de
+  // quem quer receber por WhatsApp. Padrão desligado — ninguém optou por esse canal ainda.
+  notifyWhatsapp       Boolean  @default(false)
   createdAt          DateTime   @default(now())
   assignedTickets    Ticket[]   @relation("AssignedTechnician")
   openedTickets      Ticket[]   @relation("TicketOpener")
@@ -196,6 +211,8 @@ model PasswordResetRequest {
   name         String
   phone        String
   status       String    @default("PENDING")
+  // IP de quem preencheu "Esqueci minha senha", levado para a auditoria quando o pedido é resolvido
+  requestIp    String?   @db.VarChar(45)
   createdAt    DateTime  @default(now())
   resolvedAt   DateTime?
   resolvedById Int?
@@ -411,6 +428,11 @@ model AuditLog {
   targetType String
   targetId   String?
   details    String?  @db.Text
+  // IP de quem executou a ação (45 = tamanho máximo de um IPv6 textual)
+  ip         String?  @db.VarChar(45)
+  // Dados estruturados do evento, com os IDs das pessoas envolvidas para a tela de auditoria
+  // abrir o cadastro de cada uma (ex: solicitante e executor de uma redefinição de senha)
+  metadata   Json?
   createdAt  DateTime @default(now())
 
   @@index([actorId])
@@ -602,6 +624,22 @@ model OsHistory {
   createdAt  DateTime  @default(now())
 
   @@index([osId])
+}
+
+// Botões configuráveis (Config → Webhooks) exibidos na tela de toda OS. O clique faz o
+// backend enviar os dados da OS por POST para a URL: o navegador nunca vê a URL (que pode
+// carregar token na query string) e o envio não depende de CORS no destino.
+model OsWebhook {
+  id        Int           @id @default(autoincrement())
+  label     String
+  url       String        @db.VarChar(2048)
+  // POST: JSON no corpo. GET: os mesmos campos na query string (os[numero], tecnicos[0][nome]...)
+  method    WebhookMethod @default(POST)
+  // Só GET: em vez de o servidor chamar a URL, o navegador de quem clicou abre a página já com
+  // os parâmetros. Nesse modo a URL (inclusive tokens na query) fica visível para o usuário.
+  openInBrowser Boolean   @default(false)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
 }
 
 // Catálogo de ativos — hierarquia navegável tipo "loja": Departamento > Categoria >

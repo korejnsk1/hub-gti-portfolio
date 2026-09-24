@@ -6,10 +6,11 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { useMessagePopups } from "../context/MessagePopupContext";
 import { StatusBadge, InfoItem, Alert, Spinner, ActiveOsTag, Linkify } from "../components/ui";
+import UserInfoModal from "../components/UserInfoModal";
 import { formatElapsed, formatTicketOpenElapsed, formatSentTime, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { isImageMessage } from "../lib/messages";
-import { ArrowLeft, Clock, CheckCircle2, Circle, ChevronRight, Trash2, AlertTriangle, MonitorSmartphone, Copy, Check as CheckIcon, ClipboardList, Plus, ExternalLink, Shield, ShieldCheck, ShieldX, ThumbsUp, ThumbsDown, UserCheck, X, MessageSquare, ArrowRight, FileText, RotateCcw, Users2, Send, Timer, ImageIcon, Ban, Edit2, Star, Pin, PinOff, User, Mail, Phone, Building2, CalendarDays, CreditCard, PackageCheck } from "lucide-react";
+import { ArrowLeft, Clock, CheckCircle2, Circle, ChevronRight, Trash2, AlertTriangle, MonitorSmartphone, Copy, Check as CheckIcon, ClipboardList, Plus, ExternalLink, Shield, ShieldCheck, ShieldX, ThumbsUp, ThumbsDown, UserCheck, X, MessageSquare, ArrowRight, FileText, RotateCcw, Users2, Send, Timer, ImageIcon, Ban, Edit2, Star, Pin, PinOff, PackageCheck } from "lucide-react";
 
 const CHAT_STICKY_KEY = "hd_chat_sticky";
 
@@ -40,8 +41,6 @@ const PRIORITY_COLOR  = {
   HIGH:   "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400",
   URGENT: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 font-semibold",
 };
-
-const ROLE_LABEL = { ADMIN: "Admin", TECHNICIAN: "Técnico", CHEFE_SETOR: "Chefe de Setor", USER: "Usuário" };
 
 // Retorna 1-2 iniciais de um nome completo
 function getInitials(name) {
@@ -126,21 +125,14 @@ export default function TicketDetailPage() {
   const [maintenanceReason,    setMaintenanceReason]    = useState("");
   const [maintenanceErr,       setMaintenanceErr]       = useState("");
 
-  const [userCard, setUserCard] = useState(null); // { loading, data, error } | null
+  const [userCardId, setUserCardId] = useState(null);
   const [confirmDeleteNote, setConfirmDeleteNote] = useState(null);
   const [deletingNote, setDeletingNote] = useState(false);
   const [confirmDeleteMessage, setConfirmDeleteMessage] = useState(null);
   const [deletingMessage, setDeletingMessage] = useState(false);
 
-  async function openUserCard(userId) {
-    if (!userId) return;
-    setUserCard({ loading: true, data: null, error: "" });
-    try {
-      const { data } = await api.get(`/users/${userId}`);
-      setUserCard({ loading: false, data, error: "" });
-    } catch (e) {
-      setUserCard({ loading: false, data: null, error: e.response?.data?.error || "Erro ao carregar dados do usuário" });
-    }
+  function openUserCard(userId) {
+    if (userId) setUserCardId(userId);
   }
 
   const [categories,        setCategories]        = useState([]);
@@ -837,84 +829,7 @@ export default function TicketDetailPage() {
       )}
 
       {/* Card do usuário — dados de quem abriu o chamado */}
-      {userCard && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setUserCard(null); }}
-        >
-          <div className="card w-full max-w-sm p-6 space-y-4">
-            {userCard.loading ? (
-              <div className="flex justify-center py-6"><Spinner className="h-6 w-6" /></div>
-            ) : userCard.error ? (
-              <>
-                <p className="text-sm text-red-600 dark:text-red-400">{userCard.error}</p>
-                <div className="flex justify-end">
-                  <button onClick={() => setUserCard(null)} className="btn-secondary text-sm py-2 px-4">Fechar</button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400">
-                      <User size={20} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="font-semibold text-slate-900 dark:text-gray-100 truncate">{userCard.data.name}</div>
-                      <div className="text-xs text-slate-500 dark:text-gray-400">
-                        {ROLE_LABEL[userCard.data.role] || userCard.data.role}
-                        {!userCard.data.active && <span className="text-red-500 dark:text-red-400"> · Inativo</span>}
-                      </div>
-                    </div>
-                  </div>
-                  <button onClick={() => setUserCard(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-300 transition shrink-0">
-                    <X size={16} />
-                  </button>
-                </div>
-                <div className="space-y-2 text-sm">
-                  {userCard.data.department && (
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                      <Building2 size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
-                      {userCard.data.department.name}
-                      {userCard.data.unit && <span className="text-slate-400 dark:text-gray-500"> · {userCard.data.unit.name}</span>}
-                    </div>
-                  )}
-                  {userCard.data.email && (
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                      <Mail size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
-                      {userCard.data.email}
-                    </div>
-                  )}
-                  {userCard.data.telefone && (
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                      <Phone size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
-                      {userCard.data.telefone}
-                    </div>
-                  )}
-                  {userCard.data.cpf && (
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                      <CreditCard size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
-                      CPF {userCard.data.cpf}
-                    </div>
-                  )}
-                  {userCard.data.matricula && (
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                      <UserCheck size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
-                      Matrícula {userCard.data.matricula}
-                    </div>
-                  )}
-                  {userCard.data.createdAt && (
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                      <CalendarDays size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
-                      Cadastrado em {new Date(userCard.data.createdAt).toLocaleDateString("pt-BR")}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      {userCardId && <UserInfoModal userId={userCardId} onClose={() => setUserCardId(null)} />}
 
       {/* Modal excluir nota interna */}
       {confirmDeleteNote && (
