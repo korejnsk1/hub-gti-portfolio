@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HUB GTI — Manutenção preventiva</title>
+  <meta name="description" content="Aviso de indisponibilidade do HUB GTI para manutenção preventiva." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='13' font-weight='700' fill='white' text-anchor='middle'%3EGTI%3C/text%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tema aplicado antes da pintura, com a mesma chave usada pelo ThemeContext do HUB GTI -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("hd_theme");
+        var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      } catch (e) {}
+    })();
+  </script>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          fontFamily: { sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"] },
+          colors: {
+            brand: {
+              50: "#eff6ff", 100: "#dbeafe", 200: "#bfdbfe", 300: "#93c5fd",
+              400: "#60a5fa", 500: "#3b82f6", 600: "#2563eb", 700: "#1d4ed8",
+              800: "#1e40af", 900: "#1e3a8a", 950: "#172554",
+            },
+          },
+          boxShadow: {
+            card: "0 1px 4px 0 rgb(0 0 0 / .09), 0 1px 2px -1px rgb(0 0 0 / .06)",
+            "card-md": "0 4px 8px -1px rgb(0 0 0 / .10), 0 2px 4px -2px rgb(0 0 0 / .08)",
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Mesmas classes de componente do frontend/src/index.css -->
+  <style type="text/tailwindcss">
+    @layer base {
+      body {
+        @apply bg-slate-50 text-slate-900 antialiased;
+        font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+      }
+    }
+    @layer components {
+      .card { @apply bg-white rounded-2xl shadow-card; }
+    }
+  </style>
+  <style>
+    .dark body { background-color: #030712; color: #f1f5f9; }
+    .dark .card { background-color: #111827; box-shadow: none; border: 1px solid #1f2937; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 9999px; }
+    .dark ::-webkit-scrollbar-thumb { background-color: #374151; }
+
+    button:focus-visible, a:focus-visible {
+      outline: 2px solid #3b82f6;
+      outline-offset: 2px;
+      border-radius: 0.5rem;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="min-h-screen flex flex-col bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
+
+    <!-- Barra institucional -->
+    <header class="bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-700 px-4 py-3">
+      <div class="max-w-md mx-auto flex items-center justify-between gap-4">
+        <img
+          src="/logo-governo-am.png"
+          alt="Governo do Estado"
+          class="h-10 object-contain dark:brightness-90"
+          onerror="this.remove(); document.getElementById('logo-fallback').classList.remove('hidden');"
+        />
+        <div id="logo-fallback" class="hidden text-[10px] font-semibold uppercase leading-tight tracking-wide text-slate-500 dark:text-gray-400">
+          Governo do Estado
+        </div>
+        <div class="h-8 w-px bg-slate-200 dark:bg-gray-700 shrink-0"></div>
+        <div class="flex-1 text-right">
+          <div class="text-xs font-bold text-slate-700 dark:text-gray-200 leading-tight tracking-wide">ORGAO</div>
+          <div class="text-[10px] text-slate-500 dark:text-gray-400 leading-tight">
+            Secretaria de Estado (órgão de exemplo)
+          </div>
+        </div>
+        <button
+          id="theme-toggle"
+          title="Alternar tema"
+          class="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 dark:text-gray-500 hover:text-slate-700 dark:hover:text-gray-200 hover:bg-slate-100 dark:hover:bg-gray-800 transition shrink-0"
+        >
+          <svg class="hidden dark:block" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" />
+            <path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+          </svg>
+          <svg class="block dark:hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Faixa de aviso — mesmo padrão do alerta da home -->
+    <div class="bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-700/50 px-4 py-2.5">
+      <div class="max-w-md mx-auto flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
+        <svg class="shrink-0 mt-0.5" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" />
+        </svg>
+        <span>Manutenção preventiva em andamento — sistema indisponível.</span>
+      </div>
+    </div>
+
+    <main class="flex flex-1 flex-col items-center justify-start px-4 py-10 pb-12">
+      <div class="w-full max-w-md">
+
+        <!-- Brand -->
+        <div class="flex flex-col items-center text-center mb-8">
+          <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-card-md mb-3">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 11h3a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6a9 9 0 1 1 18 0v6a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1h3" />
+              <path d="M21 16v2a4 4 0 0 1-4 4h-5" />
+            </svg>
+          </div>
+          <h1 class="text-2xl font-bold text-slate-900 dark:text-gray-100">HUB GTI</h1>
+          <p class="mt-1 text-slate-500 dark:text-gray-400 text-sm">ORGAO</p>
+        </div>
+
+        <!-- Aviso principal -->
+        <div class="card p-6 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+              </svg>
+            </div>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 dark:bg-amber-900/40 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+              <span class="relative flex h-1.5 w-1.5">
+                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-500 opacity-75"></span>
+                <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+              </span>
+              Em manutenção
+            </span>
+          </div>
+
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 dark:text-gray-100">Sistema temporariamente indisponível</h2>
+            <p class="text-sm text-slate-500 dark:text-gray-400 mt-1.5 leading-relaxed">
+              Prezados(as), informamos que o <strong class="text-slate-700 dark:text-gray-200">HUB GTI</strong>
+              ficará indisponível <strong class="text-slate-700 dark:text-gray-200">a partir das 13h de hoje (18/09)</strong>
+              para manutenção preventiva e permanecerá fora do ar até o fim do expediente.
+            </p>
+          </div>
+
+          <div class="border-t border-slate-100 dark:border-gray-700/60 pt-4 space-y-2.5">
+            <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-gray-400">
+              <svg class="shrink-0 text-slate-400 dark:text-gray-500" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
+              </svg>
+              Início da manutenção — hoje, 18/09, às 13h
+            </div>
+            <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-gray-400">
+              <svg class="shrink-0 text-slate-400 dark:text-gray-500" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" />
+              </svg>
+              Indisponível até o fim do expediente
+            </div>
+          </div>
+        </div>
+
+        <!-- Favoritos -->
+        <a
+          href="http://favoritos.orgao.local"
+          class="group flex items-center gap-4 w-full card px-5 py-4 mt-4 hover:shadow-card-md hover:-translate-y-0.5 transition duration-200"
+        >
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white group-hover:bg-brand-700 transition">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>
+          </span>
+          <div class="flex-1 text-left min-w-0">
+            <div class="font-semibold text-slate-800 dark:text-gray-100">Acessar Favoritos</div>
+            <div class="font-mono text-xs text-slate-500 dark:text-gray-400 mt-0.5 truncate">favoritos.orgao.local</div>
+          </div>
+          <svg class="shrink-0 text-slate-300 dark:text-gray-600 group-hover:text-brand-500 transition" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </a>
+
+        <!-- Suporte -->
+        <a
+          href="https://wa.me/?phone=5592984269848"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="group flex items-center gap-4 w-full card px-5 py-4 mt-3 hover:shadow-card-md hover:-translate-y-0.5 transition duration-200"
+        >
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white group-hover:bg-emerald-600 transition">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z" />
+            </svg>
+          </span>
+          <div class="flex-1 text-left min-w-0">
+            <div class="font-semibold text-slate-800 dark:text-gray-100">Suporte via Helpdesk</div>
+            <div class="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Atendimento pelo WhatsApp do Suporte Remoto GTI</div>
+          </div>
+          <svg class="shrink-0 text-slate-300 dark:text-gray-600 group-hover:text-emerald-500 transition" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </a>
+
+        <p class="mt-6 text-center text-xs text-slate-400 dark:text-gray-500">
+          Agradecemos a compreensão.
+        </p>
+      </div>
+    </main>
+
+    <footer class="border-t border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900 py-2 text-center">
+      <span class="inline-flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m18 16 4-4-4-4" /><path d="m6 8-4 4 4 4" /><path d="m14.5 4-5 16" />
+        </svg>
+        Gerência de Tecnologia da Informação - GTI · ORGAO
+      </span>
+    </footer>
+  </div>
+
+  <script>
+    document.getElementById("theme-toggle").addEventListener("click", function () {
+      var dark = document.documentElement.classList.toggle("dark");
+      try { localStorage.setItem("hd_theme", dark ? "dark" : "light"); } catch (e) {}
+    });
+  </script>
+</body>
+</html>

@@ -12,6 +12,10 @@ const UnreadCtx     = createContext(0);
 const NOTIFY_ROLES    = ["TECHNICIAN", "ADMIN"];
 const APPROVAL_ROLES  = ["CHEFE_SETOR"];
 
+// Preferências do usuário (Perfil → Receber notificações). Ausente = ligado, para que uma
+// sessão com o /auth/me antigo em cache continue recebendo os avisos.
+const allows = (user, key) => user?.notifications?.[key] !== false;
+
 // Título base da aba (sem badge de não lidos)
 const BASE_TITLE = document.title || "HelpDesk";
 
@@ -74,7 +78,7 @@ export function SocketProvider({ children }) {
 
     socket.on("ticket:created", (data) => {
       const u = userRef.current;
-      if (!u || !NOTIFY_ROLES.includes(u.role)) return;
+      if (!u || !NOTIFY_ROLES.includes(u.role) || !allows(u, "newTickets")) return;
 
       // Não notifica quem abriu o chamado
       if (data.fromUserId != null && Number(data.fromUserId) === u.id) return;
@@ -116,7 +120,7 @@ export function SocketProvider({ children }) {
 
     socket.on("ticket:message", ({ ticketId, ticketNumber, fromUserId, openedById, nucleoResponsavel, assignedTechId, requesterName }) => {
       const u = userRef.current;
-      if (!u) return;
+      if (!u || !allows(u, "ticketMessages")) return;
 
       // Técnico / Admin
       if (NOTIFY_ROLES.includes(u.role)) {
@@ -187,6 +191,7 @@ export function SocketProvider({ children }) {
     socket.on("ticket:updated", ({ ticketId, status, openedById }) => {
       const u = userRef.current;
       if (!u || u.role !== "USER" || !openedById || Number(openedById) !== u.id) return;
+      if (!allows(u, "ticketStatus")) return;
 
       playNewMessage();
       if (!document.hasFocus()) setUnread((n) => n + 1);
@@ -215,7 +220,7 @@ export function SocketProvider({ children }) {
 
     socket.on("ticket:approval-needed", (data) => {
       const u = userRef.current;
-      if (!u || !APPROVAL_ROLES.includes(u.role)) return;
+      if (!u || !APPROVAL_ROLES.includes(u.role) || !allows(u, "approvals")) return;
 
       // Filtra por departamento — chefe recebe notificação do próprio setor
       // OU de qualquer outro setor sob sua chefia (DepartmentChief)
@@ -244,7 +249,7 @@ export function SocketProvider({ children }) {
 
     socket.on("ticket:gti-approval-needed", (data) => {
       const u = userRef.current;
-      if (!u || !u.isGtiChief) return;
+      if (!u || !u.isGtiChief || !allows(u, "approvals")) return;
 
       playApproval();
       if (!document.hasFocus()) setUnread((n) => n + 1);
@@ -255,6 +260,40 @@ export function SocketProvider({ children }) {
           body,
           icon: "/favicon.ico",
           tag: `gti-approval-${data.ticketNumber}`,
+        });
+        notif.onclick = () => { window.focus(); notif.close(); };
+      }
+    });
+
+    socket.on("password-reset:requested", ({ name }) => {
+      const u = userRef.current;
+      if (!u || u.role !== "ADMIN" || !allows(u, "passwordReset")) return;
+
+      playApproval();
+      if (!document.hasFocus()) setUnread((n) => n + 1);
+
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        const notif = new Notification("Redefinição de senha solicitada", {
+          body: name ? `Pedido de redefinição de senha para ${name}.` : "Nova solicitação na tela de Usuários.",
+          icon: "/favicon.ico",
+          tag:  `password-reset-${name || "nova"}`,
+        });
+        notif.onclick = () => { window.focus(); notif.close(); };
+      }
+    });
+
+    socket.on("password-reset:resolved", ({ userId }) => {
+      const u = userRef.current;
+      if (!u || Number(userId) !== u.id || !allows(u, "passwordReset")) return;
+
+      playNewMessage();
+      if (!document.hasFocus()) setUnread((n) => n + 1);
+
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        const notif = new Notification("Senha redefinida", {
+          body: "Sua senha foi redefinida pela GTI. Entre com a senha provisória informada pela equipe.",
+          icon: "/favicon.ico",
+          tag:  `password-reset-done-${u.id}`,
         });
         notif.onclick = () => { window.focus(); notif.close(); };
       }

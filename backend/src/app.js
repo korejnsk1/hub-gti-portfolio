@@ -10,7 +10,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export function createApp() {
   const app = express();
-  app.set("trust proxy", 1);
+  // Quantos proxies ficam à frente do backend: 1 = só o nginx do frontend. Atrás de mais um
+  // (ex: o Traefik do Coolify) use 2, senão req.ip vira o IP desse proxy e a auditoria e o
+  // limite de tentativas de login enxergam todo mundo como um único endereço. Não use um valor
+  // maior que o número real de proxies: o cliente passaria a poder forjar o próprio IP.
+  app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
 
   // No-op io — sobrescrito com o Socket.io real em server.js
   app.set("io", { emit: () => {}, to: () => ({ emit: () => {} }) });

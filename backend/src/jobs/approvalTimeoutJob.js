@@ -84,7 +84,7 @@ export async function checkExpiredApprovals(io) {
         body:  "O prazo de 24h para aprovação expirou e o chamado foi cancelado automaticamente.",
         tag:   `ticket-${ticket.id}-approval-expired`,
         url:   "/painel",
-      }).catch(() => {});
+      }, "notifyApprovals").catch(() => {});
     }
   }
 
