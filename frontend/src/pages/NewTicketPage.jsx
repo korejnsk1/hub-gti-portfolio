@@ -487,7 +487,9 @@ function isExtraValid(formType, fields) {
 }
 
 // ── Seletor de item de inventário (busca + quantidade desejada) ──────────────
-function InventoryItemPicker({ value, onChange }) {
+// Com `allowedItems` (itens pré-definidos na subcategoria) o solicitante só escolhe entre
+// eles; sem, busca livremente no inventário solicitável.
+function InventoryItemPicker({ value, onChange, allowedItems = [] }) {
   const [search,  setSearch]  = useState("");
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -515,6 +517,13 @@ function InventoryItemPicker({ value, onChange }) {
     onChange([...items, { __type: "inventory_item", itemId: item.id, itemName: item.name, unitMeasure: item.unitMeasure, quantity: 1 }]);
   }
 
+  // Um único item pré-definido já vem selecionado — o solicitante só informa a quantidade.
+  const singleAllowed = allowedItems.length === 1 ? allowedItems[0] : null;
+  useEffect(() => {
+    if (singleAllowed && items.length === 0) addItem(singleAllowed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [singleAllowed?.id]);
+
   function updateItem(itemId, patch) {
     onChange(items.map((i) => (i.itemId === itemId ? { ...i, ...patch } : i)));
   }
@@ -541,13 +550,32 @@ function InventoryItemPicker({ value, onChange }) {
               onChange={(e) => updateItem(it.itemId, { quantity: Number(e.target.value) || 1 })}
             />
             <span className="text-xs text-slate-400 dark:text-gray-500">{it.unitMeasure}</span>
-            <button type="button" onClick={() => removeItem(it.itemId)} className="text-slate-400 hover:text-red-500 transition">
-              <XIcon size={14} />
-            </button>
+            {!singleAllowed && (
+              <button type="button" onClick={() => removeItem(it.itemId)} className="text-slate-400 hover:text-red-500 transition">
+                <XIcon size={14} />
+              </button>
+            )}
           </div>
         </div>
       ))}
 
+      {allowedItems.length > 1 && allowedItems.some((a) => !items.some((i) => i.itemId === a.id)) && (
+        <select
+          className="field-input"
+          value=""
+          onChange={(e) => {
+            const item = allowedItems.find((a) => String(a.id) === e.target.value);
+            if (item) addItem(item);
+          }}
+        >
+          <option value="">{items.length > 0 ? "Adicionar outro item..." : "Selecione o item..."}</option>
+          {allowedItems.filter((a) => !items.some((i) => i.itemId === a.id)).map((a) => (
+            <option key={a.id} value={a.id}>{a.name}</option>
+          ))}
+        </select>
+      )}
+
+      {allowedItems.length === 0 && (
       <div className="relative">
         <input
           type="text"
@@ -584,6 +612,7 @@ function InventoryItemPicker({ value, onChange }) {
           <p className="mt-1.5 text-xs text-slate-400 dark:text-gray-500">Nenhum item encontrado.</p>
         )}
       </div>
+      )}
     </div>
   );
 }
@@ -1312,6 +1341,7 @@ export default function NewTicketPage() {
                               </label>
                               {field.type === "inventory_item" ? (
                                 <InventoryItemPicker
+                                  allowedItems={field.inventoryItems}
                                   value={extraFields[fieldKey]}
                                   onChange={(v) => setExtraFields(prev => ({ ...prev, [fieldKey]: v }))}
                                 />

@@ -140,6 +140,20 @@ export async function createTicket(req, res) {
     }
   }
 
+  // ── Campos "item de inventário" com itens pré-definidos na subcategoria ──
+  if (selectedSub?.formType === "custom" && selectedSub.customFields) {
+    let fields = [];
+    try { fields = JSON.parse(selectedSub.customFields); } catch {}
+    for (const f of fields) {
+      if (f.type !== "inventory_item" || !f.inventoryItems?.length) continue;
+      const allowed = new Set(f.inventoryItems.map((i) => i.id));
+      const requested = extractInventoryRequests({ [f.key]: data.extraData?.[f.key] });
+      if (requested.some((r) => !allowed.has(r.itemId))) {
+        return res.status(400).json({ error: `Item não permitido no campo "${f.label}"` });
+      }
+    }
+  }
+
   // ── Flags da subcategoria ────────────────────────────────────────────────
   const requiresApproval      = selectedSub?.requiresApproval      ?? false;
   const dualApproval          = selectedSub?.dualApproval           ?? false;
