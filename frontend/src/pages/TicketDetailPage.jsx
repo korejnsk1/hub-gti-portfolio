@@ -7,10 +7,11 @@ import { useToast } from "../context/ToastContext";
 import { useMessagePopups } from "../context/MessagePopupContext";
 import { StatusBadge, InfoItem, Alert, Spinner, ActiveOsTag, Linkify } from "../components/ui";
 import UserInfoModal from "../components/UserInfoModal";
+import { CreateOsModal } from "./WorkOrdersPage";
 import { formatElapsed, formatTicketOpenElapsed, formatSentTime, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { isImageMessage } from "../lib/messages";
-import { ArrowLeft, Clock, CheckCircle2, Circle, ChevronRight, Trash2, AlertTriangle, MonitorSmartphone, Copy, Check as CheckIcon, ClipboardList, Plus, ExternalLink, Shield, ShieldCheck, ShieldX, ThumbsUp, ThumbsDown, UserCheck, X, MessageSquare, ArrowRight, FileText, RotateCcw, Users2, Send, Timer, ImageIcon, Ban, Edit2, Star, Pin, PinOff, PackageCheck } from "lucide-react";
+import { ArrowLeft, Clock, CheckCircle2, Circle, ChevronRight, Trash2, AlertTriangle, MonitorSmartphone, Copy, Check as CheckIcon, ClipboardList, Plus, ExternalLink, Shield, ShieldCheck, ShieldX, ThumbsUp, ThumbsDown, UserCheck, X, MessageSquare, ArrowRight, FileText, RotateCcw, Users2, Send, Timer, ImageIcon, Ban, Edit2, Star, Pin, PinOff } from "lucide-react";
 
 const CHAT_STICKY_KEY = "hd_chat_sticky";
 
@@ -228,9 +229,8 @@ export default function TicketDetailPage() {
     });
   }
 
-  async function handleOsCreated(os) {
-    // auto-link to current ticket
-    await api.post(`/work-orders/${os.id}/tickets`, { ticketId: Number(id) });
+  async function handleOsCreated() {
+    // a OS já é criada vinculada (ticketId no POST /work-orders)
     const res = await api.get(`/work-orders?ticketId=${id}`);
     setLinkedOs(res.data);
     setShowCreateOs(false);
@@ -899,7 +899,8 @@ export default function TicketDetailPage() {
 
       {/* Modal criar e vincular OS */}
       {showCreateOs && (
-        <CreateOsModal
+        <LinkedCreateOsModal
+          ticketId={id}
           onClose={() => setShowCreateOs(false)}
           onCreate={handleOsCreated}
         />
@@ -2091,367 +2092,27 @@ function TransferModal({ units, techs, form, setForm, onClose, onConfirm, loadin
   );
 }
 
-// ── Campo de imagem para formulários dinâmicos de tipo de OS ──────────────────
-function OsImageField({ label, required, value, onChange }) {
-  const [imgErr, setImgErr] = useState("");
-
-  function handleImageFile(e) {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setImgErr("Imagem muito grande. Máximo 2 MB.");
-      return;
-    }
-    setImgErr("");
-    const reader = new FileReader();
-    reader.onload = (ev) => onChange(ev.target.result);
-    reader.readAsDataURL(file);
-  }
-
-  return (
-    <div>
-      <label className="field-label">{label}{required && " *"}</label>
-      {value ? (
-        <div className="relative inline-block">
-          <img src={value} alt={label} className="max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-contain" />
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition"
-            title="Remover imagem"
-          >
-            <X size={12} />
-          </button>
-        </div>
-      ) : (
-        <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
-          <ImageIcon size={18} />
-          <span className="text-xs">Selecionar imagem</span>
-          <input type="file" accept="image/*" className="sr-only" onChange={handleImageFile} />
-        </label>
-      )}
-      {imgErr && <p className="text-xs text-red-500 dark:text-red-400 mt-1">{imgErr}</p>}
-    </div>
-  );
-}
-
-// ── Modal criar OS e vincular ao chamado ──────────────────────────────────────
-function CreateOsModal({ onClose, onCreate }) {
-  const [types, setTypes]     = useState([]);
-  const [tipoId, setTipoId]   = useState("");
-  const [formData, setFormData] = useState({});
-  const [saving, setSaving]   = useState(false);
-  const [err, setErr]         = useState("");
-  const [authSearch, setAuthSearch]     = useState("");
-  const [authResults, setAuthResults]   = useState([]);
-  const [authLoading, setAuthLoading]   = useState(false);
-  const [selectedAuthorizer, setSelectedAuthorizer] = useState(null);
-  const [recipientSearch, setRecipientSearch]     = useState("");
-  const [recipientResults, setRecipientResults]   = useState([]);
-  const [recipientLoading, setRecipientLoading]   = useState(false);
-  const [selectedRecipient, setSelectedRecipient] = useState(null);
+// ── Criar e vincular OS ──────────────────────────────────────────────────────
+// Reaproveita o formulário completo da tela de OS (ativos, itens do estoque, unidade…);
+// preTicketId faz a OS já nascer vinculada a este chamado.
+function LinkedCreateOsModal({ ticketId, onClose, onCreate }) {
+  const [types, setTypes] = useState(null);
+  const [units, setUnits] = useState([]);
 
   useEffect(() => {
-    api.get("/work-order-types").then((r) => {
-      setTypes(r.data);
-      if (r.data.length > 0) setTipoId(String(r.data[0].id));
-    });
+    Promise.all([api.get("/work-order-types"), api.get("/units")])
+      .then(([t, u]) => { setTypes(t.data); setUnits(u.data); })
+      .catch(() => setTypes([]));
   }, []);
 
-  const selectedType = types.find((t) => t.id === Number(tipoId));
-  const fields = selectedType?.fields ?? [];
-
-  useEffect(() => {
-    if (!authSearch.trim()) { setAuthResults([]); setAuthLoading(false); return; }
-    setAuthLoading(true);
-    const t = setTimeout(async () => {
-      try {
-        const res = await api.get("/users/search", { params: { q: authSearch, limit: 10 } });
-        setAuthResults(res.data);
-      } catch {} finally { setAuthLoading(false); }
-    }, 350);
-    return () => clearTimeout(t);
-  }, [authSearch]);
-
-  useEffect(() => {
-    if (!recipientSearch.trim()) { setRecipientResults([]); setRecipientLoading(false); return; }
-    setRecipientLoading(true);
-    const t = setTimeout(async () => {
-      try {
-        const res = await api.get("/users/search", { params: { q: recipientSearch, limit: 10 } });
-        setRecipientResults(res.data);
-      } catch {} finally { setRecipientLoading(false); }
-    }, 350);
-    return () => clearTimeout(t);
-  }, [recipientSearch]);
-
-  function setField(key, val) {
-    setFormData((prev) => ({ ...prev, [key]: val }));
-  }
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-    setErr("");
-    if (selectedType?.requiresRecipientAuth && !selectedAuthorizer) {
-      setErr("Selecione o responsável que deve autorizar esta OS");
-      return;
-    }
-    if (selectedType?.requiresDeliveryTerm && !selectedRecipient) {
-      setErr("Selecione o destinatário que deve aceitar o termo de recebimento");
-      return;
-    }
-    setSaving(true);
-    try {
-      const res = await api.post("/work-orders", {
-        tipoId:   Number(tipoId),
-        formData,
-        authorizerId: selectedType?.requiresRecipientAuth ? selectedAuthorizer?.id ?? null : null,
-        recipientId: selectedType?.requiresDeliveryTerm ? selectedRecipient?.id ?? null : null,
-      });
-      await onCreate(res.data);
-    } catch (ex) {
-      setErr(ex.response?.data?.error || "Erro ao criar OS");
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div className="card w-full max-w-md p-4 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400">
-              <ClipboardList size={18} />
-            </span>
-            <div>
-              <h3 className="font-semibold text-slate-900 dark:text-gray-100">Criar e vincular OS</h3>
-              <p className="text-xs text-slate-500 dark:text-gray-400">A OS será criada e vinculada automaticamente</p>
-            </div>
-          </div>
-          <button onClick={onClose} aria-label="Fechar modal" className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-200 transition">
-            <X size={18} />
-          </button>
-        </div>
-
-        {types.length === 0 ? (
-          <div className="flex justify-center py-6"><Spinner className="h-5 w-5" /></div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <div>
-              <label className="field-label">Tipo *</label>
-              <select
-                value={tipoId}
-                onChange={(e) => { setTipoId(e.target.value); setFormData({}); setSelectedAuthorizer(null); setAuthSearch(""); setAuthResults([]); setSelectedRecipient(null); setRecipientSearch(""); setRecipientResults([]); }}
-                className="field-input"
-                required
-              >
-                {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-            </div>
-
-            {selectedType?.requiresRecipientAuth && (
-              <div>
-                <label className="field-label flex items-center gap-1.5"><UserCheck size={12} /> Autorizador *</label>
-                {selectedAuthorizer ? (
-                  <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2">
-                    <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{selectedAuthorizer.name}</span>
-                    <button type="button" onClick={() => setSelectedAuthorizer(null)} className="text-slate-400 hover:text-red-500 transition">
-                      <X size={14} />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={authSearch}
-                      onChange={(e) => setAuthSearch(e.target.value)}
-                      placeholder="Buscar usuário por nome..."
-                      className="field-input pr-8 text-sm"
-                    />
-                    {authLoading && (
-                      <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
-                        <Spinner className="h-4 w-4" />
-                      </div>
-                    )}
-                    {authResults.length > 0 && (
-                      <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
-                        {authResults.map((u) => (
-                          <button
-                            type="button"
-                            key={u.id}
-                            onClick={() => { setSelectedAuthorizer(u); setAuthSearch(""); setAuthResults([]); }}
-                            className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition flex items-center gap-2"
-                          >
-                            <span className="text-sm text-slate-700 dark:text-gray-300">{u.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {!authLoading && authSearch.trim() && authResults.length === 0 && (
-                      <p className="mt-1.5 text-xs text-slate-400 dark:text-gray-500">Nenhum usuário encontrado.</p>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {selectedType?.requiresDeliveryTerm && (
-              <div>
-                <label className="field-label flex items-center gap-1.5"><PackageCheck size={12} /> Destinatário *</label>
-                {selectedRecipient ? (
-                  <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2">
-                    <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{selectedRecipient.name}</span>
-                    <button type="button" onClick={() => setSelectedRecipient(null)} className="text-slate-400 hover:text-red-500 transition">
-                      <X size={14} />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={recipientSearch}
-                      onChange={(e) => setRecipientSearch(e.target.value)}
-                      placeholder="Buscar usuário por nome..."
-                      className="field-input pr-8 text-sm"
-                    />
-                    {recipientLoading && (
-                      <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
-                        <Spinner className="h-4 w-4" />
-                      </div>
-                    )}
-                    {recipientResults.length > 0 && (
-                      <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
-                        {recipientResults.map((u) => (
-                          <button
-                            type="button"
-                            key={u.id}
-                            onClick={() => { setSelectedRecipient(u); setRecipientSearch(""); setRecipientResults([]); }}
-                            className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition flex items-center gap-2"
-                          >
-                            <span className="text-sm text-slate-700 dark:text-gray-300">{u.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {!recipientLoading && recipientSearch.trim() && recipientResults.length === 0 && (
-                      <p className="mt-1.5 text-xs text-slate-400 dark:text-gray-500">Nenhum usuário encontrado.</p>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {fields.map((field) => {
-              const val = formData[field.key] ?? "";
-              const cls = "field-input text-sm";
-              if (field.type === "textarea") {
-                return (
-                  <div key={field.key}>
-                    <label className="field-label">{field.label}{field.required && " *"}</label>
-                    <textarea rows={3} value={val} onChange={(e) => setField(field.key, e.target.value)}
-                      required={field.required} className={`${cls} resize-none`} />
-                  </div>
-                );
-              }
-              if (field.type === "select") {
-                return (
-                  <div key={field.key}>
-                    <label className="field-label">{field.label}{field.required && " *"}</label>
-                    <select value={val} onChange={(e) => setField(field.key, e.target.value)} required={field.required} className={cls}>
-                      <option value="">Selecione...</option>
-                      {(field.options || []).map((opt) => <option key={opt} value={opt}>{opt}</option>)}
-                    </select>
-                  </div>
-                );
-              }
-              if (field.type === "image") {
-                return (
-                  <OsImageField
-                    key={field.key}
-                    label={field.label}
-                    required={field.required}
-                    value={val}
-                    onChange={(v) => setField(field.key, v)}
-                  />
-                );
-              }
-              if (field.type === "multiselect") {
-                const arr = Array.isArray(formData[field.key]) ? formData[field.key] : [];
-                if (!field.options || field.options.length === 0) {
-                  return (
-                    <div key={field.key}>
-                      <label className="field-label">{field.label}{field.required && " *"}</label>
-                      <p className="text-xs text-slate-400 dark:text-gray-500 italic">Nenhuma opção configurada para este campo.</p>
-                    </div>
-                  );
-                }
-                return (
-                  <div key={field.key}>
-                    <label className="field-label">{field.label}{field.required && " *"}</label>
-                    <div className="flex flex-col gap-1.5">
-                      {(field.options || []).map((opt) => {
-                        const checked = arr.includes(opt);
-                        return (
-                          <label key={opt} className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm cursor-pointer transition ${
-                            checked
-                              ? "border-brand-400 dark:border-brand-600 bg-brand-50 dark:bg-brand-900/20 text-brand-700 dark:text-brand-300"
-                              : "border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300"
-                          }`}>
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => setField(field.key, checked ? arr.filter((o) => o !== opt) : [...arr, opt])}
-                              className="h-3.5 w-3.5 rounded"
-                            />
-                            {opt}
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              }
-              const inputType = field.type === "date" ? "date" : field.type === "datetime" ? "datetime-local" : field.type === "number" ? "number" : "text";
-              if (field.type === "checkbox") {
-                return (
-                  <div key={field.key} className="flex items-center gap-2">
-                    <input type="checkbox" checked={!!val} onChange={(e) => setField(field.key, e.target.checked)} className="h-4 w-4 rounded" />
-                    <label className="text-sm text-slate-700 dark:text-gray-300">{field.label}</label>
-                  </div>
-                );
-              }
-              return (
-                <div key={field.key}>
-                  <label className="field-label">{field.label}{field.required && " *"}</label>
-                  <input type={inputType} value={val} onChange={(e) => setField(field.key, e.target.value)} required={field.required} className={cls} />
-                </div>
-              );
-            })}
-
-            {err && <p className="text-xs text-red-600 dark:text-red-400">{err}</p>}
-
-            <div className="flex gap-2 justify-end pt-1">
-              <button type="button" onClick={onClose} className="btn-secondary text-sm py-2 px-4">
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={saving || !tipoId || (selectedType?.requiresRecipientAuth && !selectedAuthorizer) || (selectedType?.requiresDeliveryTerm && !selectedRecipient)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"
-              >
-                {saving ? <Spinner className="h-4 w-4" /> : <Plus size={14} />}
-                Criar e vincular
-              </button>
-            </div>
-          </form>
-        )}
+  if (!types || types.length === 0) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={onClose}>
+        {types ? <div className="card p-6 text-sm text-slate-600 dark:text-gray-300">Nenhum tipo de OS disponível.</div> : <Spinner className="h-6 w-6" />}
       </div>
-    </div>
-  );
+    );
+  }
+  return <CreateOsModal types={types} units={units} preTicketId={ticketId} onClose={onClose} onCreate={onCreate} />;
 }
 
 // ── Painel de aprovação ───────────────────────────────────────────────────────

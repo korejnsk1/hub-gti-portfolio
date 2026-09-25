@@ -387,7 +387,8 @@ function QuickAssetModal({ onClose, onCreate }) {
 }
 
 // ── Modal de criação ──────────────────────────────────────────────────────────
-function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, preTipoId = null, preAssetId = null, preAssetIds = null }) {
+// Também usado pelo "Criar e vincular" do chamado (TicketDetailPage), com preTicketId.
+export function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, preTipoId = null, preAssetId = null, preAssetIds = null }) {
   const [tipoId, setTipoId]       = useState(preTipoId ?? types[0]?.id ?? "");
   const [formData, setFormData]   = useState({});
   const [unitId, setUnitId]       = useState("");
