@@ -477,40 +477,45 @@ export async function backfillAssetsFromTickets(req, res) {
       const item = await prisma.inventoryItem.findUnique({ where: { id: r.itemId } });
       if (!item) { skipped++; continue; }
 
-      const existing = await prisma.asset.findFirst({
+      // Um patrimônio por unidade pedida (mesma regra do fechamento do chamado). Antes o
+      // fechamento criava um único registro por item, então chamados com quantidade > 1
+      // ficaram com unidades faltando — aqui só a diferença é criada.
+      const qty      = Number(r.quantity) || 0;
+      const expected = Math.max(1, Math.floor(qty));
+      const existing = await prisma.asset.findMany({
         where: { ticketId: ticket.id, inventoryItemId: r.itemId },
+        select: { id: true, subcategoryId: true },
       });
-      if (existing) {
-        if (!existing.subcategoryId && item.defaultAssetSubcategoryId) {
-          await prisma.asset.update({
-            where: { id: existing.id },
-            data: { subcategoryId: item.defaultAssetSubcategoryId },
-          });
-          repaired++;
-        } else {
-          skipped++;
-        }
-        continue;
+
+      const toRepair = item.defaultAssetSubcategoryId ? existing.filter((a) => !a.subcategoryId) : [];
+      if (toRepair.length > 0) {
+        await prisma.asset.updateMany({
+          where: { id: { in: toRepair.map((a) => a.id) } },
+          data:  { subcategoryId: item.defaultAssetSubcategoryId },
+        });
+        repaired += toRepair.length;
       }
 
-      const qty = Number(r.quantity) || 0;
-      await prisma.asset.create({
-        data: {
+      const missing = expected - existing.length;
+      if (missing <= 0) { if (toRepair.length === 0) skipped++; continue; }
+
+      await prisma.asset.createMany({
+        data: Array.from({ length: missing }, (_, n) => ({
           tombo:           null,
           hostname:        r.itemName || item.name,
           status:          "ATIVO",
           setor:           ticket.department,
           responsavel:     ticket.requesterName,
-          notes:           `Entregue via chamado ${ticket.ticketNumber} (qtd: ${qty} ${item.unitMeasure || ""}). Importado retroativamente.`.trim(),
+          notes:           `Entregue via chamado ${ticket.ticketNumber} (${existing.length + n + 1}/${expected}). Importado retroativamente.`,
           assignedUserId:  ticket.openedById,
           ticketId:        ticket.id,
           inventoryItemId: r.itemId,
           subcategoryId:   item.defaultAssetSubcategoryId,
           attributes:      {},
           createdById:     req.user.id,
-        },
+        })),
       });
-      created++;
+      created += missing;
     }
   }
 
