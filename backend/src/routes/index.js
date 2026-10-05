@@ -15,7 +15,7 @@ import {
 import {
   createTicket, getTicketPublic, listTickets, getTicket,
   transitionTicket, approveTicket, deleteTicket, submitFeedback,
-  reopenTicket, assignTicket, recategorizeTicket, listComments, addComment, submitFeedbackAuth,
+  reopenTicket, assignTicket, recategorizeTicket, listComments, addComment, submitFeedbackAuth, similarOpenTickets,
   listMessages, sendMessage, deleteMessage, listMessagesPublic, sendMessagePublic,
   getMessageImage, getMessageImagePublic, cancelTicket,
   pauseTicket, setTicketMaintenance, resumeTicket,
@@ -48,6 +48,7 @@ import {
   assetsSummary,
 } from "../controllers/analyticsController.js";
 import { departmentCompare, departmentCompareTickets, departmentCompareOptions } from "../controllers/departmentCompareController.js";
+import { problemAssets } from "../controllers/problemAssetsController.js";
 import {
   createWorkOrder, listWorkOrders, countWorkOrders, listCalendarWorkOrders, getWorkOrder, updateWorkOrder,
   transitionWorkOrder, reopenWorkOrder, addTecnico, removeTecnico, linkTicket, unlinkTicket,
@@ -220,6 +221,8 @@ router.post("/users/:id/reset-password", authRequired, requireRole("ADMIN"), res
 // ── Área técnica ───────────────────────────────────────────────────────────────
 router.get("/technicians", authRequired, listTechnicians);
 router.get("/tickets",     authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), listTickets);
+// antes de /tickets/:id, senão "similar-open" seria lido como um id
+router.get("/tickets/similar-open", authRequired, similarOpenTickets);
 router.get("/tickets/:id", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), getTicket);
 router.post("/tickets/:id/transition", authRequired, requireRole("TECHNICIAN", "ADMIN"), transitionTicket);
 router.post("/tickets/:id/approve",    authRequired, approveTicket);
@@ -393,6 +396,7 @@ router.delete("/analytics/feedback/:id",         ...feedbackAccess, voidFeedback
 
 // ── Comparativo por setor (ADMIN only) ─────────────────────────────────────────
 router.get("/analytics/department-compare/options", ...feedbackAccess, departmentCompareOptions);
+router.get("/analytics/problem-assets",             ...feedbackAccess, problemAssets);
 router.get("/analytics/department-compare",         ...feedbackAccess, departmentCompare);
 router.get("/analytics/department-compare/tickets", ...feedbackAccess, departmentCompareTickets);
 

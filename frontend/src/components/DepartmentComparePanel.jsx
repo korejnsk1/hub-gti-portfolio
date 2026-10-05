@@ -7,6 +7,7 @@ import {
 import { FileText, X, ExternalLink, ArrowLeftRight, Info, ChevronDown, Check, Search } from "lucide-react";
 import { api } from "../lib/api";
 import { Spinner } from "./ui";
+import ProblemAssetsSection from "./ProblemAssetsSection";
 import { useTheme } from "../context/ThemeContext";
 import { STATUS_LABEL } from "../lib/statuses";
 
@@ -796,6 +797,8 @@ export default function DepartmentComparePanel() {
               {renderTable("nucleoRatings", { limit: 10 })}
             </div>
           </div>
+
+          <ProblemAssetsSection departmentIds={deptKey} />
 
           <div className="card p-4 text-xs text-slate-400 dark:text-gray-500 space-y-1">
             <p className="font-medium text-slate-500 dark:text-gray-400">Como os números são calculados</p>

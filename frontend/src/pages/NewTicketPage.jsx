@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { useAuth } from "../context/AuthContext";
 import { Alert, Spinner } from "../components/ui";
+import { STATUS_LABEL } from "../lib/statuses";
 import {
   ArrowLeft, ArrowRight, Monitor, Wifi, Server, FileText,
   CheckCircle2, MonitorSmartphone, Copy, Check as CheckIcon, Printer, LogOut,
@@ -658,6 +659,32 @@ function buildPayload(formType, fields) {
 }
 
 // ── Caixa de dicas N1 ────────────────────────────────────────────────────────
+// Aviso (não bloqueante) de que o usuário já tem chamado em andamento na mesma categoria
+function SimilarTicketsNotice({ tickets, forOther }) {
+  const n = tickets.length;
+  return (
+    <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-4 py-3">
+      <div className="flex items-center gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-300">
+        <AlertTriangle size={14} className="shrink-0" />
+        {n === 1 ? "Já existe um chamado em andamento" : `Já existem ${n} chamados em andamento`} {forOther ? "para esta pessoa " : "seu"} nesta categoria
+      </div>
+      <ul className="mt-1.5 space-y-0.5">
+        {tickets.map((t) => (
+          <li key={t.ticketNumber} className="text-xs text-amber-900 dark:text-amber-200">
+            <a href={`/acompanhar/${t.ticketNumber}/${t.trackToken}`} target="_blank" rel="noopener noreferrer" className="font-mono font-semibold underline">
+              {t.ticketNumber}
+            </a>
+            {" — "}{t.subcategory ?? t.category} · {STATUS_LABEL[t.status] ?? t.status} · aberto em {new Date(t.openedAt).toLocaleDateString("pt-BR")}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-400">
+        Se for o mesmo problema, acompanhe o chamado existente em vez de abrir outro. Se for um assunto diferente, é só continuar.
+      </p>
+    </div>
+  );
+}
+
 function N1TipsBox({ tips, title }) {
   return (
     <div className="rounded-xl border border-amber-200 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 px-4 py-3.5 space-y-2">
@@ -784,6 +811,30 @@ export default function NewTicketPage() {
       .then((r) => setLinkedOsType((r.data ?? []).find((t) => t.id === osTypeId) ?? null))
       .catch(() => setLinkedOsType(null));
   }, [selectedSubcategory?.linkedOsTypeId]);
+
+  // Chamados do próprio usuário ainda em andamento na mesma categoria/subcategoria — aviso de
+  // possível duplicidade (só informativo). Para chamado aberto para outra pessoa, compara com
+  // o mesmo beneficiário e só dispara depois de o nome ter 3+ letras.
+  const [similar, setSimilar] = useState([]);
+  const beneficiaryKey  = forOther ? beneficiary.name.trim() : "";
+  const similarCategory = !!selectedCategory && (isRemote || !!selectedCategory.allowsFreeText);
+  const similarEnabled  = !!selectedCategory && (similarCategory || !!form.subcategoryId) && (!forOther || beneficiaryKey.length >= 3);
+  useEffect(() => {
+    if (!similarEnabled) { setSimilar([]); return undefined; }
+    let alive = true;
+    const t = setTimeout(() => {
+      api.get("/tickets/similar-open", {
+        params: {
+          categoryId: form.categoryId,
+          subcategoryId: similarCategory ? undefined : form.subcategoryId || undefined,
+          beneficiaryName: beneficiaryKey || undefined,
+        },
+      })
+        .then((r) => { if (alive) setSimilar(r.data ?? []); })
+        .catch(() => { if (alive) setSimilar([]); });
+    }, 400);
+    return () => { alive = false; clearTimeout(t); };
+  }, [similarEnabled, similarCategory, form.categoryId, form.subcategoryId, beneficiaryKey]);
 
   // Reset de campos extras ao trocar subcategoria
   function selectSub(subId) {
@@ -1113,6 +1164,8 @@ export default function NewTicketPage() {
                     : "Selecione a opção que mais se encaixa"}
                 </p>
               </div>
+
+              {similar.length > 0 && <SimilarTicketsNotice tickets={similar} forOther={forOther} />}
 
               {/* AnyDesk */}
               {isRemote && (

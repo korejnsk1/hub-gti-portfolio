@@ -961,6 +961,43 @@ export async function transitionTicket(req, res) {
   res.json({ ok: true, status: updated.status });
 }
 
+// GET /tickets/similar-open?categoryId=&subcategoryId=&beneficiaryName= — chamados do próprio
+// usuário ainda em andamento na mesma categoria (e subcategoria, quando informada). Alimenta o
+// aviso de possível duplicidade na abertura; é só informativo e nunca bloqueia a criação.
+// Chamado aberto para outra pessoa só conta como parecido se for para o mesmo beneficiário —
+// e um chamado "para si" não se compara com os abertos para terceiros.
+export async function similarOpenTickets(req, res) {
+  const categoryId = Number(req.query.categoryId);
+  if (!Number.isInteger(categoryId) || categoryId <= 0) return res.json([]);
+  const subcategoryId = Number(req.query.subcategoryId);
+  const beneficiaryName = String(req.query.beneficiaryName ?? "").trim();
+
+  const rows = await prisma.ticket.findMany({
+    where: {
+      openedById: req.user.id,
+      categoryId,
+      ...(Number.isInteger(subcategoryId) && subcategoryId > 0 ? { subcategoryId } : {}),
+      status: { notIn: [STATUS.COMPLETED, STATUS.CANCELADO] },
+      beneficiaryName: beneficiaryName ? beneficiaryName : null,
+    },
+    orderBy: { openedAt: "desc" },
+    take: 5,
+    select: {
+      ticketNumber: true, trackToken: true, status: true, openedAt: true,
+      category: { select: { name: true } }, subcategory: { select: { name: true } },
+    },
+  });
+
+  res.json(rows.map((t) => ({
+    ticketNumber: t.ticketNumber,
+    trackToken:   t.trackToken,
+    status:       t.status,
+    openedAt:     t.openedAt,
+    category:     t.category?.name ?? null,
+    subcategory:  t.subcategory?.name ?? null,
+  })));
+}
+
 // GET /tickets/:id/history/:historyId/image — imagem anexada a uma nota interna
 export async function getHistoryImage(req, res) {
   const id = Number(req.params.id);
