@@ -241,9 +241,10 @@ const subcategorySchema = z.object({
 });
 
 export async function listSubcategories(req, res) {
-  const { categoryId, includeInactive } = req.query;
+  const { categoryId, departmentId, includeInactive } = req.query;
   const where = includeInactive === "true" ? {} : { active: true };
   if (categoryId && !isNaN(Number(categoryId))) where.categoryId = Number(categoryId);
+  else if (departmentId && !isNaN(Number(departmentId))) where.category = { departmentId: Number(departmentId) };
   const rows = await prisma.assetSubcategory.findMany({
     where,
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],

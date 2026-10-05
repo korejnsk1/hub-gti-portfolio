@@ -498,18 +498,35 @@ export default function AssetsPage() {
     setSubcategories(res.data);
   }, []);
 
-  // Lista achatada de todas as subcategorias, para o filtro global (independente do nível do catálogo)
-  useEffect(() => {
-    api.get("/asset-subcategories").then((res) => setAllSubcategoriesFlat(res.data)).catch(() => {});
-  }, []);
+  // Escopo da busca/filtros: o nível mais profundo já escolhido no catálogo. Busca e filtros
+  // valem só dentro dele (e dos níveis anteriores, que o contêm); na raiz valem para tudo.
+  const scope = selectedSub ? { subcategoryId: selectedSub.id }
+    : selectedCat ? { categoryId: selectedCat.id }
+    : selectedDept ? { departmentId: selectedDept.id }
+    : {};
+  const scopeKey = `${scope.subcategoryId ?? ""}|${scope.categoryId ?? ""}|${scope.departmentId ?? ""}`;
 
-  const loadItems = useCallback(async ({ subcategoryId, searchTerm, status, setor }) => {
+  // Subcategorias oferecidas no filtro: só as do escopo atual
+  useEffect(() => {
+    let alive = true;
+    api.get("/asset-subcategories", { params: selectedCat ? { categoryId: selectedCat.id } : selectedDept ? { departmentId: selectedDept.id } : {} })
+      .then((res) => { if (alive) setAllSubcategoriesFlat(res.data); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [selectedCat?.id, selectedDept?.id]);
+
+  // Trocar de nível invalida um filtro de subcategoria que ficou fora do novo escopo
+  useEffect(() => { setSubFilterId(""); }, [scopeKey]);
+
+  const loadItems = useCallback(async ({ subcategoryId, categoryId, departmentId, searchTerm, status, setor }) => {
     setLoading(true);
     try {
       const params = { limit: 100 };
       if (status) params.status = status;
       if (searchTerm) params.search = searchTerm;
       if (subcategoryId) params.subcategoryId = subcategoryId;
+      else if (categoryId) params.categoryId = categoryId;
+      else if (departmentId) params.departmentId = departmentId;
       if (setor) params.setor = setor;
       const res = await api.get("/assets", { params });
       setItems(res.data.assets);
@@ -526,7 +543,7 @@ export default function AssetsPage() {
     (async () => {
       try {
         if (selectedSub) {
-          await loadItems({ subcategoryId: selectedSub.id, status: statusFilter });
+          await loadItems({ subcategoryId: selectedSub.id, status: statusFilter || undefined });
         } else if (selectedCat) {
           await loadSubcategories(selectedCat.id);
           setLoading(false);
@@ -541,17 +558,24 @@ export default function AssetsPage() {
     })();
   }, [searching, selectedSub, selectedCat, selectedDept, statusFilter, loadItems, loadSubcategories, loadCategories, loadDepartments]);
 
-  // Busca global / filtros avançados — ignoram o nível atual do catálogo
+  // Parâmetros da listagem de itens para o estado atual (escopo + busca + filtros).
+  // O filtro de subcategoria só existe fora de uma subcategoria e, sendo mais específico que
+  // o escopo (categoria/departamento), tem prioridade sobre ele.
+  const itemQuery = useCallback(() => ({
+    ...scope,
+    ...(subFilterId ? { subcategoryId: subFilterId } : {}),
+    searchTerm: search.trim() || undefined,
+    status: statusFilter || undefined,
+    setor: setorFilter.trim() || undefined,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [scopeKey, subFilterId, search, statusFilter, setorFilter]);
+
+  // Busca / filtros avançados — restritos ao nível atual do catálogo e aos anteriores
   useEffect(() => {
     if (!searching) return;
-    const t = setTimeout(() => loadItems({
-      searchTerm: search.trim() || undefined,
-      status: statusFilter || undefined,
-      subcategoryId: subFilterId || undefined,
-      setor: setorFilter.trim() || undefined,
-    }), 350);
+    const t = setTimeout(() => loadItems(itemQuery()), 350);
     return () => clearTimeout(t);
-  }, [searching, search, statusFilter, subFilterId, setorFilter, loadItems]);
+  }, [searching, itemQuery, loadItems]);
 
   async function handleBackfill() {
     setBackfilling(true);
@@ -564,7 +588,7 @@ export default function AssetsPage() {
         message: parts.length > 0 ? `${parts.join(" · ")} de chamados concluídos.` : "Nenhum item novo ou pendente de recategorização em chamados concluídos.",
         type: "success",
       });
-      if (selectedSub) loadItems({ subcategoryId: selectedSub.id, status: statusFilter });
+      if (showingItems) refreshItems();
     } catch (ex) {
       addToast({ message: ex.response?.data?.error || "Erro ao importar itens de chamados", type: "error" });
     } finally { setBackfilling(false); }
@@ -574,16 +598,14 @@ export default function AssetsPage() {
     setCreate(false);
     if (result?.count) {
       addToast({ message: `${result.count} itens cadastrados com sucesso.`, type: "success" });
-      if (selectedSub) loadItems({ subcategoryId: selectedSub.id, status: statusFilter });
+      refreshItems();
       return;
     }
     nav(`/painel/ativos/${result.id}`);
   }
 
   function refreshItems() {
-    return selectedSub
-      ? loadItems({ subcategoryId: selectedSub.id, status: statusFilter })
-      : loadItems({ searchTerm: search.trim() || undefined, status: statusFilter || undefined, subcategoryId: subFilterId || undefined, setor: setorFilter.trim() || undefined });
+    return loadItems(itemQuery());
   }
 
   function toggleSelect(id) {
@@ -643,7 +665,7 @@ export default function AssetsPage() {
         {/* Cabeçalho + breadcrumb */}
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-2">
-            {!searching && selectedDept && (
+            {selectedDept && (
               <button onClick={goBack} title="Voltar"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-gray-800 hover:text-slate-800 dark:hover:text-gray-100 transition">
                 <ArrowLeft size={16} />
@@ -652,7 +674,7 @@ export default function AssetsPage() {
             <Store size={20} className="text-brand-600" />
             <div>
               <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Parqueamento</h1>
-              {!searching && (
+              {(
                 <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-gray-400">
                   <button onClick={goToDepartments} className={!selectedDept ? "font-semibold text-slate-700 dark:text-gray-200" : "hover:underline"}>Catálogo</button>
                   {selectedDept && (
@@ -677,7 +699,8 @@ export default function AssetsPage() {
               )}
               {searching && (
                 <div className="text-xs text-slate-500 dark:text-gray-400">
-                  {search.trim() ? `Resultados para "${search.trim()}"` : "Resultados filtrados"} ({total})
+                  {search.trim() ? `Resultados para "${search.trim()}"` : "Resultados filtrados"}
+                  {selectedDept ? ` em ${(selectedSub ?? selectedCat ?? selectedDept).name}` : ""} ({total})
                 </div>
               )}
             </div>
@@ -709,10 +732,7 @@ export default function AssetsPage() {
             </div>
             {showingItems && (
               <button
-                onClick={() => selectedSub
-                  ? loadItems({ subcategoryId: selectedSub.id, status: statusFilter })
-                  : loadItems({ searchTerm: search.trim() || undefined, status: statusFilter || undefined, subcategoryId: subFilterId || undefined, setor: setorFilter.trim() || undefined })
-                }
+                onClick={refreshItems}
                 className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition"
               >
                 <RefreshCw size={13} /> Atualizar
@@ -729,7 +749,7 @@ export default function AssetsPage() {
                 Importar de chamados
               </button>
             )}
-            {selectedSub && !searching && (
+            {selectedSub && (
               <button
                 onClick={() => setCreate(true)}
                 className="flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-3.5 py-2 text-sm font-semibold transition"
@@ -747,7 +767,7 @@ export default function AssetsPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar qualquer item por tombo, hostname, setor ou responsável..."
+            placeholder={`Buscar ${selectedDept ? `em ${(selectedSub ?? selectedCat ?? selectedDept).name}` : "qualquer item"} por tombo, hostname, setor ou responsável...`}
             className="field-input pl-9 py-2 text-sm"
           />
           {search && (
@@ -757,7 +777,7 @@ export default function AssetsPage() {
           )}
         </div>
 
-        {/* Filtros avançados — setor + subcategoria, cruzam toda a base independente da navegação do catálogo */}
+        {/* Filtros avançados — setor + subcategoria, restritos ao nível atual do catálogo e aos anteriores */}
         {!selectedSub && (
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
@@ -775,7 +795,7 @@ export default function AssetsPage() {
               onChange={(e) => setSubFilterId(e.target.value)}
               className="field-input py-1.5 text-xs w-52"
             >
-              <option value="">Todas as subcategorias</option>
+              <option value="">{selectedDept ? "Todas as subcategorias daqui" : "Todas as subcategorias"}</option>
               {allSubcategoriesFlat.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}

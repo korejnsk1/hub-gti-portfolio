@@ -388,7 +388,7 @@ export async function getTicketPublic(req, res) {
 
 // ── LIST ─────────────────────────────────────────────────────────────────────
 export async function listTickets(req, res) {
-  const { status, unitId, technicianId, from, to, categoryId, cursor, limit, search, pendingForDept, department, pendingGti, reopened, nucleoResponsavel, openDept } = req.query;
+  const { status, unitId, technicianId, from, to, completedFrom, completedTo, categoryId, cursor, limit, search, pendingForDept, department, pendingGti, reopened, nucleoResponsavel, openDept } = req.query;
 
   // Retorno antecipado para Chefe da GTI buscando aprovações de eventos pendentes
   if (pendingGti === "true") {
@@ -438,6 +438,13 @@ export async function listTickets(req, res) {
     where.openedAt = {};
     if (from) where.openedAt.gte = new Date(from);
     if (to)   where.openedAt.lte = new Date(to);
+  }
+  // Recorte pela data de CONCLUSÃO (o quadro de concluídos do dia): `from`/`to` filtram a data
+  // de abertura, então um chamado aberto em outro dia/mês nunca entraria por eles.
+  if (completedFrom || completedTo) {
+    where.completedAt = {};
+    if (completedFrom) where.completedAt.gte = new Date(completedFrom);
+    if (completedTo)   where.completedAt.lte = new Date(completedTo);
   }
   // Busca e filtro de role geram ORs independentes — combinados via AND no final
   const andClauses = [];

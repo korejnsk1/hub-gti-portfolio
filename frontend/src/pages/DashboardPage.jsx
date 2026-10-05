@@ -960,7 +960,8 @@ export default function DashboardPage() {
       today.setHours(0, 0, 0, 0);
 
       const activeParams = {};
-      const completedParams = { status: "COMPLETED", from: today.toISOString() };
+      // Concluídos do dia pela data de CONCLUSÃO — independe de quando o chamado foi aberto
+      const completedParams = { status: "COMPLETED", completedFrom: today.toISOString(), limit: 500 };
       if (categoryFilter) {
         activeParams.categoryId = categoryFilter;
         completedParams.categoryId = categoryFilter;
@@ -972,7 +973,7 @@ export default function DashboardPage() {
       // "sumir" do Quadro mas continuar aparecendo na Lista.
 
       // Ativos: sem filtro de data (mostra todos em aberto independente de quando foram criados)
-      // Concluídos: apenas os de hoje
+      // Concluídos: todos os concluídos hoje (mesmo os abertos em outro dia ou mês)
       // Reabertos: busca à parte (ver comentário em reopened=true no backend) — a listagem
       // de ativos ordena por openedAt (data original) e corta em 500, então um chamado antigo
       // reaberto pode ficar fora da janela mesmo estando ativo de novo
