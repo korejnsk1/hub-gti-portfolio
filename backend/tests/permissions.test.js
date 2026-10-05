@@ -12,6 +12,8 @@ describe("Rotas ADMIN-only", () => {
     ["GET",    "/api/users"],
     ["POST",   "/api/categories"],
     ["GET",    "/api/departments/all"],
+    ["GET",    "/api/analytics/department-compare"],
+    ["GET",    "/api/analytics/department-compare/tickets"],
   ];
 
   for (const [method, path] of adminRoutes) {

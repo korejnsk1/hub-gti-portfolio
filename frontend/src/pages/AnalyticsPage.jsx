@@ -11,9 +11,10 @@ import {
 import {
   Calendar, BarChart2, PieChart as PieChartIcon, TrendingUp,
   FileText, Ticket, ClipboardList, Layers, Star, Monitor, RefreshCw,
-  ChevronLeft, ChevronRight, AlertTriangle, Search, X, Ban,
+  ChevronLeft, ChevronRight, AlertTriangle, Search, X, Ban, Building2,
 } from "lucide-react";
 import DateInput from "../components/DateInput";
+import DepartmentComparePanel from "../components/DepartmentComparePanel";
 
 // ── Month helpers ─────────────────────────────────────────────────────────────
 const MONTH_NAMES = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
@@ -1064,7 +1065,7 @@ export default function AnalyticsPage() {
   const isAdmin = user?.role === "ADMIN";
   const chartTheme = useChartTheme();
 
-  const [panel,    setPanel]   = useState("chamados"); // "chamados" | "os" | "ativos" | "avaliacoes"
+  const [panel,    setPanel]   = useState("chamados"); // "chamados" | "os" | "ativos" | "avaliacoes" | "setor"
   const [range,    setRange]   = useState({ from: thirtyAgo, to: today });
 
   // Ticket data
@@ -1375,15 +1376,18 @@ export default function AnalyticsPage() {
     { key: "os",         label: "Ordens de Serviço", Icon: ClipboardList },
     { key: "ativos",     label: "Parqueamento",      Icon: Monitor       },
     ...(isAdmin ? [{ key: "avaliacoes", label: "Avaliações", Icon: Star }] : []),
+    ...(isAdmin ? [{ key: "setor", label: "Por setor", Icon: Building2 }] : []),
   ];
+  // Abas com filtro/exportação próprios — escondem o filtro de período e o PDF globais
+  const ownFilters = panel === "avaliacoes" || panel === "ativos" || panel === "setor";
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
       <main className="max-w-[1800px] mx-auto p-4 md:p-6 space-y-5">
 
         {/* Filtro de período + PDF */}
-        <div className="card px-5 py-4 flex flex-wrap items-end gap-4">
-          {panel !== "avaliacoes" && panel !== "ativos" && (
+        <div className={`card px-5 py-4 flex flex-wrap items-end gap-4 ${panel === "setor" ? "hidden" : ""}`}>
+          {!ownFilters && (
             <>
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-gray-200">
                 <Calendar size={16} className="text-brand-600" />
@@ -1413,8 +1417,8 @@ export default function AnalyticsPage() {
           )}
 
           <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
-            {pdfErr && panel !== "avaliacoes" && panel !== "ativos" && <span className="text-xs text-red-600 dark:text-red-400">{pdfErr}</span>}
-            {panel !== "avaliacoes" && panel !== "ativos" && (
+            {pdfErr && !ownFilters && <span className="text-xs text-red-600 dark:text-red-400">{pdfErr}</span>}
+            {!ownFilters && (
               <>
                 <button
                   onClick={handlePdf}
@@ -1568,6 +1572,8 @@ export default function AnalyticsPage() {
         )}
 
         {/* ── AVALIAÇÕES panel (admin only) ── */}
+        {panel === "setor" && isAdmin && <DepartmentComparePanel />}
+
         {panel === "avaliacoes" && isAdmin && (() => {
           const ratingColor = (v) => v >= 4 ? "text-green-600 dark:text-green-400" : v >= 3 ? "text-amber-600 dark:text-amber-400" : "text-red-600 dark:text-red-400";
           const stars = (avg) => [1,2,3,4,5].map((n) => (
