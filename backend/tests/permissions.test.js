@@ -13,6 +13,7 @@ describe("Rotas ADMIN-only", () => {
     ["POST",   "/api/categories"],
     ["GET",    "/api/departments/all"],
     ["GET",    "/api/analytics/department-compare"],
+    ["GET",    "/api/analytics/department-compare/options"],
     ["GET",    "/api/analytics/department-compare/tickets"],
   ];
 

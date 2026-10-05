@@ -47,7 +47,7 @@ import {
   ticketsSla, ticketsSlaByUnit, ticketsDetail, osDetail, periodTotals,
   assetsSummary,
 } from "../controllers/analyticsController.js";
-import { departmentCompare, departmentCompareTickets } from "../controllers/departmentCompareController.js";
+import { departmentCompare, departmentCompareTickets, departmentCompareOptions } from "../controllers/departmentCompareController.js";
 import {
   createWorkOrder, listWorkOrders, countWorkOrders, listCalendarWorkOrders, getWorkOrder, updateWorkOrder,
   transitionWorkOrder, reopenWorkOrder, addTecnico, removeTecnico, linkTicket, unlinkTicket,
@@ -392,6 +392,7 @@ router.patch("/analytics/feedback/:id/response", ...feedbackAccess, respondToFee
 router.delete("/analytics/feedback/:id",         ...feedbackAccess, voidFeedback);
 
 // ── Comparativo por setor (ADMIN only) ─────────────────────────────────────────
+router.get("/analytics/department-compare/options", ...feedbackAccess, departmentCompareOptions);
 router.get("/analytics/department-compare",         ...feedbackAccess, departmentCompare);
 router.get("/analytics/department-compare/tickets", ...feedbackAccess, departmentCompareTickets);
 

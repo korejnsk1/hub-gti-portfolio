@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell,
   LineChart, Line, Legend,
 } from "recharts";
-import { FileText, X, ExternalLink, ArrowLeftRight, Info } from "lucide-react";
+import { FileText, X, ExternalLink, ArrowLeftRight, Info, ChevronDown, Check, Search } from "lucide-react";
 import { api } from "../lib/api";
 import { Spinner } from "./ui";
 import { useTheme } from "../context/ThemeContext";
@@ -17,7 +17,8 @@ import { STATUS_LABEL } from "../lib/statuses";
 const COLOR_A = "#8b5cf6";
 const COLOR_B = "#2563eb";
 const MIN_RATINGS = 3; // abaixo disso a nota média é só um aviso, não um indicador
-const DEPT_STORAGE_KEY = "hd_cmp_dept";
+const DEPT_STORAGE_KEY = "hd_cmp_depts"; // JSON com os ids dos setores escolhidos
+const LEGACY_DEPT_STORAGE_KEY = "hd_cmp_dept"; // versão antiga: um único id
 
 // ── Formatação ────────────────────────────────────────────────────────────────
 const MONTH_NAMES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -295,8 +296,107 @@ function CategoryChart({ rows, months, theme }) {
   );
 }
 
+function scopeLabel(departments) {
+  return departments.length === 1 ? departments[0].name : `${departments.length} setores`;
+}
+
+const normalize = (str) => String(str ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function loadSavedDepartments() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DEPT_STORAGE_KEY) || "null");
+    if (Array.isArray(saved)) return saved.map(Number).filter(Boolean);
+    const legacy = Number(localStorage.getItem(LEGACY_DEPT_STORAGE_KEY));
+    return legacy ? [legacy] : [];
+  } catch { return []; }
+}
+
+// Lista suspensa com busca e caixas de seleção (vários itens ao mesmo tempo)
+function MultiSelect({ options, value, onChange, placeholder, noun }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  const selected = useMemo(() => new Set(value), [value]);
+  const filtered = options.filter((o) => normalize(o.label).includes(normalize(query.trim())));
+
+  const toggle = (id) => onChange(selected.has(id) ? value.filter((v) => v !== id) : [...value, id]);
+  const selectFiltered = () => onChange([...new Set([...value, ...filtered.map((o) => o.id)])]);
+
+  const summary = value.length === 0
+    ? placeholder
+    : value.length === 1
+      ? (options.find((o) => o.id === value[0])?.label ?? `1 ${noun}`)
+      : `${value.length} ${noun}s selecionados`;
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="field-input flex items-center justify-between gap-2 text-left"
+      >
+        <span className={`truncate ${value.length === 0 ? "text-slate-400 dark:text-gray-500" : ""}`}>{summary}</span>
+        <ChevronDown size={14} className={`shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open && (
+        <div className="absolute z-30 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg">
+          <div className="p-2 border-b border-slate-100 dark:border-gray-800">
+            <div className="relative">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar..."
+                className="field-input pl-8 py-1.5 text-sm"
+              />
+            </div>
+            <div className="mt-1.5 flex items-center justify-between text-xs">
+              <button type="button" onClick={selectFiltered} className="font-medium text-brand-600 dark:text-brand-400 hover:underline">
+                {query.trim() ? `Selecionar os ${filtered.length} encontrados` : "Selecionar todos"}
+              </button>
+              <button type="button" onClick={() => onChange([])} disabled={value.length === 0} className="text-slate-500 dark:text-gray-400 hover:underline disabled:opacity-40">
+                Limpar
+              </button>
+            </div>
+          </div>
+          <div className="max-h-64 overflow-y-auto py-1">
+            {filtered.length === 0 ? (
+              <p className="px-3 py-3 text-xs text-slate-400 dark:text-gray-500">Nenhum resultado.</p>
+            ) : filtered.map((o) => {
+              const on = selected.has(o.id);
+              return (
+                <button
+                  type="button"
+                  key={o.id}
+                  onClick={() => toggle(o.id)}
+                  className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-gray-800"
+                >
+                  <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${on ? "bg-brand-600 border-brand-600 text-white" : "border-slate-300 dark:border-gray-600"}`}>
+                    {on && <Check size={11} />}
+                  </span>
+                  <span className="truncate text-slate-700 dark:text-gray-200">{o.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Drill-down: chamados que compõem uma linha ────────────────────────────────
-function DrillModal({ drill, departmentId, months, onClose }) {
+function DrillModal({ drill, departmentIds, techId, months, onClose }) {
   const [which, setWhich] = useState("b");
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState("");
@@ -305,12 +405,12 @@ function DrillModal({ drill, departmentId, months, onClose }) {
     let alive = true;
     setRows(null); setErr("");
     api.get("/analytics/department-compare/tickets", {
-      params: { departmentId, month: months[which], kind: drill.kind, key: drill.row.key },
+      params: { departmentIds, techId: techId || undefined, month: months[which], kind: drill.kind, key: drill.row.key },
     })
       .then((r) => alive && setRows(r.data))
       .catch((e) => alive && setErr(e.response?.data?.error || "Erro ao carregar os chamados"));
     return () => { alive = false; };
-  }, [which, drill, departmentId, months]);
+  }, [which, drill, departmentIds, techId, months]);
 
   const fmtDate = (v) => (v ? new Date(v).toLocaleDateString("pt-BR") : "—");
 
@@ -397,56 +497,95 @@ const SUMMARY_ROWS = [
   { label: "Avaliações recebidas",     get: (s) => s.ratingCount,     fmt: fmtNumber },
 ];
 
+// A fonte padrão do PDF não tem ▲/▼/— (viram lixo e desalinham a célula): usa só ASCII/Latin-1.
+const pdfText = (v) => String(v ?? "").replace(/—/g, "-").replace(/›/g, ">");
+const pdfDelta = (d) => (d ? d.text : "-");
+
 async function exportPdf(data, tables) {
   const { jsPDF } = await import("jspdf");
   const { autoTable } = await import("jspdf-autotable");
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const { a: mA, b: mB } = data.months;
   const M = 12;
+  const LABEL_W = 95;  // coluna do nome (setor/técnico/categoria...)
+  const GROUP_W = 66;  // cada métrica ocupa 3 colunas: mês A + mês B + variação
+  const NUM_W = [22, 22, 22];
+  const pageH = doc.internal.pageSize.getHeight();
+
   const common = {
     margin: { left: M, right: M, top: 12, bottom: 12 },
-    headStyles: { fillColor: [37, 99, 235], textColor: 255, fontSize: 8, fontStyle: "bold" },
-    bodyStyles: { fontSize: 8, textColor: [15, 23, 42] },
+    headStyles: { fillColor: [37, 99, 235], textColor: 255, fontSize: 8, fontStyle: "bold", halign: "right" },
+    bodyStyles: { fontSize: 8, textColor: [15, 23, 42], halign: "right" },
     alternateRowStyles: { fillColor: [241, 245, 249] },
-    styles: { cellPadding: 1.6, font: "helvetica" },
-    didParseCell: (d) => { if (d.column.index > 0) d.cell.styles.halign = "right"; },
+    styles: { cellPadding: 1.6, font: "helvetica", overflow: "linebreak" },
   };
+  // Primeira coluna (nomes) à esquerda; as demais seguem o halign "right" acima.
+  const leftFirstCol = (d) => { if (d.column.index === 0) d.cell.styles.halign = "left"; };
 
   doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(15, 23, 42);
-  doc.text(`Relatório por setor — ${data.department.name}`, M, 16);
+  doc.text(pdfText(`Relatório por setor - ${scopeLabel(data.departments)}`), M, 16);
   doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(71, 85, 105);
-  doc.text(`Comparativo ${fmtMonth(mA)} (A) x ${fmtMonth(mB)} (B) · gerado em ${new Date().toLocaleString("pt-BR")}`, M, 22);
+  doc.text(pdfText(`Comparativo ${fmtMonth(mA)} (A) x ${fmtMonth(mB)} (B) - gerado em ${new Date().toLocaleString("pt-BR")}`), M, 22);
+
+  // Filtros aplicados (lista de setores quando há mais de um, e técnico)
+  const filterLines = [];
+  if (data.departments.length > 1) filterLines.push(`Setores: ${data.departments.map((d) => d.name).join(", ")}`);
+  if (data.technician) filterLines.push(`Técnico: ${data.technician.name}`);
+  const wrapped = filterLines.flatMap((l) => doc.splitTextToSize(pdfText(l), doc.internal.pageSize.getWidth() - M * 2));
+  wrapped.forEach((line, i) => doc.text(line, M, 27 + i * 4));
+  const tableStartY = 27 + (wrapped.length ? wrapped.length * 4 + 1 : 0);
 
   autoTable(doc, {
     ...common,
-    startY: 27,
+    startY: tableStartY,
+    tableWidth: LABEL_W + NUM_W.reduce((x, y) => x + y, 0),
+    columnStyles: { 0: { cellWidth: LABEL_W }, 1: { cellWidth: NUM_W[0] }, 2: { cellWidth: NUM_W[1] }, 3: { cellWidth: NUM_W[2] } },
+    didParseCell: leftFirstCol,
     head: [["Indicador", fmtMonth(mA), fmtMonth(mB), "Variação"]],
     body: SUMMARY_ROWS.map((r) => {
       const a = r.get(data.summary.a), b = r.get(data.summary.b);
-      const d = computeDelta(a, b, r.mode);
-      return [r.label, r.fmt(a), r.fmt(b), d ? `${arrow(d)}${d.text}` : "—"];
+      return [r.label, r.fmt(a), r.fmt(b), pdfDelta(computeDelta(a, b, r.mode))].map(pdfText);
     }),
   });
 
   for (const t of tables) {
-    const head = [t.labelHeader, ...t.columns.flatMap((c) => [`${c.label} ${fmtMonth(mA)}`, `${c.label} ${fmtMonth(mB)}`, "Var."])];
     const body = t.rows.slice(0, 25).map((row) => [
       row.category ? `${row.label} (${row.category})` : row.label,
-      ...t.columns.flatMap((c) => {
-        const d = computeDelta(c.value(row.a), c.value(row.b), c.mode);
-        return [cellText(c, row.a), cellText(c, row.b), d ? `${arrow(d)}${d.text}` : "—"];
-      }),
-    ]);
+      ...t.columns.flatMap((c) => [
+        cellText(c, row.a), cellText(c, row.b), pdfDelta(computeDelta(c.value(row.a), c.value(row.b), c.mode)),
+      ]),
+    ].map(pdfText));
     if (body.length === 0) continue;
 
     let y = doc.lastAutoTable.finalY + 8;
-    if (y > doc.internal.pageSize.getHeight() - 40) { doc.addPage(); y = 16; }
+    if (y > pageH - 45) { doc.addPage(); y = 16; }
     doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(37, 99, 235);
-    doc.text(t.title, M, y);
-    autoTable(doc, { ...common, startY: y + 2, head: [head], body });
+    doc.text(pdfText(t.title), M, y);
+
+    // Cabeçalho em dois níveis (nome da métrica sobre A / B / Var.), como na tela
+    const head = [
+      [{ content: t.labelHeader, rowSpan: 2, styles: { halign: "left", valign: "bottom" } },
+       ...t.columns.map((c) => ({ content: c.label, colSpan: 3, styles: { halign: "center" } }))],
+      t.columns.flatMap(() => [fmtMonth(mA), fmtMonth(mB), "Var."]),
+    ];
+    const columnStyles = { 0: { cellWidth: LABEL_W } };
+    t.columns.forEach((_, g) => NUM_W.forEach((w, k) => { columnStyles[1 + g * 3 + k] = { cellWidth: w }; }));
+
+    autoTable(doc, {
+      ...common,
+      startY: y + 2,
+      tableWidth: LABEL_W + t.columns.length * GROUP_W,
+      columnStyles,
+      didParseCell: leftFirstCol,
+      head,
+      body,
+    });
   }
 
-  doc.save(`relatorio-setor-${data.department.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${mA}-vs-${mB}.pdf`);
+  const slug = (v) => String(v).replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
+  const parts = [slug(data.departments.length === 1 ? data.departments[0].name : `${data.departments.length}-setores`)];
+  if (data.technician) parts.push(slug(data.technician.name));
+  doc.save(`relatorio-setor-${parts.join("-")}-${mA}-vs-${mB}.pdf`);
 }
 
 // ── Painel ────────────────────────────────────────────────────────────────────
@@ -455,9 +594,9 @@ export default function DepartmentComparePanel() {
   const currentMonth = monthFromNow(0);
 
   const [departments, setDepartments] = useState([]);
-  const [deptId, setDeptId] = useState(() => {
-    try { return localStorage.getItem(DEPT_STORAGE_KEY) || ""; } catch { return ""; }
-  });
+  const [technicians, setTechnicians] = useState([]);
+  const [deptIds, setDeptIds] = useState(loadSavedDepartments);
+  const [techId, setTechId] = useState("");
   const [monthA, setMonthA] = useState(monthFromNow(-1));
   const [monthB, setMonthB] = useState(currentMonth);
 
@@ -468,34 +607,51 @@ export default function DepartmentComparePanel() {
   const [pdfBusy, setPdfBusy] = useState(false);
 
   useEffect(() => {
-    api.get("/departments/all").then((r) => setDepartments(r.data ?? [])).catch(() => setError("Não foi possível carregar os setores."));
+    api.get("/analytics/department-compare/options")
+      .then((r) => {
+        setDepartments(r.data.departments ?? []);
+        setTechnicians(r.data.technicians ?? []);
+        // descarta setores salvos que não existem mais
+        const known = new Set((r.data.departments ?? []).map((d) => d.id));
+        setDeptIds((prev) => prev.filter((id) => known.has(id)));
+      })
+      .catch(() => setError("Não foi possível carregar os filtros."));
   }, []);
 
+  const deptKey = deptIds.join(",");
+
   useEffect(() => {
-    if (!deptId || !monthA || !monthB) { setData(null); return; }
+    if (!deptKey || !monthA || !monthB) { setData(null); return undefined; }
     let alive = true;
     setLoading(true); setError("");
-    api.get("/analytics/department-compare", { params: { departmentId: deptId, monthA, monthB } })
+    api.get("/analytics/department-compare", { params: { departmentIds: deptKey, techId: techId || undefined, monthA, monthB } })
       .then((r) => alive && setData(r.data))
       .catch((e) => alive && setError(e.response?.data?.error || "Erro ao carregar o comparativo"))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [deptId, monthA, monthB]);
+  }, [deptKey, techId, monthA, monthB]);
 
-  function chooseDepartment(id) {
-    setDeptId(id);
-    try { localStorage.setItem(DEPT_STORAGE_KEY, id); } catch { /* sem storage: só não lembra a escolha */ }
+  function chooseDepartments(ids) {
+    setDeptIds(ids);
+    try { localStorage.setItem(DEPT_STORAGE_KEY, JSON.stringify(ids)); } catch { /* sem storage: só não lembra a escolha */ }
   }
+
+  const departmentOptions = useMemo(
+    () => departments.map((d) => ({ id: d.id, label: d.active === false ? `${d.name} (inativo)` : d.name })),
+    [departments],
+  );
 
   const months = data?.months ?? { a: monthA, b: monthB };
   const openDrill = (kind) => (row) => setDrill({ kind, row });
 
   // Mesmo conjunto de tabelas na tela e no PDF
+  const multiDept = !!data && data.departments.length > 1;
   const tables = data ? [
+    ...(multiDept ? [{ id: "departments", title: "Chamados por setor", labelHeader: "Setor", rows: data.departmentBreakdown, columns: [COUNT_COL, TIME_COL], kind: "department" }] : []),
     { id: "subcategories", title: "Mais solicitados", labelHeader: "Subcategoria", rows: data.subcategories, columns: [COUNT_COL], kind: "subcategory" },
     { id: "requesters",    title: "Usuários que mais solicitam", labelHeader: "Usuário", rows: data.requesters, columns: [COUNT_COL], kind: "requester" },
     { id: "categories",    title: "Categorias", labelHeader: "Categoria", rows: data.categories, columns: [COUNT_COL, TIME_COL], kind: "category" },
-    { id: "techAttended",  title: "Técnicos que mais atenderam o setor", labelHeader: "Técnico", rows: data.techAttended, columns: [ATTENDED_COL, TIME_COL], kind: "technician" },
+    { id: "techAttended",  title: "Técnicos que mais atenderam", labelHeader: "Técnico", rows: data.techAttended, columns: [ATTENDED_COL, TIME_COL], kind: "technician" },
     { id: "techRatings",   title: "Nota média por técnico", labelHeader: "Técnico", rows: data.techRatings, columns: [RATING_COL] },
     { id: "nucleoRatings", title: "Nota média por núcleo", labelHeader: "Núcleo", rows: data.nucleoRatings, columns: [RATING_COL] },
   ] : [];
@@ -534,12 +690,23 @@ export default function DepartmentComparePanel() {
     <div className="space-y-5">
       {/* Controles */}
       <div className="card px-5 py-4 flex flex-wrap items-end gap-4">
-        <div className="min-w-[240px] flex-1 max-w-sm">
-          <label className="field-label text-xs">Setor</label>
-          <select className="field-input" value={deptId} onChange={(e) => chooseDepartment(e.target.value)}>
-            <option value="">Selecione um setor…</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.id}>{d.name}{d.active === false ? " (inativo)" : ""}</option>
+        <div className="min-w-[260px] flex-1 max-w-sm">
+          <label className="field-label text-xs">Setores</label>
+          <MultiSelect
+            options={departmentOptions}
+            value={deptIds}
+            onChange={chooseDepartments}
+            placeholder="Selecione um ou mais setores…"
+            noun="setor"
+          />
+        </div>
+
+        <div className="min-w-[200px] max-w-xs">
+          <label className="field-label text-xs">Técnico</label>
+          <select className="field-input" value={techId} onChange={(e) => setTechId(e.target.value)}>
+            <option value="">Todos os técnicos</option>
+            {technicians.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}{t.active === false ? " (inativo)" : ""}</option>
             ))}
           </select>
         </div>
@@ -575,22 +742,22 @@ export default function DepartmentComparePanel() {
         </div>
       </div>
 
-      {(inProgress(monthA) || inProgress(monthB)) && deptId && (
+      {(inProgress(monthA) || inProgress(monthB)) && deptIds.length > 0 && (
         <p className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400">
           <Info size={13} /> O mês corrente ainda está em andamento — a comparação com um mês fechado tende a mostrar números menores.
         </p>
       )}
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
-      {!deptId ? (
-        <div className="card p-10 text-center text-sm text-slate-400 dark:text-gray-500">Selecione um setor para ver o comparativo.</div>
+      {deptIds.length === 0 ? (
+        <div className="card p-10 text-center text-sm text-slate-400 dark:text-gray-500">Selecione ao menos um setor para ver o comparativo.</div>
       ) : !data ? (
         loading ? <div className="card flex justify-center p-10"><Spinner /></div> : null
       ) : (
         <div className={`space-y-5 transition-opacity ${loading ? "opacity-50" : ""}`}>
           {noData && (
             <div className="card p-4 text-sm text-slate-500 dark:text-gray-400">
-              Nenhum chamado de <strong>{data.department.name}</strong> em {fmtMonth(months.a)} nem em {fmtMonth(months.b)}.
+              Nenhum chamado de <strong>{scopeLabel(data.departments)}</strong>{data.technician ? <> atribuído a <strong>{data.technician.name}</strong></> : null} em {fmtMonth(months.a)} nem em {fmtMonth(months.b)}.
             </div>
           )}
 
@@ -608,6 +775,8 @@ export default function DepartmentComparePanel() {
 
           <TrendCharts trend={data.trend} months={months} theme={theme} />
 
+          {multiDept && renderTable("departments", { hint: `Contribuição de cada um dos ${data.departments.length} setores; os demais quadros somam todos.` })}
+
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
             {renderTable("subcategories", { hint: "Subcategorias abertas no mês, ordenadas pelo mês B." })}
             {renderTable("requesters")}
@@ -622,7 +791,7 @@ export default function DepartmentComparePanel() {
               {renderTable("categories", { hint: "Tempo médio = abertura até a conclusão (só chamados concluídos)." })}
             </div>
             <div className="space-y-5">
-              {renderTable("techAttended", { hint: "Chamados concluídos por técnico neste setor, em ordem decrescente." })}
+              {renderTable("techAttended", { hint: "Chamados concluídos por técnico, em ordem decrescente." })}
               {renderTable("techRatings", { hint: `Médias com menos de ${MIN_RATINGS} avaliações aparecem esmaecidas.` })}
               {renderTable("nucleoRatings", { limit: 10 })}
             </div>
@@ -630,13 +799,21 @@ export default function DepartmentComparePanel() {
 
           <div className="card p-4 text-xs text-slate-400 dark:text-gray-500 space-y-1">
             <p className="font-medium text-slate-500 dark:text-gray-400">Como os números são calculados</p>
-            <p>Chamados são contados pelo mês de abertura e não incluem cancelados. Notas são contadas pelo mês em que a avaliação foi enviada, e vão para o técnico que atendeu na hora da avaliação.</p>
+            <p>Chamados são contados pelo mês de abertura e não incluem cancelados. Com mais de um setor, os números são a soma de todos; com técnico, valem só os chamados atribuídos a ele e as avaliações que ele recebeu. Notas são contadas pelo mês em que a avaliação foi enviada, e vão para o técnico que atendeu na hora da avaliação.</p>
             <p>Espera = abertura até o início do atendimento; execução = início do atendimento até a conclusão; resolução = abertura até a conclusão. Os tempos são em horas corridas (não descontam fins de semana nem pausas) e consideram só chamados concluídos.</p>
           </div>
         </div>
       )}
 
-      {drill && data && <DrillModal drill={drill} departmentId={data.department.id} months={months} onClose={() => setDrill(null)} />}
+      {drill && data && (
+        <DrillModal
+          drill={drill}
+          departmentIds={data.departments.map((d) => d.id).join(",")}
+          techId={data.technician?.id}
+          months={months}
+          onClose={() => setDrill(null)}
+        />
+      )}
     </div>
   );
 }
