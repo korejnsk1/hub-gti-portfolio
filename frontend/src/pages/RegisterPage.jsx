@@ -192,7 +192,7 @@ export default function RegisterPage() {
 
   // ── Formulário ───────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950 flex items-start justify-center py-10 px-4">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950 flex items-start justify-center py-10 px-4">
       {/* Toggle tema */}
       <button
         onClick={toggle}

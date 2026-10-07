@@ -10,6 +10,7 @@ import { nextOsSeq } from "../utils/nextSequence.js";
 import { saveDeliveryPhoto, deliveryPhotoUrl, osPhotoUrl } from "../utils/osDeliveryPhoto.js";
 import { catalogPhotoUrl } from "../utils/catalogPhoto.js";
 import { canPause } from "../utils/ticketStateMachine.js";
+import { OS_CHAIN_TYPES, buildChain } from "../utils/osChain.js";
 
 const __dirname  = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_OS = path.join(__dirname, "../../uploads/os");
@@ -108,6 +109,10 @@ export function formatOs(os) {
       color:  os.tipo.color,
       fields: os.tipo.fields ?? [],
       authorizationLabel: os.tipo.authorizationLabel ?? null,
+      // chaves de formData que guardam título e datas do evento (tipos com calendário)
+      calendarTitleField:   os.tipo.calendarTitleField   ?? null,
+      calendarDateField:    os.tipo.calendarDateField    ?? null,
+      calendarEndDateField: os.tipo.calendarEndDateField ?? null,
     } : null,
     status:      os.status,
     formData:    os.formData ?? {},
@@ -196,7 +201,10 @@ export function formatOs(os) {
   };
 }
 
-const tipoSelect = { id: true, name: true, color: true, fields: true, authorizationLabel: true };
+const tipoSelect = {
+  id: true, name: true, color: true, fields: true, authorizationLabel: true,
+  calendarTitleField: true, calendarDateField: true, calendarEndDateField: true,
+};
 
 const assetSelect = {
   id: true, tombo: true, hostname: true, status: true, setor: true, responsavel: true,
@@ -546,11 +554,27 @@ export async function countWorkOrders(req, res) {
   }
 }
 
+const OS_STATUSES = ["ABERTA", "EM_ANDAMENTO", "CONCLUIDA", "CANCELADA"];
+
+// GET /work-orders
+//   status=ABERTA | statuses=ABERTA,EM_ANDAMENTO   filtro por situação (um ou vários)
+//   unitId, tipoId, ticketId                        filtros diretos
+//   from/to                                         data de CRIAÇÃO
+//   closedFrom/closedTo                             data de FECHAMENTO (concluída ou cancelada)
+//   limit (máx. 500) / offset                       paginação
+// Lista só de OS fechadas (statuses ⊂ {CONCLUIDA, CANCELADA}) vem da mais recém-fechada para a
+// mais antiga; as demais, da mais recém-criada. Cada OS traz `pendingItemReturns` (itens de
+// Evento ainda sem devolução) e, quando faz parte da cadeia Recolhimento → Manutenção →
+// Entrega de um chamado, `chain` com as etapas.
 export async function listWorkOrders(req, res) {
   try {
-    const { status, unitId, tipoId, limit, offset, ticketId, from, to } = req.query;
+    const { status, statuses, unitId, tipoId, limit, offset, ticketId, from, to, closedFrom, closedTo } = req.query;
     const where = {};
-    if (status  && ["ABERTA","EM_ANDAMENTO","CONCLUIDA","CANCELADA"].includes(status)) where.status  = status;
+
+    const wanted = (statuses ? String(statuses).split(",") : status ? [status] : []).filter((x) => OS_STATUSES.includes(x));
+    if (wanted.length === 1) where.status = wanted[0];
+    else if (wanted.length > 1) where.status = { in: wanted };
+
     if (unitId  && !isNaN(Number(unitId)))  where.unitId  = Number(unitId);
     if (tipoId  && !isNaN(Number(tipoId)))  where.tipoId  = Number(tipoId);
     if (ticketId && !isNaN(Number(ticketId))) where.tickets = { some: { ticketId: Number(ticketId) } };
@@ -559,19 +583,46 @@ export async function listWorkOrders(req, res) {
       if (from) where.createdAt.gte = new Date(from);
       if (to)   where.createdAt.lte = new Date(to);
     }
+    if (closedFrom || closedTo) {
+      const range = {};
+      if (closedFrom) range.gte = new Date(closedFrom);
+      if (closedTo)   range.lte = new Date(closedTo);
+      where.OR = [{ concludedAt: range }, { cancelledAt: range }];
+    }
 
     const take = Math.min(Number(limit)  || 100, 500);
     const skip = Math.max(Number(offset) || 0,   0);
+    const onlyClosed = wanted.length > 0 && wanted.every((x) => x === "CONCLUIDA" || x === "CANCELADA");
 
     const rows = await prisma.workOrder.findMany({
       where,
-      include: osListInclude,
-      orderBy: { createdAt: "desc" },
+      // itens de Evento sem devolução entram só para contar (pendingItemReturns)
+      include: { ...osListInclude, requestedItems: { where: { removedAt: null, returnedAt: null }, select: { id: true } } },
+      orderBy: onlyClosed
+        ? [{ concludedAt: "desc" }, { cancelledAt: "desc" }, { createdAt: "desc" }]
+        : { createdAt: "desc" },
       take,
       skip,
     });
 
-    res.json(rows.map((os) => formatOs({ ...os, formData: stripInlineImages(os.formData) })));
+    // Cadeia: uma consulta só para todas as OS irmãs (mesmo chamado) dos tipos da cadeia
+    const chainTicketIds = [...new Set(
+      rows.filter((os) => OS_CHAIN_TYPES.includes(os.tipo?.name)).flatMap((os) => os.tickets.map((t) => t.ticketId)),
+    )];
+    const siblings = chainTicketIds.length === 0 ? [] : await prisma.workOrder.findMany({
+      where: {
+        status: { not: "CANCELADA" },
+        tipo: { name: { in: OS_CHAIN_TYPES } },
+        tickets: { some: { ticketId: { in: chainTicketIds } } },
+      },
+      select: { id: true, osNumber: true, status: true, tipo: { select: { name: true } }, tickets: { select: { ticketId: true } } },
+    });
+
+    res.json(rows.map((os) => ({
+      ...formatOs({ ...os, formData: stripInlineImages(os.formData), requestedItems: [] }),
+      pendingItemReturns: os.requestedItems?.length ?? 0,
+      chain: buildChain(os, siblings),
+    })));
   } catch (e) {
     console.error("listWorkOrders:", e);
     res.status(500).json({ error: "Erro ao listar ordens de serviço" });

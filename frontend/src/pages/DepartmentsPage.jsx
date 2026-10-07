@@ -142,7 +142,7 @@ export default function DepartmentsPage() {
   const inactive = filteredDepts.filter((d) => !d.active);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
       {confirmDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
           <div className="card w-full max-w-sm p-6 space-y-4">

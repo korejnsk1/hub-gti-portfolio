@@ -964,7 +964,7 @@ export default function NewTicketPage() {
     );
     if (createdTicket.approvalStatus === "PENDING") return <ApprovalPendingScreen ticketNumber={createdTicket.ticketNumber} trackToken={createdTicket.trackToken} />;
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-gray-950 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-canvas dark:bg-gray-950 flex items-center justify-center p-4">
         <div className="card p-8 text-center max-w-sm w-full space-y-4">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 mx-auto">
             <CheckCircle2 size={28} />
@@ -988,7 +988,7 @@ export default function NewTicketPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950 flex flex-col">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950 flex flex-col">
       {/* Header */}
       <header className="bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-700 px-4 h-14 flex items-center gap-3">
         <button
@@ -1575,7 +1575,7 @@ function WhatsappPrintSuccessScreen({ ticketNumber, trackToken, wppPhone, userNa
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950 flex items-center justify-center p-4">
       <div className="card w-full max-w-md p-8 space-y-5">
 
         <div className="text-center space-y-3">
@@ -1640,7 +1640,7 @@ function PrinterCounterSuccessScreen({ ticketNumber, trackToken, printerModel, s
   const supplyWord = subcategoryCode === "PRINTER_TONER" ? "toners" : "resmas de papel";
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950 flex items-center justify-center p-4">
       <div className="card w-full max-w-md p-8 space-y-5">
 
         {/* Cabeçalho */}
@@ -1700,7 +1700,7 @@ function PrinterCounterSuccessScreen({ ticketNumber, trackToken, printerModel, s
 // ── Tela: aguardando aprovação do chefe ──────────────────────────────────────
 function ApprovalPendingScreen({ ticketNumber, trackToken }) {
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950 flex items-center justify-center p-4">
       <div className="card p-8 text-center max-w-sm w-full space-y-4">
         <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 mx-auto">
           <ShieldCheck size={28} />
@@ -1787,7 +1787,7 @@ function RemoteSuccessScreen({ ticketNumber, trackToken }) {
     setTimeout(() => setCopied(false), 2000);
   }
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950 flex items-center justify-center p-4">
       <div className="card w-full max-w-md p-8 space-y-6 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-cyan-100 dark:bg-cyan-900/40 text-cyan-600 dark:text-cyan-400 mx-auto">
           <MonitorSmartphone size={32} />

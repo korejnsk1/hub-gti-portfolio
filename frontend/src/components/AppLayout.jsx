@@ -15,7 +15,7 @@ export default function AppLayout() {
   const { collapsed, toggleCollapsed } = useSidebar();
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <AppSidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
       <div className={`transition-[padding] duration-200 ${collapsed ? "md:pl-16" : "md:pl-64"}`}>
         <Suspense fallback={<ContentSpinner />}>

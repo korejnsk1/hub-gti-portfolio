@@ -364,7 +364,7 @@ export default function CalendarPage() {
   const hasAny = events.length > 0 || reminders.length > 0;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <main className="max-w-6xl mx-auto p-4 md:p-6 space-y-5">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-2">

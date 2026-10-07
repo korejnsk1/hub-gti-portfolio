@@ -604,7 +604,7 @@ export default function InventoryItemDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
+      <div className="min-h-screen bg-canvas dark:bg-gray-950">
         <div className="flex items-center justify-center py-24"><Spinner /></div>
       </div>
     );
@@ -627,7 +627,7 @@ export default function InventoryItemDetailPage() {
   const trackingStyle = TRACKING_MODE_STYLE[item.trackingMode] || TRACKING_MODE_STYLE.QUANTITY;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <main className="max-w-4xl mx-auto px-4 py-6 space-y-5">
 
         {/* Breadcrumb + actions */}

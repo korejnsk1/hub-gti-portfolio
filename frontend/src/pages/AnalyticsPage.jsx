@@ -1382,7 +1382,7 @@ export default function AnalyticsPage() {
   const ownFilters = panel === "avaliacoes" || panel === "ativos" || panel === "setor";
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <main className="max-w-[1800px] mx-auto p-4 md:p-6 space-y-5">
 
         {/* Filtro de período + PDF */}

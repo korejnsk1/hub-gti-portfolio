@@ -41,8 +41,8 @@ function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = 
       title={!expanded ? label : undefined}
       className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${expanded ? "" : "justify-center"} ${
         active
-          ? "bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-400"
-          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-gray-800"
+          ? "bg-brand-600 text-white"
+          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-white/10"
       }`}
     >
       <Icon size={18} className="shrink-0" />
@@ -80,7 +80,7 @@ function SidebarNavContent({
     `flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition ${
       active
         ? "bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 font-medium"
-        : "text-slate-600 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-gray-800 hover:text-slate-900 dark:hover:text-gray-100"
+        : "text-slate-600 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-gray-100"
     }`;
 
   return (
@@ -137,8 +137,8 @@ function SidebarNavContent({
             title={!expanded ? "Config" : undefined}
             className={`w-full relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${expanded ? "" : "justify-center"} ${
               configActive
-                ? "bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-400"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-gray-800"
+                ? "bg-brand-600 text-white"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-white/10"
             }`}
           >
             <Settings size={18} className="shrink-0" />
@@ -150,7 +150,7 @@ function SidebarNavContent({
           </button>
 
           {expanded && configOpen && (
-            <div className="mt-0.5 ml-4 pl-3 border-l border-slate-200 dark:border-gray-700 space-y-0.5">
+            <div className="mt-0.5 ml-4 pl-3 border-l border-slate-200 dark:border-white/10 space-y-0.5">
               <Link to="/painel/sistema" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/sistema"))}>
                 <SlidersHorizontal size={14} /> Sistema
               </Link>
@@ -204,7 +204,7 @@ function SidebarFooter({ expanded, onNavigate, isStaff, isFullStaff, onOpenSearc
   const isAdmin = user?.role === "ADMIN";
 
   return (
-    <div className="border-t border-slate-200 dark:border-gray-700 p-2 space-y-1">
+    <div className="border-t border-slate-200 dark:border-white/10 p-2 space-y-1">
       {isStaff && (
         <div className={`flex items-center gap-2 px-3 py-1.5 ${expanded ? "" : "justify-center"}`} title={socketConnected ? "Atualizações em tempo real ativas" : "Sem conexão em tempo real"}>
           <span className={`h-2 w-2 rounded-full shrink-0 ${socketConnected ? "bg-emerald-500 shadow-[0_0_4px_rgba(16,185,129,0.6)]" : "bg-red-400"}`} />
@@ -214,21 +214,21 @@ function SidebarFooter({ expanded, onNavigate, isStaff, isFullStaff, onOpenSearc
 
       {isFullStaff && (
         <button onClick={onOpenSearch} title="Buscar chamado (Ctrl+K)"
-          className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-gray-800 transition ${expanded ? "" : "justify-center"}`}>
+          className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/10 transition ${expanded ? "" : "justify-center"}`}>
           <Search size={16} className="shrink-0" />
           {expanded && <span className="flex-1 text-left">Buscar</span>}
-          {expanded && <kbd className="text-[10px] text-slate-400 dark:text-gray-500 border border-slate-200 dark:border-gray-700 rounded px-1.5 py-0.5 font-mono">Ctrl K</kbd>}
+          {expanded && <kbd className="text-[10px] text-slate-400 dark:text-gray-500 border border-slate-200 dark:border-white/10 rounded px-1.5 py-0.5 font-mono">Ctrl K</kbd>}
         </button>
       )}
 
       <button onClick={toggle} title={dark ? "Modo claro" : "Modo escuro"}
-        className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-gray-800 transition ${expanded ? "" : "justify-center"}`}>
+        className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/10 transition ${expanded ? "" : "justify-center"}`}>
         {dark ? <Sun size={16} className="shrink-0" /> : <Moon size={16} className="shrink-0" />}
         {expanded && <span>{dark ? "Modo claro" : "Modo escuro"}</span>}
       </button>
 
       <Link to="/perfil" onClick={onNavigate} title="Meu perfil e configurações"
-        className={`group flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-slate-100 dark:hover:bg-gray-800 transition ${expanded ? "" : "justify-center"}`}>
+        className={`group flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-slate-100 dark:hover:bg-white/10 transition ${expanded ? "" : "justify-center"}`}>
         <UserCircle size={16} className="text-slate-500 dark:text-gray-400 shrink-0" />
         {expanded && (
           <>
@@ -256,7 +256,7 @@ function SidebarFooter({ expanded, onNavigate, isStaff, isFullStaff, onOpenSearc
 
       {showCollapseToggle && (
         <button onClick={onToggleCollapse} title={collapsed ? "Expandir" : "Recolher"}
-          className="w-full flex items-center justify-center rounded-lg px-3 py-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200 transition">
+          className="w-full flex items-center justify-center rounded-lg px-3 py-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-gray-500 dark:hover:bg-white/10 dark:hover:text-gray-200 transition">
           {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
         </button>
       )}
@@ -325,8 +325,8 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
   return (
     <>
       {/* ── Desktop: aside fixo ── */}
-      <aside className={`hidden md:flex flex-col fixed left-0 top-0 h-screen z-30 bg-white/90 dark:bg-gray-900/95 backdrop-blur-md border-r border-slate-200 dark:border-gray-700 transition-[width] duration-200 ${collapsed ? "w-16" : "w-64"}`}>
-        <Link to={logoTarget} onClick={handleLogoClick} className={`flex items-center gap-2 h-14 border-b border-slate-200 dark:border-gray-700 shrink-0 ${collapsed ? "justify-center px-0" : "px-4"}`}>
+      <aside className={`hidden md:flex flex-col fixed left-0 top-0 h-screen z-30 dark bg-navy dark:bg-gray-900 border-r border-navy-line dark:border-gray-800 transition-[width] duration-200 ${collapsed ? "w-16" : "w-64"}`}>
+        <Link to={logoTarget} onClick={handleLogoClick} className={`flex items-center gap-2 h-14 border-b border-slate-200 dark:border-white/10 shrink-0 ${collapsed ? "justify-center px-0" : "px-4"}`}>
           <LogoMark />
           {!collapsed && <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">HUB <span className="text-slate-400 dark:text-gray-500 font-normal">GTI</span></span>}
         </Link>
@@ -337,8 +337,8 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
       </aside>
 
       {/* ── Mobile: barra superior sticky ── */}
-      <div className="md:hidden sticky top-0 z-30 h-14 flex items-center gap-3 px-4 bg-white/90 dark:bg-gray-900/95 backdrop-blur-md border-b border-slate-200 dark:border-gray-700">
-        <button onClick={() => setMobileOpen(true)} aria-label="Abrir menu" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-gray-800">
+      <div className="md:hidden sticky top-0 z-30 h-14 flex items-center gap-3 px-4 dark bg-navy dark:bg-gray-900 border-b border-navy-line dark:border-gray-800">
+        <button onClick={() => setMobileOpen(true)} aria-label="Abrir menu" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/10">
           <Menu size={20} />
         </button>
         <Link to={logoTarget} onClick={handleLogoClick} className="flex items-center gap-2">
@@ -352,10 +352,10 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
         className={`fixed inset-0 z-40 md:hidden bg-black/40 transition-opacity duration-200 ${mobileOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
         onClick={() => setMobileOpen(false)}
       />
-      <aside className={`fixed left-0 top-0 h-full w-72 z-40 md:hidden bg-white dark:bg-gray-900 shadow-2xl border-r border-slate-200 dark:border-gray-700 flex flex-col transition-transform duration-200 ease-out ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}>
-        <div className="flex items-center justify-between gap-2 h-14 px-4 border-b border-slate-200 dark:border-gray-700 shrink-0">
+      <aside className={`fixed left-0 top-0 h-full w-72 z-40 md:hidden dark bg-navy dark:bg-gray-900 shadow-2xl border-r border-navy-line dark:border-gray-800 flex flex-col transition-transform duration-200 ease-out ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}>
+        <div className="flex items-center justify-between gap-2 h-14 px-4 border-b border-slate-200 dark:border-white/10 shrink-0">
           <div className="flex items-center gap-2"><LogoMark /><span className="text-sm font-semibold text-slate-800 dark:text-gray-100">HUB <span className="text-slate-400 dark:text-gray-500 font-normal">GTI</span></span></div>
-          <button onClick={() => setMobileOpen(false)} aria-label="Fechar menu" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-gray-800">
+          <button onClick={() => setMobileOpen(false)} aria-label="Fechar menu" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/10">
             <X size={18} />
           </button>
         </div>

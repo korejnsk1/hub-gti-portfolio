@@ -7,6 +7,13 @@ export default {
         sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
       },
       colors: {
+        // Menu lateral (azul-marinho) e fundo da página no modo claro
+        navy: { DEFAULT: "#14213d", line: "#22335a" },
+        gray: {
+          50: "#f6f7fb", 100: "#eef0f6", 200: "#dfe3ec", 300: "#c7cddb", 400: "#aab2c5",
+          500: "#8b93a8", 600: "#5a627a", 700: "#2a3044", 800: "#1e2333", 900: "#151925", 950: "#0b0e16",
+        },
+        canvas: { DEFAULT: "#e6eaf2", deep: "#d9dfec" },
         brand: {
           50:  "#eff6ff",
           100: "#dbeafe",

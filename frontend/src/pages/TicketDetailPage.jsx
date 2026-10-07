@@ -7,7 +7,7 @@ import { useToast } from "../context/ToastContext";
 import { useMessagePopups } from "../context/MessagePopupContext";
 import { StatusBadge, InfoItem, Alert, Spinner, ActiveOsTag, Linkify } from "../components/ui";
 import UserInfoModal from "../components/UserInfoModal";
-import { CreateOsModal } from "./WorkOrdersPage";
+import CreateOsModal from "../features/workorders/CreateOsModal";
 import { formatElapsed, formatTicketOpenElapsed, formatSentTime, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
 import { useServerTick, serverNow } from "../lib/serverTime";
 import { isImageMessage } from "../lib/messages";
@@ -535,7 +535,7 @@ export default function TicketDetailPage() {
   const messagingLocked = user?.role === "TECHNICIAN" && PRE_SERVICE_STATUSES.includes(ticket.status);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
       {showTransfer && (
         <TransferModal
           units={units}

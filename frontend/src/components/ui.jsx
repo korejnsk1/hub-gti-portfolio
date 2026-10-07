@@ -38,14 +38,14 @@ export function Spinner({ className = "h-5 w-5" }) {
 
 // ── Badge de status ────────────────────────────────────────────────────────
 const BADGE_STYLES = {
-  OPEN:       "bg-slate-200  text-slate-700  ring-slate-300  dark:bg-gray-700 dark:text-gray-200 dark:ring-gray-600",
-  VIEWED:     "bg-blue-50    text-blue-700   ring-blue-200   dark:bg-blue-900/40 dark:text-blue-300 dark:ring-blue-700",
-  EN_ROUTE:   "bg-amber-50   text-amber-700  ring-amber-200  dark:bg-amber-900/40 dark:text-amber-300 dark:ring-amber-700",
-  IN_SERVICE: "bg-violet-50  text-violet-700 ring-violet-200 dark:bg-violet-900/40 dark:text-violet-300 dark:ring-violet-700",
-  COMPLETED:  "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300 dark:ring-emerald-700",
-  CANCELADO:  "bg-red-50 text-red-700 ring-red-200 dark:bg-red-900/40 dark:text-red-300 dark:ring-red-700",
-  PAUSADO:    "bg-zinc-100 text-zinc-700 ring-zinc-300 dark:bg-zinc-800/60 dark:text-zinc-300 dark:ring-zinc-600",
-  MANUTENCAO: "bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-900/40 dark:text-orange-300 dark:ring-orange-700",
+  OPEN:       "bg-slate-200  text-slate-700  ring-slate-300  dark:bg-gray-700/70 dark:text-gray-200 dark:ring-gray-600/60",
+  VIEWED:     "bg-blue-50    text-blue-700   ring-blue-200   dark:bg-blue-900/30 dark:text-blue-300 dark:ring-blue-700/40",
+  EN_ROUTE:   "bg-amber-50   text-amber-700  ring-amber-200  dark:bg-amber-900/30 dark:text-amber-300 dark:ring-amber-700/40",
+  IN_SERVICE: "bg-violet-50  text-violet-700 ring-violet-200 dark:bg-violet-900/30 dark:text-violet-300 dark:ring-violet-700/40",
+  COMPLETED:  "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:ring-emerald-700/40",
+  CANCELADO:  "bg-red-50 text-red-700 ring-red-200 dark:bg-red-900/30 dark:text-red-300 dark:ring-red-700/40",
+  PAUSADO:    "bg-zinc-100 text-zinc-700 ring-zinc-300 dark:bg-zinc-800/60 dark:text-zinc-300 dark:ring-zinc-600/40",
+  MANUTENCAO: "bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-900/30 dark:text-orange-300 dark:ring-orange-700/40",
 };
 
 export const STATUS_LABEL = {
@@ -200,5 +200,5 @@ export function TicketSkeletonRow() {
 
 // ── Page shell (área autenticada) ─────────────────────────────────────────
 export function PageShell({ children }) {
-  return <div className="min-h-screen bg-slate-50 dark:bg-gray-950">{children}</div>;
+  return <div className="min-h-screen bg-canvas dark:bg-gray-950">{children}</div>;
 }

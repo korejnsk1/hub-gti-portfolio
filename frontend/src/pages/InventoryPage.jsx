@@ -407,7 +407,7 @@ export default function InventoryPage() {
     }`;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-5">
 
         {/* Page header */}

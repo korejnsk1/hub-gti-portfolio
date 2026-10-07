@@ -75,7 +75,7 @@ export default function N1Page() {
   const withoutTips = categories.filter((c) => !c.n1Tips || JSON.parse(c.n1Tips).length === 0);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <AppHeader />
 
       <main className="max-w-3xl mx-auto p-4 md:p-6 space-y-6">

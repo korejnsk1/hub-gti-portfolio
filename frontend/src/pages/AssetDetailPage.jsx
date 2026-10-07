@@ -889,7 +889,7 @@ export default function AssetDetailPage() {
   const subFields = asset.subcategory?.fields ?? [];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
       {/* Sub-header */}
       <div className="bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-700">
         <div className="max-w-5xl mx-auto px-4 py-2.5 flex flex-col gap-1 text-sm">

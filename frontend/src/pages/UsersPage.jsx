@@ -213,7 +213,7 @@ export default function UsersPage() {
     .filter((u) => !deptFilter || u.department?.id === Number(deptFilter));
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
       {/* ── Modal: confirmação de reset ──────────────────────────────────── */}
       {userModalId && <UserInfoModal userId={userModalId} onClose={() => setUserModalId(null)} />}
 

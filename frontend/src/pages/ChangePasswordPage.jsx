@@ -41,7 +41,7 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-950 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-canvas dark:bg-gray-950 flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-card-md mb-3">
