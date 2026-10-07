@@ -162,6 +162,7 @@ model User {
   openedTickets      Ticket[]   @relation("TicketOpener")
   history            TicketHistory[]
   comments           TicketComment[]
+  cannedReplies      CannedReply[]
   resolvedRequests   PasswordResetRequest[] @relation("ResolvedRequests")
   createdWorkOrders  WorkOrder[]      @relation("OsCreator")
   authorizedWorkOrders WorkOrder[]    @relation("OsAuthorizer")
@@ -406,6 +407,19 @@ model Feedback {
   adminResponseBy   User?     @relation("FeedbackAdminResponse", fields: [adminResponseById], references: [id], onDelete: SetNull)
 
   @@index([technicianId])
+}
+
+// Respostas prontas para as mensagens ao solicitante (pessoais ou, se `shared`, de toda a equipe)
+model CannedReply {
+  id        Int      @id @default(autoincrement())
+  title     String   @db.VarChar(80)
+  text      String   @db.Text
+  shared    Boolean  @default(false)
+  ownerId   Int
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([ownerId])
 }
 
 model TicketComment {

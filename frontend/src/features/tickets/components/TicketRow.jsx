@@ -4,14 +4,17 @@ import { ActiveOsTag, StatusBadge } from "../../../components/ui";
 import { formatTicketOpenElapsed } from "../../../lib/statuses";
 import { serverNow } from "../../../lib/serverTime";
 import { statusColor } from "../utils";
+import { usePeek } from "../../peek/PeekContext";
 import { ApprovalBadge, PriorityBadge } from "./Badges";
 
 export default function TicketRow({ ticket: t, unreadMsgCount = 0, onClearUnread }) {
+  const peek = usePeek();
+  const selected = peek.current?.kind === "ticket" && peek.current.id === t.id;
   return (
     <Link
       to={`/painel/chamado/${t.id}`}
-      onClick={onClearUnread}
-      className="group flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50 dark:hover:bg-gray-800/60 transition-colors duration-150"
+      onClick={(e) => { onClearUnread?.(e); peek.handleClick(e, "ticket", t.id); }}
+      className={`group flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50 dark:hover:bg-gray-800/60 transition-colors duration-150 ${selected ? "bg-brand-50/60 dark:bg-brand-900/10" : ""}`}
     >
       <div className="flex gap-0.5 self-stretch shrink-0">
         <div className={`w-1 rounded-full ${statusColor(t.status)}`} />

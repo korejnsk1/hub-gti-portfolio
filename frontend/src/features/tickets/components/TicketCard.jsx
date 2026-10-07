@@ -3,6 +3,7 @@ import { Clock, Eye } from "lucide-react";
 import { StatusBadge } from "../../../components/ui";
 import Avatar from "../../../components/kit/Avatar";
 import { categoryIcon, categoryTone } from "../../../lib/categoryTheme";
+import { usePeek } from "../../peek/PeekContext";
 import AgeChip from "./AgeChip";
 import OsLine from "./OsLine";
 import PriorityIcon from "./PriorityIcon";
@@ -16,12 +17,14 @@ import { fmtDateShort } from "../utils";
 export default function TicketCard({ ticket: t, unreadMsgCount = 0, onClearUnread, showStatus = false }) {
   const title = t.subcategory?.name ?? t.category?.name ?? "Chamado";
   const CategoryIcon = categoryIcon(t.category);
+  const peek = usePeek();
+  const selected = peek.current?.kind === "ticket" && peek.current.id === t.id;
   return (
     <Link
       to={`/painel/chamado/${t.id}`}
-      onClick={onClearUnread}
+      onClick={(e) => { onClearUnread?.(e); peek.handleClick(e, "ticket", t.id); }}
       title={`Aberto em ${fmtDateShort(t.openedAt)}`}
-      className="block space-y-2 rounded-lg border border-slate-200 bg-white p-2.5 transition hover:border-brand-300 hover:shadow-card dark:border-gray-700/50 dark:bg-gray-800 dark:hover:border-brand-700"
+      className={`block space-y-2 rounded-lg border bg-white p-2.5 transition hover:border-brand-300 hover:shadow-card dark:bg-gray-800 dark:hover:border-brand-700 ${selected ? "border-brand-400 ring-1 ring-brand-300 dark:border-brand-600 dark:ring-brand-700" : "border-slate-200 dark:border-gray-700/50"}`}
     >
       <div className="flex items-start gap-2">
         <span

@@ -31,6 +31,7 @@ import {
   updateDepartment, deleteDepartment,
 } from "../controllers/departmentController.js";
 import { listAuditLogs } from "../controllers/auditController.js";
+import { listCannedReplies, createCannedReply, updateCannedReply, deleteCannedReply } from "../controllers/cannedReplyController.js";
 import { subscribePush, unsubscribePush } from "../controllers/pushController.js";
 import {
   listWorkOrderTypes, createWorkOrderType, updateWorkOrderType,
@@ -233,6 +234,10 @@ router.post("/tickets/:id/maintenance", authRequired, requireRole("TECHNICIAN", 
 router.post("/tickets/:id/resume",      authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), resumeTicket);
 router.patch("/tickets/:id/assign",       authRequired, requireRole("TECHNICIAN", "ADMIN"), assignTicket);
 router.patch("/tickets/:id/recategorize", authRequired, requireRole("TECHNICIAN", "ADMIN"), recategorizeTicket);
+router.get("/canned-replies",        authRequired, requireRole("TECHNICIAN", "ADMIN"), listCannedReplies);
+router.post("/canned-replies",       authRequired, requireRole("TECHNICIAN", "ADMIN"), createCannedReply);
+router.patch("/canned-replies/:id",  authRequired, requireRole("TECHNICIAN", "ADMIN"), updateCannedReply);
+router.delete("/canned-replies/:id", authRequired, requireRole("TECHNICIAN", "ADMIN"), deleteCannedReply);
 router.get("/tickets/:id/comments",   authRequired, listComments);
 router.post("/tickets/:id/comments",  authRequired, addComment);
 router.get("/tickets/:id/messages",   authRequired, requireRole("TECHNICIAN", "ADMIN"), listMessages);

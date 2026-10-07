@@ -797,7 +797,11 @@ export async function transitionTicket(req, res) {
     if (ticket.assignedTechId !== null && ticket.assignedTechId !== req.user.id) {
       return res.status(403).json({ error: "Este chamado está atribuído a outro técnico" });
     }
-    if (!(await isTicketInTechnicianScope(ticket, req.user.id))) {
+    // Assumir um chamado que ainda não tem técnico (Aberto → Visualizado) é permitido mesmo
+    // fora do núcleo do técnico: quem assume leva o chamado para o seu núcleo (o cliente envia
+    // nucleoResponsavel junto). Qualquer outra ação continua restrita ao escopo.
+    const claiming = toStatus === STATUS.VIEWED && ticket.assignedTechId === null;
+    if (!claiming && !(await isTicketInTechnicianScope(ticket, req.user.id))) {
       return res.status(403).json({ error: "Este chamado não está no seu escopo de atendimento" });
     }
   }
@@ -1144,16 +1148,37 @@ export async function reopenTicket(req, res) {
 export async function assignTicket(req, res) {
   const id = Number(req.params.id);
   const { assignedTechId, unitId, nucleoResponsavel } = req.body || {};
-  const ticket = await prisma.ticket.findUnique({ where: { id } });
+  const ticket = await prisma.ticket.findUnique({ where: { id }, include: { assignedTech: { select: { name: true } } } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
-  if (ticket.status === STATUS.OPEN || ticket.status === STATUS.COMPLETED) {
+  if ([STATUS.OPEN, STATUS.COMPLETED, STATUS.CANCELADO].includes(ticket.status)) {
     return res.status(400).json({ error: "Chamado precisa estar em andamento para transferir" });
   }
 
   const patch = {};
-  if (assignedTechId !== undefined)     patch.assignedTechId    = assignedTechId ? Number(assignedTechId) : null;
+  let newTech = null;
+  if (assignedTechId !== undefined) {
+    const techId = Number(assignedTechId);
+    if (!assignedTechId || !Number.isInteger(techId)) return res.status(400).json({ error: "Técnico inválido" });
+    newTech = await prisma.user.findUnique({
+      where: { id: techId },
+      select: { id: true, name: true, role: true, active: true, unitId: true, nucleoResponsavel: true },
+    });
+    if (!newTech || !newTech.active || !["TECHNICIAN", "ADMIN"].includes(newTech.role)) {
+      return res.status(400).json({ error: "Técnico inválido ou inativo" });
+    }
+    patch.assignedTechId = techId;
+    // O chamado acompanha quem recebe: sem unidade/núcleo informados, passa para os do novo técnico.
+    // Sem isso ele continuava no núcleo antigo e o novo técnico não o via no quadro nem conseguia agir.
+    if (unitId === undefined && newTech.unitId != null) patch.unitId = newTech.unitId;
+    if (nucleoResponsavel === undefined && newTech.nucleoResponsavel) patch.nucleoResponsavel = newTech.nucleoResponsavel;
+  }
   if (unitId !== undefined)             patch.unitId            = unitId         ? Number(unitId)         : null;
   if (nucleoResponsavel !== undefined)  patch.nucleoResponsavel = nucleoResponsavel || null;
+  if (Object.keys(patch).length === 0)  return res.status(400).json({ error: "Nada para alterar" });
+
+  const note = newTech
+    ? `Transferência de responsabilidade${ticket.assignedTech ? `: ${ticket.assignedTech.name} → ${newTech.name}` : ` para ${newTech.name}`}`
+    : "Transferência de responsabilidade";
 
   const updated = await prisma.ticket.update({
     where: { id },
@@ -1164,14 +1189,16 @@ export async function assignTicket(req, res) {
           fromStatus:   ticket.status,
           toStatus:     ticket.status,
           actorId:      req.user.id,
-          internalNote: "Transferência de responsabilidade",
+          internalNote: note,
         },
       },
     },
     include: { assignedTech: { select: { id: true, name: true } }, unit: true },
   });
 
-  req.app.get("io")?.emit("ticket:updated", { ticketNumber: updated.ticketNumber, status: updated.status });
+  req.app.get("io")?.emit("ticket:updated", {
+    ticketNumber: updated.ticketNumber, status: updated.status, ticketId: updated.id, assignedTechId: updated.assignedTechId,
+  });
   res.json({ ok: true, technician: updated.assignedTech, unit: updated.unit ? { id: updated.unit.id, name: updated.unit.name } : null });
 }
 

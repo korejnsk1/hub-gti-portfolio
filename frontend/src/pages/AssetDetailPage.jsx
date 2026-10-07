@@ -892,7 +892,7 @@ export default function AssetDetailPage() {
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
       {/* Sub-header */}
       <div className="bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-700">
-        <div className="max-w-5xl mx-auto px-4 py-2.5 flex flex-col gap-1 text-sm">
+        <div className="px-4 py-2.5 flex flex-col gap-1 text-sm">
           <div className="flex items-center gap-3">
             <Link to="/painel/ativos" className="flex items-center gap-1.5 text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition">
               <ArrowLeft size={14} /> Parqueamento
@@ -952,7 +952,7 @@ export default function AssetDetailPage() {
         </div>
       </div>
 
-      <main className="max-w-5xl mx-auto p-4 md:p-6 space-y-5">
+      <main className="p-4 md:p-6 space-y-5">
         {err && (
           <div className="flex items-center gap-2 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-4 py-3 text-sm text-red-700 dark:text-red-300">
             <AlertTriangle size={15} /> {err}

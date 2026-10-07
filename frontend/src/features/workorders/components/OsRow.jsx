@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { CalendarClock, ChevronRight, ClipboardList, Clock, MapPin, Monitor } from "lucide-react";
 import Avatar from "../../../components/kit/Avatar";
+import { usePeek } from "../../peek/PeekContext";
 import { OS_STATUS_LABEL } from "../../../lib/osConstants";
 import { OS_COLUMNS } from "../constants";
 import { fmtDate, osCardMeta, osHeading, tipoTint } from "../utils";
@@ -13,6 +14,8 @@ import { fmtDate, osCardMeta, osHeading, tipoTint } from "../utils";
 const DOT = Object.fromEntries(OS_COLUMNS.map((c) => [c.key, c.dot]));
 
 export default function OsRow({ os, extra = null }) {
+  const peek = usePeek();
+  const selected = peek.current?.kind === "os" && peek.current.id === os.id;
   const { prazo, overdue } = osCardMeta(os);
   const heading = osHeading(os);
   const techs = os.tecnicos ?? [];
@@ -20,7 +23,11 @@ export default function OsRow({ os, extra = null }) {
   const titleCls = "truncate text-sm font-medium text-slate-800 dark:text-gray-100";
 
   return (
-    <Link to={`/painel/os/${os.id}`} className="group flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-gray-800/60">
+    <Link
+      to={`/painel/os/${os.id}`}
+      onClick={(e) => peek.handleClick(e, "os", os.id)}
+      className={`group flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-gray-800/60 ${selected ? "bg-brand-50/60 dark:bg-brand-900/10" : ""}`}
+    >
       <span title={os.tipo?.name} style={tipoTint(os.tipo)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
         <ClipboardList size={16} />
       </span>

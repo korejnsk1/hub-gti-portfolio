@@ -55,7 +55,7 @@ export default function DistributionBar({ items, noun = "chamado", nounPlural, e
         {total === 0 ? (
           <span className="text-slate-500 dark:text-gray-500">{emptyText}</span>
         ) : (
-          items.filter((c) => c.count > 0).map((c) => <LegendItem key={c.key} {...c} />)
+          items.filter((c) => c.count > 0).map((c) => <LegendItem key={c.key} label={c.label} dot={c.dot} count={c.count} />)
         )}
       </div>
     </div>

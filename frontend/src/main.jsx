@@ -107,7 +107,8 @@ function Protected({ children, adminOnly = false, staffOnly = false, fullStaffOn
   return children;
 }
 
-// ── Rodapé com padding lateral nas rotas com sidebar ──────────────────────────
+// ── Rodapé fixo na base da tela, com padding lateral nas rotas com sidebar ──
+// (o conteúdo ganha pb-9, a altura do rodapé, para nada ficar escondido atrás dele).
 // O padding precisa acompanhar o mesmo estado de colapso da sidebar (AppLayout/AppSidebar),
 // senão o rodapé fica com uma faixa em branco (ou desalinhado) quando ela é recolhida.
 function FooterBar() {
@@ -116,7 +117,7 @@ function FooterBar() {
   if (loc.pathname === "/equipe") return null; // já é a página que o link abriria
   const padding = isChromeRoute(loc.pathname) ? (collapsed ? "md:pl-16" : "md:pl-64") : "";
   return (
-    <div className={`transition-[padding] duration-200 ${padding}`}>
+    <div className={`fixed inset-x-0 bottom-0 z-30 transition-[padding] duration-200 ${padding}`}>
       <Footer />
     </div>
   );
@@ -141,7 +142,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             <ToastProvider>
             <SidebarProvider>
               <div className="flex flex-col min-h-screen">
-                <div className="flex-1">
+                <div className="flex-1 pb-9">
                   <ChunkErrorBoundary>
                   <Suspense fallback={<PageSpinner />}>
                     <Routes>

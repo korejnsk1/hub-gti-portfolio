@@ -1,71 +1,47 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { useMessagePopups } from "../context/MessagePopupContext";
-import { StatusBadge, InfoItem, Alert, Spinner, ActiveOsTag, Linkify } from "../components/ui";
+import { useSocket } from "../context/SocketContext";
+import { useDock } from "../features/dock/DockContext";
+import { usePeek } from "../features/peek/PeekContext";
+import { Spinner } from "../components/ui";
 import UserInfoModal from "../components/UserInfoModal";
 import CreateOsModal from "../features/workorders/CreateOsModal";
-import { formatElapsed, formatTicketOpenElapsed, formatSentTime, STATUS_LABEL, STATUS_ORDER, statusIndex } from "../lib/statuses";
-import { useServerTick, serverNow } from "../lib/serverTime";
-import { isImageMessage } from "../lib/messages";
-import { ArrowLeft, Clock, CheckCircle2, Circle, ChevronRight, Trash2, AlertTriangle, MonitorSmartphone, Copy, Check as CheckIcon, ClipboardList, Plus, ExternalLink, Shield, ShieldCheck, ShieldX, ThumbsUp, ThumbsDown, UserCheck, X, MessageSquare, ArrowRight, FileText, RotateCcw, Users2, Send, Timer, ImageIcon, Ban, Edit2, Star, Pin, PinOff } from "lucide-react";
+import { useServerTick } from "../lib/serverTime";
+import ActivityTab from "../features/ticketDetail/ActivityTab";
+import CommentsTab from "../features/ticketDetail/CommentsTab";
+import ConversationTab from "../features/ticketDetail/ConversationTab";
+import DataCard from "../features/ticketDetail/DataCard";
+import LinkedOsCard from "../features/ticketDetail/LinkedOsCard";
+import NextStepCard from "../features/ticketDetail/NextStepCard";
+import SidePanel from "../features/ticketDetail/SidePanel";
+import TicketHeader from "../features/ticketDetail/TicketHeader";
+import useCannedReplies from "../features/ticketDetail/useCannedReplies";
+import { CHAT_TAB_KEY, PRE_SERVICE_STATUSES, primaryTransition } from "../features/ticketDetail/constants";
+import { readImage } from "../features/ticketDetail/utils";
+import { AlertTriangle, ArrowLeft, Ban, Check as CheckIcon, Clock, Copy, MonitorSmartphone, RotateCcw, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, Users2, X } from "lucide-react";
 
-const CHAT_STICKY_KEY = "hd_chat_sticky";
+// Detalhe do chamado (equipe). A tela só guarda o estado e as chamadas à API; cada bloco visual
+// está em features/ticketDetail: cabeçalho fixo com o próximo passo, dados, próximo passo (form),
+// OS vinculadas e, à direita, as abas Conversa / Comentários / Atividade.
 
-const TRANSITION_LABEL = {
-  VIEWED:     "Marcar como Visualizado",
-  EN_ROUTE:   "Técnico a caminho",
-  IN_SERVICE: "Iniciar atendimento",
-  COMPLETED:  "Concluir chamado",
-};
+const TABS = ["chat", "comments", "activity"];
 
-const TRANSITION_LABEL_REMOTE = {
-  VIEWED:     "Marcar como Visualizado",
-  IN_SERVICE: "Iniciar atendimento remoto",
-  COMPLETED:  "Concluir chamado",
-};
-
-const TRANSITION_COLOR = {
-  VIEWED:     "btn-secondary",
-  EN_ROUTE:   "bg-amber-500 hover:bg-amber-600 text-white rounded-xl px-4 py-2.5 text-sm font-semibold inline-flex items-center gap-2 transition",
-  IN_SERVICE: "bg-violet-600 hover:bg-violet-700 text-white rounded-xl px-4 py-2.5 text-sm font-semibold inline-flex items-center gap-2 transition",
-  COMPLETED:  "bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl px-4 py-2.5 text-sm font-semibold inline-flex items-center gap-2 transition",
-};
-
-const PRIORITY_LABEL = { LOW: "Baixa", MEDIUM: "Média", HIGH: "Alta", URGENT: "Urgente" };
-const PRIORITY_COLOR  = {
-  LOW:    "bg-slate-100 dark:bg-gray-700 text-slate-500 dark:text-gray-400",
-  MEDIUM: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400",
-  HIGH:   "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400",
-  URGENT: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 font-semibold",
-};
-
-// Retorna 1-2 iniciais de um nome completo
-function getInitials(name) {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/);
-  return parts.length === 1
-    ? parts[0][0].toUpperCase()
-    : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+function readTab() {
+  try { const v = localStorage.getItem(CHAT_TAB_KEY); return TABS.includes(v) ? v : "chat"; } catch { return "chat"; }
 }
-
-const STATUS_DESC = {
-  OPEN:       "Chamado registrado, aguardando análise",
-  VIEWED:     "Técnico visualizou e atribuiu responsável",
-  EN_ROUTE:   "Técnico a caminho do departamento",
-  IN_SERVICE: "Atendimento em andamento",
-  COMPLETED:  "Problema resolvido",
-  PAUSADO:    "Chamado pausado temporariamente",
-  MANUTENCAO: "Aguardando manutenção",
-};
 
 export default function TicketDetailPage() {
   const { id } = useParams();
   const nav = useNavigate();
   const { user } = useAuth();
+  const dock = useDock();
+  const peek = usePeek();
+  const socket = useSocket();
   const addToast = useToast();
   const { dismissByTicket } = useMessagePopups();
   useServerTick(60000); // re-render every minute for live elapsed time
@@ -89,27 +65,17 @@ export default function TicketDetailPage() {
   const [showCreateOs, setShowCreateOs] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
   const [transferForm, setTransferForm] = useState({ unitId: "", assignedTechId: "" });
+  const [transferErr, setTransferErr] = useState("");
   const [comments, setComments] = useState([]);
-  const [newComment, setNewComment] = useState("");
-  const [commentSending, setCommentSending] = useState(false);
   const [messages, setMessages] = useState([]);
   const [highlightMsgId, setHighlightMsgId] = useState(null);
-  const [newMessage, setNewMessage] = useState("");
-  const [msgSending, setMsgSending] = useState(false);
-  const [msgErr, setMsgErr] = useState("");
+  const [scrollSignal, setScrollSignal] = useState(0);
+  const [unseen, setUnseen] = useState(0);
+  const [tab, setTab] = useState(readTab);
   const [lightbox, setLightbox] = useState(null);
-  const msgEndRef     = useRef(null);
-  const msgImgRef     = useRef(null);
-  const scrollFlagRef = useRef(true);
-  const [chatSticky, setChatSticky] = useState(() => localStorage.getItem(CHAT_STICKY_KEY) !== "0");
-
-  function toggleChatSticky() {
-    setChatSticky((v) => {
-      const next = !v;
-      localStorage.setItem(CHAT_STICKY_KEY, next ? "1" : "0");
-      return next;
-    });
-  }
+  const messagesRef = useRef([]);
+  const tabRef = useRef(tab);
+  const ticketRef = useRef(null);
   const [deleting, setDeleting] = useState(false);
   const [showReopenModal,  setShowReopenModal]  = useState(false);
   const [reopenReason,     setReopenReason]     = useState("");
@@ -119,6 +85,7 @@ export default function TicketDetailPage() {
   const [cancelShowUser,   setCancelShowUser]   = useState(false);
   const [cancelErr,        setCancelErr]        = useState("");
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+  const [pendingTarget,    setPendingTarget]    = useState(null); // para onde ir ao confirmar a saída (null = voltar)
   const [showPauseModal,       setShowPauseModal]       = useState(false);
   const [pauseReason,          setPauseReason]          = useState("");
   const [pauseErr,             setPauseErr]             = useState("");
@@ -136,11 +103,13 @@ export default function TicketDetailPage() {
     if (userId) setUserCardId(userId);
   }
 
-  const [categories,        setCategories]        = useState([]);
-  const [editCat,           setEditCat]           = useState(false);
-  const [editCategoryId,    setEditCategoryId]    = useState("");
-  const [editSubcategoryId, setEditSubcategoryId] = useState("");
-  const [catSaving,         setCatSaving]         = useState(false);
+  const [categories, setCategories] = useState([]);
+  const [catSaving, setCatSaving] = useState(false);
+
+  const isStaff = ["TECHNICIAN", "ADMIN"].includes(user?.role);
+  const canned = useCannedReplies(isStaff);
+
+  ticketRef.current = ticket;
 
   // O campo de item guarda uma lista (vários itens por chamado); chamados antigos gravaram
   // um objeto só, então os dois formatos são achatados aqui.
@@ -170,7 +139,33 @@ export default function TicketDetailPage() {
     return () => window.removeEventListener("beforeunload", handler);
   }, [isDirty]);
 
+  // Mensagens: o polling de 15s e o evento em tempo real usam a mesma busca. Mensagem nova do
+  // solicitante destaca a bolha e, com outra aba aberta, soma no contador da aba Conversa.
+  async function fetchMessages() {
+    const { data } = await api.get(`/tickets/${id}/messages`);
+    const prev = messagesRef.current;
+    const incoming = data.slice(prev.length).filter((m) => m.fromUser);
+    messagesRef.current = data;
+    setMessages(data);
+    if (data.length > prev.length) setScrollSignal((n) => n + 1);
+    if (prev.length > 0 && incoming.length > 0) {
+      const last = incoming[incoming.length - 1];
+      setHighlightMsgId(last.id);
+      setTimeout(() => setHighlightMsgId((h) => (h === last.id ? null : h)), 3000);
+      if (tabRef.current !== "chat") setUnseen((n) => n + incoming.length);
+    }
+  }
+  const fetchMessagesRef = useRef(fetchMessages);
+  fetchMessagesRef.current = fetchMessages;
+
   useEffect(() => {
+    setTicket(null);
+    setMessages([]);
+    messagesRef.current = [];
+    setComments([]);
+    setLinkedOs([]);
+    setShowOsLink(false);
+    setUnseen(0);
     load();
     api.get("/units").then((r) => setUnits(r.data));
     api.get("/technicians").then((r) => setTechs(r.data));
@@ -178,38 +173,57 @@ export default function TicketDetailPage() {
     api.get(`/work-orders?ticketId=${id}`).then((r) => setLinkedOs(r.data));
     api.get("/work-order-types").then((r) => setOsTypes(r.data)).catch(() => {});
     api.get(`/tickets/${id}/comments`).then((r) => setComments(r.data)).catch(() => {});
-    api.get(`/tickets/${id}/messages`).then((r) => setMessages(r.data)).catch(() => {});
-    // Polling de mensagens a cada 15s para detectar respostas do usuário
-    const tm = setInterval(async () => {
-      try {
-        const { data } = await api.get(`/tickets/${id}/messages`);
-        setMessages((prev) => {
-          const newOnes = data.slice(prev.length);
-          const newIncoming = newOnes.find((m) => m.fromUser);
-          if (newIncoming) {
-            scrollFlagRef.current = true;
-            setHighlightMsgId(newIncoming.id);
-            setTimeout(() => setHighlightMsgId((h) => (h === newIncoming.id ? null : h)), 3000);
-          }
-          return data;
-        });
-      } catch (_) {}
-    }, 15000);
+    api.get(`/tickets/${id}/messages`).then((r) => { messagesRef.current = r.data; setMessages(r.data); setScrollSignal((n) => n + 1); }).catch(() => {});
+    const tm = setInterval(() => fetchMessagesRef.current().catch(() => {}), 15000);
     return () => clearInterval(tm);
   }, [id]);
 
-  // Rola para o fim apenas quando há mensagens novas (não em cada poll)
+  // Tempo real: o chamado mudou (status, técnico…) ou chegou mensagem nova
+  const loadRef = useRef(null);
   useEffect(() => {
-    if (!scrollFlagRef.current) return;
-    scrollFlagRef.current = false;
-    msgEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    const s = socket?.current;
+    if (!s) return undefined;
+    const onUpdated = (p) => {
+      const n = ticketRef.current?.ticketNumber;
+      if (n && p?.ticketNumber === n) loadRef.current?.().catch(() => {});
+    };
+    const onMessage = (p) => { if (Number(p?.ticketId) === Number(id)) fetchMessagesRef.current().catch(() => {}); };
+    s.on("ticket:updated", onUpdated);
+    s.on("ticket:message", onMessage);
+    return () => { s.off("ticket:updated", onUpdated); s.off("ticket:message", onMessage); };
+  }, [socket, id]);
+
+  function changeTab(next) {
+    tabRef.current = next;
+    setTab(next);
+    if (next === "chat") setUnseen(0);
+    try { localStorage.setItem(CHAT_TAB_KEY, next); } catch { /* sem storage: só não lembra a aba */ }
+  }
 
   async function load() {
-    const { data } = await api.get(`/tickets/${id}`);
+    let data;
+    try {
+      ({ data } = await api.get(`/tickets/${id}`));
+    } catch (e) {
+      const status = e.response?.status;
+      if (status === 403 || status === 404) {
+        // Ex.: o técnico transferiu o chamado para outro núcleo e ele saiu do escopo dele
+        addToast({ message: status === 403 ? "Este chamado saiu do seu escopo de atendimento" : "Chamado não encontrado", type: "info" });
+        nav("/painel", { replace: true });
+      }
+      return;
+    }
     setTicket(data);
-    setForm((f) => ({ ...f, unitId: data.unit?.id || "", assignedTechId: data.technician?.id || "", nucleoResponsavel: data.nucleoResponsavel || "" }));
+    // Chamado sem técnico: o próprio usuário já vem selecionado (é o caso comum de "assumir")
+    const self = !data.technician && isStaff;
+    setForm((f) => ({
+      ...f,
+      unitId: data.unit?.id || (self ? user?.unit?.id || "" : ""),
+      assignedTechId: data.technician?.id || (self ? user?.id : ""),
+      nucleoResponsavel: data.nucleoResponsavel || (self ? user?.nucleoResponsavel || "" : ""),
+    }));
   }
+  loadRef.current = load;
 
   async function linkToOs(osId) {
     try {
@@ -236,7 +250,8 @@ export default function TicketDetailPage() {
     setShowCreateOs(false);
   }
 
-  async function doTransition(toStatus) {
+  // `overrides` troca campos do pedido sem passar pelo formulário (ex.: Assumir pelo cabeçalho)
+  async function doTransition(toStatus, overrides = {}) {
     setErr("");
     setLoading(true);
     try {
@@ -251,16 +266,55 @@ export default function TicketDetailPage() {
         solution: form.solution || undefined,
         completionNote: form.completionNote || undefined,
         unitSelections: toStatus === "COMPLETED" && Object.keys(unitSelections).length > 0 ? unitSelections : undefined,
+        ...overrides,
       });
       setForm((f) => ({ ...f, internalNote: "", internalNoteImage: null, cause: "", solution: "", completionNote: "" }));
       setUnitSelections({});
       addToast({ message: "Status atualizado com sucesso", type: "success" });
+      // Assumir (Aberto → Visualizado) já fixa o chamado na barra inferior
+      if (toStatus === "VIEWED" && !ticket?.technician) {
+        api.get(`/tickets/${id}`).then(({ data }) => { if (data.technician?.id === user?.id) dock.pin(data, { open: false }); }).catch(() => {});
+      }
       load();
     } catch (e) {
       setErr(e.response?.data?.error || "Erro na transição");
     } finally {
       setLoading(false);
     }
+  }
+
+  // Assumir direto pelo cabeçalho: técnico = quem clicou, núcleo e unidade passam para os dele
+  function doAssume() {
+    const mine = {};
+    if (user.nucleoResponsavel) mine.nucleoResponsavel = user.nucleoResponsavel;
+    if (user.unit?.id) mine.unitId = user.unit.id;
+    return doTransition("VIEWED", { assignedTechId: user.id, ...mine });
+  }
+
+  // Tomar um chamado que está com outro técnico
+  async function doTakeover() {
+    setLoading(true);
+    setErr("");
+    try {
+      await api.patch(`/tickets/${id}/assign`, {
+        assignedTechId: user.id,
+        nucleoResponsavel: user.nucleoResponsavel || undefined,
+        unitId: user.unit?.id || undefined,
+      });
+      addToast({ message: "Chamado assumido", type: "success" });
+      dock.pin(ticket, { open: false });
+      load();
+    } catch (e) {
+      addToast({ message: e.response?.data?.error || "Erro ao assumir o chamado", type: "error" });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function goToCompletion() {
+    const el = document.getElementById("next-step");
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.querySelector("textarea")?.focus({ preventScroll: true });
   }
 
   function doReopen() {
@@ -345,8 +399,9 @@ export default function TicketDetailPage() {
 
   async function doTransfer() {
     setLoading(true);
+    setTransferErr("");
     try {
-      const { data } = await api.patch(`/tickets/${id}/assign`, {
+      await api.patch(`/tickets/${id}/assign`, {
         assignedTechId:   transferForm.assignedTechId   ? Number(transferForm.assignedTechId) : undefined,
         unitId:           transferForm.unitId           ? Number(transferForm.unitId)         : undefined,
         nucleoResponsavel: transferForm.nucleoResponsavel || undefined,
@@ -355,113 +410,54 @@ export default function TicketDetailPage() {
       setShowTransfer(false);
       load();
     } catch (e) {
-      setErr(e.response?.data?.error || "Erro ao transferir chamado");
+      setTransferErr(e.response?.data?.error || "Erro ao transferir chamado");
     } finally {
       setLoading(false);
     }
   }
 
-  async function saveCategory() {
+  function openTransfer() {
+    setTransferForm({ unitId: ticket.unit?.id || "", assignedTechId: ticket.technician?.id || "", nucleoResponsavel: ticket.nucleoResponsavel || "" });
+    setTransferErr("");
+    setShowTransfer(true);
+  }
+
+  async function saveCategory(categoryId, subcategoryId) {
     setCatSaving(true);
     setErr("");
     try {
       const { data } = await api.patch(`/tickets/${id}/recategorize`, {
-        categoryId:    Number(editCategoryId),
-        subcategoryId: editSubcategoryId ? Number(editSubcategoryId) : null,
+        categoryId:    Number(categoryId),
+        subcategoryId: subcategoryId ? Number(subcategoryId) : null,
       });
       setTicket((t) => ({ ...t, category: data.category, subcategory: data.subcategory }));
-      setEditCat(false);
       addToast({ message: "Categoria atualizada", type: "success" });
+      return true;
     } catch (e) {
       setErr(e.response?.data?.error || "Erro ao atualizar categoria");
+      return false;
     } finally {
       setCatSaving(false);
     }
   }
 
-  async function doSendMessage() {
-    if (!newMessage.trim()) return;
-    setMsgSending(true);
-    setMsgErr("");
+  // Quem chama trata o erro (a aba de conversa mostra a mensagem do servidor)
+  async function sendMessage(content) {
+    const { data } = await api.post(`/tickets/${id}/messages`, { content });
+    messagesRef.current = [...messagesRef.current, data];
+    setMessages(messagesRef.current);
+    setScrollSignal((n) => n + 1);
+  }
+
+  async function handleInternalNoteImage(file) {
+    if (!file) return;
     try {
-      const { data } = await api.post(`/tickets/${id}/messages`, { content: newMessage });
-      scrollFlagRef.current = true;
-      setMessages((prev) => [...prev, data]);
-      setNewMessage("");
+      const dataUrl = await readImage(file);
+      setInternalNoteImageErr("");
+      setForm((f) => ({ ...f, internalNoteImage: dataUrl }));
     } catch (e) {
-      setMsgErr(e.response?.data?.error || "Erro ao enviar mensagem");
-    } finally {
-      setMsgSending(false);
+      setInternalNoteImageErr(e.message);
     }
-  }
-
-  function handleMsgPaste(e) {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (const item of items) {
-      if (item.type.startsWith("image/")) {
-        e.preventDefault();
-        const file = item.getAsFile();
-        if (!file) return;
-        if (file.size > 3 * 1024 * 1024) { setMsgErr("Imagem muito grande. Máximo 3 MB."); return; }
-        const reader = new FileReader();
-        reader.onload = async (ev) => {
-          setMsgSending(true); setMsgErr("");
-          try {
-            const { data } = await api.post(`/tickets/${id}/messages`, { content: ev.target.result });
-            scrollFlagRef.current = true;
-            setMessages((prev) => [...prev, data]);
-          } catch (err) {
-            setMsgErr(err.response?.data?.error || "Erro ao enviar imagem");
-          } finally { setMsgSending(false); }
-        };
-        reader.readAsDataURL(file);
-        return;
-      }
-    }
-  }
-
-  function handleInternalNoteImage(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (file.size > 3 * 1024 * 1024) {
-      setInternalNoteImageErr("Imagem muito grande. Máximo 3 MB.");
-      e.target.value = "";
-      return;
-    }
-    setInternalNoteImageErr("");
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      setForm((f) => ({ ...f, internalNoteImage: ev.target.result }));
-      e.target.value = "";
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function handleMsgImage(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (file.size > 3 * 1024 * 1024) {
-      setMsgErr("Imagem muito grande. Máximo 3 MB.");
-      e.target.value = "";
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = async (ev) => {
-      setMsgSending(true);
-      setMsgErr("");
-      try {
-        const { data } = await api.post(`/tickets/${id}/messages`, { content: ev.target.result });
-        scrollFlagRef.current = true;
-        setMessages((prev) => [...prev, data]);
-      } catch (err) {
-        setMsgErr(err.response?.data?.error || "Erro ao enviar imagem");
-      } finally {
-        setMsgSending(false);
-        e.target.value = "";
-      }
-    };
-    reader.readAsDataURL(file);
   }
 
   async function handleDeleteHistoryNote(historyEntry) {
@@ -484,7 +480,8 @@ export default function TicketDetailPage() {
     setDeletingMessage(true);
     try {
       await api.delete(`/tickets/${id}/messages/${msgId}`);
-      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+      messagesRef.current = messagesRef.current.filter((m) => m.id !== msgId);
+      setMessages(messagesRef.current);
       setConfirmDeleteMessage(null);
     } catch (e) {
       addToast({ message: e.response?.data?.error || "Erro ao excluir mensagem", type: "error" });
@@ -493,18 +490,9 @@ export default function TicketDetailPage() {
     }
   }
 
-  async function doAddComment() {
-    if (!newComment.trim()) return;
-    setCommentSending(true);
-    try {
-      const { data } = await api.post(`/tickets/${id}/comments`, { text: newComment });
-      setComments((prev) => [...prev, data]);
-      setNewComment("");
-    } catch (e) {
-      setErr(e.response?.data?.error || "Erro ao adicionar comentário");
-    } finally {
-      setCommentSending(false);
-    }
+  async function addComment(text) {
+    const { data } = await api.post(`/tickets/${id}/comments`, { text });
+    setComments((prev) => [...prev, data]);
   }
 
   async function doDelete() {
@@ -519,6 +507,17 @@ export default function TicketDetailPage() {
     }
   }
 
+  // Sair da tela (voltar ou ir ao chamado vizinho) pede confirmação se há algo preenchido
+  function performLeave(target) {
+    setShowUnsavedModal(false);
+    if (target == null) nav(peek.backPath());
+    else nav(target, { replace: true });
+  }
+  function leave(target = null) {
+    if (isDirty) { setPendingTarget(target); setShowUnsavedModal(true); return; }
+    performLeave(target);
+  }
+
   if (!ticket) return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-gray-950">
       <Spinner className="h-8 w-8" />
@@ -528,11 +527,19 @@ export default function TicketDetailPage() {
   const canTransition   = ["TECHNICIAN", "ADMIN"].includes(user?.role);
   const canPauseOrResume = ["TECHNICIAN", "ADMIN", "CHEFE_SETOR"].includes(user?.role);
   const isAdmin       = user?.role === "ADMIN";
-  const filteredTechs = techs;
+  const primary       = primaryTransition(ticket);
 
   // Técnico só pode conversar com o solicitante depois de colocar o chamado em atendimento
-  const PRE_SERVICE_STATUSES = ["OPEN", "VIEWED", "EN_ROUTE"];
   const messagingLocked = user?.role === "TECHNICIAN" && PRE_SERVICE_STATUSES.includes(ticket.status);
+
+  // Vizinhos na lista de onde o usuário veio (quadro ou histórico), para percorrer sem voltar
+  const ticketId = Number(id);
+  const neighbors = {
+    hasList: peek.hasList("ticket", ticketId),
+    prev: peek.neighbor("ticket", ticketId, -1),
+    next: peek.neighbor("ticket", ticketId, 1),
+    go: (nid) => leave(`/painel/chamado/${nid}`),
+  };
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
@@ -545,6 +552,7 @@ export default function TicketDetailPage() {
           onClose={() => setShowTransfer(false)}
           onConfirm={doTransfer}
           loading={loading}
+          error={transferErr}
         />
       )}
 
@@ -671,7 +679,7 @@ export default function TicketDetailPage() {
                 Continuar editando
               </button>
               <button
-                onClick={() => nav(-1)}
+                onClick={() => performLeave(pendingTarget)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-slate-700 hover:bg-slate-800 dark:bg-gray-600 dark:hover:bg-gray-500 text-white px-4 py-2 text-sm font-semibold transition"
               >
                 <ArrowLeft size={14} /> Sair sem salvar
@@ -906,1092 +914,110 @@ export default function TicketDetailPage() {
         />
       )}
 
-      {/* Sub-header */}
-      <div className="bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-700">
-        <div className="max-w-6xl mx-auto px-4 h-12 flex items-center gap-3 text-sm">
-          <button
-            onClick={() => {
-              if (isDirty) { setShowUnsavedModal(true); return; }
-              nav(-1);
-            }}
-            className="flex items-center gap-1.5 text-slate-500 dark:text-gray-400 hover:text-slate-700 dark:hover:text-gray-200 transition"
-          >
-            <ArrowLeft size={14} />
-            Painel
-          </button>
-          <ChevronRight size={14} className="text-slate-300 dark:text-gray-600" />
-          <span className="font-mono text-slate-600 dark:text-gray-300">{ticket.ticketNumber}</span>
-          <div className="ml-auto flex items-center gap-2">
-            <StatusBadge status={ticket.status} />
-            <ActiveOsTag activeWorkOrder={ticket.activeWorkOrder} />
-            {canPauseOrResume && ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE"].includes(ticket.status) && (
-              <button
-                onClick={() => { setPauseReason(""); setPauseErr(""); setShowPauseModal(true); }}
-                className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500 hover:text-zinc-600 dark:hover:text-zinc-300 transition px-2 py-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800/60"
-                title="Pausar chamado"
-              >
-                <Clock size={13} />
-                <span className="hidden sm:inline">Pausar</span>
-              </button>
-            )}
-            {canPauseOrResume && ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE"].includes(ticket.status) && (
-              <button
-                onClick={() => { setMaintenanceReason(""); setMaintenanceErr(""); setShowMaintenanceModal(true); }}
-                className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500 hover:text-orange-600 dark:hover:text-orange-400 transition px-2 py-1 rounded-lg hover:bg-orange-50 dark:hover:bg-orange-900/20"
-                title="Colocar em manutenção"
-              >
-                <Clock size={13} />
-                <span className="hidden sm:inline">Manutenção</span>
-              </button>
-            )}
-            {canTransition && ticket.status !== "CANCELADO" && ticket.status !== "COMPLETED" && (
-              <button
-                onClick={() => { setCancelReason(""); setCancelShowUser(false); setCancelErr(""); setShowCancelModal(true); }}
-                className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500 hover:text-orange-600 dark:hover:text-orange-400 transition px-2 py-1 rounded-lg hover:bg-orange-50 dark:hover:bg-orange-900/20"
-                title="Cancelar chamado"
-              >
-                <Ban size={13} />
-                <span className="hidden sm:inline">Cancelar</span>
-              </button>
-            )}
-            {isAdmin && (
-              <button
-                onClick={() => { setShowDeleteModal(true); setDeleteErr(""); }}
-                className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 transition px-2 py-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20"
-                title="Excluir chamado"
-              >
-                <Trash2 size={13} />
-                <span className="hidden sm:inline">Excluir</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      <TicketHeader
+        ticket={ticket}
+        user={user}
+        canTransition={canTransition}
+        canPauseOrResume={canPauseOrResume}
+        isAdmin={isAdmin}
+        primary={primary}
+        loading={loading}
+        dock={dock}
+        neighbors={neighbors}
+        onBack={() => leave(null)}
+        onAssume={doAssume}
+        onTakeover={doTakeover}
+        onAdvance={(next) => doTransition(next)}
+        onGoToCompletion={goToCompletion}
+        onResume={doResume}
+        onReopen={doReopen}
+        onPause={() => { setPauseReason(""); setPauseErr(""); setShowPauseModal(true); }}
+        onMaintenance={() => { setMaintenanceReason(""); setMaintenanceErr(""); setShowMaintenanceModal(true); }}
+        onCancel={() => { setCancelReason(""); setCancelShowUser(false); setCancelErr(""); setShowCancelModal(true); }}
+        onDelete={() => { setShowDeleteModal(true); setDeleteErr(""); }}
+        onTransfer={openTransfer}
+      />
 
-      <main className="max-w-6xl mx-auto p-4 md:p-6 grid lg:grid-cols-2 gap-5">
-
-        {/* ── Coluna A: informações do chamado ── */}
+      <main className="mx-auto grid max-w-[81.25rem] items-start gap-5 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_30rem] 2xl:grid-cols-[minmax(0,1fr)_34rem]">
+        {/* ── Esquerda: o chamado e o que fazer com ele ── */}
         <div className="space-y-4">
-
-          {/* Status + tempo */}
-          <div className="card px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="text-lg font-semibold text-slate-900 dark:text-gray-100">{STATUS_LABEL[ticket.status]}</div>
-                {ticket.priority && (
-                  <span className={`text-xs rounded-full px-2 py-0.5 ${PRIORITY_COLOR[ticket.priority] || ""}`}>
-                    {PRIORITY_LABEL[ticket.priority] || ticket.priority}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-                <Clock size={11} />
-                Aberto há {formatTicketOpenElapsed(ticket, serverNow())}
-                {ticket.openedAt && (
-                  <span className="text-slate-400 dark:text-gray-500 ml-1">
-                    · {new Date(ticket.openedAt).toLocaleString("pt-BR")}
-                  </span>
-                )}
-              </div>
-              {ticket.status === "COMPLETED" && ticket.completedAt && (
-                <div className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 mt-0.5">
-                  <CheckCircle2 size={11} />
-                  Concluído há {formatElapsed(ticket.completedAt, null, serverNow())}
-                </div>
-              )}
-            </div>
-            {ticket.slaDeadline && !["COMPLETED", "PAUSADO", "MANUTENCAO"].includes(ticket.status) && (() => {
-              const now = new Date();
-              const deadline = new Date(ticket.slaDeadline);
-              const breached = deadline < now;
-              const diff = Math.abs(deadline - now);
-              const hours = Math.floor(diff / 3600000);
-              const mins  = Math.floor((diff % 3600000) / 60000);
-              return (
-                <div className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl font-medium ${
-                  breached
-                    ? "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 ring-1 ring-red-200 dark:ring-red-800"
-                    : "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 ring-1 ring-amber-200 dark:ring-amber-700"
-                }`}>
-                  <Timer size={12} />
-                  {breached
-                    ? `SLA excedido há ${hours}h${mins > 0 ? ` ${mins}min` : ""}`
-                    : `SLA: ${hours}h${mins > 0 ? ` ${mins}min` : ""} restantes`}
-                </div>
-              );
-            })()}
-          </div>
-
-          {/* Dados */}
-          <div className="card p-5">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-gray-100 mb-4">Dados do chamado</h3>
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
-              {ticket.beneficiaryName ? (
-                <>
-                  <InfoItem label="Para (solicitante)" value={ticket.beneficiaryName} />
-                  <InfoItem label="Matrícula"          value={ticket.beneficiaryMatricula || "—"} />
-                  <InfoItem label="E-mail"             value={ticket.beneficiaryEmail     || "—"} />
-                  <InfoItem label="Setor"              value={ticket.beneficiaryDept || ticket.department} />
-                  <InfoItem label="Aberto por"         value={ticket.requesterName} onClick={ticket.requesterId ? () => openUserCard(ticket.requesterId) : undefined} />
-                </>
-              ) : (
-                <>
-                  <InfoItem label="Solicitante"  value={ticket.requesterName} onClick={ticket.requesterId ? () => openUserCard(ticket.requesterId) : undefined} />
-                  <InfoItem label="Matrícula"    value={ticket.requesterMatricula || "—"} />
-                  <InfoItem label="E-mail"       value={ticket.requesterEmail     || "—"} />
-                  <InfoItem label="Departamento" value={ticket.department} />
-                </>
-              )}
-              {editCat ? (
-                <div className="sm:col-span-2 rounded-xl bg-slate-50 dark:bg-gray-800/60 px-3 py-3 space-y-2.5">
-                  <div className="text-xs font-medium text-slate-500 dark:text-gray-400">Alterar categoria</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[11px] text-slate-400 dark:text-gray-500 mb-1 block">Categoria *</label>
-                      <select
-                        value={editCategoryId}
-                        onChange={(e) => { setEditCategoryId(e.target.value); setEditSubcategoryId(""); }}
-                        className="field-input text-sm"
-                        autoFocus
-                      >
-                        <option value="">Selecione...</option>
-                        {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                      </select>
-                    </div>
-                    {(() => {
-                      const cat = categories.find((c) => c.id === Number(editCategoryId));
-                      const needsSub = cat && !cat.allowsFreeText && cat.code !== "REMOTE";
-                      return (
-                        <div>
-                          <label className="text-[11px] text-slate-400 dark:text-gray-500 mb-1 block">
-                            Subcategoria {needsSub ? "*" : <span className="text-slate-300 dark:text-gray-600">(não aplicável)</span>}
-                          </label>
-                          <select
-                            value={editSubcategoryId}
-                            onChange={(e) => setEditSubcategoryId(e.target.value)}
-                            disabled={!needsSub}
-                            className="field-input text-sm disabled:opacity-40"
-                          >
-                            <option value="">{needsSub ? "Selecione..." : "—"}</option>
-                            {needsSub && cat.subcategories?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                          </select>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={saveCategory}
-                      disabled={catSaving || !editCategoryId}
-                      className="inline-flex items-center gap-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60"
-                    >
-                      {catSaving ? <Spinner className="h-3 w-3" /> : <CheckIcon size={12} />} Salvar
-                    </button>
-                    <button onClick={() => setEditCat(false)} className="btn-secondary text-xs px-3 py-1.5">Cancelar</button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <InfoItem label="Categoria" value={ticket.category?.name} />
-                  <div className="flex items-stretch gap-1 min-w-0">
-                    <div className="flex-1 min-w-0">
-                      <InfoItem label="Subcategoria" value={ticket.subcategory?.name} />
-                    </div>
-                    {canTransition && !["COMPLETED","CANCELADO"].includes(ticket.status) && (
-                      <button
-                        onClick={() => {
-                          setEditCategoryId(String(ticket.category?.id ?? ""));
-                          setEditSubcategoryId(String(ticket.subcategory?.id ?? ""));
-                          setEditCat(true);
-                        }}
-                        title="Alterar categoria"
-                        className="shrink-0 self-center p-1.5 rounded-lg text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-slate-100 dark:hover:bg-gray-700 transition"
-                      >
-                        <Edit2 size={13} />
-                      </button>
-                    )}
-                  </div>
-                </>
-              )}
-              <InfoItem label="Unidade" value={ticket.unit?.name} />
-              <InfoItem label="Técnico" value={ticket.technician?.name} />
-              {ticket.nucleoResponsavel && (
-                <InfoItem label="Núcleo" value={
-                  ticket.nucleoResponsavel === "NMT" ? "NMT – Manutenção Técnica" :
-                  ticket.nucleoResponsavel === "NIR" ? "NIR – Infraestrutura e Redes" :
-                  ticket.nucleoResponsavel === "NSS" ? "NSS – Núcleo de Suporte e Sistemas" :
-                  ticket.nucleoResponsavel
-                } />
-              )}
-            </dl>
-
-            {ticket.freeTextDescription && (
-              <div className="mt-4 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-4 py-3">
-                <div className="text-xs font-medium text-slate-500 dark:text-gray-400 mb-1">Descrição</div>
-                <p className="text-sm text-slate-700 dark:text-gray-200 whitespace-pre-wrap"><Linkify text={ticket.freeTextDescription} /></p>
-              </div>
-            )}
-
-            {inventoryRequests.length > 0 && (
-              <div className="mt-3 rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-4 py-3">
-                <div className="text-xs font-medium text-slate-500 dark:text-gray-400 mb-1.5">Itens solicitados do estoque</div>
-                <ul className="space-y-1">
-                  {inventoryRequests.map((r, i) => (
-                    <li key={i} className="text-sm text-slate-700 dark:text-gray-200 flex items-center gap-1.5">
-                      <ClipboardList size={13} className="text-slate-400 shrink-0" />
-                      {r.itemName} <span className="text-slate-400 dark:text-gray-500">× {r.quantity}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {ticket.cause && (
-              <div className="mt-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 px-4 py-3">
-                <div className="text-xs font-medium text-amber-700 dark:text-amber-400 mb-1">Causa do problema</div>
-                <p className="text-sm text-amber-900 dark:text-amber-200">{ticket.cause}</p>
-              </div>
-            )}
-            {ticket.solution && (
-              <div className="mt-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-700 px-4 py-3">
-                <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400 mb-1">Solução aplicada</div>
-                <p className="text-sm text-emerald-900 dark:text-emerald-200">{ticket.solution}</p>
-              </div>
-            )}
-
-            {ticket.feedback && (
-              <div className="mt-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 px-4 py-3">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <span className="text-xs font-medium text-amber-700 dark:text-amber-400">Avaliação do solicitante</span>
-                  <div className="flex gap-0.5">
-                    {[1,2,3,4,5].map((n) => (
-                      <Star
-                        key={n}
-                        size={13}
-                        className={n <= ticket.feedback.rating
-                          ? "fill-amber-400 text-amber-400"
-                          : "text-amber-200 dark:text-amber-700"}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-xs text-amber-600 dark:text-amber-500 font-semibold">
-                    {ticket.feedback.rating}/5
-                  </span>
-                </div>
-                {ticket.feedback.comment ? (
-                  <p className="text-sm text-amber-900 dark:text-amber-200 italic">"{ticket.feedback.comment}"</p>
-                ) : (
-                  <p className="text-xs text-amber-600 dark:text-amber-500">Sem comentário</p>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Acompanhamento — timeline */}
-          {(() => {
-            const isCancelled   = ticket.status === "CANCELADO";
-            const isPaused      = ticket.status === "PAUSADO" || ticket.status === "MANUTENCAO";
-            // Pausado/em manutenção não têm posição própria na timeline linear — mostra o
-            // progresso real até o status em que o chamado estava antes de pausar.
-            const displayStatus = isPaused ? (ticket.previousStatus || ticket.status) : ticket.status;
-            const currentIdx    = statusIndex(displayStatus);
-            const needsApproval = ticket.approvalStatus && ticket.approvalStatus !== "NOT_REQUIRED";
-            const isRejected    = ticket.approvalStatus === "REJECTED";
-            const visibleStatuses = STATUS_ORDER.filter(
-              (s) => (s !== "EN_ROUTE" || (ticket.presential && !ticket.isRemote)) &&
-                     (s !== "CANCELADO" || ticket.status === "CANCELADO")
-            );
-            const timestamps = {
-              OPEN:       ticket.openedAt,
-              VIEWED:     ticket.viewedAt,
-              EN_ROUTE:   ticket.enRouteAt,
-              IN_SERVICE: ticket.inServiceAt,
-              COMPLETED:  ticket.completedAt,
-            };
-            const approvalDone   = ticket.approvalStatus === "APPROVED" || ticket.approvalStatus === "REJECTED";
-            const hasGtiApproval = ticket.approvals?.some((a) => a.isGtiApproval) ?? false;
-            const approvalColors =
-              ticket.approvalStatus === "APPROVED" ? "border-emerald-500 bg-emerald-500 text-white"
-              : ticket.approvalStatus === "REJECTED" ? "border-red-500 bg-red-500 text-white"
-              : "border-amber-400 bg-amber-50 dark:bg-amber-900/20 text-amber-500 dark:text-amber-400";
-            const approvalLabel =
-              ticket.approvalStatus === "APPROVED"
-                ? (hasGtiApproval ? "Autorizado pelo Chefe de Setor e GTI" : "Autorizado pelo Chefe de Setor")
-              : ticket.approvalStatus === "REJECTED"
-                ? "Reprovado"
-              : (hasGtiApproval ? "Aguardando aprovação do Chefe de Setor e GTI" : "Aguardando aprovação do Chefe de Setor");
-            const approvalDesc =
-              ticket.approvalStatus === "APPROVED"
-                ? (hasGtiApproval ? "Solicitação autorizada — OS criada automaticamente" : "Solicitação autorizada — encaminhada para a GTI")
-              : ticket.approvalStatus === "REJECTED"
-                ? (ticket.approvalNote ? `Motivo: ${ticket.approvalNote}` : "Solicitação não autorizada")
-              : (hasGtiApproval ? "Aguardando decisão do Chefe de Setor e da GTI" : "Aguardando decisão do Chefe de Setor");
-
-            return (
-              <div className="card p-5">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-gray-100 mb-5">Acompanhamento</h3>
-                <ol className="space-y-0">
-                  {visibleStatuses.map((s, i) => {
-                    const done   = !isRejected && (
-                      isCancelled
-                        ? (s === "CANCELADO" || s === "OPEN" || !!timestamps[s])
-                        : statusIndex(s) <= currentIdx
-                    );
-                    const isLast = i === visibleStatuses.length - 1;
-                    const approvalInsert = needsApproval && s === "VIEWED";
-
-                    return (
-                      <li key={s}>
-                        {/* Approval step inserted before VIEWED */}
-                        {approvalInsert && (
-                          <div className="flex gap-3">
-                            <div className="flex flex-col items-center">
-                              <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition ${
-                                approvalDone ? approvalColors : "border-amber-300 bg-amber-50 dark:bg-amber-900/20 text-amber-400"
-                              }`}>
-                                {ticket.approvalStatus === "APPROVED" ? <ShieldCheck size={13} />
-                                 : ticket.approvalStatus === "REJECTED" ? <ShieldX size={13} />
-                                 : <Shield size={13} />}
-                              </div>
-                              <div className={`w-0.5 flex-1 min-h-[28px] my-1 ${ticket.approvalStatus === "APPROVED" ? "bg-brand-600" : "bg-slate-200 dark:bg-gray-700"}`} />
-                            </div>
-                            <div className="pb-4 min-w-0">
-                              <div className={`text-sm font-medium leading-7 ${approvalDone ? "text-slate-900 dark:text-gray-100" : "text-amber-600 dark:text-amber-400"}`}>
-                                {approvalLabel}
-                              </div>
-                              <div className="text-xs text-slate-500 dark:text-gray-500 -mt-1">
-                                {approvalDesc}
-                                {ticket.approvalStatus === "APPROVED" && ticket.approvalDecidedAt && (
-                                  <span className="ml-2 text-slate-400 dark:text-gray-600">
-                                    · {new Date(ticket.approvalDecidedAt).toLocaleString("pt-BR")}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Main step — hide intermediate statuses when rejected (only show OPEN) */}
-                        {(!isRejected || s === "OPEN") && (
-                          <div className="flex gap-3">
-                            <div className="flex flex-col items-center">
-                              <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition ${
-                                done
-                                  ? "border-brand-600 bg-brand-600 text-white"
-                                  : "border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-slate-300 dark:text-gray-600"
-                              }`}>
-                                {done ? <CheckCircle2 size={14} /> : <Circle size={14} />}
-                              </div>
-                              {(!isLast || isRejected || (s === "VIEWED" && ticket.technician)) && (
-                                <div className={`w-0.5 flex-1 min-h-[28px] my-1 ${done ? "bg-brand-600" : "bg-slate-200 dark:bg-gray-700"}`} />
-                              )}
-                            </div>
-                            <div className="pb-4 min-w-0">
-                              <div className={`text-sm font-medium leading-7 ${done ? "text-slate-900 dark:text-gray-100" : "text-slate-400 dark:text-gray-600"}`}>
-                                {STATUS_LABEL[s]}
-                              </div>
-                              <div className="text-xs text-slate-500 dark:text-gray-500 -mt-1">
-                                {STATUS_DESC[s]}
-                                {done && timestamps[s] && (
-                                  <span className="ml-2 text-slate-400 dark:text-gray-600">
-                                    · {new Date(timestamps[s]).toLocaleString("pt-BR")}
-                                  </span>
-                                )}
-                              </div>
-                              {/* Completion note inline */}
-                              {s === "COMPLETED" && done && ticket.completionNote && (
-                                <div className="mt-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 px-3 py-2">
-                                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 mb-0.5">Instruções do técnico</p>
-                                  <p className="text-xs text-emerald-900 dark:text-emerald-200 whitespace-pre-wrap leading-relaxed"><Linkify text={ticket.completionNote} /></p>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Technician assigned — shown inline after VIEWED */}
-                        {s === "VIEWED" && ticket.technician && !isRejected && (
-                          <div className="flex gap-3">
-                            <div className="flex flex-col items-center">
-                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-brand-400 bg-brand-50 dark:bg-brand-900/20 text-brand-500 dark:text-brand-400">
-                                <UserCheck size={13} />
-                              </div>
-                              {!isLast && (
-                                <div className={`w-0.5 flex-1 min-h-[28px] my-1 ${done ? "bg-brand-600" : "bg-slate-200 dark:bg-gray-700"}`} />
-                              )}
-                            </div>
-                            <div className="pb-4 min-w-0">
-                              <div className="text-sm font-medium leading-7 text-slate-900 dark:text-gray-100">
-                                Técnico responsável atribuído
-                              </div>
-                              <div className="text-xs text-slate-500 dark:text-gray-500 -mt-1">
-                                {ticket.technician?.name}
-                                {ticket.unit && <span className="text-slate-400 dark:text-gray-600"> · {ticket.unit?.name}</span>}
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            );
-          })()}
-
-          {/* Histórico */}
-          <div className="card p-5">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-gray-100 mb-4">Histórico</h3>
-            <ol className="space-y-3">
-              {ticket.history.map((h, i) => {
-                const hasNote = !!h.internalNote;
-                const isFirst = !h.fromStatus;
-                const HistIcon = hasNote ? MessageSquare : isFirst ? FileText : ArrowRight;
-                const iconCls  = hasNote
-                  ? "bg-amber-50 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400"
-                  : isFirst
-                  ? "bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400"
-                  : "bg-slate-100 dark:bg-gray-800 text-slate-500 dark:text-gray-400";
-                return (
-                  <li key={h.id} className="flex gap-3">
-                    <div className="flex flex-col items-center">
-                      <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${iconCls}`}>
-                        <HistIcon size={12} />
-                      </div>
-                      {i < ticket.history.length - 1 && (
-                        <div className="w-px flex-1 bg-slate-300 dark:bg-gray-600 my-1 min-h-[16px]" />
-                      )}
-                    </div>
-                    <div className="pb-1">
-                      <div className="text-sm font-medium text-slate-800 dark:text-gray-100">
-                        {h.fromStatus ? (
-                          <><span className="text-slate-400 dark:text-gray-500">{STATUS_LABEL[h.fromStatus]}</span>{" → "}</>
-                        ) : null}
-                        {STATUS_LABEL[h.toStatus]}
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-                        {new Date(h.createdAt).toLocaleString("pt-BR")}
-                        {h.actor && <span className="ml-1">· {h.actor.name}</span>}
-                      </div>
-                      {(h.internalNote || h.internalNoteImage) && (
-                        <div className="mt-1.5 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-1.5">
-                          <MessageSquare size={11} className="shrink-0 mt-0.5" />
-                          <div className="flex-1 min-w-0 space-y-1.5">
-                            {h.internalNote && <p>{h.internalNote}</p>}
-                            {h.internalNoteImage && (
-                              <img
-                                src={`/api/tickets/${id}/history/${h.id}/image`}
-                                alt="Anexo da nota interna"
-                                className="h-16 w-16 rounded object-cover cursor-zoom-in border border-amber-200 dark:border-amber-700"
-                                onClick={() => setLightbox(`/api/tickets/${id}/history/${h.id}/image`)}
-                              />
-                            )}
-                          </div>
-                          {canTransition && (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteNote(h)}
-                              className="shrink-0 text-amber-500 dark:text-amber-500 hover:text-red-600 dark:hover:text-red-400 transition"
-                              title="Excluir nota"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        </div>
-
-        {/* ── Coluna B: ação e comunicação ── */}
-        <aside className="space-y-4">
-          {/* Painel de aprovação */}
           {ticket.approvalStatus && ticket.approvalStatus !== "NOT_REQUIRED" && (
             <ApprovalPanel approvalStatus={ticket.approvalStatus} approvals={ticket.approvals || []} />
           )}
 
-          {/* Painel AnyDesk — visível para técnico/monitor quando é remoto */}
+          {/* AnyDesk — visível para técnico/monitor quando é remoto */}
           {ticket.isRemote && ticket.anyDeskCode && (
             <AnyDeskPanel code={ticket.anyDeskCode} status={ticket.status} />
           )}
 
-          {/* Ordens de Serviço vinculadas */}
-          <div className="card p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-gray-100 flex items-center gap-2">
-                <ClipboardList size={14} className="text-brand-600" />
-                Ordens de Serviço
-              </h3>
-              {canTransition && (
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setShowCreateOs(true)}
-                    className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
-                  >
-                    <Plus size={12} /> Criar e vincular
-                  </button>
-                  <span className="text-slate-200 dark:text-gray-700">|</span>
-                  <button
-                    onClick={toggleOsLink}
-                    className="text-xs text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-1"
-                  >
-                    <ClipboardList size={12} /> Vincular existente
-                  </button>
-                </div>
-              )}
-            </div>
+          <DataCard
+            ticket={ticket}
+            inventoryRequests={inventoryRequests}
+            categories={categories}
+            canEditCategory={canTransition && !["COMPLETED", "CANCELADO"].includes(ticket.status)}
+            catSaving={catSaving}
+            onSaveCategory={saveCategory}
+            onOpenUser={openUserCard}
+          />
 
-            {/* Recolhimento nasce de um chamado que identificou defeito no equipamento —
-                inicia a cadeia Recolhimento → Manutenção → Entrega. */}
-            {canTransition && !linkedOs.some((os) => os.tipo?.name === "Recolhimento de Equipamento" && !["CONCLUIDA", "CANCELADA"].includes(os.status)) && (() => {
-              const recolhimentoType = osTypes.find((t) => t.name === "Recolhimento de Equipamento");
-              if (!recolhimentoType) return null;
-              return (
-                <button
-                  onClick={() => nav(`/painel/os?newOs=1&tipoId=${recolhimentoType.id}&ticketId=${id}`)}
-                  className="mb-3 w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40 px-4 py-2 text-sm font-semibold transition"
-                >
-                  <ClipboardList size={14} /> Criar OS de Recolhimento
-                </button>
-              );
-            })()}
+          <NextStepCard
+            ticket={ticket}
+            canTransition={canTransition}
+            canPauseOrResume={canPauseOrResume}
+            form={form}
+            setForm={setForm}
+            techs={techs}
+            units={units}
+            inventoryRequests={inventoryRequests}
+            unitOptions={unitOptions}
+            unitSelections={unitSelections}
+            setUnitSelections={setUnitSelections}
+            noteImageErr={internalNoteImageErr}
+            onNoteImage={handleInternalNoteImage}
+            err={err}
+            loading={loading}
+            isDirty={isDirty}
+            primary={primary}
+            onTransition={(next) => doTransition(next)}
+            onReopen={doReopen}
+            onResume={doResume}
+          />
 
-            {showOsLink && (
-              <div className="mb-3 rounded-xl border border-slate-200 dark:border-gray-700 divide-y divide-slate-100 dark:divide-gray-700/60 max-h-48 overflow-y-auto">
-                {allOs.filter((os) => !linkedOs.some((l) => l.id === os.id) && os.status !== "CONCLUIDA" && os.status !== "CANCELADA").length === 0 ? (
-                  <div className="px-3 py-3 text-sm text-slate-400 dark:text-gray-500">
-                    Nenhuma OS disponível.{" "}
-                    <Link to="/painel/os" className="text-brand-600 dark:text-brand-400 hover:underline">Criar nova OS</Link>
-                  </div>
-                ) : (
-                  allOs
-                    .filter((os) => !linkedOs.some((l) => l.id === os.id) && os.status !== "CONCLUIDA" && os.status !== "CANCELADA")
-                    .map((os) => (
-                      <button
-                        key={os.id}
-                        onClick={() => linkToOs(os.id)}
-                        className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition text-sm"
-                      >
-                        <span className="font-mono text-xs text-slate-400 mr-2">{os.osNumber}</span>
-                        <span className="text-slate-700 dark:text-gray-300">{os.tipo?.name}</span>
-                      </button>
-                    ))
-                )}
-              </div>
-            )}
+          <LinkedOsCard
+            linkedOs={linkedOs}
+            allOs={allOs}
+            showLink={showOsLink}
+            canEdit={canTransition}
+            osTypes={osTypes}
+            onToggleLink={toggleOsLink}
+            onLink={linkToOs}
+            onCreate={() => setShowCreateOs(true)}
+            onCreateRecolhimento={(tipoId) => nav(`/painel/os?newOs=1&tipoId=${tipoId}&ticketId=${id}`)}
+          />
+        </div>
 
-            {linkedOs.length === 0 ? (
-              <p className="text-sm text-slate-400 dark:text-gray-500">Nenhuma OS vinculada.</p>
-            ) : (
-              <div className="space-y-1.5">
-                {linkedOs.map((os) => (
-                  <Link
-                    key={os.id}
-                    to={`/painel/os/${os.id}`}
-                    className="flex items-center gap-2 rounded-lg px-3 py-2 bg-slate-50 dark:bg-gray-800/60 hover:bg-slate-100 dark:hover:bg-gray-800 transition"
-                  >
-                    <span className="font-mono text-xs text-slate-400">{os.osNumber}</span>
-                    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                      os.status === "ABERTA" ? "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" :
-                      os.status === "EM_ANDAMENTO" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" :
-                      "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
-                    }`}>{os.status === "ABERTA" ? "Aberta" : os.status === "EM_ANDAMENTO" ? "Em Andamento" : "Concluída"}</span>
-                    {os.tipo && (
-                      <span
-                        className="text-xs rounded px-1.5 py-0.5 font-medium shrink-0"
-                        style={{ backgroundColor: os.tipo.color + "22", color: os.tipo.color }}
-                      >
-                        {os.tipo.name}
-                      </span>
-                    )}
-                    <ExternalLink size={12} className="ml-auto text-slate-400 shrink-0" />
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="card p-5 space-y-3">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-gray-100">Ações</h3>
-
-            {!canTransition && (
-              <p className="text-xs text-slate-500 dark:text-gray-400 bg-slate-50 dark:bg-gray-800 rounded-lg p-3">
-                Apenas técnicos e administradores podem alterar o status do chamado.
-              </p>
-            )}
-
-            {canTransition && (ticket.status === "CANCELADO" || ticket.status === "COMPLETED") && (
-              <div className="space-y-2">
-                {ticket.status === "CANCELADO" ? (
-                  <div className="flex items-center gap-2 text-sm text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-xl p-3">
-                    <Ban size={16} className="text-red-500 shrink-0" />
-                    Chamado cancelado
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl p-3">
-                    <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
-                    Chamado concluído
-                  </div>
-                )}
-                <button
-                  onClick={doReopen}
-                  disabled={loading}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-slate-700 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-700 disabled:opacity-50 transition"
-                >
-                  <RotateCcw size={14} /> Reabrir chamado
-                </button>
-              </div>
-            )}
-
-            {canPauseOrResume && (ticket.status === "PAUSADO" || ticket.status === "MANUTENCAO") && (
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded-xl p-3">
-                  <Clock size={16} className="text-amber-500 shrink-0" />
-                  {ticket.status === "PAUSADO" ? "Chamado pausado" : "Chamado em manutenção"}
-                </div>
-                {ticket.pauseNote && (
-                  <p className="text-xs text-slate-500 dark:text-gray-400 px-1">{ticket.pauseNote}</p>
-                )}
-                <button
-                  onClick={doResume}
-                  disabled={loading}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-slate-700 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-700 disabled:opacity-50 transition"
-                >
-                  <RotateCcw size={14} /> Retomar chamado
-                </button>
-              </div>
-            )}
-
-            {canTransition && ticket.status !== "OPEN" && ticket.status !== "COMPLETED" && (
-              <button
-                onClick={() => {
-                  setTransferForm({ unitId: ticket.unit?.id || "", assignedTechId: ticket.technician?.id || "", nucleoResponsavel: ticket.nucleoResponsavel || "" });
-                  setShowTransfer(true);
-                }}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-slate-700 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-700 transition"
-              >
-                <Users2 size={14} /> Transferir responsável
-              </button>
-            )}
-
-            {canTransition && ticket.allowedNext.length > 0 && (
-              <>
-                {ticket.allowedNext.includes("VIEWED") && (
-                  <>
-                    <div>
-                      <label className="field-label">Técnico responsável</label>
-                      <select
-                        className="field-input"
-                        value={form.assignedTechId}
-                        onChange={(e) => {
-                          const techId = e.target.value;
-                          const selectedTech = techs.find((t) => String(t.id) === techId);
-                          setForm({
-                            ...form,
-                            assignedTechId: techId,
-                            unitId: selectedTech?.unitId ? String(selectedTech.unitId) : form.unitId,
-                          });
-                        }}
-                      >
-                        <option value="">Selecione o técnico...</option>
-                        {filteredTechs.map((t) => (
-                          <option key={t.id} value={t.id}>{t.name}{t.unit ? ` (${t.unit.name})` : ""}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="field-label">Unidade responsável</label>
-                      <select
-                        className="field-input"
-                        value={form.unitId}
-                        onChange={(e) => setForm({ ...form, unitId: e.target.value })}
-                      >
-                        <option value="">— Sem unidade</option>
-                        {units.map((u) => (
-                          <option key={u.id} value={u.id}>{u.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </>
-                )}
-
-                {ticket.allowedNext.includes("COMPLETED") && ticket.requiresCauseSolution !== false && (
-                  <>
-                    <div>
-                      <label className="field-label">Causa do problema *</label>
-                      <textarea
-                        rows={2}
-                        className="field-input resize-none"
-                        placeholder="Descreva a causa..."
-                        value={form.cause}
-                        onChange={(e) => setForm({ ...form, cause: e.target.value })}
-                      />
-                      <div className="flex items-center justify-between mt-0.5">
-                        {form.cause && !form.cause.trim()
-                          ? <p className="text-xs text-red-500 dark:text-red-400">Não pode conter apenas espaços em branco</p>
-                          : <span />}
-                        <span className="text-[11px] text-slate-400 dark:text-gray-500">{form.cause.length} car.</span>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="field-label">Solução aplicada *</label>
-                      <textarea
-                        rows={2}
-                        className="field-input resize-none"
-                        placeholder="Descreva a solução..."
-                        value={form.solution}
-                        onChange={(e) => setForm({ ...form, solution: e.target.value })}
-                      />
-                      <div className="flex items-center justify-between mt-0.5">
-                        {form.solution && !form.solution.trim()
-                          ? <p className="text-xs text-red-500 dark:text-red-400">Não pode conter apenas espaços em branco</p>
-                          : <span />}
-                        <span className="text-[11px] text-slate-400 dark:text-gray-500">{form.solution.length} car.</span>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {ticket.allowedNext.includes("COMPLETED") && inventoryRequests.length > 0 && (
-                  <div className="space-y-3">
-                    {inventoryRequests.map((r) => {
-                      const options = unitOptions[r.itemId] || [];
-                      if (options.length === 0) return null;
-                      const count  = Math.max(1, Math.floor(Number(r.quantity) || 1));
-                      const chosen = unitSelections[r.itemId] || [];
-                      return (
-                        <div key={r.itemId} className="space-y-1.5">
-                          <label className="field-label">
-                            {count > 1 ? `Unidades entregues — ${r.itemName} (${count})` : `Unidade entregue — ${r.itemName}`}
-                          </label>
-                          {Array.from({ length: count }, (_, n) => (
-                            <select
-                              key={n}
-                              className="field-input"
-                              value={chosen[n] || ""}
-                              onChange={(e) => {
-                                const next = [...chosen];
-                                next[n] = e.target.value;
-                                setUnitSelections({ ...unitSelections, [r.itemId]: next });
-                              }}
-                            >
-                              <option value="">{count > 1 ? `Unidade ${n + 1}: não especificar tombo` : "Não especificar tombo"}</option>
-                              {options
-                                .filter((u) => !chosen.some((c, j) => j !== n && String(c) === String(u.id)))
-                                .map((u) => (
-                                  <option key={u.id} value={u.id}>{u.tombo || `Unidade #${u.id}`}</option>
-                                ))}
-                            </select>
-                          ))}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {ticket.allowedNext.includes("COMPLETED") && (
-                  <div>
-                    <label className="field-label flex flex-wrap items-center gap-x-2 gap-y-1">
-                      Mensagem de conclusão
-                      <span className="whitespace-nowrap rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 text-[10px] font-medium px-2 py-0.5">
-                        VISÍVEL AO SOLICITANTE
-                      </span>
-                    </label>
-                    <textarea
-                      rows={2}
-                      className="field-input resize-none"
-                      placeholder="Ex: Problema resolvido. Reinicie o computador caso necessário..."
-                      value={form.completionNote}
-                      onChange={(e) => setForm({ ...form, completionNote: e.target.value })}
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="field-label flex flex-wrap items-center gap-x-2 gap-y-1">
-                    Nota interna (opcional)
-                    <span className="whitespace-nowrap rounded-full bg-slate-100 dark:bg-gray-700 text-slate-500 dark:text-gray-400 text-[10px] font-medium px-2 py-0.5 tracking-wide">
-                      NÃO VISÍVEL AO SOLICITANTE
-                    </span>
-                  </label>
-                  <textarea
-                    rows={2}
-                    className="field-input resize-none"
-                    placeholder="Registre observações internas da equipe técnica..."
-                    value={form.internalNote}
-                    onChange={(e) => setForm({ ...form, internalNote: e.target.value })}
-                  />
-                  {form.internalNoteImage ? (
-                    <div className="relative inline-block mt-2">
-                      <img src={form.internalNoteImage} alt="Anexo da nota interna" className="h-20 w-20 rounded-lg object-cover border border-slate-200 dark:border-gray-700" />
-                      <button
-                        type="button"
-                        onClick={() => setForm((f) => ({ ...f, internalNoteImage: null }))}
-                        className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition"
-                      >
-                        <X size={11} />
-                      </button>
-                    </div>
-                  ) : (
-                    <label className="mt-2 inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 cursor-pointer transition">
-                      <ImageIcon size={13} />
-                      Anexar imagem
-                      <input type="file" accept="image/*" className="hidden" onChange={handleInternalNoteImage} />
-                    </label>
-                  )}
-                  {internalNoteImageErr && <p className="text-xs text-red-600 dark:text-red-400 mt-1">{internalNoteImageErr}</p>}
-                </div>
-
-                {isDirty && (
-                  <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
-                    <AlertTriangle size={13} className="shrink-0" />
-                    Informações não salvas — use um dos botões abaixo para registrar
-                  </div>
-                )}
-
-                <Alert message={err} />
-
-                <div className="space-y-2 pt-1">
-                  {ticket.allowedNext
-                    .filter((next) => {
-                      // Oculta "Técnico a caminho" se chamado não é presencial ou é remoto
-                      if (next === "EN_ROUTE" && (ticket.isRemote || ticket.presential === false)) return false;
-                      return true;
-                    })
-                    .map((next) => {
-                      const labels = ticket.isRemote ? TRANSITION_LABEL_REMOTE : TRANSITION_LABEL;
-                      const needsCauseSol    = next === "COMPLETED" && ticket.requiresCauseSolution !== false;
-                      const missingCauseSol  = needsCauseSol && (!form.cause.trim() || !form.solution.trim());
-                      const needsAssignment  = next === "VIEWED";
-                      const missingAssignment = needsAssignment && !form.assignedTechId;
-                      return (
-                        <div key={next}>
-                          <button
-                            disabled={loading || missingCauseSol || missingAssignment}
-                            onClick={() => doTransition(next)}
-                            className={`w-full justify-center ${TRANSITION_COLOR[next] || "btn-primary"} disabled:opacity-50 disabled:cursor-not-allowed`}
-                          >
-                            {loading ? <Spinner className="h-4 w-4" /> : <CheckCircle2 size={15} />}
-                            {labels[next] || `→ ${STATUS_LABEL[next]}`}
-                          </button>
-                          {missingCauseSol && (
-                            <p className="text-[11px] text-slate-500 dark:text-gray-400 text-center mt-1">
-                              Preencha causa e solução para concluir
-                            </p>
-                          )}
-                          {missingAssignment && (
-                            <p className="text-[11px] text-slate-500 dark:text-gray-400 text-center mt-1">
-                              Selecione o técnico para visualizar
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })}
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Mensagens ao solicitante */}
-          <div className={`${chatSticky ? "lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto" : ""} z-10 card p-5 space-y-3`}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-gray-100 flex items-center gap-2">
-                <Send size={14} className="text-brand-600" />
-                Mensagens ao solicitante
-                {messages.length > 0 && (
-                  <span className="rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-400 text-[10px] font-semibold px-2 py-0.5">
-                    {messages.length}
-                  </span>
-                )}
-              </h3>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  onClick={toggleChatSticky}
-                  title={chatSticky ? "Desafixar mensagens ao rolar a página" : "Fixar mensagens ao rolar a página"}
-                  className={`hidden lg:flex h-6 w-6 items-center justify-center rounded-lg transition ${
-                    chatSticky
-                      ? "text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-900/30"
-                      : "text-slate-400 dark:text-gray-500 hover:bg-slate-100 dark:hover:bg-gray-700"
-                  }`}
-                >
-                  {chatSticky ? <Pin size={12} /> : <PinOff size={12} />}
-                </button>
-                <span className="text-[10px] rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 font-medium">
-                  VISÍVEL AO SOLICITANTE
-                </span>
-              </div>
-            </div>
-
-            {messages.length === 0 ? (
-              <p className="text-sm text-slate-400 dark:text-gray-500">Nenhuma mensagem enviada ainda.</p>
-            ) : (
-              <div className="max-h-[50vh] overflow-y-auto space-y-2.5 pr-1">
-                {messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`flex gap-2.5 rounded-lg transition-colors duration-500 ${m.fromUser ? "" : "flex-row-reverse"} ${
-                      highlightMsgId === m.id ? "bg-amber-100 dark:bg-amber-900/30 -m-1 p-1" : ""
-                    }`}
-                  >
-                    {/* Avatar com iniciais reais */}
-                    <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                      m.fromUser
-                        ? "bg-slate-100 dark:bg-gray-700 text-slate-600 dark:text-gray-300"
-                        : "bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-400"
-                    }`}>
-                      {m.fromUser
-                        ? getInitials(ticket.requesterName)
-                        : getInitials(m.author?.name || "Técnico")}
-                    </div>
-                    <div className={`flex flex-col ${m.fromUser ? "items-start" : "items-end"} max-w-[85%]`}>
-                      <div className={`rounded-xl text-sm overflow-hidden ${
-                        isImageMessage(m.content) ? "p-1" :
-                        m.fromUser
-                          ? "bg-slate-100 dark:bg-gray-800 text-slate-800 dark:text-gray-200 px-3 py-2"
-                          : "bg-brand-50 dark:bg-brand-900/20 text-brand-900 dark:text-brand-100 px-3 py-2"
-                      }`}>
-                        {isImageMessage(m.content)
-                          ? <img src={m.content} alt="imagem" className="max-w-[260px] max-h-64 rounded-lg object-contain cursor-zoom-in" onClick={() => setLightbox(m.content)} />
-                          : <Linkify text={m.content} />}
-                      </div>
-                      {/* Horário de envio, com data completa no hover */}
-                      <div className="flex items-center gap-1">
-                        <div
-                          className="text-[10px] text-slate-400 dark:text-gray-500 px-1 cursor-default"
-                          title={new Date(m.createdAt).toLocaleString("pt-BR")}
-                        >
-                          {m.fromUser
-                            ? (ticket.requesterName?.split(" ")[0] || "Solicitante")
-                            : (m.author?.name?.split(" ")[0] || "Técnico")}
-                          {" · "}
-                          {formatSentTime(m.createdAt)}
-                        </div>
-                        {!m.fromUser && (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteMessage(m)}
-                            className="text-slate-300 dark:text-gray-600 hover:text-red-600 dark:hover:text-red-400 transition"
-                            title="Excluir mensagem"
-                          >
-                            <Trash2 size={10} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                <div ref={msgEndRef} />
-              </div>
-            )}
-
-            {messagingLocked ? (
-              <div className="rounded-xl border border-dashed border-slate-200 dark:border-gray-700 px-4 py-3 text-center">
-                <p className="text-xs text-slate-500 dark:text-gray-400">
-                  Coloque o chamado em atendimento para poder enviar mensagens ao solicitante.
-                </p>
-              </div>
-            ) : (
-              <>
-                <input ref={msgImgRef} type="file" accept="image/*" className="sr-only" onChange={handleMsgImage} />
-                <div className="flex gap-2 pt-1">
-                  <textarea
-                    rows={3}
-                    className="field-input flex-1 text-sm resize-none"
-                    placeholder="Escreva uma mensagem que o solicitante verá ao acompanhar o chamado..."
-                    value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); doSendMessage(); } }}
-                    onPaste={handleMsgPaste}
-                  />
-                  <div className="flex flex-col gap-1.5 self-end">
-                    <button
-                      type="button"
-                      onClick={() => msgImgRef.current?.click()}
-                      disabled={msgSending}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-700 disabled:opacity-50 transition"
-                      title="Enviar imagem (máx. 3 MB)"
-                    >
-                      <ImageIcon size={15} />
-                    </button>
-                    <button
-                      onClick={doSendMessage}
-                      disabled={!newMessage.trim() || msgSending}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 transition"
-                      title="Enviar (Enter)"
-                    >
-                      {msgSending ? <Spinner className="h-4 w-4" /> : <Send size={15} />}
-                    </button>
-                  </div>
-                </div>
-                {msgErr && <p className="text-xs text-red-500 dark:text-red-400">{msgErr}</p>}
-                <p className="text-[10px] text-slate-400 dark:text-gray-500">Enter para enviar · Shift+Enter para nova linha</p>
-              </>
-            )}
-          </div>
-
-          {/* Comentários */}
-          <div className="card p-5 space-y-3">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-gray-100 flex items-center gap-2">
-              <MessageSquare size={14} className="text-brand-600" />
-              Comentários ({comments.length})
-            </h3>
-
-            {comments.length === 0 ? (
-              <p className="text-sm text-slate-400 dark:text-gray-500">Nenhum comentário ainda.</p>
-            ) : (
-              <div className="space-y-3">
-                {comments.map((c) => {
-                  const isStaff = ["ADMIN", "TECHNICIAN"].includes(c.author?.role);
-                  return (
-                    <div key={c.id} className={`flex gap-3 ${isStaff ? "flex-row-reverse" : ""}`}>
-                      <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                        isStaff ? "bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-400" : "bg-slate-100 dark:bg-gray-700 text-slate-600 dark:text-gray-300"
-                      }`}>
-                        {c.author?.name?.charAt(0).toUpperCase()}
-                      </div>
-                      <div className={`flex-1 ${isStaff ? "items-end" : "items-start"} flex flex-col`}>
-                        <div className={`rounded-xl px-3 py-2 text-sm max-w-[85%] ${
-                          isStaff
-                            ? "bg-brand-50 dark:bg-brand-900/20 text-brand-900 dark:text-brand-100"
-                            : "bg-slate-100 dark:bg-gray-800 text-slate-800 dark:text-gray-200"
-                        }`}>
-                          <Linkify text={c.text} />
-                        </div>
-                        <div className="text-[10px] text-slate-400 dark:text-gray-500 mt-0.5 px-1">
-                          {c.author?.name} · {new Date(c.createdAt).toLocaleString("pt-BR")}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {ticket.status !== "COMPLETED" && (
-              <div className="flex gap-2 pt-1">
-                <input
-                  type="text"
-                  className="field-input flex-1 text-sm"
-                  placeholder="Escreva um comentário..."
-                  value={newComment}
-                  onChange={(e) => setNewComment(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); doAddComment(); } }}
-                />
-                <button
-                  onClick={doAddComment}
-                  disabled={!newComment.trim() || commentSending}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 hover:bg-brand-700 text-white disabled:opacity-50 transition"
-                >
-                  {commentSending ? <Spinner className="h-4 w-4" /> : <Send size={15} />}
-                </button>
-              </div>
-            )}
-          </div>
-        </aside>
+        {/* ── Direita: conversa, comentários e atividade ── */}
+        <SidePanel tab={tab} onTab={changeTab} unseen={unseen} commentsCount={comments.length}>
+          {tab === "chat" && (
+            <ConversationTab
+              ticket={ticket}
+              messages={messages}
+              highlightId={highlightMsgId}
+              locked={messagingLocked}
+              scrollSignal={scrollSignal}
+              canned={canned}
+              userId={user?.id}
+              isAdmin={isAdmin}
+              onSend={sendMessage}
+              onDelete={setConfirmDeleteMessage}
+              onLightbox={setLightbox}
+            />
+          )}
+          {tab === "comments" && <CommentsTab comments={comments} canWrite={ticket.status !== "COMPLETED"} onAdd={addComment} />}
+          {tab === "activity" && (
+            <ActivityTab ticket={ticket} ticketId={id} canDeleteNotes={canTransition} onDeleteNote={setConfirmDeleteNote} onLightbox={setLightbox} />
+          )}
+        </SidePanel>
       </main>
 
       {/* Lightbox */}
@@ -2019,7 +1045,7 @@ export default function TicketDetailPage() {
 }
 
 // ── Modal transferir responsável ─────────────────────────────────────────────
-function TransferModal({ units, techs, form, setForm, onClose, onConfirm, loading }) {
+function TransferModal({ units, techs, form, setForm, onClose, onConfirm, loading, error }) {
   const filtered = form.unitId
     ? techs.filter((t) => t.unitId === Number(form.unitId) || t.role === "ADMIN")
     : techs;
@@ -2057,7 +1083,16 @@ function TransferModal({ units, techs, form, setForm, onClose, onConfirm, loadin
             <select
               className="field-input"
               value={form.assignedTechId}
-              onChange={(e) => setForm({ ...form, assignedTechId: e.target.value })}
+              onChange={(e) => {
+                // Unidade e núcleo acompanham o técnico escolhido (o chamado vai para onde ele atende)
+                const tech = techs.find((t) => String(t.id) === e.target.value);
+                setForm({
+                  ...form,
+                  assignedTechId: e.target.value,
+                  unitId: tech?.unitId ? String(tech.unitId) : form.unitId,
+                  nucleoResponsavel: tech?.nucleoResponsavel || form.nucleoResponsavel,
+                });
+              }}
             >
               <option value="">Selecione o técnico...</option>
               {filtered.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -2077,6 +1112,9 @@ function TransferModal({ units, techs, form, setForm, onClose, onConfirm, loadin
             </select>
           </div>
         </div>
+        {error && (
+          <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{error}</p>
+        )}
         <div className="flex gap-2 justify-end">
           <button onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
           <button
@@ -2136,7 +1174,7 @@ function ApprovalPanel({ approvalStatus, approvals }) {
   };
 
   return (
-    <div className={`card px-5 py-4 border-2 ${colors[approvalStatus] || ""}`}>
+    <div className={`card px-5 py-4 border-l-4 ${colors[approvalStatus] || ""}`}>
       <div className="flex items-center gap-2 font-semibold text-sm mb-2">
         {icons[approvalStatus]}
         {labels[approvalStatus] || approvalStatus}
@@ -2200,7 +1238,7 @@ function AnyDeskPanel({ code, status }) {
   const isActive = ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE"].includes(status);
 
   return (
-    <div className={`card p-5 border-2 ${isActive ? "border-cyan-400 dark:border-cyan-600" : "border-slate-200 dark:border-gray-700"}`}>
+    <div className={`card p-5 border-l-4 ${isActive ? "border-cyan-400 dark:border-cyan-600" : "border-slate-200 dark:border-gray-700"}`}>
       <div className="flex items-center gap-3 mb-4">
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
           isActive ? "bg-cyan-100 dark:bg-cyan-900/40 text-cyan-600 dark:text-cyan-400"

@@ -176,7 +176,7 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
-      <main className="max-w-3xl mx-auto p-4 md:p-6 space-y-5">
+      <main className="p-4 md:p-6 space-y-5">
 
         {/* Cabeçalho */}
         <div>

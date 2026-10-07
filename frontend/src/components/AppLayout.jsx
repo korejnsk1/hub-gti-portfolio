@@ -2,6 +2,10 @@ import { Outlet } from "react-router-dom";
 import { Suspense } from "react";
 import AppSidebar from "./AppSidebar";
 import { useSidebar } from "../context/SidebarContext";
+import { PeekProvider } from "../features/peek/PeekContext";
+import PeekPanel from "../features/peek/PeekPanel";
+import { DockProvider } from "../features/dock/DockContext";
+import ChatDock from "../features/dock/ChatDock";
 
 function ContentSpinner() {
   return (
@@ -15,13 +19,19 @@ export default function AppLayout() {
   const { collapsed, toggleCollapsed } = useSidebar();
 
   return (
-    <div className="min-h-screen bg-canvas dark:bg-gray-950">
-      <AppSidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
-      <div className={`transition-[padding] duration-200 ${collapsed ? "md:pl-16" : "md:pl-64"}`}>
-        <Suspense fallback={<ContentSpinner />}>
-          <Outlet />
-        </Suspense>
-      </div>
-    </div>
+    <PeekProvider>
+      <DockProvider>
+        <div className="min-h-screen bg-canvas dark:bg-gray-950">
+          <AppSidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
+          <div className={`transition-[padding] duration-200 ${collapsed ? "md:pl-16" : "md:pl-64"}`}>
+            <Suspense fallback={<ContentSpinner />}>
+              <Outlet />
+            </Suspense>
+          </div>
+        </div>
+        <PeekPanel />
+        <ChatDock />
+      </DockProvider>
+    </PeekProvider>
   );
 }

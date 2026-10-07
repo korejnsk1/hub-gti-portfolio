@@ -3,6 +3,7 @@ import { CalendarClock, ClipboardList, Clock, Hourglass, MapPin, Monitor, Packag
 import Avatar from "../../../components/kit/Avatar";
 import Tag from "../../../components/kit/Tag";
 import { serverNow } from "../../../lib/serverTime";
+import { usePeek } from "../../peek/PeekContext";
 import { osAge } from "../age";
 import { osBlockers } from "../blockers";
 import { fmtDate, osCardMeta, osHeading, tipoTint } from "../utils";
@@ -36,6 +37,8 @@ function TechAvatar({ techs }) {
 }
 
 export default function OsCard({ os }) {
+  const peek = usePeek();
+  const selected = peek.current?.kind === "os" && peek.current.id === os.id;
   const { prazo, overdue } = osCardMeta(os);
   const heading = osHeading(os);
   const recipient = os.recipient?.name || os.guestRecipientName;
@@ -47,8 +50,9 @@ export default function OsCard({ os }) {
   return (
     <Link
       to={`/painel/os/${os.id}`}
+      onClick={(e) => peek.handleClick(e, "os", os.id)}
       title={`Criada em ${fmtDate(os.createdAt)}`}
-      className="block space-y-2 rounded-lg border border-slate-200 bg-white p-2.5 transition hover:border-brand-300 hover:shadow-card dark:border-gray-700/50 dark:bg-gray-800 dark:hover:border-brand-700"
+      className={`block space-y-2 rounded-lg border bg-white p-2.5 transition hover:border-brand-300 hover:shadow-card dark:bg-gray-800 dark:hover:border-brand-700 ${selected ? "border-brand-400 ring-1 ring-brand-300 dark:border-brand-600 dark:ring-brand-700" : "border-slate-200 dark:border-gray-700/50"}`}
     >
       <div className="flex items-start gap-2">
         <span title={os.tipo?.name} style={tipoTint(os.tipo)} className="mt-px inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md">

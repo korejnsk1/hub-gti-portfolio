@@ -1383,7 +1383,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
-      <main className="max-w-[1800px] mx-auto p-4 md:p-6 space-y-5">
+      <main className="p-4 md:p-6 space-y-5">
 
         {/* Filtro de período + PDF */}
         <div className={`card px-5 py-4 flex flex-wrap items-end gap-4 ${panel === "setor" ? "hidden" : ""}`}>

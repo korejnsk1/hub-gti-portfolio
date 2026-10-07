@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { AlertCircle, ClipboardList, History, Inbox, LayoutGrid, List, Plus, RefreshCw, Search, User } from "lucide-react";
+import { AlertCircle, ClipboardList, History, Inbox, LayoutGrid, Plus, RefreshCw, Search, User } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { TicketSkeletonRow } from "../../components/ui";
 import ChipGroup from "../../components/kit/ChipGroup";
@@ -10,11 +10,12 @@ import FilterToolbar from "../../components/kit/FilterToolbar";
 import KanbanBoard from "../../components/kit/KanbanBoard";
 import Tabs from "../../components/kit/Tabs";
 import {
-  ACTIVE_OS_STATUSES, CLOSED_WINDOW_DAYS, GROUP_BY_KEY, GROUP_OPTIONS, HISTORY_RANGES,
-  OS_COLUMNS, STATUS_TABS, VIEW_MODE_KEY,
+  ACTIVE_OS_STATUSES, GROUP_BY_KEY, GROUP_OPTIONS, HISTORY_RANGES,
+  OS_COLUMNS,
 } from "./constants";
 import { osBlockers } from "./blockers";
 import { filterOrders, sortOrders } from "./filterOrders";
+import { usePeekList } from "../peek/PeekContext";
 import useWorkOrderFilters from "./useWorkOrderFilters";
 import useWorkOrdersData from "./useWorkOrdersData";
 import { fmtDate, osCardMeta } from "./utils";
@@ -42,15 +43,13 @@ export default function WorkOrdersPage() {
   const { user } = useAuth();
 
   // ── Navegação ──
-  // "history" e "pending" não são lembrados entre visitas: a página sempre abre em quadro/lista
-  const [view, setView] = useState(() => readStored(VIEW_MODE_KEY, ["board", "list"], "board"));
-  useEffect(() => { if (view === "board" || view === "list") localStorage.setItem(VIEW_MODE_KEY, view); }, [view]);
+  // A página sempre abre no quadro; "history" e "pending" não são lembrados entre visitas
+  const [view, setView] = useState("board");
   const [groupBy, setGroupBy] = useState(() => readStored(GROUP_BY_KEY, ["", "tipo", "tecnico"], ""));
   useEffect(() => { localStorage.setItem(GROUP_BY_KEY, groupBy); }, [groupBy]);
   const [histRange, setHistRange] = useState("90");
 
   const isBoard = view === "board";
-  const isList = view === "list";
   const isHistory = view === "history";
   const isPending = view === "pending";
 
@@ -67,16 +66,20 @@ export default function WorkOrdersPage() {
 
   // ── Listas derivadas ──
   const preFiltered = useMemo(() => filterOrders(data.orders, filters), [data.orders, filters]);
-  // No quadro as colunas JÁ são o agrupamento por status, então o subfiltro só vale na lista
-  const visible = useMemo(() => {
-    const byStatus = isList && filters.statusFilter ? preFiltered.filter((o) => o.status === filters.statusFilter) : preFiltered;
-    return sortOrders(byStatus, filters.sortField, filters.sortDir);
-  }, [preFiltered, isList, filters.statusFilter, filters.sortField, filters.sortDir]);
+  const visible = useMemo(
+    () => sortOrders(preFiltered, filters.sortField, filters.sortDir),
+    [preFiltered, filters.sortField, filters.sortDir],
+  );
 
   const columns = useMemo(() => OS_COLUMNS.reduce((acc, c) => {
     acc[c.key] = visible.filter((o) => o.status === c.key);
     return acc;
   }, {}), [visible]);
+
+  usePeekList("os", useMemo(
+    () => (isBoard ? OS_COLUMNS.flatMap((c) => columns[c.key] ?? []) : visible).map((o) => o.id),
+    [isBoard, columns, visible],
+  ));
 
   // O histórico já vem do servidor na ordem certa (fechadas mais recentemente primeiro)
   const historyVisible = useMemo(() => filterOrders(data.history, { ...filters, onlyOverdue: false }), [data.history, filters]);
@@ -86,12 +89,6 @@ export default function WorkOrdersPage() {
     .map((os) => ({ os, blockers: osBlockers(os) }))
     .filter((x) => x.blockers.length > 0)
     .sort((a, b) => new Date(a.os.createdAt) - new Date(b.os.createdAt)), [preFiltered]);
-
-  const statusOptions = STATUS_TABS.map((t) => ({
-    ...t,
-    label: t.key === "CONCLUIDA" ? `${t.label} · ${CLOSED_WINDOW_DAYS} dias` : t.label,
-    count: t.key ? preFiltered.filter((o) => o.status === t.key).length : preFiltered.length,
-  }));
 
   // Técnicos com OS em aberto, do que mais atende ao que menos
   const avatars = useMemo(() => {
@@ -172,13 +169,12 @@ export default function WorkOrdersPage() {
 
   const tabItems = [
     { key: "board", label: "Quadro", icon: LayoutGrid },
-    { key: "list", label: "Lista", icon: List },
     { key: "history", label: "Histórico", icon: History },
     { key: "pending", label: "Pendências", icon: Inbox, count: pendingItems.length },
   ];
 
   const distributionItems = OS_COLUMNS.map((c) => ({ key: c.key, label: c.label, dot: c.dot, count: columns[c.key].length }));
-  const filtered = f.hasFilters || (isList && !!filters.statusFilter);
+  const filtered = f.hasFilters;
   const shownCount = isHistory ? historyVisible.length : isPending ? pendingItems.length : visible.length;
   const loading = isHistory ? data.histLoading && data.history.length === 0 : data.loading;
 
@@ -189,7 +185,7 @@ export default function WorkOrdersPage() {
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
-      <main className={`mx-auto space-y-4 p-4 md:p-6 ${isBoard ? "max-w-[1800px]" : "max-w-6xl"}`}>
+      <main className="space-y-4 p-4 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Ordens de Serviço</h1>
@@ -223,7 +219,6 @@ export default function WorkOrdersPage() {
           right={toolbarRight}
         />
 
-        {isList && <ChipGroup options={statusOptions} value={filters.statusFilter} onChange={f.setStatusFilter} />}
         {isHistory && <ChipGroup label="Fechadas nos últimos" options={HISTORY_RANGES} value={histRange} onChange={setHistRange} />}
 
         {loading && (
@@ -232,11 +227,11 @@ export default function WorkOrdersPage() {
           </div>
         )}
 
-        {/* Quadro e lista */}
-        {!loading && (isBoard || isList) && (
+        {/* Quadro */}
+        {!loading && isBoard && (
           <>
             {/* A barra fica montada mesmo sem OS, para animar até zero ao mudar o filtro */}
-            {isBoard && <DistributionBar items={distributionItems} noun="OS" nounPlural="OS" emptyText="Nenhuma OS com os filtros atuais" />}
+            <DistributionBar items={distributionItems} noun="OS" nounPlural="OS" emptyText="Nenhuma OS com os filtros atuais" />
 
             {visible.length === 0 && (
               <EmptyState
@@ -259,11 +254,6 @@ export default function WorkOrdersPage() {
               />
             ))}
 
-            {visible.length > 0 && isList && (
-              <div className="card divide-y divide-slate-100 dark:divide-gray-700/60">
-                {visible.map((os) => <OsRow key={os.id} os={os} />)}
-              </div>
-            )}
           </>
         )}
 

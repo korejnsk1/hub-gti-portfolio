@@ -69,7 +69,7 @@ export default function SystemConfigPage() {
 
   return (
     <>
-      <main className="max-w-2xl mx-auto px-4 py-8 space-y-6">
+      <main className="px-4 py-8 space-y-6">
 
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400">

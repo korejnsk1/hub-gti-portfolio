@@ -513,7 +513,7 @@ export default function AdminOsTypesPage() {
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
-      <main className="max-w-4xl mx-auto p-4 md:p-6 space-y-5">
+      <main className="p-4 md:p-6 space-y-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Settings2 size={20} className="text-brand-600" />

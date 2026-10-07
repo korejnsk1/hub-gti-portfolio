@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  AlertCircle, CheckCircle2, ChevronsUp, Download, History, Inbox, LayoutGrid, List,
+  CheckCircle2, ChevronsUp, Download, History, Inbox, LayoutGrid,
   RefreshCw, Search, Ticket, User,
 } from "lucide-react";
 import { api } from "../../lib/api";
@@ -12,11 +12,12 @@ import ChipGroup from "../../components/kit/ChipGroup";
 import EmptyState from "../../components/kit/EmptyState";
 import Segmented from "../../components/kit/Segmented";
 import {
-  ACTIVE_STATUSES, HIST_RANGES, LIST_FILTERS, NUCLEO_TABS, NUCLEO_TAB_KEY, PRIORITY_OPTIONS,
-  STATUS_TO_COLUMN, TICKET_BOARD_COLUMNS, VIEW_MODE_KEY,
+  ACTIVE_STATUSES, HIST_RANGES, NUCLEO_TABS, NUCLEO_TAB_KEY, PRIORITY_OPTIONS,
+  STATUS_TO_COLUMN, TICKET_BOARD_COLUMNS,
 } from "./constants";
 import { applyFilters, matchesNucleo, searchTickets, sortByPriority } from "./filterTickets";
 import { exportCsv, fmtDateShort } from "./utils";
+import { usePeekList } from "../peek/PeekContext";
 import useApprovalQueue from "./useApprovalQueue";
 import useTicketFilters from "./useTicketFilters";
 import useTicketsData from "./useTicketsData";
@@ -33,7 +34,7 @@ import TicketList from "./components/TicketList";
 // estado de navegação, derivação das listas e composição dos componentes de features/tickets.
 // O painel do chefe de setor é outra tela (ChefeDashboard).
 
-const VALID_TABS = ["active", "completed", "cancelled", "all", "history", "pending"];
+const VALID_TABS = ["active", "history", "pending"];
 
 export default function TicketsPage() {
   const { user } = useAuth();
@@ -42,14 +43,11 @@ export default function TicketsPage() {
   const isTechnician = user?.role === "TECHNICIAN";
   useServerTick(60000); // reavalia tempos relativos a cada minuto
 
-  // ── Navegação: visão (quadro/lista), aba (filter) e núcleo ──
-  const [viewMode, setViewMode] = useState(() => localStorage.getItem(VIEW_MODE_KEY) || "board");
-  useEffect(() => { localStorage.setItem(VIEW_MODE_KEY, viewMode); }, [viewMode]);
-
+  // ── Navegação: aba (filter: active = quadro) e núcleo ──
   const [nucleoTab, setNucleoTab] = useState(() => localStorage.getItem(NUCLEO_TAB_KEY) || "NMT");
   useEffect(() => { localStorage.setItem(NUCLEO_TAB_KEY, nucleoTab); }, [nucleoTab]);
 
-  // Técnico: sempre escopado ao próprio núcleo (nunca cai no quadro geral se for nulo).
+  // Técnico: escopado ao próprio núcleo (sem núcleo definido, vê tudo o que o servidor permitir).
   // Admin: escopado pela aba selecionada.
   const effectiveNucleo = isTechnician ? (user?.nucleoResponsavel || null) : (isAdmin ? nucleoTab : null);
 
@@ -72,8 +70,7 @@ export default function TicketsPage() {
 
   const isHistory = filter === "history";
   const isPending = filter === "pending";
-  const inBoard = viewMode === "board" && !isHistory && !isPending;
-  const boardBlocked = inBoard && isTechnician && !effectiveNucleo;
+  const inBoard = !isHistory && !isPending;
 
   // ── Filtros e dados ──
   const f = useTicketFilters();
@@ -102,23 +99,25 @@ export default function TicketsPage() {
   // ── Listas derivadas ──
   const visible = useMemo(() => {
     let result;
-    if (isHistory) result = data.history;
-    else if (inBoard || filter === "all") result = data.tickets;
-    else if (filter === "active") result = data.tickets.filter((t) => ACTIVE_STATUSES.includes(t.status));
-    else if (filter === "completed") result = data.tickets.filter((t) => t.status === "COMPLETED");
-    else result = data.tickets.filter((t) => t.status === "CANCELADO");
+    result = isHistory ? data.history : data.tickets;
 
-    // Núcleo escopa só o Quadro (a Lista mostra tudo que o papel do usuário já permite)
+    // Núcleo escopa só o Quadro
     if (inBoard && effectiveNucleo) result = result.filter((t) => matchesNucleo(t, effectiveNucleo));
     result = applyFilters(result, filters, { serverFiltered: isHistory });
     result = searchTickets(result, f.searchQuery);
     return isHistory ? result : sortByPriority(result);
-  }, [isHistory, inBoard, filter, data.history, data.tickets, effectiveNucleo, filters, f.searchQuery]);
+  }, [isHistory, inBoard, data.history, data.tickets, effectiveNucleo, filters, f.searchQuery]);
 
   const columns = useMemo(() => TICKET_BOARD_COLUMNS.reduce((acc, col) => {
     acc[col.key] = visible.filter((t) => STATUS_TO_COLUMN[t.status] === col.key);
     return acc;
   }, {}), [visible]);
+
+  // Ordem em que as setas do painel lateral percorrem os chamados (colunas, da esquerda p/ direita)
+  usePeekList("ticket", useMemo(
+    () => (inBoard ? TICKET_BOARD_COLUMNS.flatMap((c) => columns[c.key] ?? []) : visible).map((t) => t.id),
+    [inBoard, columns, visible],
+  ));
 
   // Técnicos com chamados ativos no escopo atual, do que mais atende ao que menos
   const avatars = useMemo(() => {
@@ -173,7 +172,7 @@ export default function TicketsPage() {
 
   const toolbarRight = (
     <>
-      {isAdmin && inBoard && !boardBlocked && <Segmented options={NUCLEO_TABS} value={nucleoTab} onChange={setNucleoTab} />}
+      {isAdmin && inBoard && <Segmented options={NUCLEO_TABS} value={nucleoTab} onChange={setNucleoTab} />}
       <button type="button" onClick={data.reload} title="Atualizar" aria-label="Atualizar" className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800">
         <RefreshCw size={15} />
       </button>
@@ -193,15 +192,12 @@ export default function TicketsPage() {
   // ── Abas ──
   const tabItems = [
     { key: "board", label: "Quadro", icon: LayoutGrid },
-    { key: "list", label: "Lista", icon: List },
     ...((isAdmin || isTechnician) ? [{ key: "history", label: "Histórico", icon: History }] : []),
     { key: "pending", label: "Pendências", icon: Inbox, count: pendingCount },
   ];
-  const activeTab = isHistory ? "history" : isPending ? "pending" : viewMode;
+  const activeTab = isHistory ? "history" : isPending ? "pending" : "board";
   function onTab(key) {
-    if (key === "board") { setViewMode("board"); if (filter !== "active") changeFilter("active"); }
-    else if (key === "list") { setViewMode("list"); if (isHistory || isPending) changeFilter("active"); }
-    else changeFilter(key);
+    changeFilter(key === "board" ? "active" : key);
   }
 
   // ── Renderização ──
@@ -238,7 +234,7 @@ export default function TicketsPage() {
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <AlertBalloon />
 
-      <main className={`mx-auto space-y-4 p-4 md:p-6 ${inBoard ? "max-w-[1800px]" : "max-w-6xl"}`}>
+      <main className="space-y-4 p-4 md:p-6">
         <div>
           <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Chamados</h1>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-500">
@@ -284,7 +280,6 @@ export default function TicketsPage() {
             />
 
             {isHistory && <ChipGroup label="Período" options={HIST_RANGES} value={histRange} onChange={setHistRange} />}
-            {viewMode === "list" && !isHistory && <ChipGroup options={LIST_FILTERS} value={filter} onChange={changeFilter} />}
 
             {loading && (
               <div className="card divide-y divide-slate-100 dark:divide-gray-700/60">
@@ -292,25 +287,16 @@ export default function TicketsPage() {
               </div>
             )}
 
-            {!loading && boardBlocked && (
-              <EmptyState
-                tone="warning"
-                icon={AlertCircle}
-                title="Seu usuário não tem núcleo definido"
-                description="Peça a um administrador para configurar seu núcleo em Usuários, ou alterne para a visualização em lista."
-              />
-            )}
-
-            {!loading && !boardBlocked && visible.length === 0 && renderEmpty()}
+            {!loading && visible.length === 0 && renderEmpty()}
 
             {/* A barra fica montada mesmo sem chamados, para animar até zero ao trocar de núcleo */}
-            {!loading && !boardBlocked && inBoard && <StatusDistribution columns={columns} />}
+            {!loading && inBoard && <StatusDistribution columns={columns} />}
 
-            {!loading && !boardBlocked && visible.length > 0 && inBoard && (
+            {!loading && visible.length > 0 && inBoard && (
               <TicketBoard columns={columns} unreadMsgs={data.unreadMsgs} onClearUnread={data.clearUnread} />
             )}
 
-            {!loading && !boardBlocked && visible.length > 0 && !inBoard && (
+            {!loading && visible.length > 0 && !inBoard && (
               <TicketList tickets={visible} unreadMsgs={data.unreadMsgs} onClearUnread={data.clearUnread} />
             )}
 

@@ -628,7 +628,7 @@ export default function InventoryItemDetailPage() {
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
-      <main className="max-w-4xl mx-auto px-4 py-6 space-y-5">
+      <main className="px-4 py-6 space-y-5">
 
         {/* Breadcrumb + actions */}
         <div className="flex items-center justify-between flex-wrap gap-3">
