@@ -1,9 +1,44 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { copyText } from "../lib/clipboard";
 import { Spinner } from "./ui";
-import { User, X, Building2, Mail, Phone, CreditCard, UserCheck, CalendarDays } from "lucide-react";
+import { User, X, Building2, Mail, Phone, CreditCard, UserCheck, CalendarDays, Check, Copy, MapPin } from "lucide-react";
 
 export const ROLE_LABEL = { ADMIN: "Admin", TECHNICIAN: "Técnico", CHEFE_SETOR: "Chefe de Setor", USER: "Usuário" };
+
+// Botão que copia só o valor (sem rótulos como "CPF" ou "Matrícula"). O ícone vira um "ok" por
+// um instante para confirmar que copiou.
+function CopyButton({ value, copyLabel }) {
+  const [state, setState] = useState("idle"); // idle | ok | fail
+  async function copy() {
+    setState((await copyText(String(value))) ? "ok" : "fail");
+    setTimeout(() => setState("idle"), 1500);
+  }
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      title={state === "fail" ? "Não foi possível copiar" : `Copiar ${copyLabel}`}
+      aria-label={`Copiar ${copyLabel}`}
+      className="shrink-0 rounded-md p-1.5 text-slate-300 transition hover:bg-slate-100 hover:text-brand-600 focus-visible:text-brand-600 dark:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-brand-400"
+    >
+      {state === "ok" ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} className={state === "fail" ? "text-red-500" : ""} />}
+    </button>
+  );
+}
+
+function CopyRow({ icon: Icon, label, value, copyLabel }) {
+  return (
+    <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
+      <Icon size={14} className="shrink-0 text-slate-400 dark:text-gray-500" />
+      <span className="min-w-0 flex-1 break-words">
+        {label && <span className="text-slate-400 dark:text-gray-500">{label} </span>}
+        {value}
+      </span>
+      <CopyButton value={value} copyLabel={copyLabel} />
+    </div>
+  );
+}
 
 // Cartão com os dados de cadastro de um usuário, aberto a partir de qualquer nome clicável
 // (tela de chamado, auditoria...). Busca os dados sozinho a partir do id.
@@ -50,7 +85,10 @@ export default function UserInfoModal({ userId, onClose }) {
                   <User size={20} />
                 </span>
                 <div className="min-w-0">
-                  <div className="font-semibold text-slate-900 dark:text-gray-100 truncate">{data.name}</div>
+                  <div className="flex items-center gap-1">
+                    <span className="truncate font-semibold text-slate-900 dark:text-gray-100">{data.name}</span>
+                    <CopyButton value={data.name} copyLabel="nome" />
+                  </div>
                   <div className="text-xs text-slate-500 dark:text-gray-400">
                     {ROLE_LABEL[data.role] || data.role}
                     {!data.active && <span className="text-red-500 dark:text-red-400"> · Inativo</span>}
@@ -61,44 +99,14 @@ export default function UserInfoModal({ userId, onClose }) {
                 <X size={16} />
               </button>
             </div>
-            <div className="space-y-2 text-sm">
-              {data.department && (
-                <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                  <Building2 size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
-                  {data.department.name}
-                  {data.unit && <span className="text-slate-400 dark:text-gray-500"> · {data.unit.name}</span>}
-                </div>
-              )}
-              {data.email && (
-                <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                  <Mail size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
-                  {data.email}
-                </div>
-              )}
-              {data.telefone && (
-                <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                  <Phone size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
-                  {data.telefone}
-                </div>
-              )}
-              {data.cpf && (
-                <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                  <CreditCard size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
-                  CPF {data.cpf}
-                </div>
-              )}
-              {data.matricula && (
-                <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                  <UserCheck size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
-                  Matrícula {data.matricula}
-                </div>
-              )}
-              {data.createdAt && (
-                <div className="flex items-center gap-2 text-slate-600 dark:text-gray-300">
-                  <CalendarDays size={14} className="text-slate-400 dark:text-gray-500 shrink-0" />
-                  Cadastrado em {new Date(data.createdAt).toLocaleDateString("pt-BR")}
-                </div>
-              )}
+            <div className="space-y-0.5 text-sm">
+              {data.department && <CopyRow icon={Building2} value={data.department.name} copyLabel="setor" />}
+              {data.unit && <CopyRow icon={MapPin} value={data.unit.name} copyLabel="unidade" />}
+              {data.email && <CopyRow icon={Mail} value={data.email} copyLabel="e-mail" />}
+              {data.telefone && <CopyRow icon={Phone} value={data.telefone} copyLabel="telefone" />}
+              {data.cpf && <CopyRow icon={CreditCard} label="CPF" value={data.cpf} copyLabel="CPF" />}
+              {data.matricula && <CopyRow icon={UserCheck} label="Matrícula" value={data.matricula} copyLabel="matrícula" />}
+              {data.createdAt && <CopyRow icon={CalendarDays} label="Cadastrado em" value={new Date(data.createdAt).toLocaleDateString("pt-BR")} copyLabel="data de cadastro" />}
             </div>
           </>
         )}
