@@ -26,7 +26,7 @@ function TechAvatar({ techs }) {
   const [first] = techs;
   return (
     <span className="relative shrink-0">
-      <Avatar name={first.name} src={first.photoUrl} size="xl" title={techs.map((t) => t.name).join(", ")} />
+      <Avatar name={first.name} userId={first.id} src={first.photoUrl} size="xl" title={techs.map((t) => t.name).join(", ")} />
       {techs.length > 1 && (
         <span className="absolute -bottom-1 -right-1 rounded-full bg-slate-600 px-1 text-[9px] font-semibold leading-4 text-white ring-2 ring-white dark:bg-gray-500 dark:ring-gray-800">
           +{techs.length - 1}

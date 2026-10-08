@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { User } from "lucide-react";
+import { useUserPhoto } from "../../context/UserPhotosContext";
 
 // Avatar do usuário: foto quando houver (`src`) e, senão, as iniciais. A cor das iniciais vem
-// de um hash do nome, então a mesma pessoa tem sempre a mesma cor em qualquer tela. Sem nome,
+// de um hash do nome, então a mesma pessoa tem sempre a mesma cor em qualquer tela. Com `userId`,
+// a foto de perfil do técnico vem do mapa de fotos (UserPhotosContext), sem cada tela precisar buscá-la. Sem nome,
 // mostra o ícone neutro de "ninguém atribuído". Se a foto falhar ao carregar, volta às iniciais.
 
 const TONES = [
@@ -21,8 +23,9 @@ const SIZES = {
   md: "h-6 w-6 text-[10px]",
   lg: "h-8 w-8 text-xs",
   xl: "h-9 w-9 text-xs",
+  "2xl": "h-20 w-20 text-2xl",
 };
-const ICON_SIZE = { sm: 10, md: 12, lg: 14, xl: 16 };
+const ICON_SIZE = { sm: 10, md: 12, lg: 14, xl: 16, "2xl": 32 };
 
 export function initials(name) {
   const parts = String(name ?? "").trim().split(/\s+/).filter(Boolean);
@@ -37,18 +40,21 @@ function toneFor(name) {
   return TONES[h % TONES.length];
 }
 
-export default function Avatar({ name, src, size = "md", ring = false, title, className = "" }) {
-  const [photoFailed, setPhotoFailed] = useState(false);
+export default function Avatar({ name, src, userId, size = "md", ring = false, title, className = "" }) {
+  const mapped = useUserPhoto(userId);
+  const photo = src || mapped;
+  // Guarda a URL que falhou (e não um booleano): ao trocar de foto, a nova é tentada de novo
+  const [failedUrl, setFailedUrl] = useState(null);
   const base = `inline-flex shrink-0 items-center justify-center rounded-full font-medium select-none ${SIZES[size] ?? SIZES.md}`;
   const ringCls = ring ? "ring-2 ring-brand-500 ring-offset-1 ring-offset-white dark:ring-offset-gray-900" : "";
 
-  if (src && !photoFailed) {
+  if (photo && failedUrl !== photo) {
     return (
       <img
-        src={src}
+        src={photo}
         alt={name ?? ""}
         title={title ?? name}
-        onError={() => setPhotoFailed(true)}
+        onError={() => setFailedUrl(photo)}
         className={`${base} object-cover ${ringCls} ${className}`}
       />
     );

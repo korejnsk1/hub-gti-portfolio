@@ -9,7 +9,7 @@ import {
   register, listUsers, updateUser, deleteUser,
   resetPassword, changePassword, myTickets,
   myAuthorizations, myDeliveryConfirmations, searchUsers, getUserById,
-  uploadNotificationSound, removeNotificationSound, getNotificationSound,
+  uploadNotificationSound, removeNotificationSound, getNotificationSound, uploadMyPhoto, removeMyPhoto,
   updateMyNotifications, lookupUsers,
 } from "../controllers/userController.js";
 import {
@@ -203,6 +203,8 @@ router.get("/users/search", authRequired, requireRole("TECHNICIAN", "ADMIN"), se
 router.get("/users/lookup", authRequired, requireRole("TECHNICIAN", "ADMIN"), lookupUsers);
 router.get("/users/:id", authRequired, requireRole("TECHNICIAN", "ADMIN"), getUserById);
 router.patch("/users/me/notifications",       authRequired, updateMyNotifications);
+router.post("/users/me/photo",               authRequired, requireRole("TECHNICIAN", "ADMIN"), uploadMyPhoto);
+router.delete("/users/me/photo",             authRequired, requireRole("TECHNICIAN", "ADMIN"), removeMyPhoto);
 router.get("/users/me/notification-sound",    authRequired, getNotificationSound);
 router.post("/users/me/notification-sound",   authRequired, requireRole("TECHNICIAN", "ADMIN"), uploadNotificationSound);
 router.delete("/users/me/notification-sound", authRequired, requireRole("TECHNICIAN", "ADMIN"), removeNotificationSound);

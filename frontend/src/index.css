@@ -118,6 +118,31 @@
 }
 .animate-pulse-glow { animation: pulse-glow 4s ease-in-out infinite; }
 
+/* ── Acompanhamento: mudança de etapa ──────────────────────────────────────── */
+@keyframes step-pop {
+  0%   { transform: scale(.55); }
+  60%  { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+.animate-step-pop { animation: step-pop .5s cubic-bezier(.34, 1.56, .64, 1) both; }
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-up { animation: fade-up .45s ease-out both; }
+
+@keyframes step-pulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgb(37 99 235 / .20); }
+  50%      { box-shadow: 0 0 0 8px rgb(37 99 235 / .05); }
+}
+.animate-step-pulse { animation: step-pulse 2.4s ease-in-out infinite; }
+
+/* Quem pede menos movimento no sistema não vê as animações (só o resultado final) */
+@media (prefers-reduced-motion: reduce) {
+  .animate-step-pop, .animate-fade-up, .animate-step-pulse { animation: none; }
+}
+
 /* ── Focus visible ring global ──────────────────────────────────────────── */
 button:focus-visible,
 a:focus-visible {

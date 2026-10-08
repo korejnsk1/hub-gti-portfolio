@@ -73,7 +73,7 @@ export default function OsRow({ os, extra = null }) {
       </div>
 
       <span className="relative shrink-0">
-        <Avatar name={first?.name ?? null} src={first?.photoUrl} size="lg" title={techs.length ? techs.map((t) => t.name).join(", ") : "Sem técnico atribuído"} />
+        <Avatar name={first?.name ?? null} userId={first?.id} src={first?.photoUrl} size="lg" title={techs.length ? techs.map((t) => t.name).join(", ") : "Sem técnico atribuído"} />
         {techs.length > 1 && (
           <span className="absolute -bottom-1 -right-1 rounded-full bg-slate-600 px-1 text-[9px] font-semibold leading-4 text-white ring-2 ring-white dark:bg-gray-500 dark:ring-gray-900">
             +{techs.length - 1}

@@ -147,6 +147,7 @@ model User {
   isGtiChief         Boolean    @default(false)
   mustChangePassword Boolean    @default(false)
   notificationSoundFile String?
+  photo              String?    @db.VarChar(255) // foto de perfil (uploads/avatars/<id>/)
   // Preferências de notificação (Perfil → Receber notificações). Valem para o push e para os
   // avisos do navegador. Padrão ligado, para manter o comportamento de quem já usa o sistema.
   notifyNewTickets     Boolean  @default(true)

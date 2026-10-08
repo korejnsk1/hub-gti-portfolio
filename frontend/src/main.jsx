@@ -5,6 +5,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-route
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { SocketProvider } from "./context/SocketContext";
+import { UserPhotosProvider } from "./context/UserPhotosContext";
 import { MessagePopupProvider } from "./context/MessagePopupContext";
 import { ToastProvider } from "./context/ToastContext";
 import { SidebarProvider, useSidebar } from "./context/SidebarContext";
@@ -140,6 +141,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <MessagePopupProvider>
           <SocketProvider>
             <ToastProvider>
+            <UserPhotosProvider>
             <SidebarProvider>
               <div className="flex flex-col min-h-screen">
                 <div className="flex-1 pb-9">
@@ -199,6 +201,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                 <FooterBar />
               </div>
             </SidebarProvider>
+            </UserPhotosProvider>
             </ToastProvider>
           </SocketProvider>
           </MessagePopupProvider>

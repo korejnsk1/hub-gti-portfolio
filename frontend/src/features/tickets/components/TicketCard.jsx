@@ -66,7 +66,7 @@ export default function TicketCard({ ticket: t, unreadMsgCount = 0, onClearUnrea
             </span>
           )}
         </div>
-        <Avatar name={t.technician?.name} />
+        <Avatar name={t.technician?.name} userId={t.technician?.id} />
       </div>
     </Link>
   );

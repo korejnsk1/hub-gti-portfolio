@@ -84,7 +84,7 @@ export default function ConversationTab({
             <div key={m.id}>
               {showDay && <p className="my-2 text-center text-[10px] font-medium uppercase tracking-wide text-slate-400 dark:text-gray-500">{day}</p>}
               <div className={`flex gap-2 rounded-lg transition-colors duration-500 ${m.fromUser ? "" : "flex-row-reverse"} ${highlightId === m.id ? "-m-1 bg-slate-100 p-1 dark:bg-gray-800" : ""}`}>
-                <Avatar name={name || "Técnico"} size="lg" />
+                <Avatar name={name || "Técnico"} userId={m.fromUser ? undefined : m.author?.id} size="lg" />
                 <div className={`flex max-w-[82%] flex-col ${m.fromUser ? "items-start" : "items-end"}`}>
                   <div className={`overflow-hidden rounded-2xl text-sm ${
                     image ? "p-1" : m.fromUser

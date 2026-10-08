@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge, Spinner } from "../components/ui";
 import NotificationPreferences from "../components/NotificationPreferences";
+import ProfilePhoto from "../features/profile/ProfilePhoto";
 import { User, Building2, Shield, Clock, Ticket, KeyRound, ChevronRight, Search, X, Star, Volume2, Play, Upload, Trash2 } from "lucide-react";
 import { maskCpf } from "../lib/cpf";
 import { SOUND_THEMES, CUSTOM_THEME_ID, getSelectedThemeId, setSelectedThemeId } from "../lib/sounds";
@@ -186,10 +187,12 @@ export default function ProfilePage() {
 
         {/* Card do usuário */}
         <div className="card p-5">
-          <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-400 text-xl font-bold">
-              {user?.name?.charAt(0).toUpperCase()}
-            </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+            {canCustomSound ? <ProfilePhoto /> : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-400 text-xl font-bold">
+                {user?.name?.charAt(0).toUpperCase()}
+              </div>
+            )}
             <div className="flex-1 min-w-0">
               <div className="font-semibold text-slate-900 dark:text-gray-100 text-base">{user?.name}</div>
               <div className="flex items-center gap-2 mt-1 flex-wrap">

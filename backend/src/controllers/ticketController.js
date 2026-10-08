@@ -1,3 +1,4 @@
+import { avatarUrl } from "../utils/avatarPhoto.js";
 import { z } from "zod";
 import crypto from "crypto";
 import { prisma } from "../config/prisma.js";
@@ -305,7 +306,7 @@ export async function getTicketPublic(req, res) {
       category:     true,
       subcategory:  { include: { linkedOsType: { select: { name: true, fields: true } } } },
       unit:         true,
-      assignedTech: { select: { name: true } },
+      assignedTech: { select: { name: true, id: true, photo: true } },
       feedback:     true,
       approvals: {
         where:  { status: "REJECTED" },
@@ -366,6 +367,7 @@ export async function getTicketPublic(req, res) {
     totalPausedMs:       Number(ticket.totalPausedMs ?? 0),
     unit:                ticket.unit?.name || null,
     technician:          ticket.assignedTech?.name || null,
+    technicianPhotoUrl:  ticket.assignedTech ? avatarUrl(ticket.assignedTech.id, ticket.assignedTech.photo) : null,
     openedAt:            ticket.openedAt,
     viewedAt:            ticket.viewedAt,
     enRouteAt:           ticket.enRouteAt,
@@ -1420,7 +1422,7 @@ export async function listMessages(req, res) {
   const id = Number(req.params.id);
   const msgs = await prisma.ticketMessage.findMany({
     where: { ticketId: id },
-    include: { author: { select: { name: true, role: true } } },
+    include: { author: { select: { id: true, name: true, role: true } } },
     orderBy: { createdAt: "asc" },
   });
   res.json(msgs.map((m) => withImageUrl(m, `/api/tickets/${id}/messages`)));
@@ -1449,7 +1451,7 @@ export async function sendMessage(req, res) {
 
   const msg = await prisma.ticketMessage.create({
     data: { ticketId: id, authorId: req.user.id, fromUser: false, content: prepared.content },
-    include: { author: { select: { name: true, role: true } } },
+    include: { author: { select: { id: true, name: true, role: true } } },
   });
 
   req.app.get("io")?.emit("ticket:message", {
@@ -1527,11 +1529,13 @@ export async function listMessagesPublic(req, res) {
     where: { ticketId: ticket.id },
     select: {
       id: true, fromUser: true, content: true, createdAt: true,
-      author: { select: { name: true } },
+      author: { select: { id: true, name: true, photo: true } },
     },
     orderBy: { createdAt: "asc" },
   });
-  res.json(msgs.map((m) => withImageUrl(m, `/api/tickets/track/${ticketNumber}/${token}/messages`)));
+  res.json(msgs.map(({ author, ...m }) => withImageUrl({
+    ...m, author: author ? { name: author.name, photoUrl: avatarUrl(author.id, author.photo) } : null,
+  }, `/api/tickets/track/${ticketNumber}/${token}/messages`)));
 }
 
 // Subcategorias que permitem o solicitante enviar a primeira mensagem

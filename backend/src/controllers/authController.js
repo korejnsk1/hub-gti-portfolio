@@ -1,3 +1,4 @@
+import { avatarUrl } from "../utils/avatarPhoto.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { prisma } from "../config/prisma.js";
@@ -68,6 +69,7 @@ export async function login(req, res) {
       isGtiChief: user.isGtiChief,
       nucleoResponsavel: user.nucleoResponsavel,
       hasCustomNotificationSound: !!user.notificationSoundFile,
+      photoUrl: avatarUrl(user.id, user.photo),
       notifications: formatNotificationPrefs(user),
       unit: user.unit ? { id: user.unit.id, name: user.unit.name } : null,
       department: user.department ? { id: user.department.id, name: user.department.name } : null,
@@ -309,6 +311,7 @@ export async function me(req, res) {
     isGtiChief: user.isGtiChief,
     nucleoResponsavel: user.nucleoResponsavel,
     hasCustomNotificationSound: !!user.notificationSoundFile,
+      photoUrl: avatarUrl(user.id, user.photo),
     notifications: formatNotificationPrefs(user),
     unit: user.unit ? { id: user.unit.id, name: user.unit.name } : null,
     department: user.department ? { id: user.department.id, name: user.department.name } : null,

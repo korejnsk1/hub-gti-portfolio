@@ -172,7 +172,7 @@ export default function TicketPeek({ id }) {
 
           <PeekSection title="Atendimento">
             <Row label="Técnico">
-              {t.technician ? <span className="inline-flex items-center gap-2"><Avatar name={t.technician.name} size="md" /> {t.technician.name}</span> : <span className="text-slate-400 dark:text-gray-500">Sem técnico</span>}
+              {t.technician ? <span className="inline-flex items-center gap-2"><Avatar name={t.technician.name} userId={t.technician.id} size="md" /> {t.technician.name}</span> : <span className="text-slate-400 dark:text-gray-500">Sem técnico</span>}
             </Row>
             <Row label="Núcleo">{t.nucleoResponsavel ?? "GTI"}{t.unit ? ` · ${t.unit.name}` : ""}</Row>
             <Row label="Aberto em">{when(t.openedAt)}</Row>

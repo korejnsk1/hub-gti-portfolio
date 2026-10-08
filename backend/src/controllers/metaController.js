@@ -1,3 +1,4 @@
+import { avatarUrl } from "../utils/avatarPhoto.js";
 import { prisma } from "../config/prisma.js";
 
 export async function listCategories(req, res) {
@@ -17,10 +18,10 @@ export async function listUnits(req, res) {
 export async function listTechnicians(req, res) {
   const techs = await prisma.user.findMany({
     where: { active: true, role: { in: ["TECHNICIAN", "ADMIN"] } },
-    select: { id: true, name: true, role: true, unitId: true, nucleoResponsavel: true, unit: { select: { name: true } } },
+    select: { id: true, name: true, role: true, unitId: true, nucleoResponsavel: true, photo: true, unit: { select: { name: true } } },
     orderBy: { name: "asc" },
   });
-  res.json(techs);
+  res.json(techs.map(({ photo, ...t }) => ({ ...t, photoUrl: avatarUrl(t.id, photo) })));
 }
 
 export async function getPublicConfig(req, res) {

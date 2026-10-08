@@ -24,7 +24,7 @@ export default function AvatarFilter({ avatars, value, onChange, label = "Filtra
             aria-pressed={value === String(a.id)}
             className="rounded-full transition hover:z-10 hover:-translate-y-0.5"
           >
-            <Avatar name={a.name} size="lg" ring={value === String(a.id)} className="border-2 border-white dark:border-gray-950" />
+            <Avatar name={a.name} userId={a.id} size="lg" ring={value === String(a.id)} className="border-2 border-white dark:border-gray-950" />
           </button>
         ))}
       </div>
@@ -54,7 +54,7 @@ export default function AvatarFilter({ avatars, value, onChange, label = "Filtra
                       value === String(a.id) ? "bg-brand-50 dark:bg-brand-900/20" : ""
                     }`}
                   >
-                    <Avatar name={a.name} size="sm" />
+                    <Avatar name={a.name} userId={a.id} size="sm" />
                     <span className="flex-1 truncate text-slate-700 dark:text-gray-200">{a.name}</span>
                     <span className="text-xs text-slate-400">{a.count}</span>
                   </button>

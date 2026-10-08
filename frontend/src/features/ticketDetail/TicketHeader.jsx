@@ -128,7 +128,7 @@ export default function TicketHeader({
           <Meta><span className="font-mono">{t.ticketNumber}</span></Meta>
           <Meta><PriorityIcon priority={t.priority} /> {priorityLabel}</Meta>
           <Meta>{t.beneficiaryName ?? t.requesterName}{(t.beneficiaryDept || t.department) ? ` · ${t.beneficiaryDept || t.department}` : ""}</Meta>
-          <Meta><Avatar name={t.technician?.name} size="sm" /> {t.technician?.name ?? "Sem técnico"}</Meta>
+          <Meta><Avatar name={t.technician?.name} userId={t.technician?.id} size="sm" /> {t.technician?.name ?? "Sem técnico"}</Meta>
           {t.nucleoResponsavel && <Meta>{NUCLEO_LABEL[t.nucleoResponsavel]?.split(" – ")[0] ?? t.nucleoResponsavel}</Meta>}
           <Meta><Clock size={11} /> Aberto há {formatTicketOpenElapsed(t, serverNow())}</Meta>
         </div>

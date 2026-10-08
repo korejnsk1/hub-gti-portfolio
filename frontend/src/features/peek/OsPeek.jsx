@@ -119,7 +119,7 @@ export default function OsPeek({ id }) {
             {os.tecnicos?.length ? (
               <ul className="space-y-1.5">
                 {os.tecnicos.map((t) => (
-                  <li key={t.id} className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200"><Avatar name={t.name} size="md" /> {t.name}</li>
+                  <li key={t.id} className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200"><Avatar name={t.name} userId={t.id} size="md" /> {t.name}</li>
                 ))}
               </ul>
             ) : <p className="text-sm text-slate-400 dark:text-gray-500">Nenhum técnico atribuído</p>}

@@ -13,7 +13,7 @@ function laneOf(os, groupBy) {
     return { key: `t${os.tipo?.id ?? "none"}`, label: os.tipo?.name ?? "Sem tipo", tipo: os.tipo };
   }
   const first = os.tecnicos?.[0];
-  return first ? { key: `u${first.id}`, label: first.name, person: first.name } : { key: "none", label: "Sem técnico", person: null, last: true };
+  return first ? { key: `u${first.id}`, label: first.name, person: first.name, personId: first.id } : { key: "none", label: "Sem técnico", person: null, last: true };
 }
 
 export default function SwimlaneBoard({ orders, groupBy, columns, renderCard }) {
@@ -57,7 +57,7 @@ export default function SwimlaneBoard({ orders, groupBy, columns, renderCard }) 
               {groupBy === "tipo" ? (
                 <span style={tipoTint(lane.tipo)} className="inline-flex h-5 w-5 items-center justify-center rounded-md"><ClipboardList size={12} /></span>
               ) : (
-                <Avatar name={lane.person} size="sm" />
+                <Avatar name={lane.person} userId={lane.personId} size="sm" />
               )}
               <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{lane.label}</span>
               <span className="text-xs text-slate-500 dark:text-gray-500">{lane.items.length} OS</span>

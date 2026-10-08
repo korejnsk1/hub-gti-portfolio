@@ -14,6 +14,7 @@ import {
   saveNotificationSound, resolveNotificationSoundPath,
   deleteNotificationSoundFile, mimeForSoundFilename, MAX_AUDIO_B64,
 } from "../utils/notificationSound.js";
+import { saveAvatarPhoto, deleteAvatarPhoto, avatarUrl } from "../utils/avatarPhoto.js";
 
 const VALID_PREFIXOS = ["GOVERNO", "TERCEIRIZADO", "ESTAGIARIO"];
 
@@ -502,6 +503,24 @@ export async function removeNotificationSound(req, res) {
     where: { id: req.user.id },
     data: { notificationSoundFile: null },
   });
+  res.json({ ok: true });
+}
+
+// POST /api/users/me/photo — técnico/admin define a foto de perfil (data URL JPG/PNG/WebP, até 3 MB)
+export async function uploadMyPhoto(req, res) {
+  const saved = await saveAvatarPhoto(req.body?.photo, req.user.id);
+  if (saved.error) return res.status(400).json({ error: saved.error });
+  await prisma.user.update({ where: { id: req.user.id }, data: { photo: saved.filename } });
+  const photoUrl = avatarUrl(req.user.id, saved.filename);
+  req.app.get("io")?.emit("user:photo", { id: req.user.id, photoUrl });
+  res.json({ ok: true, photoUrl });
+}
+
+// DELETE /api/users/me/photo — volta às iniciais
+export async function removeMyPhoto(req, res) {
+  await deleteAvatarPhoto(req.user.id);
+  await prisma.user.update({ where: { id: req.user.id }, data: { photo: null } });
+  req.app.get("io")?.emit("user:photo", { id: req.user.id, photoUrl: null });
   res.json({ ok: true });
 }
 
