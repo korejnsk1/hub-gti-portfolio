@@ -11,6 +11,8 @@ export function CannedPicker({ replies, onPick, onManage }) {
   return (
     <Popover
       width="w-80"
+      side="top"
+      align="right"
       className="shrink-0"
       trigger={({ toggle, open }) => (
         <button
