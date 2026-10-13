@@ -38,6 +38,7 @@ import {
   deleteWorkOrderType, reorderWorkOrderTypes,
 } from "../controllers/workOrderTypeController.js";
 import { getAdminFlags, setAdminFlags } from "../controllers/configController.js";
+import { getWahaSettings, setWahaSettings, testWaha, pokeTicket, notifyResetWhatsapp } from "../controllers/wahaController.js";
 import {
   ticketsByUnit, ticketsByTechnician, ticketsByDepartment,
   ticketsByCategory, ticketsBySubcategory, avgResolutionByCategory, avgResolutionByUnit, otherReclassified,
@@ -220,6 +221,7 @@ router.get("/users",             authRequired, requireRole("ADMIN"), listUsers);
 router.patch("/users/:id",       authRequired, requireRole("ADMIN"), updateUser);
 router.delete("/users/:id",      authRequired, requireRole("ADMIN"), deleteUser);
 router.post("/users/:id/reset-password", authRequired, requireRole("ADMIN"), resetPassword);
+router.post("/users/:id/notify-reset",   authRequired, requireRole("ADMIN"), notifyResetWhatsapp);
 
 // ── Área técnica ───────────────────────────────────────────────────────────────
 router.get("/technicians", authRequired, listTechnicians);
@@ -246,6 +248,7 @@ router.get("/tickets/:id/messages",   authRequired, requireRole("TECHNICIAN", "A
 router.get("/tickets/:id/messages/:msgId/image", authRequired, requireRole("TECHNICIAN", "ADMIN"), getMessageImage);
 router.post("/tickets/:id/messages",  authRequired, requireRole("TECHNICIAN", "ADMIN"), sendMessage);
 router.delete("/tickets/:id/messages/:msgId", authRequired, requireRole("TECHNICIAN", "ADMIN"), deleteMessage);
+router.post("/tickets/:id/poke",      authRequired, requireRole("TECHNICIAN", "ADMIN"), pokeTicket);
 router.get("/tickets/:id/history/:historyId/image", authRequired, requireRole("TECHNICIAN", "ADMIN"), getHistoryImage);
 router.delete("/tickets/:id/history/:historyId/note", authRequired, requireRole("TECHNICIAN", "ADMIN"), deleteHistoryNote);
 router.post("/tickets/:id/feedback",  authRequired, submitFeedbackAuth);
@@ -361,6 +364,9 @@ router.get("/audit-logs", authRequired, requireRole("ADMIN"), listAuditLogs);
 // ── Configurações do sistema (ADMIN) ───────────────────────────────────────────
 router.get("/admin/config-flags", authRequired, requireRole("ADMIN"), getAdminFlags);
 router.put("/admin/config-flags", authRequired, requireRole("ADMIN"), setAdminFlags);
+router.get("/admin/waha",         authRequired, requireRole("ADMIN"), getWahaSettings);
+router.put("/admin/waha",         authRequired, requireRole("ADMIN"), setWahaSettings);
+router.post("/admin/waha/test",   authRequired, requireRole("ADMIN"), testWaha);
 
 // ── Analytics ──────────────────────────────────────────────────────────────────
 const analyticsAccess = [authRequired, requireRole("TECHNICIAN", "ADMIN")];

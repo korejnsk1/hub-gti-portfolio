@@ -9,7 +9,7 @@ import {
   CheckCircle2, XCircle, UserCheck, Building2, Shield, Trash2,
   AlertTriangle, Crown, KeyRound, Check as CheckIcon, Phone,
   Bell, Pencil, X, ChevronRight, Mail, Hash, Briefcase, Users, ShieldCheck, Ticket, BarChart2,
-  Lock, LockOpen, RefreshCw,
+  Lock, LockOpen, RefreshCw, MessageCircle,
 } from "lucide-react";
 
 // ── Constantes de label ──────────────────────────────────────────────────────
@@ -76,10 +76,12 @@ export default function UsersPage() {
   const [loginBlocks,    setLoginBlocks]    = useState([]);
   const [releasingId,    setReleasingId]    = useState(null);
   const [userModalId,    setUserModalId]    = useState(null);
+  const [whatsappEnabled, setWhatsappEnabled] = useState(false);
   const addToast = useToast();
 
   useEffect(() => {
     load();
+    api.get("/config").then((r) => setWhatsappEnabled(!!r.data.whatsappEnabled)).catch(() => {});
     api.get("/units").then((r) => setUnits(r.data)).catch(() => {});
     api.get("/departments").then((r) => setDepartments(r.data)).catch(() => {});
     loadResetRequests();
@@ -166,8 +168,8 @@ export default function UsersPage() {
   async function doResetPassword(id, name) {
     setErr("");
     try {
-      await api.post(`/users/${id}/reset-password`);
-      setResetResult({ name });
+      const { data } = await api.post(`/users/${id}/reset-password`);
+      setResetResult({ name, userId: id, telefone: data.telefone });
     } catch (e) {
       setErr(e.response?.data?.error || "Erro ao resetar senha");
     }
@@ -177,7 +179,7 @@ export default function UsersPage() {
     setResolvingId(id);
     try {
       const { data } = await api.post(`/password-reset-requests/${id}/resolve`);
-      setResetResult({ name: data.name });
+      setResetResult({ name: data.name, userId: data.userId, telefone: data.telefone, requestPhone: data.requestPhone });
       loadResetRequests();
     } catch (e) {
       setErr(e.response?.data?.error || "Erro ao resolver solicitação");
@@ -218,37 +220,7 @@ export default function UsersPage() {
       {userModalId && <UserInfoModal userId={userModalId} onClose={() => setUserModalId(null)} />}
 
       {resetResult && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setResetResult(null); }}
-        >
-          <div className="card w-full max-w-sm p-6 space-y-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400">
-                <KeyRound size={20} />
-              </span>
-              <div>
-                <h3 className="font-semibold text-slate-900 dark:text-gray-100">Senha redefinida</h3>
-                <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Comunique ao usuário</p>
-              </div>
-            </div>
-            <p className="text-sm text-slate-600 dark:text-gray-300">
-              A senha de <strong>{resetResult.name}</strong> foi redefinida para a senha padrão.
-            </p>
-            <div className="rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-4 py-3">
-              <p className="text-xs text-slate-500 dark:text-gray-400 mb-1">Nova senha (padrão)</p>
-              <span className="font-mono font-bold text-xl tracking-widest text-slate-800 dark:text-gray-100">
-                Troque@123
-              </span>
-            </div>
-            <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
-              ⚠️ O usuário será obrigado a criar uma nova senha ao fazer login.
-            </div>
-            <button onClick={() => setResetResult(null)} className="btn-primary w-full">
-              Entendido
-            </button>
-          </div>
-        </div>
+        <ResetDoneModal result={resetResult} whatsappEnabled={whatsappEnabled} onClose={() => setResetResult(null)} />
       )}
 
       {/* ── Modal: confirmação de Admin ─────────────────────────────────── */}
@@ -905,6 +877,101 @@ function DataRow({ icon, label, value, mono }) {
         <p className={`text-sm text-slate-800 dark:text-gray-200 truncate ${mono ? "font-mono" : ""}`}>
           {value}
         </p>
+      </div>
+    </div>
+  );
+}
+
+// ── Modal pós-redefinição (senha temporária + aviso por WhatsApp) ────────────
+const phoneDigits = (v) => String(v || "").replace(/\D/g, "");
+
+function ResetDoneModal({ result, whatsappEnabled, onClose }) {
+  const addToast = useToast();
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  // Compara só os 8 últimos dígitos: o mesmo número pode estar salvo com ou sem DDD/nono dígito
+  const requestPhoneDiffers =
+    result.requestPhone && result.telefone &&
+    phoneDigits(result.requestPhone).slice(-8) !== phoneDigits(result.telefone).slice(-8);
+
+  async function sendWhatsapp() {
+    setSending(true);
+    try {
+      await api.post(`/users/${result.userId}/notify-reset`);
+      setSent(true);
+      addToast({ type: "success", message: `Instruções de acesso enviadas a ${result.name} pelo WhatsApp.` });
+    } catch (e) {
+      addToast({ type: "error", message: e.response?.data?.error || "Não foi possível enviar pelo WhatsApp" });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="card w-full max-w-sm p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400">
+            <KeyRound size={20} />
+          </span>
+          <div>
+            <h3 className="font-semibold text-slate-900 dark:text-gray-100">Senha redefinida</h3>
+            <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Comunique ao usuário</p>
+          </div>
+        </div>
+        <p className="text-sm text-slate-600 dark:text-gray-300">
+          A senha de <strong>{result.name}</strong> foi redefinida para a senha padrão.
+        </p>
+        <div className="rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-4 py-3">
+          <p className="text-xs text-slate-500 dark:text-gray-400 mb-1">Nova senha (padrão)</p>
+          <span className="font-mono font-bold text-xl tracking-widest text-slate-800 dark:text-gray-100">
+            Troque@123
+          </span>
+        </div>
+        <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
+          ⚠️ O usuário será obrigado a criar uma nova senha ao fazer login.
+        </div>
+
+        {whatsappEnabled && result.userId && (
+          <div className="space-y-2">
+            {result.telefone ? (
+              <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400">
+                <Phone size={12} className="shrink-0" />
+                Será enviado ao telefone do cadastro: <strong className="text-slate-700 dark:text-gray-200">{result.telefone}</strong>
+              </p>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-gray-400">
+                O usuário não tem telefone cadastrado — não dá para enviar pelo WhatsApp.
+              </p>
+            )}
+            {requestPhoneDiffers && (
+              <p className="flex items-start gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">
+                <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+                <span>
+                  O pedido informou outro número (<strong>{result.requestPhone}</strong>). A mensagem vai só para o do cadastro;
+                  confirme com o usuário antes se o pedido parecer suspeito.
+                </span>
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={sendWhatsapp}
+              disabled={sending || sent || !result.telefone}
+              className="btn-secondary w-full gap-2 disabled:opacity-50"
+            >
+              {sending ? <Spinner className="h-4 w-4" /> : sent ? <CheckIcon size={15} /> : <MessageCircle size={15} />}
+              {sent ? "Enviado pelo WhatsApp" : "Enviar pelo WhatsApp"}
+            </button>
+          </div>
+        )}
+
+        <button onClick={onClose} className="btn-primary w-full">
+          Entendido
+        </button>
       </div>
     </div>
   );

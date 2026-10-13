@@ -3,7 +3,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { prisma } from "../config/prisma.js";
 import { stripCpf, isValidCpf, maskCpf } from "../utils/cpf.js";
-import { RESET_STATUS } from "../constants/index.js";
+import { RESET_STATUS, DEFAULT_RESET_PASSWORD } from "../constants/index.js";
 import { setAuthCookie } from "../utils/authCookie.js";
 import { formatNotificationPrefs } from "../utils/notificationPrefs.js";
 import { clientIp } from "../utils/clientIp.js";
@@ -173,8 +173,7 @@ export async function resolveResetRequest(req, res) {
     return res.status(400).json({ error: "Usuário não encontrado ou inativo" });
   }
 
-  const DEFAULT_PASSWORD = "Troque@123";
-  const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, 10);
+  const passwordHash = await bcrypt.hash(DEFAULT_RESET_PASSWORD, 10);
   await prisma.user.update({
     where: { id: user.id },
     data: { passwordHash, mustChangePassword: true },
@@ -189,7 +188,9 @@ export async function resolveResetRequest(req, res) {
   notifyPasswordReset(req, user);
 
   res.setHeader("Cache-Control", "no-store");
-  res.json({ ok: true, name: request.name });
+  // telefone/requestPhone: o modal mostra para qual número o aviso por WhatsApp vai (sempre o
+  // do cadastro) e alerta quando o informado no formulário público é outro
+  res.json({ ok: true, name: request.name, userId: user.id, telefone: user.telefone ?? null, requestPhone: request.phone });
 }
 
 // Uma entrada só com as duas pontas da redefinição: o pedido (para qual conta, quando, de qual

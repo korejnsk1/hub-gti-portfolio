@@ -10,6 +10,7 @@ const ACTION_LABELS = {
   // Segurança
   PASSWORD_RESET_REQUEST: "Redefinição solicitada",
   PASSWORD_RESET:         "Senha redefinida",
+  WHATSAPP_RESET_NOTIFY:  "Acesso enviado por WhatsApp",
   LOGIN_BLOCKED:          "Bloqueio por excesso de tentativas",
   LOGIN_UNBLOCKED:        "Desbloqueio manual",
   // Usuários
@@ -21,6 +22,7 @@ const ACTION_LABELS = {
   TRANSITION:             "Transição de status",
   ASSIGN:                 "Atribuição de técnico",
   REOPEN:                 "Chamado reaberto",
+  WHATSAPP_POKE:          "Solicitante cutucado (WhatsApp)",
   // Inventário
   INVENTORY_CREATE:       "Item criado",
   INVENTORY_UPDATE:       "Item atualizado",

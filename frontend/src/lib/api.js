@@ -8,7 +8,13 @@ export const api = axios.create({
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 403 && err.response?.data?.code === "MUST_CHANGE_PASSWORD") {
+    // Já na tela de troca, recarregar só dispara de novo as mesmas chamadas bloqueadas dos
+    // providers globais — vira reload infinito
+    if (
+      err.response?.status === 403 &&
+      err.response?.data?.code === "MUST_CHANGE_PASSWORD" &&
+      window.location.pathname !== "/trocar-senha"
+    ) {
       window.location.replace("/trocar-senha");
     }
     return Promise.reject(err);
