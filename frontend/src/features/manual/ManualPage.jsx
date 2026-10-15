@@ -115,7 +115,7 @@ export default function ManualPage() {
           </nav>
         </aside>
 
-        <main className="min-w-0 max-w-3xl space-y-12">
+        <main className="motion-stagger min-w-0 max-w-3xl space-y-12">
           <div className="rounded-2xl bg-navy px-6 py-6 text-white">
             <h1 className="text-xl font-bold leading-snug">Bem-vindo ao HUB GTI</h1>
             <p className="mt-1.5 text-sm leading-relaxed text-blue-100">

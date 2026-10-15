@@ -47,7 +47,7 @@ export default function DayPanel({ day, events, canCreate, onNewReminder, onOpen
   const date = parseDay(day);
   const title = date.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
   return (
-    <aside aria-label="Dia selecionado" className="card flex flex-col gap-3 p-4 xl:sticky xl:top-4">
+    <aside aria-label="Dia selecionado" className="card motion-fade flex flex-col gap-3 p-4 xl:sticky xl:top-4">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold capitalize text-slate-900 dark:text-gray-100">{title}</h2>

@@ -102,7 +102,7 @@ export default function MyTicketsList({ tickets, onRated }) {
       {visible.length === 0 ? (
         <EmptyState icon={Search} title="Nenhum chamado encontrado" action={<button type="button" onClick={() => { setQuery(""); setGroup(""); }} className="text-sm text-brand-600 hover:underline dark:text-brand-400">Limpar filtros</button>} />
       ) : (
-        <ul className="card divide-y divide-slate-100 overflow-hidden dark:divide-gray-700/60">
+        <ul className="card motion-fade divide-y divide-slate-100 overflow-hidden dark:divide-gray-700/60">
           {visible.map((t) => {
             const needsFeedback = t.status === "COMPLETED" && !t.hasFeedback;
             return (

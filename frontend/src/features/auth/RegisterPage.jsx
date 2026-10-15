@@ -90,9 +90,11 @@ export default function RegisterPage() {
     >
       <Stepper step={step} maxStep={maxStep} onGo={go} />
       <form onSubmit={submit} className="card space-y-5 p-6" noValidate>
-        {step === 0 && <StepPessoa f={f} set={set} />}
-        {step === 1 && <StepTrabalho f={f} set={set} departments={departments} />}
-        {step === 2 && <StepAcesso f={f} set={set} />}
+        <div key={step} className="motion-rise">
+          {step === 0 && <StepPessoa f={f} set={set} />}
+          {step === 1 && <StepTrabalho f={f} set={set} departments={departments} />}
+          {step === 2 && <StepAcesso f={f} set={set} />}
+        </div>
 
         <Alert message={err} />
         {last && firstBad !== -1 && firstBad < step && (

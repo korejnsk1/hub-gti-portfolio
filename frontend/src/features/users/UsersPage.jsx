@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Lock, Search, UserX, Users, X, KeyRound } from "lucide-react";
 import { Alert, Spinner } from "../../components/ui";
 import UserInfoModal from "../../components/UserInfoModal";
@@ -6,6 +6,7 @@ import Chip from "../../components/kit/Chip";
 import EmptyState from "../../components/kit/EmptyState";
 import Tabs from "../../components/kit/Tabs";
 import { useAuth } from "../../context/AuthContext";
+import useFlip from "../../lib/useFlip";
 import { LoginBlocksList, ResetRequestsList } from "./AccessLists";
 import { GROUPS } from "./constants";
 import { AdminDialog, DeleteDialog, ResetResultDialog } from "./UserDialogs";
@@ -23,6 +24,9 @@ export default function UsersPage() {
   const [adminAsk, setAdminAsk] = useState(null);
   const [deleteAsk, setDeleteAsk] = useState(null);
   const [infoId, setInfoId] = useState(null);
+  const gridRef = useRef(null);
+  // Abrir/fechar o painel ou filtrar reorganiza a grade: os cartões deslizam até o novo lugar
+  useFlip(gridRef, `${u.selected ? 1 : 0}|${u.filterKey}`);
 
   // Esc fecha o painel de detalhes (se não houver janela aberta)
   useEffect(() => {
@@ -109,7 +113,7 @@ export default function UsersPage() {
                   {u.list.length === 0 ? (
                     <EmptyState icon={u.tab === "inativos" ? UserX : Users} title="Nenhum usuário encontrado" description={u.search || u.deptFilter || u.unitFilter ? "Nenhum resultado com os filtros atuais." : "Não há ninguém nesta categoria."} />
                   ) : (
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-3">
+                    <div ref={gridRef} className="motion-stagger grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-3">
                       {u.list.map((usr) => <UserCard key={usr.id} user={usr} selected={u.selected?.id === usr.id} onOpen={(id) => u.selectUser(u.selected?.id === id ? null : id)} />)}
                     </div>
                   )}

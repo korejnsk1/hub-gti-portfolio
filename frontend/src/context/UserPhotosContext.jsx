@@ -3,8 +3,8 @@ import { api } from "../lib/api";
 import { useAuth } from "./AuthContext";
 import { useSocket } from "./SocketContext";
 
-// Fotos de perfil da equipe (técnicos e administradores), por id de usuário. Vêm da lista de
-// técnicos, carregada uma vez por sessão; o evento "user:photo" mantém tudo em dia quando alguém
+// Fotos de perfil por id de usuário. As da equipe (técnicos e administradores) vêm da lista de
+// técnicos, carregada uma vez por sessão, e a do próprio usuário (qualquer função) vem do cadastro dele; o evento "user:photo" mantém tudo em dia quando alguém
 // troca a foto. O Avatar consulta este mapa pelo `userId`, então qualquer tela que já mostre o
 // avatar de um técnico passa a mostrar a foto sem mudar mais nada.
 
@@ -35,11 +35,17 @@ export function UserPhotosProvider({ children }) {
         if (!alive) return;
         const map = {};
         for (const t of data) if (t.photoUrl) map[t.id] = t.photoUrl;
-        setPhotos(map);
+        // Mantém a foto do próprio usuário, que a lista de técnicos não traz se ele não for da equipe
+        setPhotos((prev) => (prev[user.id] ? { ...map, [user.id]: prev[user.id] } : map));
       })
       .catch(() => {});
     return () => { alive = false; };
   }, [user?.id, user?.mustChangePassword]);
+
+  // A foto do próprio usuário (qualquer função) vem do /auth/me
+  useEffect(() => {
+    if (user?.id) set(user.id, user.photoUrl ?? null);
+  }, [user?.id, user?.photoUrl, set]);
 
   useEffect(() => {
     const s = socket?.current;

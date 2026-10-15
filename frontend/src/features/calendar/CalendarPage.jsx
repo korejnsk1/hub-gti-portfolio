@@ -57,7 +57,7 @@ export default function CalendarPage() {
           <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Calendário</h1>
         </div>
 
-        <CalendarToolbar cal={cal} isFullStaff={isFullStaff} technicians={technicians} onNewReminder={() => setModalDate(cal.selected)} />
+        <CalendarToolbar cal={cal} isFullStaff={isFullStaff} technicians={technicians} />
 
         {cal.loading ? (
           <div className="flex items-center justify-center py-16"><Spinner className="h-8 w-8" /></div>
@@ -69,6 +69,7 @@ export default function CalendarPage() {
                   {cal.hasAny ? "Nenhum evento com os filtros atuais" : cal.view === "week" ? "Nenhum evento nesta semana" : "Nenhum evento neste mês"}
                 </p>
               )}
+              <div key={`${cal.view}-${cal.label}`} className="motion-fade">
               <PeriodGrid
                 weeks={cal.weeks}
                 view={cal.view}
@@ -77,10 +78,12 @@ export default function CalendarPage() {
                 selected={cal.selected}
                 events={cal.visible}
                 onSelectDay={cal.setSelected}
+                onAddAt={isFullStaff ? setModalDate : undefined}
                 onOpenEvent={openEvent}
               />
+              </div>
             </div>
-            <DayPanel day={cal.selected} events={dayEvents} canCreate={isFullStaff} onNewReminder={() => setModalDate(cal.selected)} onOpenEvent={openEvent} />
+            <DayPanel key={cal.selected} day={cal.selected} events={dayEvents} canCreate={isFullStaff} onNewReminder={() => setModalDate(cal.selected)} onOpenEvent={openEvent} />
           </div>
         )}
       </main>

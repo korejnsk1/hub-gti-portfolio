@@ -7,7 +7,8 @@ import { stripCpf, isValidCpf, maskCpf } from "../utils/cpf.js";
 import { toTitleCase } from "../utils/name.js";
 import { computeActiveWorkOrder } from "./ticketController.js";
 import { createAuditLog } from "./auditController.js";
-import { notifyPasswordReset, auditPasswordReset } from "./authController.js";
+import { notifyPasswordReset, auditPasswordReset, loadMe } from "./authController.js";
+import { clientIp } from "../utils/clientIp.js";
 import { setAuthCookie } from "../utils/authCookie.js";
 import { DEFAULT_RESET_PASSWORD } from "../constants/index.js";
 import { NOTIFICATION_PREFS, formatNotificationPrefs } from "../utils/notificationPrefs.js";
@@ -93,6 +94,7 @@ export async function listUsers(req, res) {
       email: true,
       telefone: true,
       nucleoResponsavel: true,
+      photo: true,
       createdAt: true,
       unit: { select: { id: true, name: true } },
       department: { select: { id: true, name: true } },
@@ -109,9 +111,10 @@ export async function listUsers(req, res) {
     },
     orderBy: [{ role: "asc" }, { createdAt: "desc" }],
   });
-  res.json(users.map((u) => ({
+  res.json(users.map(({ photo, ...u }) => ({
     ...u,
     cpf: maskCpf(u.cpf),
+    photoUrl: avatarUrl(u.id, photo),
     chiefDepartments: u.chiefDepartments.map((cd) => cd.department),
   })));
 }
@@ -317,6 +320,73 @@ export async function resetPassword(req, res) {
   res.json({ ok: true, userId: id, telefone: user.telefone ?? null });
 }
 
+// ── Perfil do próprio usuário ────────────────────────────────────────────────
+// Toda alteração que o usuário faz no próprio perfil vira um registro de auditoria. Setor, vínculo,
+// função e núcleo continuam só com a administração (mudam para quem o chamado é encaminhado e quem o
+// aprova). O CPF nunca muda.
+async function auditProfile(req, action, details, metadata) {
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name,
+    action, targetType: "User", targetId: req.user.id,
+    details, ip: clientIp(req),
+    metadata: { userId: req.user.id, ...(metadata ?? {}) },
+  });
+}
+
+const PROFILE_FIELD_LABEL = { name: "Nome", email: "E-mail", telefone: "Telefone", matricula: "Matrícula" };
+
+const profileSchema = z.object({
+  name:      z.string().trim().min(3, "Nome muito curto (mínimo 3 caracteres)").max(120, "Nome muito longo").optional(),
+  email:     z.string().trim().email("E-mail inválido").max(160, "E-mail muito longo").optional(),
+  telefone:  z.string().transform((v) => v.replace(/\D/g, "")).refine((v) => v.length >= 10 && v.length <= 11, "Telefone inválido (DDD + número)").optional(),
+  matricula: z.string().trim().max(30, "Matrícula muito longa").nullable().optional(),
+}).strict();
+
+// PATCH /api/users/me — o usuário edita os próprios dados de contato
+export async function updateMyProfile(req, res) {
+  const parsed = profileSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || "Dados inválidos" });
+  }
+
+  const current = await prisma.user.findUnique({ where: { id: req.user.id } });
+  if (!current) return res.status(404).json({ error: "Usuário não encontrado" });
+
+  const next = {};
+  for (const [key, raw] of Object.entries(parsed.data)) {
+    let value = raw;
+    if (key === "name") value = toTitleCase(raw);
+    if (key === "matricula") value = raw ? raw : null;
+    if ((current[key] ?? null) !== value) next[key] = value;
+  }
+
+  const changed = Object.keys(next);
+  if (changed.length === 0) return res.json({ ok: true, changed: [], user: await loadMe(req.user.id) });
+
+  const updated = await prisma.user.update({ where: { id: req.user.id }, data: next });
+
+  const changes = Object.fromEntries(changed.map((k) => [k, { de: current[k] ?? null, para: updated[k] ?? null }]));
+  const show = (v) => (v == null || v === "" ? "vazio" : `"${v}"`);
+  await auditProfile(
+    req, "PROFILE_UPDATE",
+    changed.map((k) => `${PROFILE_FIELD_LABEL[k]}: ${show(changes[k].de)} → ${show(changes[k].para)}`).join(" · "),
+    { campos: changed, alteracoes: changes },
+  );
+
+  // O nome vai dentro do token (aparece nos registros e na auditoria): reemite para não ficar velho
+  if (next.name) {
+    const token = jwt.sign(
+      { id: updated.id, role: updated.role, name: updated.name, unitId: updated.unitId, mustChangePassword: updated.mustChangePassword, nucleoResponsavel: updated.nucleoResponsavel ?? req.user.nucleoResponsavel },
+      process.env.JWT_SECRET,
+      { expiresIn: process.env.JWT_EXPIRES_IN || "8h" },
+    );
+    setAuthCookie(res, token);
+  }
+
+  req.app.get("io")?.emit("user:updated", { id: updated.id, role: updated.role, active: updated.active, nucleoResponsavel: updated.nucleoResponsavel });
+  res.json({ ok: true, changed, user: await loadMe(req.user.id) });
+}
+
 // POST /api/auth/change-password — usuário troca a própria senha
 export async function changePassword(req, res) {
   const { currentPassword, newPassword } = req.body || {};
@@ -350,6 +420,8 @@ export async function changePassword(req, res) {
     { expiresIn }
   );
   setAuthCookie(res, newToken);
+
+  await auditProfile(req, "PROFILE_PASSWORD_CHANGE", user.mustChangePassword ? "Senha alterada (troca obrigatória após redefinição)" : "Senha alterada pelo próprio usuário");
 
   res.json({ ok: true });
 }
@@ -492,6 +564,7 @@ export async function uploadNotificationSound(req, res) {
     where: { id: req.user.id },
     data: { notificationSoundFile: filename },
   });
+  await auditProfile(req, "PROFILE_SOUND_UPDATE", "Áudio de notificação personalizado enviado");
 
   res.json({ ok: true });
 }
@@ -503,16 +576,19 @@ export async function removeNotificationSound(req, res) {
     where: { id: req.user.id },
     data: { notificationSoundFile: null },
   });
+  await auditProfile(req, "PROFILE_SOUND_REMOVE", "Áudio de notificação personalizado removido");
   res.json({ ok: true });
 }
 
-// POST /api/users/me/photo — técnico/admin define a foto de perfil (data URL JPG/PNG/WebP, até 3 MB)
+// POST /api/users/me/photo — qualquer usuário define a própria foto de perfil (data URL JPG/PNG/WebP, até 3 MB)
 export async function uploadMyPhoto(req, res) {
+  const had = !!(await prisma.user.findUnique({ where: { id: req.user.id }, select: { photo: true } }))?.photo;
   const saved = await saveAvatarPhoto(req.body?.photo, req.user.id);
   if (saved.error) return res.status(400).json({ error: saved.error });
   await prisma.user.update({ where: { id: req.user.id }, data: { photo: saved.filename } });
   const photoUrl = avatarUrl(req.user.id, saved.filename);
   req.app.get("io")?.emit("user:photo", { id: req.user.id, photoUrl });
+  await auditProfile(req, "PROFILE_PHOTO_UPDATE", had ? "Foto de perfil trocada" : "Foto de perfil definida");
   res.json({ ok: true, photoUrl });
 }
 
@@ -521,6 +597,7 @@ export async function removeMyPhoto(req, res) {
   await deleteAvatarPhoto(req.user.id);
   await prisma.user.update({ where: { id: req.user.id }, data: { photo: null } });
   req.app.get("io")?.emit("user:photo", { id: req.user.id, photoUrl: null });
+  await auditProfile(req, "PROFILE_PHOTO_REMOVE", "Foto de perfil removida");
   res.json({ ok: true });
 }
 
@@ -591,8 +668,18 @@ export async function updateMyNotifications(req, res) {
     return res.status(400).json({ error: "Nenhuma preferência enviada" });
   }
 
+  const before = formatNotificationPrefs(await prisma.user.findUnique({ where: { id: req.user.id } }));
   const user = await prisma.user.update({ where: { id: req.user.id }, data });
-  res.json(formatNotificationPrefs(user));
+  const after = formatNotificationPrefs(user);
+  const diff = Object.keys(parsed.data).filter((k) => before[k] !== after[k]);
+  if (diff.length > 0) {
+    await auditProfile(
+      req, "PROFILE_NOTIFICATIONS_UPDATE",
+      diff.map((k) => `${k}: ${before[k] ? "ligado" : "desligado"} → ${after[k] ? "ligado" : "desligado"}`).join(" · "),
+      { preferencias: Object.fromEntries(diff.map((k) => [k, { de: before[k], para: after[k] }])) },
+    );
+  }
+  res.json(after);
 }
 
 // GET /api/users/me/notification-sound — serve o áudio customizado do usuário logado

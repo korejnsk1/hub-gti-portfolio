@@ -7,7 +7,7 @@
 export default function KanbanBoard({ columns, itemsBy, renderCard, emptyLabel = "Nenhum item", minColWidth = "min-w-[220px]", maxHeight = "max-h-[68vh]" }) {
   const shown = columns.filter((c) => !(c.hideWhenEmpty && itemsBy[c.key].length === 0));
   return (
-    <div className="flex gap-3 overflow-x-auto pb-2">
+    <div className="motion-stagger flex gap-3 overflow-x-auto pb-2">
       {shown.map((col) => (
         <section
           key={col.key}
@@ -21,7 +21,7 @@ export default function KanbanBoard({ columns, itemsBy, renderCard, emptyLabel =
             </h2>
             <span className="text-[11px] font-medium text-slate-500 dark:text-gray-500">{itemsBy[col.key].length}</span>
           </header>
-          <div className={`${maxHeight} min-h-[60px] flex-1 space-y-2 overflow-y-auto`}>
+          <div className={`${maxHeight} motion-stagger min-h-[60px] flex-1 space-y-2 overflow-y-auto`}>
             {itemsBy[col.key].length === 0 ? (
               <p className="py-6 text-center text-xs text-slate-500 dark:text-gray-500">{emptyLabel}</p>
             ) : (

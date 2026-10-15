@@ -38,7 +38,7 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
   const assigned = user._count?.assignedTickets ?? 0;
 
   return (
-    <aside aria-label="Detalhes do usuário" className="card w-full shrink-0 overflow-hidden lg:sticky lg:top-4 lg:w-96">
+    <aside aria-label="Detalhes do usuário" className="card motion-slide-r w-full shrink-0 overflow-hidden lg:sticky lg:top-4 lg:w-96">
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 dark:border-gray-700">
         <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-200">Detalhes do usuário</h2>
         <button type="button" onClick={onClose} aria-label="Fechar detalhes" className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 dark:hover:bg-gray-700">
@@ -48,7 +48,7 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
 
       <div className="max-h-[calc(100vh-9rem)] space-y-5 overflow-y-auto p-5">
         <div className="flex items-center gap-3">
-          <Avatar name={user.name} userId={user.id} size="2xl" />
+          <Avatar name={user.name} userId={user.id} src={user.photoUrl} size="2xl" />
           <div className="min-w-0">
             <p className="break-words font-semibold text-slate-900 dark:text-gray-100">{user.name}</p>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">

@@ -55,20 +55,20 @@ export default function ProfilePhoto() {
   }
 
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-col items-center gap-3 text-center">
       <button type="button" onClick={() => inputRef.current?.click()} title="Alterar foto" aria-label="Alterar foto de perfil" className="group relative rounded-full">
         <Avatar name={user?.name} userId={user?.id} src={user?.photoUrl} size="2xl" />
         <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100"><Camera size={20} /></span>
       </button>
       <div className="space-y-1.5">
         <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={pick} />
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           <button type="button" onClick={() => inputRef.current?.click()} className="btn-secondary px-3 py-1.5 text-xs"><Camera size={14} /> {user?.photoUrl ? "Trocar foto" : "Escolher foto"}</button>
           {user?.photoUrl && (
             <button type="button" onClick={remove} disabled={removing} className="btn-secondary px-3 py-1.5 text-xs"><Trash2 size={14} /> Remover</button>
           )}
         </div>
-        <p className="text-[11px] text-slate-400 dark:text-gray-500">JPG, PNG ou WebP. Aparece nos chamados, OS e no acompanhamento do solicitante.</p>
+        <p className="text-[11px] text-slate-400 dark:text-gray-500">JPG, PNG ou WebP. Sua foto aparece ao lado do seu nome no sistema.</p>
         {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
       </div>
       {file && <PhotoCropper file={file} onCancel={() => setFile(null)} onSave={save} />}

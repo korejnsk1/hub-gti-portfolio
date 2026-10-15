@@ -1,15 +1,15 @@
-import { ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 import Chip from "../../components/kit/Chip";
 import Popover from "../../components/kit/Popover";
 import Segmented from "../../components/kit/Segmented";
 import CalendarFilters from "./CalendarFilters";
 
-// Barra do calendário: período (anterior/próximo/hoje), modo mês/semana, filtros e novo lembrete.
+// Barra do calendário: período (anterior/próximo/hoje), modo mês/semana, filtros.
 
 const VIEWS = [{ key: "month", label: "Mês" }, { key: "week", label: "Semana" }];
 const iconBtn = "rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-200/60 dark:text-gray-400 dark:hover:bg-gray-800";
 
-export default function CalendarToolbar({ cal, isFullStaff, technicians, onNewReminder }) {
+export default function CalendarToolbar({ cal, isFullStaff, technicians }) {
   const { filters } = cal;
   const filtersCount = (filters.showReminders ? 0 : 1) + filters.hiddenTypes.length + (filters.techId ? 1 : 0);
 
@@ -33,9 +33,6 @@ export default function CalendarToolbar({ cal, isFullStaff, technicians, onNewRe
         >
           <CalendarFilters cal={cal} isFullStaff={isFullStaff} technicians={technicians} />
         </Popover>
-        {isFullStaff && (
-          <button type="button" onClick={onNewReminder} className="btn-primary gap-1.5 py-1.5 text-sm"><Plus size={15} /> Novo lembrete</button>
-        )}
       </div>
     </div>
   );

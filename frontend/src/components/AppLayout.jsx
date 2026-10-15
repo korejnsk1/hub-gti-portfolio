@@ -1,4 +1,4 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { Suspense } from "react";
 import AppSidebar from "./AppSidebar";
 import { useSidebar } from "../context/SidebarContext";
@@ -17,6 +17,7 @@ function ContentSpinner() {
 
 export default function AppLayout() {
   const { collapsed, toggleCollapsed } = useSidebar();
+  const { pathname } = useLocation();
 
   return (
     <PeekProvider>
@@ -25,7 +26,10 @@ export default function AppLayout() {
           <AppSidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
           <div className={`transition-[padding] duration-200 ${collapsed ? "md:pl-16" : "md:pl-64"}`}>
             <Suspense fallback={<ContentSpinner />}>
-              <Outlet />
+              {/* A página entra com um leve fade + subida a cada troca de rota */}
+              <div key={pathname} className="motion-rise">
+                <Outlet />
+              </div>
             </Suspense>
           </div>
         </div>

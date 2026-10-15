@@ -26,7 +26,7 @@ export default function UserCard({ user, selected, onOpen }) {
         selected ? "ring-2 ring-brand-500" : ""
       } ${user.active ? "" : "opacity-60"}`}
     >
-      <Avatar name={user.name} userId={user.id} size="3xl" />
+      <Avatar name={user.name} userId={user.id} src={user.photoUrl} size="3xl" />
       <span className="w-full truncate text-sm font-semibold text-slate-900 dark:text-gray-100" title={user.name}>{user.name}</span>
       <span className="flex flex-wrap items-center justify-center gap-1">
         <RoleTag role={user.role} />

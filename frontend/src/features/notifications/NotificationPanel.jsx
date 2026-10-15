@@ -104,7 +104,7 @@ export default function NotificationPanel() {
       ref={ref}
       role="dialog"
       aria-label="Central de notificações"
-      className={`fixed inset-x-2 top-16 z-40 flex max-h-[calc(100vh-6rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900 md:inset-x-auto md:top-2 md:w-[24rem] md:max-h-[calc(100vh-3.5rem)] ${left}`}
+      className={`motion-pop fixed inset-x-2 top-16 z-40 flex max-h-[calc(100vh-6rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-900 md:inset-x-auto md:top-2 md:w-[24rem] md:max-h-[calc(100vh-3.5rem)] ${left}`}
     >
       <header className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 dark:border-gray-800">
         <h2 className="flex-1 text-sm font-semibold text-slate-900 dark:text-gray-100">Notificações{unread > 0 && <span className="ml-1.5 text-xs font-normal text-slate-400 dark:text-gray-500">{unread} não lida{unread !== 1 ? "s" : ""}</span>}</h2>

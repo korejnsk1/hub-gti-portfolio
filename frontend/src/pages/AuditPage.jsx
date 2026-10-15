@@ -16,6 +16,14 @@ const ACTION_LABELS = {
   // Usuários
   UPDATE_USER:            "Usuário atualizado",
   DELETE_USER:            "Usuário excluído",
+  // Perfil (alterações feitas pelo próprio usuário)
+  PROFILE_UPDATE:               "Perfil: dados alterados",
+  PROFILE_PHOTO_UPDATE:         "Perfil: foto definida",
+  PROFILE_PHOTO_REMOVE:         "Perfil: foto removida",
+  PROFILE_PASSWORD_CHANGE:      "Perfil: senha alterada",
+  PROFILE_NOTIFICATIONS_UPDATE: "Perfil: avisos alterados",
+  PROFILE_SOUND_UPDATE:         "Perfil: áudio enviado",
+  PROFILE_SOUND_REMOVE:         "Perfil: áudio removido",
   // Chamados
   CREATE_TICKET:          "Chamado criado",
   DELETE_TICKET:          "Chamado excluído",

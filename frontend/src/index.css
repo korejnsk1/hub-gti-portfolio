@@ -138,9 +138,57 @@
 }
 .animate-step-pulse { animation: step-pulse 2.4s ease-in-out infinite; }
 
+/* ── Movimento ──────────────────────────────────────────────────────────────
+   Entradas suaves em todo o sistema. Regras: só opacidade e transform (baratos e sem reflow), fill
+   "backwards" (nada de transform preso depois de terminar, que quebraria elementos fixos dentro) e
+   curva de desaceleração, que dá a sensação de "assentar". */
+:root { --ease-out: cubic-bezier(.22, 1, .36, 1); }
+
+@keyframes m-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes m-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes m-pop { from { opacity: 0; transform: translateY(8px) scale(.965); } to { opacity: 1; transform: none; } }
+@keyframes m-slide-r { from { opacity: .4; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes m-slide-r-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(28px); } }
+
+.motion-fade { animation: m-fade .22s ease-out backwards; }
+.motion-rise { animation: m-rise .34s var(--ease-out) backwards; }
+.motion-pop { animation: m-pop .22s var(--ease-out) backwards; transform-origin: top; }
+.motion-slide-r { animation: m-slide-r .32s var(--ease-out) backwards; }
+.motion-slide-r-out { animation: m-slide-r-out .2s ease-in forwards; }
+
+/* Filhos entram em sequência (os 12 primeiros escalonados; o resto junto, logo depois) */
+.motion-stagger > * { animation: m-rise .38s var(--ease-out) backwards; animation-delay: 420ms; }
+.motion-stagger > :nth-child(1) { animation-delay: 0ms; }
+.motion-stagger > :nth-child(2) { animation-delay: 35ms; }
+.motion-stagger > :nth-child(3) { animation-delay: 70ms; }
+.motion-stagger > :nth-child(4) { animation-delay: 105ms; }
+.motion-stagger > :nth-child(5) { animation-delay: 140ms; }
+.motion-stagger > :nth-child(6) { animation-delay: 175ms; }
+.motion-stagger > :nth-child(7) { animation-delay: 210ms; }
+.motion-stagger > :nth-child(8) { animation-delay: 245ms; }
+.motion-stagger > :nth-child(9) { animation-delay: 280ms; }
+.motion-stagger > :nth-child(10) { animation-delay: 315ms; }
+.motion-stagger > :nth-child(11) { animation-delay: 350ms; }
+.motion-stagger > :nth-child(12) { animation-delay: 385ms; }
+
+/* Janelas (modais): o fundo escurece e o conteúdo "sobe" — vale para todas, sem mexer em cada uma */
+.fixed.inset-0[class*="bg-black/"]:not([class*="pointer-events-none"]) { animation: m-fade .18s ease-out backwards; }
+.fixed.inset-0[class*="bg-black/"]:not([class*="pointer-events-none"]) > * { animation: m-pop .26s var(--ease-out) backwards; transform-origin: center; }
+
+/* Cartões clicáveis reagem ao mouse: sobem um pouco e afundam ao clicar */
+button.card, a.card { transition: transform .18s var(--ease-out), box-shadow .18s ease; }
+button.card:hover, a.card:hover {
+  transform: translateY(-2px);
+  --tw-shadow: 0 8px 18px -6px rgb(15 23 42 / .18);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+.dark button.card:hover, .dark a.card:hover { --tw-shadow: 0 8px 18px -6px rgb(0 0 0 / .5); }
+button.card:active, a.card:active { transform: translateY(0) scale(.985); }
+
 /* Quem pede menos movimento no sistema não vê as animações (só o resultado final) */
 @media (prefers-reduced-motion: reduce) {
   .animate-step-pop, .animate-fade-up, .animate-step-pulse { animation: none; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 
 /* ── Focus visible ring global ──────────────────────────────────────────── */

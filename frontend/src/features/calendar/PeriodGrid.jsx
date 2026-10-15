@@ -1,15 +1,16 @@
-import { Bell } from "lucide-react";
+import { Bell, Plus } from "lucide-react";
 import { WEEKDAY_LABELS, ymd } from "./dates";
 import { layoutWeekBars } from "./layout";
 
 // Grade do período (mês ou semana). Cada semana é uma linha com as barras dos eventos por cima;
-// clicar num dia o seleciona (o painel ao lado mostra o dia), clicar numa barra abre o evento.
+// clicar num dia o seleciona (o painel ao lado mostra o dia), clicar numa barra abre o evento
+// e o “+” que aparece ao passar o mouse no dia (equipe) cria um lembrete naquela data.
 
 const BAR_HEIGHT = 18;
 const BAR_ROW_STEP = 22;
 const BARS_TOP_OFFSET = 28;
 
-export default function PeriodGrid({ weeks, view, cursor, today, selected, events, onSelectDay, onOpenEvent }) {
+export default function PeriodGrid({ weeks, view, cursor, today, selected, events, onSelectDay, onAddAt, onOpenEvent }) {
   return (
     <div className="card overflow-hidden">
       <div className="grid grid-cols-7 border-b border-slate-100 dark:border-gray-700/60">
@@ -31,23 +32,39 @@ export default function PeriodGrid({ weeks, view, cursor, today, selected, event
                 const isToday = str === today;
                 const isSelected = str === selected;
                 return (
-                  <button
+                  <div
                     key={str}
-                    type="button"
-                    onClick={() => onSelectDay(str)}
-                    aria-label={day.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
-                    aria-pressed={isSelected}
-                    data-day={str}
-                    className={`flex items-start justify-start p-1.5 text-left transition [&:not(:nth-child(7n))]:border-r border-slate-100 dark:border-gray-700/60 ${
+                    className={`group relative transition [&:not(:nth-child(7n))]:border-r border-slate-100 dark:border-gray-700/60 ${
                       isSelected ? "bg-brand-50/70 dark:bg-brand-900/15" : inPeriod ? "hover:bg-slate-50 dark:hover:bg-gray-800/40" : "bg-slate-50/60 hover:bg-slate-100/60 dark:bg-gray-900/40 dark:hover:bg-gray-800/40"
                     }`}
                   >
-                    <span className={`text-xs font-medium ${
-                      isToday
-                        ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white"
-                        : inPeriod ? "text-slate-600 dark:text-gray-300" : "text-slate-300 dark:text-gray-700"
-                    }`}>{day.getDate()}</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelectDay(str)}
+                      aria-label={day.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
+                      aria-pressed={isSelected}
+                      data-day={str}
+                      className="absolute inset-0 flex items-start justify-start p-1.5 text-left"
+                    >
+                      <span className={`text-xs font-medium ${
+                        isToday
+                          ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white"
+                          : inPeriod ? "text-slate-600 dark:text-gray-300" : "text-slate-300 dark:text-gray-700"
+                      }`}>{day.getDate()}</span>
+                    </button>
+                    {onAddAt && (
+                      <button
+                        type="button"
+                        onClick={() => onAddAt(str)}
+                        title="Novo lembrete neste dia"
+                        aria-label={`Novo lembrete em ${day.toLocaleDateString("pt-BR", { day: "numeric", month: "long" })}`}
+                        data-add-at={str}
+                        className="absolute right-1 top-1 z-10 rounded p-0.5 text-slate-400 opacity-0 transition hover:bg-slate-100 hover:text-brand-600 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-gray-800"
+                      >
+                        <Plus size={12} />
+                      </button>
+                    )}
+                  </div>
                 );
               })}
 

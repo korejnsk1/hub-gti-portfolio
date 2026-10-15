@@ -197,7 +197,7 @@ export default function AssetsPage() {
               action={isAdmin && <Link to="/painel/admin/catalogo-ativos" className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Configurar catálogo de ativos</Link>}
             />
           ) : (
-            <div className={grid}>
+            <div className={`${grid} motion-stagger`}>
               {level === "dept" && levelCards.map((d) => (
                 <LevelCard key={d.id} icon={Boxes} item={d} countLabel={`${d.categoryCount ?? 0} categoria(s) · ${itens(a.countOf("dept", d.id))}`} onClick={() => a.selectDept(d.id)} />
               ))}
@@ -225,7 +225,7 @@ export default function AssetsPage() {
 
           {showItems && a.items.length > 0 && (
             <div className={a.loading ? "opacity-60 transition-opacity" : "transition-opacity"}>
-              <div className={itemGrid}>
+              <div className={`${itemGrid} motion-stagger`}>
                 {a.items.map((asset) => <ItemCard key={asset.id} asset={asset} showCatalog={searching && !a.nav.sub} />)}
               </div>
               <div className="flex flex-col items-center gap-1 pt-5">
