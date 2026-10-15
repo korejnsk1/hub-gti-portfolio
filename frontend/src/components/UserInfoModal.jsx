@@ -8,7 +8,7 @@ export const ROLE_LABEL = { ADMIN: "Admin", TECHNICIAN: "Técnico", CHEFE_SETOR:
 
 // Botão que copia só o valor (sem rótulos como "CPF" ou "Matrícula"). O ícone vira um "ok" por
 // um instante para confirmar que copiou.
-function CopyButton({ value, copyLabel }) {
+export function CopyButton({ value, copyLabel }) {
   const [state, setState] = useState("idle"); // idle | ok | fail
   async function copy() {
     setState((await copyText(String(value))) ? "ok" : "fail");

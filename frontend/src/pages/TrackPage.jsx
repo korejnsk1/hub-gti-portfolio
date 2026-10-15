@@ -4,7 +4,7 @@ import { Home, MessageSquare, X } from "lucide-react";
 import { api } from "../lib/api";
 import { useSocket } from "../context/SocketContext";
 import { useAuth } from "../context/AuthContext";
-import { useMessagePopups } from "../context/MessagePopupContext";
+import { useReadWhileViewing } from "../context/NotificationsContext";
 import { useServerTick } from "../lib/serverTime";
 import { playNewMessage } from "../lib/sounds";
 import { Spinner } from "../components/ui";
@@ -25,9 +25,8 @@ export default function TrackPage() {
   const [ticket, setTicket] = useState(null);
   const [error, setError] = useState("");
   useServerTick(60000);
-  const { dismissByTicketNumber } = useMessagePopups();
-  // Abrir o acompanhamento conta como "ler a mensagem" — dispensa o popup de nova resposta
-  useEffect(() => { dismissByTicketNumber(ticketNumber); }, [ticketNumber, dismissByTicketNumber]);
+  // Abrir o acompanhamento conta como "ler o aviso": as notificações dele no sino ficam como lidas
+  useReadWhileViewing(`/meus-chamados?q=${encodeURIComponent(ticketNumber)}`);
 
   const [config, setConfig] = useState({ feedbackEnabled: false });
   const [messages, setMessages] = useState([]);

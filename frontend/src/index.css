@@ -155,3 +155,12 @@ a:focus-visible {
 .skeleton {
   @apply bg-slate-200 dark:bg-gray-700 rounded animate-pulse;
 }
+
+/* Telas de acesso: campo levemente acinzentado, para não sumir branco sobre o cartão branco */
+html:not(.dark) .auth-scope .field-input {
+  background-color: #f6f7fb;
+}
+
+html:not(.dark) .auth-scope .field-input:focus {
+  background-color: #ffffff;
+}

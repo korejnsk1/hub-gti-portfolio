@@ -18,6 +18,9 @@ import {
 import { applyFilters, matchesNucleo, searchTickets, sortByPriority } from "./filterTickets";
 import { exportCsv, fmtDateShort } from "./utils";
 import { usePeekList } from "../peek/PeekContext";
+import SelectModeButton from "../selection/SelectModeButton";
+import { SelectionScope } from "../selection/SelectionContext";
+import TicketBulkBar from "./bulk/TicketBulkBar";
 import useApprovalQueue from "./useApprovalQueue";
 import useTicketFilters from "./useTicketFilters";
 import useTicketsData from "./useTicketsData";
@@ -173,6 +176,7 @@ export default function TicketsPage() {
   const toolbarRight = (
     <>
       {isAdmin && inBoard && <Segmented options={NUCLEO_TABS} value={nucleoTab} onChange={setNucleoTab} />}
+      {inBoard && <SelectModeButton />}
       <button type="button" onClick={data.reload} title="Atualizar" aria-label="Atualizar" className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800">
         <RefreshCw size={15} />
       </button>
@@ -231,6 +235,7 @@ export default function TicketsPage() {
   }
 
   return (
+    <SelectionScope enabled={isAdmin || isTechnician} resetKey={inBoard ? "board" : "other"}>
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <AlertBalloon />
 
@@ -311,6 +316,9 @@ export default function TicketsPage() {
           </>
         )}
       </main>
+
+      {inBoard && <TicketBulkBar tickets={visible} onReload={data.reload} />}
     </div>
+    </SelectionScope>
   );
 }

@@ -1,0 +1,60 @@
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { api } from "../../lib/api";
+import { Spinner } from "../../components/ui";
+import NotificationPreferences from "../../components/NotificationPreferences";
+import Tabs from "../../components/kit/Tabs";
+import IdentityCard from "./IdentityCard";
+import MyTicketsList from "./MyTicketsList";
+import SoundPicker from "./SoundPicker";
+
+// Meu perfil: seus dados ao lado e, em abas, seus chamados e as preferências de aviso. A aba
+// escolhida fica na URL (?tab=avisos), então o link abre direto nela.
+
+export default function ProfilePage() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "avisos" ? "avisos" : "chamados";
+  const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.get("/users/me/tickets").then((r) => setTickets(r.data)).catch(() => {}).finally(() => setLoading(false));
+  }, []);
+
+  const openCount = tickets.filter((t) => ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE"].includes(t.status)).length;
+  const tabs = [
+    { key: "chamados", label: "Meus chamados", count: openCount },
+    { key: "avisos", label: "Avisos e sons" },
+  ];
+
+  return (
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
+      <main className="space-y-5 p-4 md:p-6">
+        <div>
+          <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Meu perfil</h1>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">Seus dados, chamados e preferências</p>
+        </div>
+
+        <div className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
+          <IdentityCard />
+
+          <div className="min-w-0 space-y-4">
+            <Tabs items={tabs} value={tab} onChange={(k) => setParams(k === "chamados" ? {} : { tab: k }, { replace: true })} />
+            {tab === "chamados" ? (
+              loading ? (
+                <div className="flex items-center justify-center py-12"><Spinner className="h-6 w-6" /></div>
+              ) : (
+                <MyTicketsList tickets={tickets} onRated={(id) => setTickets((prev) => prev.map((x) => (x.id === id ? { ...x, hasFeedback: true } : x)))} />
+              )
+            ) : (
+              <div className="space-y-4">
+                <NotificationPreferences />
+                <SoundPicker />
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

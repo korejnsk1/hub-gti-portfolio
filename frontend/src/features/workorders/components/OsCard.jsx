@@ -4,6 +4,8 @@ import Avatar from "../../../components/kit/Avatar";
 import Tag from "../../../components/kit/Tag";
 import { serverNow } from "../../../lib/serverTime";
 import { usePeek } from "../../peek/PeekContext";
+import SelectCheck from "../../selection/SelectCheck";
+import { useSelection } from "../../selection/SelectionContext";
 import { osAge } from "../age";
 import { osBlockers } from "../blockers";
 import { fmtDate, osCardMeta, osHeading, tipoTint } from "../utils";
@@ -38,6 +40,8 @@ function TechAvatar({ techs }) {
 
 export default function OsCard({ os }) {
   const peek = usePeek();
+  const sel = useSelection();
+  const picked = sel.has(os.id);
   const selected = peek.current?.kind === "os" && peek.current.id === os.id;
   const { prazo, overdue } = osCardMeta(os);
   const heading = osHeading(os);
@@ -50,10 +54,11 @@ export default function OsCard({ os }) {
   return (
     <Link
       to={`/painel/os/${os.id}`}
-      onClick={(e) => peek.handleClick(e, "os", os.id)}
+      onClick={(e) => { if (sel.handleClick(e, os.id)) return; peek.handleClick(e, "os", os.id); }}
       title={`Criada em ${fmtDate(os.createdAt)}`}
-      className={`block space-y-2 rounded-lg border bg-white p-2.5 transition hover:border-brand-300 hover:shadow-card dark:bg-gray-800 dark:hover:border-brand-700 ${selected ? "border-brand-400 ring-1 ring-brand-300 dark:border-brand-600 dark:ring-brand-700" : "border-slate-200 dark:border-gray-700/50"}`}
+      className={`relative block space-y-2 rounded-lg border bg-white p-2.5 transition ${picked ? "!border-brand-500 !bg-brand-50 dark:!bg-brand-900/20" : ""} hover:border-brand-300 hover:shadow-card dark:bg-gray-800 dark:hover:border-brand-700 ${selected ? "border-brand-400 ring-1 ring-brand-300 dark:border-brand-600 dark:ring-brand-700" : "border-slate-200 dark:border-gray-700/50"}`}
     >
+      <SelectCheck id={os.id} label={`Selecionar ${os.osNumber}`} />
       <div className="flex items-start gap-2">
         <span title={os.tipo?.name} style={tipoTint(os.tipo)} className="mt-px inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md">
           <ClipboardList size={14} />

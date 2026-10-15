@@ -4,6 +4,8 @@ import { StatusBadge } from "../../../components/ui";
 import Avatar from "../../../components/kit/Avatar";
 import { categoryIcon, categoryTone } from "../../../lib/categoryTheme";
 import { usePeek } from "../../peek/PeekContext";
+import SelectCheck from "../../selection/SelectCheck";
+import { useSelection } from "../../selection/SelectionContext";
 import AgeChip from "./AgeChip";
 import OsLine from "./OsLine";
 import PriorityIcon from "./PriorityIcon";
@@ -18,14 +20,17 @@ export default function TicketCard({ ticket: t, unreadMsgCount = 0, onClearUnrea
   const title = t.subcategory?.name ?? t.category?.name ?? "Chamado";
   const CategoryIcon = categoryIcon(t.category);
   const peek = usePeek();
+  const sel = useSelection();
+  const picked = sel.has(t.id);
   const selected = peek.current?.kind === "ticket" && peek.current.id === t.id;
   return (
     <Link
       to={`/painel/chamado/${t.id}`}
-      onClick={(e) => { onClearUnread?.(e); peek.handleClick(e, "ticket", t.id); }}
+      onClick={(e) => { if (sel.handleClick(e, t.id)) return; onClearUnread?.(e); peek.handleClick(e, "ticket", t.id); }}
       title={`Aberto em ${fmtDateShort(t.openedAt)}`}
-      className={`block space-y-2 rounded-lg border bg-white p-2.5 transition hover:border-brand-300 hover:shadow-card dark:bg-gray-800 dark:hover:border-brand-700 ${selected ? "border-brand-400 ring-1 ring-brand-300 dark:border-brand-600 dark:ring-brand-700" : "border-slate-200 dark:border-gray-700/50"}`}
+      className={`relative block space-y-2 rounded-lg border bg-white p-2.5 transition ${picked ? "!border-brand-500 !bg-brand-50 dark:!bg-brand-900/20" : ""} hover:border-brand-300 hover:shadow-card dark:bg-gray-800 dark:hover:border-brand-700 ${selected ? "border-brand-400 ring-1 ring-brand-300 dark:border-brand-600 dark:ring-brand-700" : "border-slate-200 dark:border-gray-700/50"}`}
     >
+      <SelectCheck id={t.id} label={`Selecionar chamado ${t.ticketNumber}`} />
       <div className="flex items-start gap-2">
         <span
           title={t.category?.name}

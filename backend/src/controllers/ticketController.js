@@ -7,7 +7,9 @@ import { buildTicketNumber } from "../utils/ticketNumber.js";
 import { nextTicketSeq, nextOsSeq } from "../utils/nextSequence.js";
 import { STATUS, canTransition, allowedNext, canReopen, canPause, canResume } from "../utils/ticketStateMachine.js";
 import { IMG_PREFIX, saveImageFromDataUrl, resolveImagePath, mimeForFilename, deleteTicketImages, deleteSingleImage } from "../utils/messageImages.js";
-import { sendPushToUser, buildStatusPush, buildMessagePush } from "./pushController.js";
+import { buildStatusPush } from "./pushController.js";
+import { notifyUser, notifyUsers } from "../utils/notifications.js";
+import { staffRecipients, ticketStaffRecipients, approverRecipients } from "../utils/notificationRecipients.js";
 import { extractInventoryRequests } from "../utils/inventoryRequests.js";
 
 const VALID_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
@@ -72,6 +74,52 @@ async function isTicketInTechnicianScope(ticket, techUserId) {
   }
 
   return false;
+}
+
+// ── Notificações (central/sino) ─────────────────────────────────────────────────
+// Disparadas sem await: avisar nunca atrasa nem derruba a ação que gerou o aviso.
+const fire = (promise) => { Promise.resolve(promise).catch((err) => console.error("Erro ao notificar:", err)); };
+const brief = (ticket, category, sub) => [ticket.department, category, sub].filter(Boolean).join(" · ");
+
+function notifyNewTicket(io, ticket, category, sub, actorId) {
+  fire((async () => {
+    const ids = await staffRecipients({ nucleoResponsavel: ticket.nucleoResponsavel, excludeId: actorId });
+    await notifyUsers(io, ids, {
+      type: "new_ticket", title: `Novo chamado — ${ticket.ticketNumber}`, body: brief(ticket, category, sub),
+      href: `/painel/chamado/${ticket.id}`, tag: ticket.ticketNumber,
+    });
+  })());
+}
+
+function notifyApprovalNeeded(io, ticket, category, sub, gti = false) {
+  fire((async () => {
+    await notifyUsers(io, await approverRecipients(ticket.departmentId, gti), {
+      type: "approval",
+      title: `${gti ? "Aprovação GTI necessária" : "Aprovação necessária"} — ${ticket.ticketNumber}`,
+      body: brief(ticket, category, sub),
+      href: gti ? `/painel/chamado/${ticket.id}` : "/painel",
+      tag: `${gti ? "gti-" : ""}approval-${ticket.ticketNumber}`,
+    });
+  })());
+}
+
+// Avisa o solicitante da mudança de status do chamado dele
+function notifyRequesterStatus(io, ticket, status) {
+  if (!ticket.openedById) return;
+  const push = buildStatusPush(ticket, status);
+  fire(notifyUser(io, ticket.openedById, {
+    type: "status", title: push.title, body: push.body, href: `/meus-chamados?q=${encodeURIComponent(ticket.ticketNumber)}`, tag: push.tag,
+  }));
+}
+
+// Avisa o técnico que recebeu o chamado (assumiu por outro, ou foi transferido para ele)
+function notifyAssignment(io, ticket, techId, actorId, verb) {
+  if (!techId || techId === actorId) return;
+  fire(notifyUser(io, techId, {
+    type: "assignment", title: `Chamado ${verb} você — ${ticket.ticketNumber}`,
+    body: [ticket.department, ticket.requesterName].filter(Boolean).join(" · "), href: `/painel/chamado/${ticket.id}`,
+    tag: `assign-${ticket.id}`,
+  }));
 }
 
 const createTicketSchema = z.object({
@@ -287,6 +335,12 @@ export async function createTicket(req, res) {
         subcategory:  selectedSub?.name ?? null,
       });
     }
+  }
+
+  notifyNewTicket(io, ticket, category.name, selectedSub?.name ?? null, req.user?.id ?? null);
+  if (requiresApproval && !selfApproval) {
+    notifyApprovalNeeded(io, ticket, category.name, selectedSub?.name ?? null);
+    if (isEvento) notifyApprovalNeeded(io, ticket, category.name, selectedSub?.name ?? null, true);
   }
 
   res.status(201).json({
@@ -959,10 +1013,9 @@ export async function transitionTicket(req, res) {
     openedById:   ticket.openedById,
   });
 
-  // Notificação push para o solicitante
-  if (ticket.openedById) {
-    sendPushToUser(ticket.openedById, buildStatusPush(ticket, toStatus), "notifyTicketStatus").catch(() => {});
-  }
+  // Avisa o solicitante (sino + push) e, se o chamado foi atribuído a outro técnico, esse técnico
+  notifyRequesterStatus(req.app.get("io"), ticket, toStatus);
+  if (toStatus === STATUS.VIEWED) notifyAssignment(req.app.get("io"), ticket, Number(assignedTechId), req.user.id, "atribuído a");
 
   res.json({ ok: true, status: updated.status });
 }
@@ -1142,6 +1195,8 @@ export async function reopenTicket(req, res) {
     if (ticket.approvals.some((a) => a.isGtiApproval)) {
       io?.emit("ticket:gti-approval-needed", { ticketNumber: ticket.ticketNumber, department: ticket.department });
     }
+    notifyApprovalNeeded(io, ticket, null, null);
+    if (ticket.approvals.some((a) => a.isGtiApproval)) notifyApprovalNeeded(io, ticket, null, null, true);
   }
   res.json({ ok: true });
 }
@@ -1201,6 +1256,7 @@ export async function assignTicket(req, res) {
   req.app.get("io")?.emit("ticket:updated", {
     ticketNumber: updated.ticketNumber, status: updated.status, ticketId: updated.id, assignedTechId: updated.assignedTechId,
   });
+  if (newTech) notifyAssignment(req.app.get("io"), ticket, newTech.id, req.user.id, "transferido para");
   res.json({ ok: true, technician: updated.assignedTech, unit: updated.unit ? { id: updated.unit.id, name: updated.unit.name } : null });
 }
 
@@ -1461,7 +1517,12 @@ export async function sendMessage(req, res) {
     openedById: ticket.openedById,
     nucleoResponsavel: ticket.nucleoResponsavel ?? null,
   });
-  if (ticket.openedById) sendPushToUser(ticket.openedById, buildMessagePush(ticket, true), "notifyTicketMessages").catch(() => {});
+  if (ticket.openedById) {
+    fire(notifyUser(req.app.get("io"), ticket.openedById, {
+      type: "message", title: "Nova resposta no seu chamado", body: `A equipe técnica respondeu — ${ticket.ticketNumber}.`,
+      href: `/meus-chamados?q=${encodeURIComponent(ticket.ticketNumber)}`, dedupeKey: `msg:${id}`, tag: `ticket-${id}-message`,
+    }));
+  }
   res.status(201).json(withImageUrl(msg, `/api/tickets/${id}/messages`));
 }
 
@@ -1583,7 +1644,13 @@ export async function sendMessagePublic(req, res) {
     assignedTechId: ticket.assignedTechId ?? null,
     nucleoResponsavel: ticket.nucleoResponsavel ?? null,
   });
-  if (ticket.assignedTechId) sendPushToUser(ticket.assignedTechId, buildMessagePush(ticket, false), "notifyTicketMessages").catch(() => {});
+  fire((async () => {
+    await notifyUsers(req.app.get("io"), await ticketStaffRecipients(ticket), {
+      type: "message", title: `Nova mensagem — ${ticket.ticketNumber}`,
+      body: `${ticket.requesterName || "O solicitante"} respondeu no chamado.`,
+      href: `/painel/chamado/${ticket.id}`, dedupeKey: `msg:${ticket.id}`, tag: `ticket-${ticket.id}-message`,
+    });
+  })());
   res.status(201).json(withImageUrl(msg, `/api/tickets/track/${ticketNumber}/${token}/messages`));
 }
 
@@ -1617,7 +1684,7 @@ export async function pauseTicket(req, res) {
   });
 
   req.app.get("io")?.emit("ticket:updated", { id });
-  if (ticket.openedById) sendPushToUser(ticket.openedById, buildStatusPush(ticket, "PAUSADO"), "notifyTicketStatus").catch(() => {});
+  notifyRequesterStatus(req.app.get("io"), ticket, "PAUSADO");
   res.json({ ok: true });
 }
 
@@ -1650,7 +1717,7 @@ export async function setTicketMaintenance(req, res) {
   });
 
   req.app.get("io")?.emit("ticket:updated", { id });
-  if (ticket.openedById) sendPushToUser(ticket.openedById, buildStatusPush(ticket, "MANUTENCAO"), "notifyTicketStatus").catch(() => {});
+  notifyRequesterStatus(req.app.get("io"), ticket, "MANUTENCAO");
   res.json({ ok: true });
 }
 
@@ -1691,7 +1758,7 @@ export async function resumeTicket(req, res) {
   });
 
   req.app.get("io")?.emit("ticket:updated", { id });
-  if (ticket.openedById) sendPushToUser(ticket.openedById, buildStatusPush(ticket, target), "notifyTicketStatus").catch(() => {});
+  notifyRequesterStatus(req.app.get("io"), ticket, target);
   res.json({ ok: true, status: target });
 }
 

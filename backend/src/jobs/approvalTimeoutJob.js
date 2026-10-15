@@ -1,35 +1,13 @@
 import { prisma } from "../config/prisma.js";
 import { STATUS } from "../utils/ticketStateMachine.js";
-import { sendPushToUser } from "../controllers/pushController.js";
+import { notifyUsers } from "../utils/notifications.js";
+import { approverRecipients } from "../utils/notificationRecipients.js";
 
 const TIMEOUT_MS         = 24 * 60 * 60 * 1000;
 const CHECK_INTERVAL_MS  = 15 * 60 * 1000;
 
 const AUTO_CANCEL_MESSAGE =
   "Chamado cancelado automaticamente — não houve aprovação do Chefe de Setor responsável dentro do prazo de 24 horas.";
-
-async function resolveChiefUserIds(chefDeptId, isGtiApproval) {
-  if (isGtiApproval) {
-    const users = await prisma.user.findMany({
-      where:  { isGtiChief: true, active: true },
-      select: { id: true },
-    });
-    return users.map((u) => u.id);
-  }
-  if (!chefDeptId) return [];
-  const users = await prisma.user.findMany({
-    where: {
-      role:   "CHEFE_SETOR",
-      active: true,
-      OR: [
-        { departmentId: chefDeptId },
-        { chiefDepartments: { some: { departmentId: chefDeptId } } },
-      ],
-    },
-    select: { id: true },
-  });
-  return users.map((u) => u.id);
-}
 
 export async function checkExpiredApprovals(io) {
   const cutoff = new Date(Date.now() - TIMEOUT_MS);
@@ -48,7 +26,7 @@ export async function checkExpiredApprovals(io) {
     if (pendingApprovals.length === 0) continue;
 
     const chiefIdSets = await Promise.all(
-      pendingApprovals.map((a) => resolveChiefUserIds(a.chefDeptId, a.isGtiApproval)),
+      pendingApprovals.map((a) => approverRecipients(a.chefDeptId, a.isGtiApproval)),
     );
     const chiefIds = [...new Set(chiefIdSets.flat())];
 
@@ -78,14 +56,13 @@ export async function checkExpiredApprovals(io) {
     io?.emit("ticket:updated", { id: ticket.id });
     io?.emit("ticket:approval", { ticketId: ticket.id, approvalStatus: "REJECTED" });
 
-    for (const chiefId of chiefIds) {
-      sendPushToUser(chiefId, {
-        title: `Chamado ${ticket.ticketNumber} cancelado`,
-        body:  "O prazo de 24h para aprovação expirou e o chamado foi cancelado automaticamente.",
-        tag:   `ticket-${ticket.id}-approval-expired`,
-        url:   "/painel",
-      }, "notifyApprovals").catch(() => {});
-    }
+    notifyUsers(io, chiefIds, {
+      type: "approval",
+      title: `Chamado ${ticket.ticketNumber} cancelado`,
+      body: "O prazo de 24h para aprovação expirou e o chamado foi cancelado automaticamente.",
+      href: "/painel",
+      tag: `ticket-${ticket.id}-approval-expired`,
+    }).catch(() => {});
   }
 
   return tickets.length;

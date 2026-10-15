@@ -11,6 +11,7 @@ import { saveDeliveryPhoto, deliveryPhotoUrl, osPhotoUrl } from "../utils/osDeli
 import { catalogPhotoUrl } from "../utils/catalogPhoto.js";
 import { canPause } from "../utils/ticketStateMachine.js";
 import { OS_CHAIN_TYPES, buildChain } from "../utils/osChain.js";
+import { notifyUser } from "../utils/notifications.js";
 
 const __dirname  = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_OS = path.join(__dirname, "../../uploads/os");
@@ -513,6 +514,12 @@ export async function createWorkOrder(req, res) {
   }
 
   req.app.get("io")?.emit("workorder:created", { osNumber: os.osNumber });
+  if (authorizationStatus === "PENDING" && data.authorizerId) {
+    notifyUser(req.app.get("io"), data.authorizerId, { type: "os_authorization", title: `Autorização necessária — ${os.osNumber}`, body: tipo.name, href: `/painel/os/${os.id}` }).catch(() => {});
+  }
+  if (deliveryTermStatus === "PENDING" && data.recipientId) {
+    notifyUser(req.app.get("io"), data.recipientId, { type: "os_term", title: `Termo de recebimento pendente — ${os.osNumber}`, body: tipo.name, href: `/painel/os/${os.id}` }).catch(() => {});
+  }
   if (authorizationStatus === "PENDING") {
     req.app.get("io")?.emit("workorder:authorization-needed", {
       osId: os.id,
@@ -1089,6 +1096,7 @@ export async function setWorkOrderAuthorizer(req, res) {
       authorizerId,
       tipoName: undefined,
     });
+    notifyUser(req.app.get("io"), authorizerId, { type: "os_authorization", title: `Autorização necessária — ${os.osNumber}`, href: `/painel/os/${os.id}` }).catch(() => {});
     req.app.get("io")?.emit("workorder:updated", { id });
     res.json(formatOs(updated));
   } catch (e) {
@@ -1186,6 +1194,7 @@ export async function setWorkOrderRecipient(req, res) {
       recipientId,
       tipoName: undefined,
     });
+    notifyUser(req.app.get("io"), recipientId, { type: "os_term", title: `Termo de recebimento pendente — ${os.osNumber}`, href: `/painel/os/${os.id}` }).catch(() => {});
     req.app.get("io")?.emit("workorder:updated", { id });
     res.json(formatOs(updated));
   } catch (e) {

@@ -9,7 +9,8 @@ import { formatNotificationPrefs } from "../utils/notificationPrefs.js";
 import { clientIp } from "../utils/clientIp.js";
 import { recordFailedLogin, recentFailedLogins, LOGIN_WINDOW_MS } from "../utils/loginAttempts.js";
 import { registerBlock } from "../utils/loginBlocks.js";
-import { sendPushToUser } from "./pushController.js";
+import { notifyUser, notifyUsers } from "../utils/notifications.js";
+import { adminRecipients } from "../utils/notificationRecipients.js";
 import { createAuditLog } from "./auditController.js";
 
 const normalize = (s) => s.trim().toLowerCase().replace(/\s+/g, " ");
@@ -131,18 +132,13 @@ export async function forgotPassword(req, res) {
   // Avisa a administração. O push já sai filtrado pela preferência de cada admin; o evento do
   // socket vai para todos e o frontend filtra por papel e preferência.
   req.app.get("io")?.emit("password-reset:requested", { name: user.name });
-  const admins = await prisma.user.findMany({
-    where:  { role: "ADMIN", active: true, notifyPasswordReset: true },
-    select: { id: true },
-  });
-  for (const admin of admins) {
-    sendPushToUser(admin.id, {
-      title: "Redefinição de senha solicitada",
-      body:  `Pedido de redefinição de senha para ${user.name}.`,
-      tag:   `password-reset-${request.id}`,
-      url:   "/painel/usuarios?tab=resets",
-    }).catch(() => {});
-  }
+  notifyUsers(req.app.get("io"), await adminRecipients(), {
+    type: "password_reset",
+    title: "Redefinição de senha solicitada",
+    body: `Pedido de redefinição de senha para ${user.name}.`,
+    href: "/painel/usuarios?tab=resets",
+    tag: `password-reset-${request.id}`,
+  }).catch(() => {});
 
   res.json({ ok: true });
 }
@@ -279,12 +275,12 @@ export async function logLoginBlock(req, { limit, resetTime, windowMs, key, stor
 // entregue pela equipe, e notificação fica armazenada no dispositivo.
 export function notifyPasswordReset(req, user) {
   req.app.get("io")?.emit("password-reset:resolved", { userId: user.id });
-  sendPushToUser(user.id, {
+  notifyUser(req.app.get("io"), user.id, {
+    type: "password_reset",
     title: "Senha redefinida",
-    body:  "Sua senha foi redefinida pela GTI. Entre com a senha provisória informada pela equipe e cadastre uma nova.",
-    tag:   `password-reset-done-${user.id}`,
-    url:   "/",
-  }, "notifyPasswordReset").catch(() => {});
+    body: "Sua senha foi redefinida pela GTI. Entre com a senha provisória informada pela equipe e cadastre uma nova.",
+    tag: `password-reset-done-${user.id}`,
+  }).catch(() => {});
 }
 
 export async function me(req, res) {

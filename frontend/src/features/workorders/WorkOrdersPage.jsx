@@ -16,6 +16,9 @@ import {
 import { osBlockers } from "./blockers";
 import { filterOrders, sortOrders } from "./filterOrders";
 import { usePeekList } from "../peek/PeekContext";
+import SelectModeButton from "../selection/SelectModeButton";
+import { SelectionScope } from "../selection/SelectionContext";
+import OsBulkBar from "./bulk/OsBulkBar";
 import useWorkOrderFilters from "./useWorkOrderFilters";
 import useWorkOrdersData from "./useWorkOrdersData";
 import { fmtDate, osCardMeta } from "./utils";
@@ -150,6 +153,7 @@ export default function WorkOrdersPage() {
 
   const toolbarRight = (
     <>
+      {isBoard && <SelectModeButton />}
       {isBoard && (
         <select
           value={groupBy}
@@ -184,6 +188,7 @@ export default function WorkOrdersPage() {
   );
 
   return (
+    <SelectionScope enabled resetKey={isBoard ? "board" : "other"}>
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <main className="space-y-4 p-4 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -303,6 +308,9 @@ export default function WorkOrdersPage() {
           preAssetIds={query.get("assetIds")}
         />
       )}
+
+      {isBoard && <OsBulkBar orders={visible} onReload={data.reload} />}
     </div>
+    </SelectionScope>
   );
 }

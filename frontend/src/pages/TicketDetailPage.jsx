@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { useMessagePopups } from "../context/MessagePopupContext";
+import { useReadWhileViewing } from "../context/NotificationsContext";
 import { useSocket } from "../context/SocketContext";
 import { useDock } from "../features/dock/DockContext";
 import { usePeek } from "../features/peek/PeekContext";
@@ -43,12 +43,10 @@ export default function TicketDetailPage() {
   const peek = usePeek();
   const socket = useSocket();
   const addToast = useToast();
-  const { dismissByTicket } = useMessagePopups();
   useServerTick(60000); // re-render every minute for live elapsed time
 
-  // Abrir o chamado conta como "ler a mensagem" — dispensa o popup de nova mensagem
-  // dele, se houver algum pendente.
-  useEffect(() => { dismissByTicket(Number(id)); }, [id, dismissByTicket]);
+  // Abrir o chamado conta como "ler o aviso": as notificações dele no sino ficam como lidas
+  useReadWhileViewing(`/painel/chamado/${id}`);
   const [ticket, setTicket] = useState(null);
   const [units, setUnits] = useState([]);
   const [techs, setTechs] = useState([]);

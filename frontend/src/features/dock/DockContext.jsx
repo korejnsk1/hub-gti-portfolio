@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
-import { useMessagePopups } from "../../context/MessagePopupContext";
+import { useNotifications } from "../../context/NotificationsContext";
 import { useSocket } from "../../context/SocketContext";
 import { useToast } from "../../context/ToastContext";
 
@@ -31,7 +31,7 @@ export function DockProvider({ children }) {
   const { user } = useAuth();
   const socket = useSocket();
   const addToast = useToast();
-  const popups = useMessagePopups();
+  const { markReadByHref } = useNotifications();
   const enabled = !!user && ["TECHNICIAN", "ADMIN"].includes(user.role);
   const uid = user?.id;
 
@@ -110,8 +110,8 @@ export function DockProvider({ children }) {
   const openWindow = useCallback((id) => {
     setOpenIds((prev) => [...prev.filter((x) => x !== id), id].slice(-MAX_OPEN));
     setUnread((prev) => { if (!prev[id]) return prev; const n = { ...prev }; delete n[id]; return n; });
-    popups?.dismissByTicket(id);
-  }, [popups]);
+    markReadByHref(`/painel/chamado/${id}`);
+  }, [markReadByHref]);
 
   const closeWindow = useCallback((id) => setOpenIds((prev) => prev.filter((x) => x !== id)), []);
 

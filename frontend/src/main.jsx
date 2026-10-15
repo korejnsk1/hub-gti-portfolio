@@ -6,7 +6,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { SocketProvider } from "./context/SocketContext";
 import { UserPhotosProvider } from "./context/UserPhotosContext";
-import { MessagePopupProvider } from "./context/MessagePopupContext";
+import { NotificationsProvider } from "./context/NotificationsContext";
 import { ToastProvider } from "./context/ToastContext";
 import { SidebarProvider, useSidebar } from "./context/SidebarContext";
 import Footer from "./components/Footer";
@@ -138,8 +138,8 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     <ThemeProvider>
       <BrowserRouter>
         <AuthProvider>
-          <MessagePopupProvider>
           <SocketProvider>
+            <NotificationsProvider>
             <ToastProvider>
             <UserPhotosProvider>
             <SidebarProvider>
@@ -203,8 +203,8 @@ ReactDOM.createRoot(document.getElementById("root")).render(
             </SidebarProvider>
             </UserPhotosProvider>
             </ToastProvider>
+            </NotificationsProvider>
           </SocketProvider>
-          </MessagePopupProvider>
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>

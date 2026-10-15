@@ -1,9 +1,9 @@
 import { Monitor } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
-import { CreateAssetModal } from "../../pages/AssetsPage";
+import { CreateAssetModal } from "../assets/CreateAssetModal";
 
-// depois reaproveita o formulário completo de CreateAssetModal (AssetsPage.jsx).
+// depois reaproveita o formulário completo de CreateAssetModal (features/assets/CreateAssetModal.jsx).
 export default function QuickAssetModal({ onClose, onCreate }) {
   const [subcategories, setSubcategories] = useState([]);
   const [subcategoryId, setSubcategoryId] = useState("");

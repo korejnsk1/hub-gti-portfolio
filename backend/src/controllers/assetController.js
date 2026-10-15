@@ -165,19 +165,22 @@ export async function getAttributeSuggestions(req, res) {
   res.json([...values].sort((a, b) => a.localeCompare(b, "pt-BR")));
 }
 
-export async function listAssets(req, res) {
-  const { status, search, departmentId, categoryId, subcategoryId, setor, assignedUserId, page = "1", limit = "50" } = req.query;
-  const skip = (Number(page) - 1) * Number(limit);
-
+// Filtros da listagem. `status` e `catalog` podem ser desligados: os contadores do Parqueamento
+// precisam do mesmo filtro menos um deles (contagem por status ignora o status escolhido; a por
+// subcategoria ignora a navegação do catálogo).
+function buildAssetWhere(query, { status = true, catalog = true } = {}) {
+  const { status: st, search, departmentId, categoryId, subcategoryId, setor, assignedUserId } = query;
   const where = {};
-  if (status) where.status = status;
+  if (status && st) where.status = st;
   if (assignedUserId && !isNaN(Number(assignedUserId))) where.assignedUserId = Number(assignedUserId);
-  if (subcategoryId && !isNaN(Number(subcategoryId))) {
-    where.subcategoryId = Number(subcategoryId);
-  } else if (categoryId && !isNaN(Number(categoryId))) {
-    where.subcategory = { categoryId: Number(categoryId) };
-  } else if (departmentId && !isNaN(Number(departmentId))) {
-    where.subcategory = { category: { departmentId: Number(departmentId) } };
+  if (catalog) {
+    if (subcategoryId && !isNaN(Number(subcategoryId))) {
+      where.subcategoryId = Number(subcategoryId);
+    } else if (categoryId && !isNaN(Number(categoryId))) {
+      where.subcategory = { categoryId: Number(categoryId) };
+    } else if (departmentId && !isNaN(Number(departmentId))) {
+      where.subcategory = { category: { departmentId: Number(departmentId) } };
+    }
   }
   if (setor) where.setor = { contains: setor.trim() };
   if (search) {
@@ -190,6 +193,28 @@ export async function listAssets(req, res) {
       { cpu:         { contains: s } },
     ];
   }
+  return where;
+}
+
+// GET /assets/counts — totais para o resumo e para as abas do catálogo do Parqueamento:
+//  byStatus: por status, no recorte atual do catálogo, busca e setor (ignora o status escolhido);
+//  bySubcategory: por subcategoria, com o status/busca/setor escolhidos (ignora o catálogo).
+export async function assetCounts(req, res) {
+  const [statusRows, subRows] = await Promise.all([
+    prisma.asset.groupBy({ by: ["status"], where: buildAssetWhere(req.query, { status: false }), _count: { _all: true } }),
+    prisma.asset.groupBy({ by: ["subcategoryId"], where: buildAssetWhere(req.query, { catalog: false }), _count: { _all: true } }),
+  ]);
+  const byStatus = { ATIVO: 0, MANUTENCAO: 0, RECOLHIDO: 0, INATIVO: 0 };
+  for (const r of statusRows) byStatus[r.status] = r._count._all;
+  const bySubcategory = {};
+  for (const r of subRows) bySubcategory[r.subcategoryId] = r._count._all;
+  res.json({ byStatus, bySubcategory, total: Object.values(byStatus).reduce((a, b) => a + b, 0) });
+}
+
+export async function listAssets(req, res) {
+  const { page = "1", limit = "50" } = req.query;
+  const skip = (Number(page) - 1) * Number(limit);
+  const where = buildAssetWhere(req.query);
 
   const [total, assets] = await Promise.all([
     prisma.asset.count({ where }),

@@ -164,6 +164,7 @@ model User {
   history            TicketHistory[]
   comments           TicketComment[]
   cannedReplies      CannedReply[]
+  notifications      Notification[]
   resolvedRequests   PasswordResetRequest[] @relation("ResolvedRequests")
   createdWorkOrders  WorkOrder[]      @relation("OsCreator")
   authorizedWorkOrders WorkOrder[]    @relation("OsAuthorizer")
@@ -408,6 +409,25 @@ model Feedback {
   adminResponseBy   User?     @relation("FeedbackAdminResponse", fields: [adminResponseById], references: [id], onDelete: SetNull)
 
   @@index([technicianId])
+}
+
+// Central de notificações (sino): histórico por usuário, com lida/não lida
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String    @db.VarChar(40)
+  title     String    @db.VarChar(160)
+  body      String?   @db.VarChar(300)
+  href      String?   @db.VarChar(255)
+  dedupeKey String?   @db.VarChar(80)
+  count     Int       @default(1)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([userId, dedupeKey])
 }
 
 // Respostas prontas para as mensagens ao solicitante (pessoais ou, se `shared`, de toda a equipe)

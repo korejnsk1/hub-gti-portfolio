@@ -31,6 +31,7 @@ import {
   updateDepartment, deleteDepartment,
 } from "../controllers/departmentController.js";
 import { listAuditLogs } from "../controllers/auditController.js";
+import { listNotifications, markRead, deleteNotification, clearRead } from "../controllers/notificationController.js";
 import { listCannedReplies, createCannedReply, updateCannedReply, deleteCannedReply } from "../controllers/cannedReplyController.js";
 import { subscribePush, unsubscribePush } from "../controllers/pushController.js";
 import {
@@ -66,7 +67,7 @@ import {
   triggerOsWebhook,
 } from "../controllers/osWebhookController.js";
 import {
-  listAssets, getAsset, createAsset, updateAsset, deleteAsset, allocateAsset,
+  listAssets, assetCounts, getAsset, createAsset, updateAsset, deleteAsset, allocateAsset,
   backfillAssetsFromTickets, uploadAssetPhoto, deleteAssetPhoto, getAttributeSuggestions,
   createInventoryItemForAsset,
 } from "../controllers/assetController.js";
@@ -236,6 +237,10 @@ router.post("/tickets/:id/maintenance", authRequired, requireRole("TECHNICIAN", 
 router.post("/tickets/:id/resume",      authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), resumeTicket);
 router.patch("/tickets/:id/assign",       authRequired, requireRole("TECHNICIAN", "ADMIN"), assignTicket);
 router.patch("/tickets/:id/recategorize", authRequired, requireRole("TECHNICIAN", "ADMIN"), recategorizeTicket);
+router.get("/notifications",         authRequired, listNotifications);
+router.post("/notifications/read",   authRequired, markRead);
+router.delete("/notifications/:id",  authRequired, deleteNotification);
+router.delete("/notifications",      authRequired, clearRead);
 router.get("/canned-replies",        authRequired, requireRole("TECHNICIAN", "ADMIN"), listCannedReplies);
 router.post("/canned-replies",       authRequired, requireRole("TECHNICIAN", "ADMIN"), createCannedReply);
 router.patch("/canned-replies/:id",  authRequired, requireRole("TECHNICIAN", "ADMIN"), updateCannedReply);
@@ -328,6 +333,7 @@ router.delete("/asset-subcategories/:id/photo", ...adminOnly, deleteSubcategoryP
 router.get("/assets",                   ...staffAccess, listAssets);
 router.post("/assets",                  ...staffAccess, createAsset);
 router.post("/assets/backfill-from-tickets", ...adminOnly, backfillAssetsFromTickets);
+router.get("/assets/counts",             ...staffAccess, assetCounts);
 router.get("/assets/attribute-suggestions", ...staffAccess, getAttributeSuggestions);
 router.get("/assets/:id",               ...staffAccess, getAsset);
 router.patch("/assets/:id",             ...staffAccess, updateAsset);

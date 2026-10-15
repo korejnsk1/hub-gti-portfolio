@@ -2,7 +2,9 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
-import { useSocketConnected, useUnreadCount } from "../context/SocketContext";
+import { useSocketConnected } from "../context/SocketContext";
+import NotificationBell from "../features/notifications/NotificationBell";
+import NotificationPanel from "../features/notifications/NotificationPanel";
 import { api } from "../lib/api";
 import {
   LayoutDashboard, BarChart2, LogOut, Users, Crown, Sun, Moon, Building2,
@@ -63,7 +65,7 @@ function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = 
 function SidebarNavContent({
   expanded, onNavigate, onToggleCollapse,
   isStaff, isFullStaff, isAdmin,
-  unreadCount, osOpenCount, resetCount, blockCount,
+  osOpenCount, resetCount, blockCount,
 }) {
   const loc = useLocation();
   const [configOpen, setConfigOpen] = useState(false);
@@ -87,12 +89,12 @@ function SidebarNavContent({
     <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3 space-y-0.5">
       {!isStaff && (
         <NavItem to="/meus-chamados" active={isActive(loc, "/meus-chamados")} expanded={expanded}
-          icon={Ticket} label="Meus chamados" badge={unreadCount} onNavigate={onNavigate} />
+          icon={Ticket} label="Meus chamados" onNavigate={onNavigate} />
       )}
 
       {isStaff && (
         <NavItem to="/painel" active={isActive(loc, "/painel")} expanded={expanded}
-          icon={LayoutDashboard} label="Painel" badge={unreadCount} onNavigate={onNavigate} />
+          icon={LayoutDashboard} label="Painel" onNavigate={onNavigate} />
       )}
 
       <NavItem to="/painel/calendario" active={isActive(loc, "/painel/calendario")} expanded={expanded}
@@ -277,7 +279,6 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
   const isStaff     = STAFF_ROLES.includes(user?.role);
   const isFullStaff = FULL_STAFF_ROLES.includes(user?.role);
   const isAdmin     = user?.role === "ADMIN";
-  const unreadCount = useUnreadCount();
 
   // Clicar no logo várias vezes rápido (ex: duplo clique) dispara navegações repetidas
   // pro mesmo destino em sequência — sem efeito visível na maioria das vezes, mas às
@@ -319,17 +320,21 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
     return () => document.removeEventListener("keydown", handleKey);
   }, [isFullStaff]);
 
-  const navProps = { isStaff, isFullStaff, isAdmin, unreadCount, osOpenCount, resetCount, blockCount };
+  const navProps = { isStaff, isFullStaff, isAdmin, osOpenCount, resetCount, blockCount };
   const footerProps = { isStaff, isFullStaff, onOpenSearch: () => setSearchOpen(true) };
 
   return (
     <>
       {/* ── Desktop: aside fixo ── */}
       <aside className={`hidden md:flex flex-col fixed left-0 top-0 h-screen z-30 dark bg-navy dark:bg-gray-900 border-r border-navy-line dark:border-gray-800 transition-[width] duration-200 ${collapsed ? "w-16" : "w-64"}`}>
-        <Link to={logoTarget} onClick={handleLogoClick} className={`flex items-center gap-2 h-14 border-b border-slate-200 dark:border-white/10 shrink-0 ${collapsed ? "justify-center px-0" : "px-4"}`}>
-          <LogoMark />
-          {!collapsed && <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">HUB <span className="text-slate-400 dark:text-gray-500 font-normal">GTI</span></span>}
-        </Link>
+        <div className={`flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 dark:border-white/10 ${collapsed ? "justify-center px-0" : "px-4"}`}>
+          <Link to={logoTarget} onClick={handleLogoClick} className="flex min-w-0 items-center gap-2">
+            <LogoMark />
+            {!collapsed && <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">HUB <span className="text-slate-400 dark:text-gray-500 font-normal">GTI</span></span>}
+          </Link>
+          {!collapsed && <NotificationBell className="ml-auto" />}
+        </div>
+        {collapsed && <div className="flex justify-center border-b border-slate-200 py-1.5 dark:border-white/10"><NotificationBell /></div>}
 
         <SidebarNavContent expanded={!collapsed} onToggleCollapse={onToggleCollapse} {...navProps} />
 
@@ -345,6 +350,7 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
           <LogoMark />
           <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">HUB <span className="text-slate-400 dark:text-gray-500 font-normal">GTI</span></span>
         </Link>
+        <NotificationBell className="ml-auto" />
       </div>
 
       {/* ── Mobile: backdrop + drawer (sempre montados, animam via classes) ── */}
@@ -364,6 +370,8 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
 
         <SidebarFooter expanded onNavigate={() => setMobileOpen(false)} {...footerProps} />
       </aside>
+
+      <NotificationPanel />
 
       {/* ── Busca global (Ctrl+K) ── */}
       {isFullStaff && searchOpen && <QuickSearch onClose={() => setSearchOpen(false)} />}

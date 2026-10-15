@@ -2,9 +2,11 @@ import { useEffect, useState, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { useReadWhileViewing } from "../context/NotificationsContext";
 import { useSocket } from "../context/SocketContext";
 import { StatusBadge, Spinner, ActiveOsTag } from "../components/ui";
 import DeliveryTermModal from "../components/DeliveryTermModal";
+import ManualWelcome from "../features/manual/ManualWelcome";
 import { Ticket, Search, X, ChevronRight, RefreshCw, AlertCircle, UserCheck, ThumbsUp, ThumbsDown, ClipboardList, PackageCheck } from "lucide-react";
 import { STATUS_LABEL, formatRelative, formatTicketOpenRelative } from "../lib/statuses";
 
@@ -23,9 +25,11 @@ export default function MyTicketsPage() {
   const socket = useSocket();
   const nav = useNavigate();
   const [searchParams] = useSearchParams();
-  // Vindo de um popup de "nova mensagem" (?q=NUMERO) — pré-preenche a busca e, assim
+  // Vindo de um aviso de "nova mensagem" (?q=NUMERO) — pré-preenche a busca e, assim
   // que a lista carregar, pula direto pro chamado em vez de deixar procurar na lista.
   const qParam = searchParams.get("q") || "";
+  // Chegar pelo aviso do sino (?q=NUMERO) também o marca como lido
+  useReadWhileViewing(qParam ? `/meus-chamados?q=${encodeURIComponent(qParam)}` : null);
   const [tickets,     setTickets]     = useState([]);
   const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState("");
@@ -138,6 +142,7 @@ export default function MyTicketsPage() {
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <main className="px-4 py-8 space-y-6">
+        <ManualWelcome />
 
         {/* Modal de recusa de autorização de OS */}
         {rejectId !== null && (
