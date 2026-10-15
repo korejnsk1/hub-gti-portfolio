@@ -1,4 +1,8 @@
-import { AlertTriangle, Crown, KeyRound, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, Check, Crown, KeyRound, MessageCircle, Phone, Trash2 } from "lucide-react";
+import { api } from "../../lib/api";
+import { Spinner } from "../../components/ui";
+import { useToast } from "../../context/ToastContext";
 
 // Janelas de confirmação da página de Usuários.
 
@@ -24,10 +28,35 @@ function Dialog({ tone, icon: Icon, title, subtitle, onClose, children }) {
   );
 }
 
-export function ResetResultDialog({ name, onClose }) {
+const phoneDigits = (v) => String(v || "").replace(/\D/g, "");
+
+// Senha redefinida. Com o WhatsApp ligado, as instruções de acesso podem ser enviadas ao telefone do
+// CADASTRO — nunca ao informado no pedido público, que é avisado aqui quando for outro número.
+export function ResetResultDialog({ result, whatsappEnabled, onClose }) {
+  const addToast = useToast();
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  // Só os 8 últimos dígitos: o mesmo número pode estar salvo com ou sem DDD/nono dígito
+  const requestPhoneDiffers = result.requestPhone && result.telefone
+    && phoneDigits(result.requestPhone).slice(-8) !== phoneDigits(result.telefone).slice(-8);
+
+  async function sendWhatsapp() {
+    setSending(true);
+    try {
+      await api.post(`/users/${result.userId}/notify-reset`);
+      setSent(true);
+      addToast({ type: "success", message: `Instruções de acesso enviadas a ${result.name} pelo WhatsApp.` });
+    } catch (e) {
+      addToast({ type: "error", message: e.response?.data?.error || "Não foi possível enviar pelo WhatsApp" });
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <Dialog tone="green" icon={KeyRound} title="Senha redefinida" subtitle="Comunique ao usuário" onClose={onClose}>
-      <p className="text-sm text-slate-600 dark:text-gray-300">A senha de <strong>{name}</strong> foi redefinida para a senha padrão.</p>
+      <p className="text-sm text-slate-600 dark:text-gray-300">A senha de <strong>{result.name}</strong> foi redefinida para a senha padrão.</p>
       <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
         <p className="mb-1 text-xs text-slate-500 dark:text-gray-400">Nova senha (padrão)</p>
         <span className="font-mono text-xl font-bold tracking-widest text-slate-800 dark:text-gray-100">Troque@123</span>
@@ -35,6 +64,29 @@ export function ResetResultDialog({ name, onClose }) {
       <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
         O usuário será obrigado a criar uma nova senha ao fazer login.
       </div>
+
+      {whatsappEnabled && result.userId && (
+        <div className="space-y-2">
+          {result.telefone ? (
+            <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400">
+              <Phone size={12} className="shrink-0" /> Será enviado ao telefone do cadastro: <strong className="text-slate-700 dark:text-gray-200">{result.telefone}</strong>
+            </p>
+          ) : (
+            <p className="text-xs text-slate-500 dark:text-gray-400">O usuário não tem telefone cadastrado — não dá para enviar pelo WhatsApp.</p>
+          )}
+          {requestPhoneDiffers && (
+            <p className="flex items-start gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">
+              <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+              <span>O pedido informou outro número (<strong>{result.requestPhone}</strong>). A mensagem vai só para o do cadastro; confirme com o usuário antes se o pedido parecer suspeito.</span>
+            </p>
+          )}
+          <button type="button" onClick={sendWhatsapp} disabled={sending || sent || !result.telefone} className="btn-secondary w-full gap-2 disabled:opacity-50">
+            {sending ? <Spinner className="h-4 w-4" /> : sent ? <Check size={15} /> : <MessageCircle size={15} />}
+            {sent ? "Enviado pelo WhatsApp" : "Enviar pelo WhatsApp"}
+          </button>
+        </div>
+      )}
+
       <button type="button" onClick={onClose} className="btn-primary w-full">Entendido</button>
     </Dialog>
   );

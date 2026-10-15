@@ -41,11 +41,12 @@ export default function UsersPage() {
   }));
 
   async function doResetPassword(user) {
-    if (await u.resetPassword(user.id)) setResetResult({ name: user.name });
+    const data = await u.resetPassword(user.id);
+    if (data) setResetResult({ name: user.name, userId: user.id, telefone: data.telefone });
   }
   async function doResolve(id) {
     const data = await u.resolveRequest(id);
-    if (data) setResetResult({ name: data.name });
+    if (data) setResetResult({ name: data.name, userId: data.userId, telefone: data.telefone, requestPhone: data.requestPhone });
   }
 
   return (
@@ -136,7 +137,7 @@ export default function UsersPage() {
       </main>
 
       {infoId && <UserInfoModal userId={infoId} onClose={() => setInfoId(null)} />}
-      {resetResult && <ResetResultDialog name={resetResult.name} onClose={() => setResetResult(null)} />}
+      {resetResult && <ResetResultDialog result={resetResult} whatsappEnabled={u.whatsappEnabled} onClose={() => setResetResult(null)} />}
       {adminAsk && (
         <AdminDialog
           user={adminAsk.user}

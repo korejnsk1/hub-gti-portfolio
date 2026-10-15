@@ -18,6 +18,7 @@ export default function useUsers() {
   const [departments, setDepartments] = useState([]);
   const [resetRequests, setResetRequests] = useState([]);
   const [loginBlocks, setLoginBlocks] = useState([]);
+  const [whatsappEnabled, setWhatsappEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [resolvingId, setResolvingId] = useState(null);
@@ -57,6 +58,7 @@ export default function useUsers() {
 
   useEffect(() => {
     load();
+    api.get("/config").then((r) => setWhatsappEnabled(!!r.data.whatsappEnabled)).catch(() => {});
     api.get("/units").then((r) => setUnits(r.data)).catch(() => {});
     api.get("/departments").then((r) => setDepartments(r.data)).catch(() => {});
     loadResetRequests();
@@ -96,9 +98,10 @@ export default function useUsers() {
     }
   }, []);
 
+  // Devolve o que o servidor respondeu (userId e telefone do cadastro, para o aviso por WhatsApp)
   const resetPassword = useCallback(async (id) => {
     setErr("");
-    try { await api.post(`/users/${id}/reset-password`); return true; } catch (e) { setErr(e.response?.data?.error || "Erro ao resetar senha"); return false; }
+    try { return (await api.post(`/users/${id}/reset-password`)).data; } catch (e) { setErr(e.response?.data?.error || "Erro ao resetar senha"); return null; }
   }, []);
 
   const resolveRequest = useCallback(async (id) => {
@@ -152,7 +155,7 @@ export default function useUsers() {
 
   return {
     tab, setTab, selected, selectUser,
-    users, units, departments, resetRequests, loginBlocks, loading, err, setErr, resolvingId, releasingId,
+    users, units, departments, resetRequests, loginBlocks, whatsappEnabled, loading, err, setErr, resolvingId, releasingId,
     groups, list, filterKey,
     search, setSearch, deptFilter, setDeptFilter, unitFilter, setUnitFilter,
     reload: load, update, remove, resetPassword, resolveRequest, releaseBlock, loadLoginBlocks, loadResetRequests,
