@@ -25,7 +25,7 @@ export async function listTechnicians(req, res) {
 }
 
 export async function getPublicConfig(req, res) {
-  const keys = ["FEEDBACK_ENABLED", "HOME_ALERT_MESSAGE", "EMERGENCY_CONTACT", "MANUAL_TIPS"];
+  const keys = ["FEEDBACK_ENABLED", "HOME_ALERT_MESSAGE", "EMERGENCY_CONTACT", "MANUAL_TIPS", "WAHA_ENABLED", "WAHA_URL", "WAHA_API_KEY"];
   const flags = await prisma.configFlag.findMany({ where: { key: { in: keys } } });
   const map = Object.fromEntries(flags.map((f) => [f.key, f.value]));
 
@@ -36,6 +36,7 @@ export async function getPublicConfig(req, res) {
     homeAlertMessage: map.HOME_ALERT_MESSAGE || "",
     emergencyContact: map.EMERGENCY_CONTACT  || "",
     manualTips:       map.MANUAL_TIPS        || "",
+    whatsappEnabled:  map.WAHA_ENABLED === "true" && !!map.WAHA_URL && !!map.WAHA_API_KEY,
   });
 }
 

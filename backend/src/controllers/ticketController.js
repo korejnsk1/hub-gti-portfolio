@@ -1488,7 +1488,7 @@ export async function listMessages(req, res) {
 const MAX_IMG_B64 = 4 * 1024 * 1024; // 4 MB base64 ≈ 3 MB de arquivo
 
 // Técnico só pode conversar com o solicitante depois de colocar o chamado em atendimento
-const PRE_SERVICE_STATUSES = ["OPEN", "VIEWED", "EN_ROUTE"];
+export const PRE_SERVICE_STATUSES = ["OPEN", "VIEWED", "EN_ROUTE"];
 
 export async function sendMessage(req, res) {
   const id = Number(req.params.id);

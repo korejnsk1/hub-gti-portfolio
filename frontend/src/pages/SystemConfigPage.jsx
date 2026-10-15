@@ -3,11 +3,13 @@ import { useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { Spinner } from "../components/ui";
 import OsWebhooksSettings from "../components/OsWebhooksSettings";
-import { Save, RotateCcw, SlidersHorizontal, Settings2, Webhook } from "lucide-react";
+import WhatsappSettings from "../components/WhatsappSettings";
+import { Save, RotateCcw, SlidersHorizontal, Settings2, Webhook, MessageCircle } from "lucide-react";
 
 const TABS = [
   { key: "geral",    label: "Geral",    icon: Settings2 },
   { key: "webhooks", label: "Webhooks", icon: Webhook },
+  { key: "whatsapp", label: "WhatsApp", icon: MessageCircle },
 ];
 
 const DEFAULTS = {
@@ -20,7 +22,7 @@ const DEFAULTS = {
 export default function SystemConfigPage() {
   // Aba na URL (?tab=webhooks), mesmo padrão da tela de usuários: sobrevive ao F5 e permite link direto
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = searchParams.get("tab") === "webhooks" ? "webhooks" : "geral";
+  const tab = TABS.some((t) => t.key === searchParams.get("tab")) ? searchParams.get("tab") : "geral";
   function setTab(next) {
     setSearchParams(next === "geral" ? {} : { tab: next }, { replace: true });
   }
@@ -101,6 +103,8 @@ export default function SystemConfigPage() {
 
         {tab === "webhooks" ? (
           <OsWebhooksSettings />
+        ) : tab === "whatsapp" ? (
+          <WhatsappSettings />
         ) : !draft ? (
           <div className="flex items-center justify-center py-16">
             <Spinner className="h-8 w-8" />

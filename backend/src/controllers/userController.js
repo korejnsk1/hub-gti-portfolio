@@ -9,6 +9,7 @@ import { computeActiveWorkOrder } from "./ticketController.js";
 import { createAuditLog } from "./auditController.js";
 import { notifyPasswordReset, auditPasswordReset } from "./authController.js";
 import { setAuthCookie } from "../utils/authCookie.js";
+import { DEFAULT_RESET_PASSWORD } from "../constants/index.js";
 import { NOTIFICATION_PREFS, formatNotificationPrefs } from "../utils/notificationPrefs.js";
 import {
   saveNotificationSound, resolveNotificationSoundPath,
@@ -303,8 +304,7 @@ export async function resetPassword(req, res) {
     return res.status(403).json({ error: "Não é possível resetar senha de outro administrador" });
   }
 
-  const DEFAULT_PASSWORD = "Troque@123";
-  const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, 10);
+  const passwordHash = await bcrypt.hash(DEFAULT_RESET_PASSWORD, 10);
   await prisma.user.update({
     where: { id },
     data: { passwordHash, mustChangePassword: true },
@@ -314,7 +314,7 @@ export async function resetPassword(req, res) {
   notifyPasswordReset(req, user);
 
   res.setHeader("Cache-Control", "no-store");
-  res.json({ ok: true });
+  res.json({ ok: true, userId: id, telefone: user.telefone ?? null });
 }
 
 // POST /api/auth/change-password — usuário troca a própria senha

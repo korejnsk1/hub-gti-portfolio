@@ -66,6 +66,7 @@ export default function TicketDetailPage() {
   const [transferErr, setTransferErr] = useState("");
   const [comments, setComments] = useState([]);
   const [messages, setMessages] = useState([]);
+  const [whatsappEnabled, setWhatsappEnabled] = useState(false);
   const [highlightMsgId, setHighlightMsgId] = useState(null);
   const [scrollSignal, setScrollSignal] = useState(0);
   const [unseen, setUnseen] = useState(0);
@@ -175,6 +176,10 @@ export default function TicketDetailPage() {
     const tm = setInterval(() => fetchMessagesRef.current().catch(() => {}), 15000);
     return () => clearInterval(tm);
   }, [id]);
+
+  useEffect(() => {
+    api.get("/config").then((r) => setWhatsappEnabled(!!r.data.whatsappEnabled)).catch(() => {});
+  }, []);
 
   // Tempo real: o chamado mudou (status, técnico…) ou chegou mensagem nova
   const loadRef = useRef(null);
@@ -445,6 +450,15 @@ export default function TicketDetailPage() {
     messagesRef.current = [...messagesRef.current, data];
     setMessages(messagesRef.current);
     setScrollSignal((n) => n + 1);
+  }
+
+  async function pokeRequester() {
+    try {
+      const { data } = await api.post(`/tickets/${id}/poke`);
+      addToast({ type: "success", message: `${data.recipient} foi cutucado pelo WhatsApp.` });
+    } catch (e) {
+      addToast({ type: "error", message: e.response?.data?.error || "Não foi possível cutucar o solicitante" });
+    }
   }
 
   async function handleInternalNoteImage(file) {
@@ -1009,6 +1023,7 @@ export default function TicketDetailPage() {
               onSend={sendMessage}
               onDelete={setConfirmDeleteMessage}
               onLightbox={setLightbox}
+              onPoke={whatsappEnabled && !["COMPLETED", "CANCELADO"].includes(ticket.status) ? pokeRequester : undefined}
             />
           )}
           {tab === "comments" && <CommentsTab comments={comments} canWrite={ticket.status !== "COMPLETED"} onAdd={addComment} />}

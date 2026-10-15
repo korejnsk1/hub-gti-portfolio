@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ImageIcon, Send, Trash2 } from "lucide-react";
+import { ImageIcon, Pointer, Send, Trash2 } from "lucide-react";
 import { Linkify, Spinner } from "../../components/ui";
 import Avatar from "../../components/kit/Avatar";
 import { formatSentTime } from "../../lib/statuses";
@@ -14,10 +14,11 @@ import { fmtDateTime, firstName, readImage } from "./utils";
 function dayKey(iso) { return new Date(iso).toLocaleDateString("pt-BR"); }
 
 export default function ConversationTab({
-  ticket, messages, highlightId, locked, scrollSignal, canned, userId, isAdmin, onSend, onDelete, onLightbox,
+  ticket, messages, highlightId, locked, scrollSignal, canned, userId, isAdmin, onSend, onDelete, onLightbox, onPoke,
 }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [poking, setPoking] = useState(false);
   const [error, setError] = useState("");
   const [managing, setManaging] = useState(false);
   const listRef = useRef(null);
@@ -48,6 +49,11 @@ export default function ConversationTab({
     const content = text.trim();
     if (!content || sending) return;
     if (await send(content)) setText("");
+  }
+
+  async function poke() {
+    setPoking(true);
+    try { await onPoke(); } finally { setPoking(false); }
   }
 
   async function sendFile(file) {
@@ -120,7 +126,7 @@ export default function ConversationTab({
         ) : (
           <>
             <input ref={imgRef} type="file" accept="image/*" className="sr-only" onChange={(e) => { sendFile(e.target.files[0]); e.target.value = ""; }} />
-            <div className="flex items-end gap-2">
+            <div className="flex items-start gap-2">
               <textarea
                 ref={areaRef}
                 rows={2}
@@ -135,6 +141,11 @@ export default function ConversationTab({
               <button type="button" onClick={() => imgRef.current?.click()} disabled={sending} title="Enviar imagem (máx. 3 MB)" aria-label="Enviar imagem" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700">
                 <ImageIcon size={15} />
               </button>
+              {onPoke && (
+                <button type="button" onClick={poke} disabled={poking} title="Cutucar: avisa o solicitante pelo WhatsApp que você aguarda o retorno dele" aria-label="Cutucar solicitante pelo WhatsApp" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700">
+                  {poking ? <Spinner className="h-4 w-4" /> : <Pointer size={15} />}
+                </button>
+              )}
               <button type="button" onClick={submitText} disabled={!text.trim() || sending} title="Enviar (Enter)" aria-label="Enviar" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white transition hover:bg-brand-700 disabled:opacity-50">
                 {sending ? <Spinner className="h-4 w-4 !text-white" /> : <Send size={15} />}
               </button>

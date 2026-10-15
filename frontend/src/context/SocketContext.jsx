@@ -25,7 +25,8 @@ export function SocketProvider({ children }) {
 
   // Pede permissão de notificação (todos os usuários logados) e registra push subscription
   useEffect(() => {
-    if (!user) return;
+    // /push/subscribe é bloqueado até a troca de senha obrigatória
+    if (!user || user.mustChangePassword) return;
     if (typeof Notification !== "undefined" && Notification.permission === "default") {
       Notification.requestPermission().then((perm) => {
         if (perm === "granted") registerPushSubscription();
@@ -33,7 +34,7 @@ export function SocketProvider({ children }) {
     } else if (typeof Notification !== "undefined" && Notification.permission === "granted") {
       registerPushSubscription();
     }
-  }, [user?.id]);
+  }, [user?.id, user?.mustChangePassword]);
 
   // Conexão WebSocket
   useEffect(() => {

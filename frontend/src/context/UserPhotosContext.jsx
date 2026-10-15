@@ -27,6 +27,8 @@ export function UserPhotosProvider({ children }) {
 
   useEffect(() => {
     if (!user?.id) { setPhotos({}); return; }
+    // /technicians é bloqueado até a troca de senha obrigatória; carrega depois dela
+    if (user.mustChangePassword) return;
     let alive = true;
     api.get("/technicians")
       .then(({ data }) => {
@@ -37,7 +39,7 @@ export function UserPhotosProvider({ children }) {
       })
       .catch(() => {});
     return () => { alive = false; };
-  }, [user?.id]);
+  }, [user?.id, user?.mustChangePassword]);
 
   useEffect(() => {
     const s = socket?.current;
