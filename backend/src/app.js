@@ -28,6 +28,8 @@ export function createApp() {
   app.use(cookieParser());
   app.use(express.json({ limit: "5mb" }));
 
+  // Anexos das solicitações dos setores só saem pela rota autenticada do módulo
+  app.use("/uploads/sector-files", (_req, res) => res.status(404).end());
   app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
   app.get("/api/health", (_, res) => res.json({ ok: true, service: "helpdesk-orgao" }));
   app.use("/api", routes);

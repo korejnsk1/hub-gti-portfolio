@@ -38,7 +38,7 @@ export default function IdentityCard() {
         <div className="min-w-0">
           <p className="break-words text-base font-semibold text-slate-900 dark:text-gray-100">{user?.name}</p>
           <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-gray-700/50 dark:text-gray-300">
-            <Shield size={10} /> {ROLE_LABEL[user?.role] ?? user?.role}
+            <Shield size={10} /> {user?.role === "SECTOR_STAFF" ? (user.sectorInfo?.name ?? user.sector) : (ROLE_LABEL[user?.role] ?? user?.role)}
           </span>
         </div>
       </div>

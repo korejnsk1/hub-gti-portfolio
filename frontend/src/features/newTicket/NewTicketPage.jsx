@@ -1,7 +1,10 @@
-import { useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, LogOut, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, CheckCircle2, Headset, LogOut, Megaphone, ShieldCheck, Truck, Users } from "lucide-react";
+import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
+import NewRequestFlow from "../sector/NewRequestPage";
+import Stepper from "./Stepper";
 import { Alert, Spinner } from "../../components/ui";
 import Avatar from "../../components/kit/Avatar";
 import AnyDeskStep from "./AnyDeskStep";
@@ -16,28 +19,40 @@ import useNewTicket from "./useNewTicket";
 // Abrir chamado em duas etapas: o tipo do problema (à esquerda) e os detalhes que ele pede (à direita,
 // que muda conforme a escolha). O servidor decide a categoria final, a aprovação e o encaminhamento.
 
-const STEPS = ["Tipo do problema", "Detalhes"];
 
-function Stepper({ step }) {
+// Setor do chamado, em trilho à esquerda das categorias: a GTI (suporte de TI) ou um módulo de setor
+// com catálogo próprio (ex: ASCOM). Ao escolher, ao lado abrem as categorias/materiais daquele setor.
+// Setores ainda sem módulo aparecem desabilitados ("em breve").
+function SectorRail({ options, value, onChange }) {
   return (
-    <ol className="mb-6 flex items-center gap-2" aria-label="Etapas">
-      {STEPS.map((label, i) => {
-        const n = i + 1;
-        const done = n < step;
-        const active = n === step;
-        return (
-          <li key={label} className="flex flex-1 items-center gap-2 last:flex-none" aria-current={active ? "step" : undefined}>
-            <span className="flex shrink-0 items-center gap-2">
-              <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition ${done || active ? "bg-brand-600 text-white" : "bg-slate-200 text-slate-500 dark:bg-gray-700 dark:text-gray-400"} ${active ? "ring-4 ring-brand-600/20" : ""}`}>
-                {done ? <CheckCircle2 size={14} /> : n}
-              </span>
-              <span className={`hidden text-xs sm:inline ${active ? "font-semibold text-slate-800 dark:text-gray-100" : "text-slate-400 dark:text-gray-500"}`}>{label}</span>
-            </span>
-            {i < STEPS.length - 1 && <span className={`h-px flex-1 ${done ? "bg-brand-600" : "bg-slate-200 dark:bg-gray-700"}`} />}
-          </li>
-        );
-      })}
-    </ol>
+    <nav aria-label="Setor do chamado" className="card p-3 lg:sticky lg:top-8">
+      <h2 className="mb-2 hidden px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500 lg:block">Setor</h2>
+      <ul className="flex gap-2 overflow-x-auto lg:flex-col lg:gap-1.5 lg:overflow-visible">
+        {options.map((o) => {
+          const active = o.key === value && !o.soon;
+          const Icon = o.icon;
+          return (
+            <li key={o.key} className="shrink-0 lg:shrink">
+              <button
+                type="button" onClick={() => !o.soon && onChange(o.key)} disabled={o.soon} aria-pressed={active} aria-current={active ? "true" : undefined}
+                title={o.soon ? `${o.label} — em breve` : o.hint}
+                className={`flex w-full items-center gap-3 rounded-xl border-2 p-2.5 text-left transition ${o.soon
+                  ? "cursor-not-allowed border-dashed border-slate-200 opacity-60 dark:border-gray-700"
+                  : active
+                    ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:border-brand-400 dark:bg-brand-900/25"
+                    : "border-transparent hover:bg-slate-50 dark:hover:bg-gray-800"}`}
+              >
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${active ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"}`}><Icon size={17} /></span>
+                <span className="min-w-0">
+                  <span className={`block text-sm font-semibold ${active ? "text-brand-700 dark:text-brand-300" : "text-slate-800 dark:text-gray-100"}`}>{o.label}</span>
+                  <span className="hidden text-[11px] text-slate-400 dark:text-gray-500 lg:block">{o.soon ? "Em breve" : o.short}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 
@@ -51,7 +66,28 @@ export default function NewTicketPage() {
   const { user, logout } = useAuth();
   const t = useNewTicket();
   const detailsRef = useRef(null);
+  const [params, setParams] = useSearchParams();
+  const [sectors, setSectors] = useState([]);
+
+  useEffect(() => { api.get("/sectors").then((r) => setSectors(r.data)).catch(() => {}); }, []);
+
+  const [flowStep, setFlowStep] = useState(1); // etapa do pedido a um módulo de setor (ASCOM...)
+
+  // "gti" (padrão) ou o código de um módulo ativo, em minúsculas (?setor=ascom). GERH e GTRAN ainda não
+  // têm módulo: aparecem desabilitados.
+  const options = [
+    { key: "gti", label: "GTI", short: "Suporte de TI", hint: "Suporte de TI: computador, rede, acessos, impressora", icon: Headset },
+    ...sectors.map((s) => ({ key: s.code.toLowerCase(), label: s.name, short: s.description?.split(" — ")[0] ?? "", hint: s.description ?? "", icon: Megaphone })),
+    ...[{ key: "gerh", label: "GERH", icon: Users }, { key: "gtran", label: "GTRAN", icon: Truck }]
+      .filter((x) => !sectors.some((s) => s.code.toLowerCase() === x.key))
+      .map((x) => ({ ...x, soon: true })),
+  ];
+  const wanted = (params.get("setor") || "gti").toLowerCase();
+  const sectorKey = options.some((o) => o.key === wanted && !o.soon) ? wanted : "gti";
+  const chooseSector = (key) => setParams(key === "gti" ? {} : { setor: key }, { replace: true });
+  const steps = ["Setor", sectorKey === "gti" ? "Tipo do problema" : "Material", "Detalhes"];
   const { category } = t;
+  const step = 1 + (sectorKey === "gti" ? t.step : flowStep);
 
   // Em telas estreitas os detalhes ficam abaixo da lista: ao escolher a categoria, leva até eles
   useEffect(() => {
@@ -82,10 +118,16 @@ export default function NewTicketPage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-8">
-        <Stepper step={t.step} />
+      <main className="w-full flex-1 p-4 md:p-8">
+        <Stepper step={step} steps={steps} />
 
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[14rem_380px_minmax(0,1fr)]">
+          <SectorRail options={options} value={sectorKey} onChange={chooseSector} />
+
+          {sectorKey !== "gti" ? (
+            <NewRequestFlow key={sectorKey} code={sectorKey.toUpperCase()} onStep={setFlowStep} />
+          ) : (
+          <>
           <section aria-label="Tipo do problema" className="card p-6 lg:sticky lg:top-8">
             <div className="mb-4">
               <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">Tipo do problema</h2>
@@ -151,6 +193,8 @@ export default function NewTicketPage() {
               </div>
             )}
           </section>
+          </>
+          )}
         </div>
       </main>
     </div>

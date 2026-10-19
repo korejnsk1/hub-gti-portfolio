@@ -98,6 +98,7 @@ import {
   createUnit, updateUnit, deleteUnit, listMovements as listInventoryMovements,
 } from "../controllers/inventoryController.js";
 import { authRequired, optionalAuth, requireRole } from "../middleware/auth.js";
+import sectorRoutes from "./sectors.js";
 
 const isTest = () => process.env.NODE_ENV === "test";
 
@@ -184,6 +185,9 @@ router.post("/tickets/track/:ticketNumber/:token/feedback",        publicTicketL
 router.get("/tickets/track/:ticketNumber/:token/messages",         authRequired, publicTicketLimiter, listMessagesPublic);
 router.post("/tickets/track/:ticketNumber/:token/messages",        authRequired, publicTicketLimiter, sendMessagePublic);
 router.get("/tickets/track/:ticketNumber/:token/messages/:msgId/image", authRequired, publicTicketLimiter, getMessageImagePublic);
+
+// ── Módulos de setor (ASCOM...) ──────────────────────────────────────────────
+router.use("/sectors", sectorRoutes);
 
 // ── Autenticação ──────────────────────────────────────────────────────────────
 router.post("/auth/login",           authLimiter, login);

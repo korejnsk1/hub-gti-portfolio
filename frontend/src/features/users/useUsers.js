@@ -135,7 +135,8 @@ export default function useUsers() {
     return {
       all: active,
       usuarios: active.filter((u) => u.role === "USER"),
-      tecnicos: active.filter((u) => u.role === "TECHNICIAN"),
+      tecnicos: active.filter((u) => u.role === "TECHNICIAN" && (u.sector ?? "GTI") === "GTI"),
+      setores: active.filter((u) => u.role === "TECHNICIAN" && (u.sector ?? "GTI") !== "GTI"),
       chefes: active.filter((u) => u.role === "CHEFE_SETOR" || u.isChefe),
       admins: active.filter((u) => u.role === "ADMIN"),
       inativos: users.filter((u) => !u.active),

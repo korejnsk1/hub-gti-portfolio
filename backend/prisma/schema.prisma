@@ -193,9 +193,19 @@ model User {
   feedbackResponsesGiven Feedback[]       @relation("FeedbackAdminResponse")
   workOrderFlagsCreated  WorkOrderFlag[]  @relation("WorkOrderFlagCreatedBy")
   workOrderFlagsResolved WorkOrderFlag[]  @relation("WorkOrderFlagResolvedBy")
+  // Módulo/setor a que a equipe do usuário pertence. "GTI" = sistema original de chamados; qualquer
+  // outro código (ex: ASCOM) é um módulo de setor e isola o técnico dos dados da GTI.
+  // Só vale para quem tem role TECHNICIAN — os demais perfis ignoram o campo.
+  sector             String     @default("GTI") @db.VarChar(20)
+  sectorRequestsMade     SectorRequest[]        @relation("SectorRequester")
+  sectorRequestsAssigned SectorRequest[]        @relation("SectorRequestAssignee")
+  sectorRequestHistory   SectorRequestHistory[] @relation("SectorRequestHistoryActor")
+  sectorRequestMessages  SectorRequestMessage[] @relation("SectorRequestMessageAuthor")
+  sectorRequestFiles     SectorRequestFile[]    @relation("SectorRequestFileUploader")
 
   @@index([departmentId])
   @@index([role, active])
+  @@index([sector, role, active])
 }
 
 model PushSubscription {
@@ -498,8 +508,11 @@ model CalendarReminder {
   createdById Int?
   createdBy   User?    @relation("ReminderCreator", fields: [createdById], references: [id])
   createdAt   DateTime @default(now())
+  // Agenda a que o lembrete pertence ("GTI" ou o código de um módulo de setor) — cada setor tem a sua
+  sectorCode  String   @default("GTI") @db.VarChar(20)
 
   @@index([date])
+  @@index([sectorCode, date])
 }
 
 model WorkOrderType {
@@ -942,3 +955,143 @@ model WorkOrderInventoryItemHistory {
   @@index([requestedItemId])
 }
 
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Módulos de setor (ASCOM e os próximos). Cada setor tem o próprio fluxo de status, formulário de
+// abertura e catálogo, e as solicitações ficam em tabelas próprias — nada aqui cruza com Ticket,
+// WorkOrder ou os relatórios da GTI. Um novo setor é só uma nova linha em Sector + seu catálogo.
+// ─────────────────────────────────────────────────────────────────────────────
+model Sector {
+  code        String   @id @db.VarChar(20)
+  name        String
+  // Prefixo do número da solicitação (ex: "ASC" → ASC-20261019-0001)
+  prefix      String   @db.VarChar(8)
+  description String?  @db.Text
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  // [{ key, label, color, initial?, final?, done?, requesterNotice?, next: [{ to, by: "staff"|"requester"|"both", label?, requiresNote?, danger? }] }]
+  statuses    Json
+  // true depois que a equipe do setor edita o fluxo pela tela: o código deixa de sobrescrevê-lo
+  flowCustomized Boolean @default(false)
+  // Campos do formulário de abertura: [{ key, label, type, required?, options?, ... }]
+  formFields  Json
+  // Textos da tela de pedido: { notice, contact: { label, phone } }
+  settings    Json?
+  createdAt   DateTime @default(now())
+  types       SectorRequestType[]
+  requests    SectorRequest[]
+}
+
+// Catálogo do setor (ex: ASCOM → Banner, Flyer, Faixa...). Navegável como uma vitrine.
+model SectorRequestType {
+  id               Int      @id @default(autoincrement())
+  sectorCode       String   @db.VarChar(20)
+  sector           Sector   @relation(fields: [sectorCode], references: [code], onDelete: Cascade)
+  name             String
+  specs            String?  @db.Text
+  photo            String?  @db.VarChar(255)
+  // Fotos extras de exemplo (ex: folder aberto), URLs na ordem de exibição
+  gallery          Json?
+  // Pergunta a quantidade ao solicitante (só faz sentido para materiais impressos)
+  requiresQuantity Boolean  @default(false)
+  sortOrder        Int      @default(0)
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  requests         SectorRequest[]
+
+  @@index([sectorCode, active, sortOrder])
+}
+
+model SectorRequest {
+  id            Int       @id @default(autoincrement())
+  number        String    @unique
+  sectorCode    String    @db.VarChar(20)
+  sector        Sector    @relation(fields: [sectorCode], references: [code], onDelete: Restrict)
+  typeId        Int?
+  type          SectorRequestType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  // Nome do tipo no momento do pedido — sobrevive a renomear/excluir o item do catálogo
+  typeName      String
+  status        String    @db.VarChar(40)
+  requesterId   Int?
+  requester     User?     @relation("SectorRequester", fields: [requesterId], references: [id], onDelete: SetNull)
+  requesterName String
+  assignedToId  Int?
+  assignedTo    User?     @relation("SectorRequestAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  // Respostas do formulário do setor (chaves = Sector.formFields[].key)
+  formData      Json
+  // Campos extraídos do formData para filtro, calendário e relatórios
+  quantity      Int?
+  deliveryDate  DateTime? @db.Date
+  eventDate     DateTime? @db.Date
+  cancelNote    String?   @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  startedAt     DateTime?
+  completedAt   DateTime?
+  history       SectorRequestHistory[]
+  messages      SectorRequestMessage[]
+  files         SectorRequestFile[]
+
+  @@index([sectorCode, status])
+  @@index([sectorCode, deliveryDate])
+  @@index([sectorCode, eventDate])
+  @@index([sectorCode, createdAt])
+  @@index([requesterId])
+  @@index([assignedToId])
+  @@index([typeId])
+}
+
+model SectorRequestHistory {
+  id         Int           @id @default(autoincrement())
+  requestId  Int
+  request    SectorRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fromStatus String?       @db.VarChar(40)
+  toStatus   String        @db.VarChar(40)
+  actorId    Int?
+  actor      User?         @relation("SectorRequestHistoryActor", fields: [actorId], references: [id], onDelete: SetNull)
+  note       String?       @db.Text
+  createdAt  DateTime      @default(now())
+
+  @@index([requestId])
+}
+
+// Conversa entre quem pediu e a equipe do setor (ex: pedir complemento de informações)
+model SectorRequestMessage {
+  id            Int           @id @default(autoincrement())
+  requestId     Int
+  request       SectorRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  authorId      Int?
+  author        User?         @relation("SectorRequestMessageAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  fromRequester Boolean       @default(false)
+  content       String        @db.Text
+  createdAt     DateTime      @default(now())
+
+  @@index([requestId])
+}
+
+// Anexos da solicitação. `kind` = chave do campo do formulário em que foi enviado, ou "ENTREGA"
+// para os arquivos que a equipe do setor devolve (arte final).
+model SectorRequestFile {
+  id           Int           @id @default(autoincrement())
+  requestId    Int
+  request      SectorRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  kind         String        @db.VarChar(40)
+  filename     String
+  originalName String
+  mime         String        @db.VarChar(100)
+  size         Int
+  uploadedById Int?
+  uploadedBy   User?         @relation("SectorRequestFileUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now())
+
+  @@index([requestId])
+}
+
+// Sequência diária por setor (o DailyCounter da GTI continua só da GTI)
+model SectorCounter {
+  sectorCode String   @db.VarChar(20)
+  date       DateTime @db.Date
+  count      Int      @default(0)
+
+  @@id([sectorCode, date])
+}

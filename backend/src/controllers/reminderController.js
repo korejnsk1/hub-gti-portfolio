@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "../config/prisma.js";
+import { GTI_SECTOR } from "../utils/sector.js";
 
 const reminderInclude = { createdBy: { select: { id: true, name: true } } };
 
@@ -21,6 +22,7 @@ export async function listReminders(req, res) {
 
     const reminders = await prisma.calendarReminder.findMany({
       where: {
+        sectorCode: GTI_SECTOR,
         date: { gte: new Date(`${from}T00:00:00`), lte: new Date(`${to}T23:59:59.999`) },
         ...(isFullStaff ? {} : { isPublic: true }),
       },
@@ -62,6 +64,7 @@ export async function createReminder(req, res) {
         isPublic: isPublic ?? false,
         // Anúncio só faz sentido se o lembrete também for público — GET /announcements exige os dois
         isAnnouncement: (isPublic ?? false) && (isAnnouncement ?? false),
+        sectorCode: GTI_SECTOR,
         createdById: req.user.id,
       },
       include: reminderInclude,
@@ -90,7 +93,7 @@ export async function listAnnouncements(req, res) {
     const dayEnd   = new Date(`${todayStr}T23:59:59.999`);
 
     const announcements = await prisma.calendarReminder.findMany({
-      where: { isPublic: true, isAnnouncement: true, date: { gte: dayStart, lte: dayEnd } },
+      where: { sectorCode: GTI_SECTOR, isPublic: true, isAnnouncement: true, date: { gte: dayStart, lte: dayEnd } },
       include: reminderInclude,
       orderBy: { date: "asc" },
     });
@@ -109,7 +112,7 @@ export async function deleteReminder(req, res) {
     if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
 
     const reminder = await prisma.calendarReminder.findUnique({ where: { id } });
-    if (!reminder) return res.status(404).json({ error: "Lembrete não encontrado" });
+    if (!reminder || reminder.sectorCode !== GTI_SECTOR) return res.status(404).json({ error: "Lembrete não encontrado" });
     if (req.user.role !== "ADMIN" && reminder.createdById !== req.user.id) {
       return res.status(403).json({ error: "Apenas o autor ou um admin pode excluir este lembrete" });
     }

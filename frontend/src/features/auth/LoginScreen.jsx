@@ -6,6 +6,7 @@ import { Alert, Spinner } from "../../components/ui";
 import { isValidCpf, maskCpf } from "../../lib/cpf";
 import AuthShell from "./AuthShell";
 import { Field, PasswordField } from "./fields";
+import { sectorPath } from "../sector/sectorUtils";
 
 // Tela de entrada (CPF e senha). Quem é da equipe vai para o painel (ou para o endereço pedido em
 // ?next=); os demais, para os próprios chamados.
@@ -29,7 +30,8 @@ export default function LoginScreen({ notice }) {
     setLoading(true);
     try {
       const u = await login(cpf, password);
-      nav(STAFF_ROLES.includes(u.role) ? (next?.startsWith("/painel") ? next : "/painel") : "/meus-chamados", { replace: true });
+      if (u.role === "SECTOR_STAFF") nav(next?.startsWith("/setor") ? next : sectorPath(u.sector), { replace: true });
+      else nav(STAFF_ROLES.includes(u.role) ? (next?.startsWith("/painel") ? next : "/painel") : "/meus-chamados", { replace: true });
     } catch (ex) {
       setErr(ex.response?.data?.error || "Credenciais incorretas.");
     } finally {

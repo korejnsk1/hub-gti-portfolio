@@ -12,6 +12,7 @@ import { catalogPhotoUrl } from "../utils/catalogPhoto.js";
 import { canPause } from "../utils/ticketStateMachine.js";
 import { OS_CHAIN_TYPES, buildChain } from "../utils/osChain.js";
 import { notifyUser } from "../utils/notifications.js";
+import { effectiveRole, SECTOR_STAFF_ROLE } from "../utils/sector.js";
 
 const __dirname  = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_OS = path.join(__dirname, "../../uploads/os");
@@ -1261,7 +1262,7 @@ export async function addTecnico(req, res) {
     }
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user || !["TECHNICIAN", "ADMIN"].includes(user.role)) {
+    if (!user || !["TECHNICIAN", "ADMIN"].includes(user.role) || effectiveRole(user) === SECTOR_STAFF_ROLE) {
       return res.status(400).json({ error: "Usuário não encontrado ou não é técnico/admin" });
     }
 

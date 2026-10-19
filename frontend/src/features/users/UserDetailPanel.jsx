@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Crown, KeyRound, Pencil, ShieldCheck, Trash2, UserCheck, UserX, X } from "lucide-react";
 import Avatar from "../../components/kit/Avatar";
 import { CopyButton } from "../../components/UserInfoModal";
+import { api } from "../../lib/api";
 import { PREFIXO_LABEL } from "./constants";
 import { RoleTag } from "./UserCard";
 import UserEditForm from "./UserEditForm";
@@ -29,6 +30,8 @@ const ACTION_DANGER = `${ACTION} bg-red-50 text-red-700 ring-1 ring-red-200 hove
 
 export default function UserDetailPanel({ user, me, units, departments, onUpdate, onGrantAdmin, onRevokeAdmin, onResetPassword, onDelete, onClose }) {
   const [editing, setEditing] = useState(false);
+  const [sectors, setSectors] = useState([]);
+  useEffect(() => { api.get("/sectors").then((r) => setSectors(r.data)).catch(() => {}); }, []);
   const isAdmin = user.role === "ADMIN";
   const isTech = user.role === "TECHNICIAN";
   const isChef = user.role === "CHEFE_SETOR";
@@ -52,7 +55,7 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
           <div className="min-w-0">
             <p className="break-words font-semibold text-slate-900 dark:text-gray-100">{user.name}</p>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <RoleTag role={user.role} />
+              <RoleTag role={user.role} sector={user.sector} />
               {user.isChefe && user.role !== "CHEFE_SETOR" && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-medium text-slate-600 dark:bg-gray-700/50 dark:text-gray-300">Chefe*</span>}
               {!user.active && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10.5px] font-medium text-red-600 dark:bg-red-900/20 dark:text-red-400">Inativo</span>}
             </div>
@@ -75,6 +78,7 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
             <Row label="Setor" value={user.department?.name} copy />
             {isChef && <Row label="Setores sob chefia" value={(user.chiefDepartments ?? []).map((d) => d.name).join(", ") || "Nenhum"} />}
             <Row label="Núcleo" value={user.unit?.name} />
+            {isTech && <Row label="Equipe (módulo)" value={(user.sector ?? "GTI") === "GTI" ? "GTI" : user.sector} />}
             <Row label="E-mail" value={user.email} copy />
             <Row label="Telefone" value={user.telefone} copy />
             <Row label="Cadastrado em" value={new Date(user.createdAt).toLocaleDateString("pt-BR")} />
@@ -106,6 +110,20 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Ações</p>
           <div className="flex flex-wrap gap-2">
             {isBase && <button type="button" onClick={() => onUpdate(user.id, { role: "TECHNICIAN" })} className={ACTION_PRIMARY}><UserCheck size={12} /> Tornar Técnico</button>}
+            {isBase && sectors.map((s) => (
+              <button key={s.code} type="button" onClick={() => onUpdate(user.id, { role: "TECHNICIAN", sector: s.code })} className={ACTION_NEUTRAL}>
+                <UserCheck size={12} /> Tornar equipe {s.name}
+              </button>
+            ))}
+            {isTech && !isMe && sectors.length > 0 && (
+              <select
+                aria-label="Equipe do técnico" value={user.sector ?? "GTI"} onChange={(e) => onUpdate(user.id, { sector: e.target.value })}
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+              >
+                <option value="GTI">Equipe: GTI</option>
+                {sectors.map((s) => <option key={s.code} value={s.code}>Equipe: {s.name}</option>)}
+              </select>
+            )}
             {isBase && <button type="button" onClick={() => onUpdate(user.id, { role: "CHEFE_SETOR" })} className={ACTION_NEUTRAL}><ShieldCheck size={12} /> Tornar Chefe de Setor</button>}
             {isTech && !isMe && <button type="button" onClick={() => onUpdate(user.id, { role: "USER" })} className={ACTION_NEUTRAL}><X size={12} /> Remover função de Técnico</button>}
             {isChef && !isMe && <button type="button" onClick={() => onUpdate(user.id, { role: "USER" })} className={ACTION_NEUTRAL}><X size={12} /> Remover Chefe de Setor</button>}

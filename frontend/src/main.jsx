@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from "react";
 import { fetchServerOffset } from "./lib/serverTime";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { SocketProvider } from "./context/SocketContext";
@@ -13,6 +13,7 @@ import Footer from "./components/Footer";
 import AppLayout from "./components/AppLayout";
 import ChunkErrorBoundary from "./components/ChunkErrorBoundary";
 import { isChromeRoute } from "./lib/chromeRoutes";
+import { SectorStaffRoute, canViewSector, newRequestPath, sectorPath } from "./features/sector/sectorUtils";
 import "./index.css";
 
 // ── Lazy imports — cada página vira chunk separado ────────────────────────────
@@ -54,6 +55,35 @@ const SystemConfigPage  = lazy(() => import("./pages/SystemConfigPage"));
 const AdminOsTypesPage  = lazy(() => import("./pages/AdminOsTypesPage"));
 const AdminAssetCatalogPage = lazy(() => import("./pages/AdminAssetCatalogPage"));
 const CalendarPage      = lazy(() => import("./pages/CalendarPage"));
+
+// Módulos de setor (ASCOM e os próximos) — telas genéricas, guiadas pela configuração do módulo
+const SectorPanelPage     = lazy(() => import("./features/sector/SectorPanelPage"));
+const SectorMyRequests    = lazy(() => import("./features/sector/MyRequestsPage"));
+const SectorRequestDetail = lazy(() => import("./features/sector/RequestDetailPage"));
+const SectorCalendarPage  = lazy(() => import("./features/sector/SectorCalendarPage"));
+const SectorReportsPage   = lazy(() => import("./features/sector/SectorReportsPage"));
+const SectorCatalogPage   = lazy(() => import("./features/sector/CatalogPage"));
+const SectorFlowPage      = lazy(() => import("./features/sector/FlowEditorPage"));
+
+// /setor/:code — equipe do setor e ADMIN (supervisão) caem no painel; os demais, nos próprios pedidos
+function SectorIndex() {
+  const { code } = useParams();
+  const { user } = useAuth();
+  return canViewSector(user, code) ? <SectorPanelPage /> : <Navigate to={sectorPath(code, "/minhas")} replace />;
+}
+
+// Endereço antigo do formulário do setor: o pedido agora nasce na tela "Abrir chamado"
+function SectorNewRedirect() {
+  const { code } = useParams();
+  return <Navigate to={newRequestPath(code)} replace />;
+}
+
+// A agenda da GTI não é do setor: a equipe de um módulo vai para o calendário do próprio setor
+function GtiOnly({ children }) {
+  const { user } = useAuth();
+  if (user?.sector && user.sector !== "GTI" && user.role === "SECTOR_STAFF") return <Navigate to={sectorPath(user.sector, "/calendario")} replace />;
+  return children;
+}
 
 // ── Hierarquia de roles ───────────────────────────────────────────────────────
 const STAFF_ROLES      = ["TECHNICIAN", "ADMIN", "CHEFE_SETOR"];
@@ -171,7 +201,17 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                         <Route path="/painel" element={<Protected staffOnly><DashboardPage /></Protected>} />
 
                         {/* Calendário — qualquer usuário logado (reminders não-públicos e OS ficam restritos dentro da própria página) */}
-                        <Route path="/painel/calendario"  element={<Protected><CalendarPage /></Protected>} />
+                        <Route path="/painel/calendario"  element={<Protected><GtiOnly><CalendarPage /></GtiOnly></Protected>} />
+
+                        {/* Módulos de setor */}
+                        <Route path="/setor/:code"                  element={<Protected><SectorIndex /></Protected>} />
+                        <Route path="/setor/:code/novo"             element={<Protected><SectorNewRedirect /></Protected>} />
+                        <Route path="/setor/:code/minhas"           element={<Protected><SectorMyRequests /></Protected>} />
+                        <Route path="/setor/:code/solicitacao/:id"  element={<Protected><SectorRequestDetail /></Protected>} />
+                        <Route path="/setor/:code/calendario"       element={<Protected><SectorStaffRoute><SectorCalendarPage /></SectorStaffRoute></Protected>} />
+                        <Route path="/setor/:code/relatorios"       element={<Protected><SectorStaffRoute><SectorReportsPage /></SectorStaffRoute></Protected>} />
+                        <Route path="/setor/:code/materiais"        element={<Protected><SectorStaffRoute><SectorCatalogPage /></SectorStaffRoute></Protected>} />
+                        <Route path="/setor/:code/fluxo"            element={<Protected><SectorStaffRoute><SectorFlowPage /></SectorStaffRoute></Protected>} />
 
                         {/* Staff completo — CHEFE_SETOR é redirecionado para /painel */}
                         <Route path="/painel/chamado/:id" element={<Protected fullStaffOnly><TicketDetailPage /></Protected>} />

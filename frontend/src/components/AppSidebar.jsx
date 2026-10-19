@@ -10,9 +10,10 @@ import {
   LayoutDashboard, BarChart2, LogOut, Users, Crown, Sun, Moon, Building2,
   ChevronDown, ChevronsLeft, ChevronsRight, UserCircle, Ticket, KeyRound,
   ClipboardList, Settings, Tag, Shield, Package, SlidersHorizontal, Monitor,
-  Settings2, Search, X, Calendar, Menu, Store, Lock,
+  Settings2, Search, X, Calendar, Menu, Store, Lock, Megaphone, Palette, LifeBuoy, GitBranch,
 } from "lucide-react";
 import QuickSearch from "./QuickSearch";
+import { sectorPath } from "../features/sector/sectorUtils";
 
 // (movido de AppHeader.jsx, inalterado)
 function LogoMark() {
@@ -64,11 +65,14 @@ function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = 
 // ── Conteúdo de navegação compartilhado (desktop aside + drawer mobile) ───────
 function SidebarNavContent({
   expanded, onNavigate, onToggleCollapse,
-  isStaff, isFullStaff, isAdmin,
+  isStaff, isFullStaff, isAdmin, sectors, user,
   osOpenCount, resetCount, blockCount,
 }) {
   const loc = useLocation();
   const [configOpen, setConfigOpen] = useState(false);
+  const [supervisionOpen, setSupervisionOpen] = useState(false);
+  const supervisionActive = loc.pathname.startsWith("/setor");
+  useEffect(() => { if (supervisionActive) setSupervisionOpen(true); }, [supervisionActive]);
 
   const configActive =
     isActive(loc, "/painel/setores") || isActive(loc, "/painel/categorias") ||
@@ -85,9 +89,42 @@ function SidebarNavContent({
         : "text-slate-600 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-gray-100"
     }`;
 
+  // Equipe de um módulo de setor (ex: ASCOM): só enxerga o próprio setor — nada da GTI
+  if (user?.role === "SECTOR_STAFF") {
+    const base = sectorPath(user.sector);
+    const name = user.sectorInfo?.name ?? user.sector;
+    const here = (sub) => loc.pathname === `${base}${sub}`;
+    return (
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3 space-y-0.5">
+        {expanded && <div className="px-3 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">{name}</div>}
+        <NavItem to={base} active={here("") || loc.pathname.startsWith(`${base}/solicitacao`)} expanded={expanded} icon={LayoutDashboard} label="Painel" onNavigate={onNavigate} />
+        <NavItem to={`${base}/calendario`} active={here("/calendario")} expanded={expanded} icon={Calendar} label="Calendário" onNavigate={onNavigate} />
+        <NavItem to={`${base}/relatorios`} active={here("/relatorios")} expanded={expanded} icon={BarChart2} label="Relatórios" onNavigate={onNavigate} />
+        <NavItem to={`${base}/materiais`} active={here("/materiais")} expanded={expanded} icon={Palette} label="Materiais" onNavigate={onNavigate} />
+        <NavItem to={`${base}/fluxo`} active={here("/fluxo")} expanded={expanded} icon={GitBranch} label="Fluxo e status" onNavigate={onNavigate} />
+        <div className="my-2 border-t border-slate-200 dark:border-white/10" />
+        <NavItem to="/meus-chamados" active={isActive(loc, "/meus-chamados")} expanded={expanded} icon={LifeBuoy} label="Suporte GTI" onNavigate={onNavigate} />
+      </nav>
+    );
+  }
+
   return (
     <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3 space-y-0.5">
-      {!isStaff && (
+      {/* Usuário comum: "Solicitações", um item por setor, um abaixo do outro, com a GTI sempre primeiro */}
+      {!isStaff && sectors.length > 0 && (
+        <>
+          {expanded && <div className="px-3 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Solicitações</div>}
+          <NavItem to="/meus-chamados" active={isActive(loc, "/meus-chamados")} expanded={expanded}
+            icon={Ticket} label="GTI" onNavigate={onNavigate} />
+          {sectors.map((s) => (
+            <NavItem key={s.code} to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
+              icon={Megaphone} label={s.name} onNavigate={onNavigate} />
+          ))}
+          <div className="my-1.5 border-t border-slate-200 dark:border-white/10" />
+        </>
+      )}
+
+      {!isStaff && sectors.length === 0 && (
         <NavItem to="/meus-chamados" active={isActive(loc, "/meus-chamados")} expanded={expanded}
           icon={Ticket} label="Meus chamados" onNavigate={onNavigate} />
       )}
@@ -122,6 +159,17 @@ function SidebarNavContent({
           expanded={expanded} icon={Package} label="Estoque"
           onNavigate={onNavigate}
         />
+      )}
+
+      {isStaff && !isAdmin && sectors.length > 0 && (
+        <>
+          {expanded && <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Setores</div>}
+          {!expanded && <div className="my-1 border-t border-slate-200 dark:border-white/10" />}
+          {sectors.map((s) => (
+            <NavItem key={s.code} to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
+              icon={Megaphone} label={s.name} onNavigate={onNavigate} />
+          ))}
+        </>
       )}
 
       {isAdmin && (
@@ -193,6 +241,38 @@ function SidebarNavContent({
           )}
         </div>
       )}
+
+      {/* Admin: supervisão dos módulos de setor (somente leitura), no fim do menu */}
+      {isAdmin && sectors.length > 0 && (
+        <div>
+          <button
+            onClick={() => {
+              if (!expanded) onToggleCollapse?.();
+              setSupervisionOpen((o) => !o);
+            }}
+            title={!expanded ? "Supervisão" : undefined}
+            className={`w-full relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${expanded ? "" : "justify-center"} ${
+              supervisionActive
+                ? "bg-brand-600 text-white"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-white/10"
+            }`}
+          >
+            <Megaphone size={18} className="shrink-0" />
+            {expanded && <span className="flex-1 text-left truncate">Supervisão</span>}
+            {expanded && <ChevronDown size={14} className={`shrink-0 transition-transform duration-200 ${supervisionOpen ? "rotate-180" : ""}`} />}
+          </button>
+
+          {expanded && supervisionOpen && (
+            <div className="mt-0.5 ml-4 pl-3 border-l border-slate-200 dark:border-white/10 space-y-0.5">
+              {sectors.map((s) => (
+                <Link key={s.code} to={sectorPath(s.code)} onClick={onNavigate} className={subLinkCls(loc.pathname.startsWith(sectorPath(s.code)))}>
+                  <Megaphone size={14} /> {s.name}
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </nav>
   );
 }
@@ -239,7 +319,9 @@ function SidebarFooter({ expanded, onNavigate, isStaff, isFullStaff, onOpenSearc
                 <span className="truncate">{user?.name?.split(" ")[0]}</span>
                 {isAdmin && <Crown size={11} className="text-amber-500 shrink-0" />}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-gray-400 truncate">{ROLE_LABEL[user?.role] || user?.role}</div>
+              <div className="text-[11px] text-slate-500 dark:text-gray-400 truncate">
+                {user?.role === "SECTOR_STAFF" ? (user.sectorInfo?.name ?? user.sector) : (ROLE_LABEL[user?.role] || user?.role)}
+              </div>
             </div>
             <Settings
               size={15}
@@ -275,6 +357,7 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
   const [blockCount, setBlockCount] = useState(0);
   const [osOpenCount, setOsOpenCount] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [sectors, setSectors] = useState([]);
 
   const isStaff     = STAFF_ROLES.includes(user?.role);
   const isFullStaff = FULL_STAFF_ROLES.includes(user?.role);
@@ -285,10 +368,16 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
   // vezes um clique "extra" chega no meio da resolução de um redirect antigo (ex: da
   // rota pública "/" pra "/painel" logo após o login) e acaba levando pra rota errada.
   // Vira no-op se já estamos no destino, eliminando essa janela de corrida.
-  const logoTarget = isStaff ? "/painel" : "/";
+  const logoTarget = user?.role === "SECTOR_STAFF" ? sectorPath(user.sector) : isStaff ? "/painel" : "/";
   function handleLogoClick(e) {
     if (loc.pathname === logoTarget) e.preventDefault();
   }
+
+  // Módulos de setor ativos (ASCOM...) — viram atalhos no menu de quem pode abri-los
+  useEffect(() => {
+    if (!user || user.mustChangePassword || user.role === "SECTOR_STAFF") { setSectors([]); return; }
+    api.get("/sectors").then((r) => setSectors(r.data)).catch(() => {});
+  }, [user?.id, user?.role, user?.mustChangePassword]);
 
   // ── polling (idêntico ao AppHeader original, ficam só aqui — nunca em SidebarNavContent) ──
   useEffect(() => {
@@ -320,7 +409,7 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
     return () => document.removeEventListener("keydown", handleKey);
   }, [isFullStaff]);
 
-  const navProps = { isStaff, isFullStaff, isAdmin, osOpenCount, resetCount, blockCount };
+  const navProps = { isStaff, isFullStaff, isAdmin, sectors, user, osOpenCount, resetCount, blockCount };
   const footerProps = { isStaff, isFullStaff, onOpenSearch: () => setSearchOpen(true) };
 
   return (

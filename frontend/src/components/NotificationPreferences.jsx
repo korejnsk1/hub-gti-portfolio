@@ -3,7 +3,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { Bell, BellOff } from "lucide-react";
 
-const isStaff = (role) => role === "TECHNICIAN" || role === "ADMIN";
+const isStaff = (role) => role === "TECHNICIAN" || role === "ADMIN" || role === "SECTOR_STAFF";
 
 // Cada item só aparece para quem pode receber aquele aviso — evita chave que não faz nada.
 const GROUPS = [
@@ -13,7 +13,7 @@ const GROUPS = [
       {
         key: "newTickets",
         label: "Novos chamados do meu setor",
-        description: () => "Aviso quando um chamado é aberto no seu núcleo.",
+        description: (u) => (u.role === "SECTOR_STAFF" ? "Aviso quando um novo pedido chega ao seu setor." : "Aviso quando um chamado é aberto no seu núcleo."),
         visible: (u) => isStaff(u.role),
       },
       {

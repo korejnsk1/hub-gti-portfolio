@@ -7,6 +7,10 @@ export const USERS = {
   tech:  { cpf: "71428793860", password: "Tech@test123",  name: "Tech Teste",    role: "TECHNICIAN" },
   user:  { cpf: "87748248800", password: "User@test123",  name: "User Teste",    role: "USER" },
   chefe: { cpf: "11144477735", password: "Chefe@test123", name: "Chefe Teste",   role: "CHEFE_SETOR" },
+  // Técnicos de módulos de setor: a "tag" do setor está em `sector`, o role no banco segue TECHNICIAN
+  ascom: { cpf: "39053344705", password: "Ascom@test123", name: "Ascom Teste",   role: "TECHNICIAN", sector: "ASCOM" },
+  ascom2: { cpf: "12345678909", password: "Ascom2@test123", name: "Ascom Dois",  role: "TECHNICIAN", sector: "ASCOM" },
+  other: { cpf: "98765432100", password: "Other@test123", name: "Outro Usuario", role: "USER" },
 };
 
 export let dept;
@@ -16,31 +20,13 @@ export let subcategory;         // requiresApproval: false
 export let subcategoryApproval; // requiresApproval: true
 
 async function wipeAll() {
-  // Desativa FK para truncar em qualquer ordem
+  // Esvazia todas as tabelas (menos o histórico de migrations) com FK desativada — assim modelos
+  // novos entram sozinhos na limpeza, sem manter uma lista aqui.
+  const tables = await prisma.$queryRaw`
+    SELECT table_name AS name FROM information_schema.tables
+    WHERE table_schema = DATABASE() AND table_name <> '_prisma_migrations'`;
   await prisma.$executeRaw`SET FOREIGN_KEY_CHECKS = 0`;
-  await prisma.inventoryChecklistItem.deleteMany();
-  await prisma.inventoryChecklist.deleteMany();
-  await prisma.inventoryMovement.deleteMany();
-  await prisma.inventoryUnit.deleteMany();
-  await prisma.inventoryItem.deleteMany();
-  await prisma.ticketWorkOrder.deleteMany();
-  await prisma.osTecnico.deleteMany();
-  await prisma.osHistory.deleteMany();
-  await prisma.workOrder.deleteMany();
-  await prisma.ticketApproval.deleteMany();
-  await prisma.ticketHistory.deleteMany();
-  await prisma.ticketComment.deleteMany();
-  await prisma.ticketMessage.deleteMany();
-  await prisma.feedback.deleteMany();
-  await prisma.ticket.deleteMany();
-  await prisma.dailyCounter.deleteMany();
-  await prisma.passwordResetRequest.deleteMany();
-  await prisma.auditLog.deleteMany();
-  await prisma.subcategory.deleteMany();
-  await prisma.category.deleteMany();
-  await prisma.user.deleteMany();
-  await prisma.department.deleteMany();
-  await prisma.unit.deleteMany();
+  for (const { name } of tables) await prisma.$executeRawUnsafe(`TRUNCATE TABLE \`${name}\``);
   await prisma.$executeRaw`SET FOREIGN_KEY_CHECKS = 1`;
 }
 
@@ -57,6 +43,7 @@ beforeAll(async () => {
         name:         u.name,
         cpf:          u.cpf,
         role:         u.role,
+        sector:       u.sector ?? "GTI",
         passwordHash: hash,
         active:       true,
         departmentId: dept.id,

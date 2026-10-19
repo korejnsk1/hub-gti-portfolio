@@ -17,6 +17,7 @@ export const GROUPS = [
   { key: "all", label: "Todos" },
   { key: "usuarios", label: "Usuários" },
   { key: "tecnicos", label: "Técnicos" },
+  { key: "setores", label: "Equipes de setor" },
   { key: "chefes", label: "Chefes de Setor" },
   { key: "admins", label: "Admins" },
   { key: "inativos", label: "Desativados" },

@@ -9,11 +9,11 @@ import useAnimatedNumber from "./useAnimatedNumber";
 // novas proporções, e ao abrir a tela ela cresce a partir do zero. Os números da legenda
 // contam até o novo valor. Quem pede menos movimento no sistema vê a mudança direta.
 
-function LegendItem({ label, dot, count }) {
+function LegendItem({ label, dot, dotColor, count }) {
   const shown = useAnimatedNumber(count, 500, 0);
   return (
     <span className="inline-flex animate-slide-in items-center gap-1.5">
-      <span className={`h-2 w-2 rounded-full ${dot}`} />
+      <span className={`h-2 w-2 rounded-full ${dot ?? ""}`} style={dotColor ? { backgroundColor: dotColor } : undefined} />
       {label} <b className="min-w-[1ch] font-medium tabular-nums text-slate-800 dark:text-gray-200">{shown}</b>
     </span>
   );
@@ -41,8 +41,9 @@ export default function DistributionBar({ items, noun = "chamado", nounPlural, e
           <span
             key={c.key}
             title={`${c.label}: ${c.count}`}
-            className={`block h-full min-w-0 transition-[flex-grow,margin] duration-700 ease-out motion-reduce:transition-none ${c.dot}`}
+            className={`block h-full min-w-0 transition-[flex-grow,margin] duration-700 ease-out motion-reduce:transition-none ${c.dot ?? ""}`}
             style={{
+              ...(c.dotColor ? { backgroundColor: c.dotColor } : {}),
               flexBasis: 0,
               flexGrow: ready ? c.count : 0,
               // fio entre segmentos visíveis (margem em vez de gap, que sobraria nos segmentos zerados)
@@ -55,7 +56,7 @@ export default function DistributionBar({ items, noun = "chamado", nounPlural, e
         {total === 0 ? (
           <span className="text-slate-500 dark:text-gray-500">{emptyText}</span>
         ) : (
-          items.filter((c) => c.count > 0).map((c) => <LegendItem key={c.key} label={c.label} dot={c.dot} count={c.count} />)
+          items.filter((c) => c.count > 0).map((c) => <LegendItem key={c.key} label={c.label} dot={c.dot} dotColor={c.dotColor} count={c.count} />)
         )}
       </div>
     </div>

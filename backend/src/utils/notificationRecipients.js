@@ -1,11 +1,12 @@
 import { prisma } from "../config/prisma.js";
+import { GTI_STAFF_WHERE } from "./sector.js";
 
 // Quem deve ser avisado em cada situação (as mesmas regras que antes ficavam no navegador).
 
 // Equipe técnica (técnicos e admins) de um chamado: técnico com núcleo só recebe os do seu núcleo.
 export async function staffRecipients({ nucleoResponsavel = null, excludeId = null } = {}) {
   const staff = await prisma.user.findMany({
-    where: { active: true, role: { in: ["TECHNICIAN", "ADMIN"] } },
+    where: { active: true, ...GTI_STAFF_WHERE },
     select: { id: true, role: true, nucleoResponsavel: true },
   });
   return staff

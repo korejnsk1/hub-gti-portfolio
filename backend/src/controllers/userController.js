@@ -16,6 +16,7 @@ import {
   saveNotificationSound, resolveNotificationSoundPath,
   deleteNotificationSoundFile, mimeForSoundFilename, MAX_AUDIO_B64,
 } from "../utils/notificationSound.js";
+import { effectiveRole, GTI_SECTOR } from "../utils/sector.js";
 import { saveAvatarPhoto, deleteAvatarPhoto, avatarUrl } from "../utils/avatarPhoto.js";
 
 const VALID_PREFIXOS = ["GOVERNO", "TERCEIRIZADO", "ESTAGIARIO"];
@@ -89,6 +90,7 @@ export async function listUsers(req, res) {
       active: true,
       isChefe: true,
       isGtiChief: true,
+      sector: true,
       matricula: true,
       prefixo: true,
       email: true,
@@ -124,7 +126,7 @@ export async function updateUser(req, res) {
   const id = Number(req.params.id);
   const {
     active, unitId, departmentId, role, name, isChefe, isGtiChief,
-    email, telefone, matricula, prefixo, nucleoResponsavel, chiefDepartmentIds,
+    email, telefone, matricula, prefixo, nucleoResponsavel, chiefDepartmentIds, sector,
   } = req.body || {};
 
   const user = await prisma.user.findUnique({ where: { id } });
@@ -156,6 +158,14 @@ export async function updateUser(req, res) {
     }
     data.nucleoResponsavel = nucleoResponsavel || null;
   }
+  if (sector !== undefined) {
+    const code = String(sector || GTI_SECTOR).toUpperCase();
+    if (code !== GTI_SECTOR) {
+      const exists = await prisma.sector.findFirst({ where: { code, active: true }, select: { code: true } });
+      if (!exists) return res.status(400).json({ error: "Setor (módulo) inválido ou inativo" });
+    }
+    data.sector = code;
+  }
   if (prefixo !== undefined) {
     if (prefixo && !VALID_PREFIXOS.includes(prefixo)) {
       return res.status(400).json({ error: "Prefixo inválido" });
@@ -185,6 +195,14 @@ export async function updateUser(req, res) {
 
   // Setores sob chefia (um chefe de setor pode responder por mais de um)
   const nextRole = data.role ?? user.role;
+  // Módulo de setor só existe para técnicos; outros perfis voltam para a GTI para não carregarem
+  // um módulo escondido caso virem técnicos de novo
+  if (nextRole !== "TECHNICIAN") {
+    if (data.sector && data.sector !== GTI_SECTOR) {
+      return res.status(400).json({ error: "Apenas técnicos podem pertencer a um módulo de setor" });
+    }
+    if (user.sector !== GTI_SECTOR) data.sector = GTI_SECTOR;
+  }
   let chiefDeptIds = null;
   if (chiefDepartmentIds !== undefined) {
     if (nextRole !== "CHEFE_SETOR") {
@@ -241,12 +259,12 @@ export async function updateUser(req, res) {
   });
 
   // Notifica via Socket.io para que a sessão do usuário afetado atualize imediatamente
-  if (data.role !== undefined || data.active !== undefined || data.nucleoResponsavel !== undefined || data.isGtiChief !== undefined) {
+  if (data.role !== undefined || data.active !== undefined || data.nucleoResponsavel !== undefined || data.isGtiChief !== undefined || data.sector !== undefined) {
     const io = req.app.get("io");
     if (io) {
       io.emit("user:updated", {
         id: updated.id,
-        role: updated.role,
+        role: effectiveRole(updated),
         active: updated.active,
         nucleoResponsavel: updated.nucleoResponsavel,
       });
@@ -264,6 +282,7 @@ export async function updateUser(req, res) {
     id: updated.id,
     name: updated.name,
     role: updated.role,
+    sector: updated.sector,
     active: updated.active,
     isChefe: updated.isChefe,
     isGtiChief: updated.isGtiChief,

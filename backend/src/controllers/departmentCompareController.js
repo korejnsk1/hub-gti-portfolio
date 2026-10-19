@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma.js";
+import { GTI_STAFF_WHERE } from "../utils/sector.js";
 
 // Relatório "Por setor": compara dois meses (A e B) para um ou mais setores (dados
 // compilados) e, opcionalmente, um único técnico.
@@ -297,7 +298,7 @@ export async function departmentCompareOptions(req, res) {
   const [departments, technicians] = await Promise.all([
     prisma.department.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, active: true } }),
     prisma.user.findMany({
-      where: { role: { in: ["TECHNICIAN", "ADMIN"] } },
+      where: GTI_STAFF_WHERE,
       orderBy: { name: "asc" },
       select: { id: true, name: true, active: true },
     }),

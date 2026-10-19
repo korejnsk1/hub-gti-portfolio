@@ -11,11 +11,13 @@ import { useLocation, useSearchParams } from "react-router-dom";
 const PARAM = "peek";
 const PeekContext = createContext(null);
 
-const PREFIX = { ticket: "t", os: "o" };
+const PREFIX = { ticket: "t", os: "o", sector: "s" };
+const KIND_OF = { t: "ticket", o: "os", s: "sector" };
 
+// ?peek=t123 (chamado) · o45 (OS) · s7 (solicitação de um módulo de setor; o módulo vem da rota /setor/:code)
 export function parsePeek(value) {
-  const m = /^([to])(\d+)$/.exec(value ?? "");
-  return m ? { kind: m[1] === "t" ? "ticket" : "os", id: Number(m[2]) } : null;
+  const m = /^([tos])(\d+)$/.exec(value ?? "");
+  return m ? { kind: KIND_OF[m[1]], id: Number(m[2]) } : null;
 }
 
 export function PeekProvider({ children }) {
@@ -27,7 +29,7 @@ export function PeekProvider({ children }) {
   // do navegador não serve (abrir em outra aba ou pelo painel lateral deixa -1 sem destino útil)
   const location = useLocation();
   const backRef = useRef("/painel");
-  if (!/^\/painel\/(chamado|os)\/\d+/.test(location.pathname)) {
+  if (!/^\/(painel\/(chamado|os)\/\d+|setor\/[^/]+\/solicitacao\/\d+)/.test(location.pathname)) {
     const q = new URLSearchParams(location.search);
     q.delete(PARAM);
     backRef.current = location.pathname + (q.toString() ? `?${q}` : "");

@@ -11,6 +11,7 @@ import { buildStatusPush } from "./pushController.js";
 import { notifyUser, notifyUsers } from "../utils/notifications.js";
 import { staffRecipients, ticketStaffRecipients, approverRecipients } from "../utils/notificationRecipients.js";
 import { extractInventoryRequests } from "../utils/inventoryRequests.js";
+import { effectiveRole, SECTOR_STAFF_ROLE } from "../utils/sector.js";
 
 const VALID_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
@@ -1218,9 +1219,9 @@ export async function assignTicket(req, res) {
     if (!assignedTechId || !Number.isInteger(techId)) return res.status(400).json({ error: "Técnico inválido" });
     newTech = await prisma.user.findUnique({
       where: { id: techId },
-      select: { id: true, name: true, role: true, active: true, unitId: true, nucleoResponsavel: true },
+      select: { id: true, name: true, role: true, sector: true, active: true, unitId: true, nucleoResponsavel: true },
     });
-    if (!newTech || !newTech.active || !["TECHNICIAN", "ADMIN"].includes(newTech.role)) {
+    if (!newTech || !newTech.active || !["TECHNICIAN", "ADMIN"].includes(newTech.role) || effectiveRole(newTech) === SECTOR_STAFF_ROLE) {
       return res.status(400).json({ error: "Técnico inválido ou inativo" });
     }
     patch.assignedTechId = techId;

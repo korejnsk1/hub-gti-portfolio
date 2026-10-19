@@ -1,5 +1,6 @@
 import { avatarUrl } from "../utils/avatarPhoto.js";
 import { prisma } from "../config/prisma.js";
+import { GTI_STAFF_WHERE } from "../utils/sector.js";
 
 export async function listCategories(req, res) {
   const categories = await prisma.category.findMany({
@@ -17,7 +18,7 @@ export async function listUnits(req, res) {
 
 export async function listTechnicians(req, res) {
   const techs = await prisma.user.findMany({
-    where: { active: true, role: { in: ["TECHNICIAN", "ADMIN"] } },
+    where: { active: true, ...GTI_STAFF_WHERE },
     select: { id: true, name: true, role: true, unitId: true, nucleoResponsavel: true, photo: true, unit: { select: { name: true } } },
     orderBy: { name: "asc" },
   });

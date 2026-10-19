@@ -36,7 +36,9 @@ function ToggleOption({ icon: Icon, label, checked, onChange, disabled }) {
 }
 
 // ── Modal: criar lembrete ────────────────────────────────────────────────────
-export function CreateReminderModal({ initialDate, onClose, onCreated }) {
+// `sectorCode`: lembrete da agenda de um módulo de setor (sem visibilidade pública nem anúncio —
+// a agenda do setor é só da equipe dele)
+export function CreateReminderModal({ initialDate, onClose, onCreated, sectorCode }) {
   const [title, setTitle] = useState("");
   const [note, setNote]   = useState("");
   const [date, setDate]   = useState(initialDate);
@@ -58,9 +60,9 @@ export function CreateReminderModal({ initialDate, onClose, onCreated }) {
     if (!date) { setErr("Informe uma data"); return; }
     setSaving(true);
     try {
-      const res = await api.post("/reminders", {
-        title: title.trim(), note: note.trim() || null, date, color, isPublic, isAnnouncement,
-      });
+      const res = sectorCode
+        ? await api.post(`/sectors/${sectorCode}/reminders`, { title: title.trim(), note: note.trim() || null, date, color })
+        : await api.post("/reminders", { title: title.trim(), note: note.trim() || null, date, color, isPublic, isAnnouncement });
       onCreated(res.data);
     } catch (ex) {
       setErr(ex.response?.data?.error || "Erro ao criar lembrete");
@@ -132,7 +134,7 @@ export function CreateReminderModal({ initialDate, onClose, onCreated }) {
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          {!sectorCode && <div className="space-y-1.5">
             <ToggleOption icon={Globe} label="Visível para todos" checked={isPublic} onChange={handlePublicChange} />
             <ToggleOption
               icon={Megaphone}
@@ -144,7 +146,7 @@ export function CreateReminderModal({ initialDate, onClose, onCreated }) {
             <p className="text-xs text-slate-400 dark:text-gray-500 pl-0.5">
               {!isPublic ? "Anunciar exige que o lembrete seja público" : "Aparece só no dia do evento"}
             </p>
-          </div>
+          </div>}
 
           {err && <p className="text-sm text-red-600 dark:text-red-400">{err}</p>}
 
@@ -164,7 +166,7 @@ export function CreateReminderModal({ initialDate, onClose, onCreated }) {
 }
 
 // ── Modal: visualizar / excluir lembrete ─────────────────────────────────────
-export function ViewReminderModal({ reminder, canDelete, onClose, onDeleted }) {
+export function ViewReminderModal({ reminder, canDelete, onClose, onDeleted, sectorCode }) {
   const [deleting, setDeleting] = useState(false);
   const [err, setErr] = useState("");
 
@@ -172,7 +174,7 @@ export function ViewReminderModal({ reminder, canDelete, onClose, onDeleted }) {
     setErr("");
     setDeleting(true);
     try {
-      await api.delete(`/reminders/${reminder.id}`);
+      await api.delete(sectorCode ? `/sectors/${sectorCode}/reminders/${reminder.id}` : `/reminders/${reminder.id}`);
       onDeleted(reminder.id);
     } catch (ex) {
       setErr(ex.response?.data?.error || "Erro ao excluir lembrete");
@@ -199,13 +201,13 @@ export function ViewReminderModal({ reminder, canDelete, onClose, onDeleted }) {
 
         <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-gray-400">
           <span>{parseDay(reminder.date).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}</span>
-          <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${
+          {!sectorCode && <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${
             reminder.isPublic
               ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
               : "bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"
           }`}>
             {reminder.isPublic ? "Público" : "Restrito"}
-          </span>
+          </span>}
           {reminder.isAnnouncement && (
             <span className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
               <Megaphone size={11} /> Anúncio

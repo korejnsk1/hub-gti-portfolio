@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { api } from "../lib/api";
 import { Spinner } from "../components/ui";
 import LoginScreen from "../features/auth/LoginScreen";
+import { sectorPath } from "../features/sector/sectorUtils";
 
 // Página inicial: quem não entrou vê a tela de login; quem já entrou é levado direto ao painel
 // (equipe) ou aos próprios chamados (demais), ou à troca de senha, se for obrigatória.
@@ -24,7 +25,8 @@ export default function HomePage() {
   useEffect(() => {
     if (!user) return;
     if (user.mustChangePassword) { nav("/trocar-senha", { replace: true }); return; }
-    if (STAFF_ROLES.includes(user.role)) nav(next?.startsWith("/painel") ? next : "/painel", { replace: true });
+    if (user.role === "SECTOR_STAFF") nav(sectorPath(user.sector), { replace: true });
+    else if (STAFF_ROLES.includes(user.role)) nav(next?.startsWith("/painel") ? next : "/painel", { replace: true });
     else nav("/meus-chamados", { replace: true });
   }, [user]);
 

@@ -2,13 +2,17 @@ import Avatar from "../../components/kit/Avatar";
 import { ROLE_LABEL } from "./constants";
 
 // Selo da função: neutro para todos, âmbar só para Admin (a única função que pede destaque).
-export function RoleTag({ role }) {
+// Técnico de um módulo de setor (ex: ASCOM) leva a tag do setor no lugar de "Técnico", em violeta.
+export function RoleTag({ role, sector }) {
+  const inSector = role === "TECHNICIAN" && sector && sector !== "GTI";
   const tone = role === "ADMIN"
     ? "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-    : "bg-slate-100 text-slate-600 dark:bg-gray-700/50 dark:text-gray-300";
+    : inSector
+      ? "bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300"
+      : "bg-slate-100 text-slate-600 dark:bg-gray-700/50 dark:text-gray-300";
   return (
     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-4 ${tone}`}>
-      {ROLE_LABEL[role] ?? role}
+      {inSector ? sector : ROLE_LABEL[role] ?? role}
     </span>
   );
 }
@@ -29,7 +33,7 @@ export default function UserCard({ user, selected, onOpen }) {
       <Avatar name={user.name} userId={user.id} src={user.photoUrl} size="3xl" />
       <span className="w-full truncate text-sm font-semibold text-slate-900 dark:text-gray-100" title={user.name}>{user.name}</span>
       <span className="flex flex-wrap items-center justify-center gap-1">
-        <RoleTag role={user.role} />
+        <RoleTag role={user.role} sector={user.sector} />
         {chefeDeclarado && (
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-medium leading-4 text-slate-600 dark:bg-gray-700/50 dark:text-gray-300" title="Declarou-se chefe no cadastro">Chefe*</span>
         )}

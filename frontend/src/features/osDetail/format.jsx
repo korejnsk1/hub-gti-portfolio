@@ -28,9 +28,9 @@ export function fmtFieldValue(field, raw) {
 // Rótulo pequeno + valor (texto com links clicáveis); "—" quando vazio
 export function InfoRow({ label, value }) {
   return (
-    <div>
+    <div className="min-w-0">
       <div className="mb-0.5 text-xs text-slate-400 dark:text-gray-500">{label}</div>
-      <div className="whitespace-pre-wrap text-sm text-slate-800 dark:text-gray-100">{value ? <Linkify text={value} /> : "—"}</div>
+      <div className="whitespace-pre-wrap break-words text-sm text-slate-800 [overflow-wrap:anywhere] dark:text-gray-100">{value ? <Linkify text={value} /> : "—"}</div>
     </div>
   );
 }

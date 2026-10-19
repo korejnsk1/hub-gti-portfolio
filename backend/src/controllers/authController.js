@@ -12,6 +12,14 @@ import { registerBlock } from "../utils/loginBlocks.js";
 import { notifyUser, notifyUsers } from "../utils/notifications.js";
 import { adminRecipients } from "../utils/notificationRecipients.js";
 import { createAuditLog } from "./auditController.js";
+import { effectiveRole, GTI_SECTOR } from "../utils/sector.js";
+
+// Módulo a que o usuário pertence, para o frontend montar menu e rotas (null = GTI)
+async function sectorPayload(user) {
+  if (!user.sector || user.sector === GTI_SECTOR) return { sector: GTI_SECTOR, sectorInfo: null };
+  const sector = await prisma.sector.findUnique({ where: { code: user.sector }, select: { code: true, name: true } });
+  return { sector: user.sector, sectorInfo: sector };
+}
 
 const normalize = (s) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
@@ -60,7 +68,8 @@ export async function login(req, res) {
       id: user.id,
       name: user.name,
       cpf: maskCpf(user.cpf),
-      role: user.role,
+      role: effectiveRole(user),
+      ...(await sectorPayload(user)),
       mustChangePassword: user.mustChangePassword,
       matricula: user.matricula,
       prefixo: user.prefixo,
@@ -299,7 +308,8 @@ export async function loadMe(userId) {
     id: user.id,
     name: user.name,
     cpf: maskCpf(user.cpf),
-    role: user.role,
+    role: effectiveRole(user),
+    ...(await sectorPayload(user)),
     mustChangePassword: user.mustChangePassword,
     matricula: user.matricula,
     prefixo: user.prefixo,
