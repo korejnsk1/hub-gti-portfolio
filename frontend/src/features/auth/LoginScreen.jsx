@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { AlertTriangle, KeyRound, Link2, LogIn, UserPlus } from "lucide-react";
+import { KeyRound, Link2, LogIn, UserPlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { Alert, Spinner } from "../../components/ui";
 import { isValidCpf, maskCpf } from "../../lib/cpf";
@@ -39,6 +39,7 @@ export default function LoginScreen({ notice }) {
 
   return (
     <AuthShell
+      notice={notice}
       title="Entrar"
       subtitle="Use seu CPF e sua senha para acessar o HUB GTI."
       footer={
@@ -58,12 +59,6 @@ export default function LoginScreen({ notice }) {
         </div>
       }
     >
-      {notice && (
-        <div role="status" className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-300">
-          <AlertTriangle size={15} className="mt-0.5 shrink-0" /> <span>{notice}</span>
-        </div>
-      )}
-
       <form onSubmit={submit} className="card space-y-4 p-6">
         <Field id="login-cpf" label="CPF">
           <input

@@ -1,0 +1,158 @@
+import { useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { ArrowLeft, CheckCircle2, LogOut, ShieldCheck } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import { Alert, Spinner } from "../../components/ui";
+import Avatar from "../../components/kit/Avatar";
+import AnyDeskStep from "./AnyDeskStep";
+import BeneficiaryBox from "./BeneficiaryBox";
+import CategoryPicker from "./CategoryPicker";
+import { N1TipsBox, SimilarTicketsNotice } from "./Notices";
+import SubcategoryOptions from "./SubcategoryOptions";
+import TicketCreated from "./SuccessScreens";
+import { getCategoryColorClass, getCategoryIcon } from "./categories";
+import useNewTicket from "./useNewTicket";
+
+// Abrir chamado em duas etapas: o tipo do problema (à esquerda) e os detalhes que ele pede (à direita,
+// que muda conforme a escolha). O servidor decide a categoria final, a aprovação e o encaminhamento.
+
+const STEPS = ["Tipo do problema", "Detalhes"];
+
+function Stepper({ step }) {
+  return (
+    <ol className="mb-6 flex items-center gap-2" aria-label="Etapas">
+      {STEPS.map((label, i) => {
+        const n = i + 1;
+        const done = n < step;
+        const active = n === step;
+        return (
+          <li key={label} className="flex flex-1 items-center gap-2 last:flex-none" aria-current={active ? "step" : undefined}>
+            <span className="flex shrink-0 items-center gap-2">
+              <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition ${done || active ? "bg-brand-600 text-white" : "bg-slate-200 text-slate-500 dark:bg-gray-700 dark:text-gray-400"} ${active ? "ring-4 ring-brand-600/20" : ""}`}>
+                {done ? <CheckCircle2 size={14} /> : n}
+              </span>
+              <span className={`hidden text-xs sm:inline ${active ? "font-semibold text-slate-800 dark:text-gray-100" : "text-slate-400 dark:text-gray-500"}`}>{label}</span>
+            </span>
+            {i < STEPS.length - 1 && <span className={`h-px flex-1 ${done ? "bg-brand-600" : "bg-slate-200 dark:bg-gray-700"}`} />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function CharHint({ value }) {
+  if (!value.length) return null;
+  return <p className={`mt-1 text-xs ${value.length < 5 ? "text-amber-600 dark:text-amber-400" : "text-slate-400 dark:text-gray-500"}`}>{value.length < 5 ? `${value.length} / 5 mínimo` : `${value.length} caracteres`}</p>;
+}
+
+export default function NewTicketPage() {
+  const nav = useNavigate();
+  const { user, logout } = useAuth();
+  const t = useNewTicket();
+  const detailsRef = useRef(null);
+  const { category } = t;
+
+  // Em telas estreitas os detalhes ficam abaixo da lista: ao escolher a categoria, leva até eles
+  useEffect(() => {
+    if (!t.form.categoryId || window.innerWidth >= 1024) return undefined;
+    const id = setTimeout(() => detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    return () => clearTimeout(id);
+  }, [t.form.categoryId]);
+
+  if (t.created) return <TicketCreated created={t.created} userName={user?.name || ""} />;
+
+  const CatIcon = category ? getCategoryIcon(category) : null;
+
+  return (
+    <div className="flex min-h-screen flex-col bg-canvas dark:bg-gray-950">
+      <header className="flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 dark:border-gray-700 dark:bg-gray-900">
+        <button type="button" onClick={() => nav("/")} className="flex items-center gap-1.5 text-sm text-slate-500 transition hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200"><ArrowLeft size={16} /> Voltar</button>
+        <span className="h-4 w-px bg-slate-200 dark:bg-gray-700" />
+        <h1 className="text-sm font-semibold text-slate-800 dark:text-gray-100">Abrir chamado</h1>
+        <div className="ml-auto flex items-center gap-4">
+          <div className="hidden items-center gap-2 sm:flex" aria-label="Chamado aberto por">
+            <Avatar name={user?.name} userId={user?.id} src={user?.photoUrl} size="lg" />
+            <div className="leading-tight">
+              <p className="max-w-[14rem] truncate text-sm font-medium text-slate-800 dark:text-gray-100">{user?.name}</p>
+              <p className="max-w-[14rem] truncate text-[11px] text-slate-400 dark:text-gray-500">{user?.department?.name || "Sem setor"}</p>
+            </div>
+          </div>
+          <button type="button" onClick={async () => { await logout(); nav("/"); }} className="flex items-center gap-1.5 text-sm text-slate-500 transition hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400"><LogOut size={16} /> Sair</button>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-8">
+        <Stepper step={t.step} />
+
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
+          <section aria-label="Tipo do problema" className="card p-6 lg:sticky lg:top-8">
+            <div className="mb-4">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">Tipo do problema</h2>
+              <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">Selecione a categoria que melhor descreve</p>
+            </div>
+            <CategoryPicker categories={t.categories} selectedId={t.form.categoryId} onSelect={t.selectCategory} />
+          </section>
+
+          <section ref={detailsRef} aria-label="Detalhes" className="card min-h-[420px] scroll-mt-4 p-6">
+            {!category ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-16 text-center text-slate-400 dark:text-gray-600">
+                <ArrowLeft size={22} className="rotate-90 opacity-60 lg:rotate-180" />
+                <p className="text-sm">Selecione uma categoria para ver os detalhes</p>
+              </div>
+            ) : (
+              <div key={category.id} className="motion-rise space-y-4">
+                {t.catTips.length > 0 && !t.isRemote && category.allowsFreeText && <N1TipsBox tips={t.catTips} title={category.name} />}
+
+                <div className="flex items-center gap-3">
+                  {CatIcon && !t.isRemote && <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${getCategoryColorClass(category)}`}><CatIcon size={19} /></span>}
+                  <div>
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">{category.name}</h2>
+                    <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">
+                      {t.isRemote ? "Informe seu código AnyDesk para o técnico se conectar" : category.allowsFreeText ? "Descreva o problema com detalhes" : "Selecione a opção que mais se encaixa"}
+                    </p>
+                  </div>
+                </div>
+
+                {t.similar.length > 0 && <SimilarTicketsNotice tickets={t.similar} forOther={t.forOther} />}
+
+                {t.isRemote && (
+                  <AnyDeskStep
+                    value={t.form.anyDeskCode}
+                    onChange={(v) => t.setForm({ ...t.form, anyDeskCode: v })}
+                    description={t.form.freeTextDescription}
+                    onDescriptionChange={(v) => t.setForm({ ...t.form, freeTextDescription: v })}
+                  />
+                )}
+
+                {!t.isRemote && category.allowsFreeText && (
+                  <div>
+                    <label htmlFor="nt-desc" className="field-label">Descrição do problema</label>
+                    <textarea id="nt-desc" rows={5} className="field-input resize-none" placeholder="Descreva o problema com o máximo de detalhes possível..." value={t.form.freeTextDescription} onChange={(e) => t.setForm({ ...t.form, freeTextDescription: e.target.value })} autoFocus />
+                    <CharHint value={t.form.freeTextDescription} />
+                  </div>
+                )}
+
+                {!t.isRemote && !category.allowsFreeText && <SubcategoryOptions t={t} />}
+
+                {(category.allowsBeneficiary ?? true) && (
+                  <BeneficiaryBox open={t.forOther} onToggle={t.toggleForOther} value={t.beneficiary} onChange={t.setBeneficiary} departments={t.departments} />
+                )}
+
+                <Alert message={t.error} />
+
+                <div className="flex gap-2 pt-1">
+                  <button type="button" disabled={t.submitting || !t.canSubmit()} onClick={t.submit} className="btn-primary flex-1">
+                    {t.submitting
+                      ? <><Spinner className="h-4 w-4" /> Enviando...</>
+                      : t.requiresApproval ? <><ShieldCheck size={16} /> Enviar para aprovação</> : <><CheckCircle2 size={16} /> Abrir chamado</>}
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}

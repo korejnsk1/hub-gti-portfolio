@@ -12,6 +12,11 @@ const keyFor = (id) => `manual_seen_${id}`;
 
 function seen(id) { try { return !!localStorage.getItem(keyFor(id)); } catch { return true; } }
 
+// O convite ainda vai aparecer para este usuário (outros avisos esperam a vez dele)
+export function manualPending(user) {
+  return !!user && !STAFF_ROLES.includes(user.role) && !seen(user.id);
+}
+
 export default function ManualWelcome() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);

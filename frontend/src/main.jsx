@@ -118,8 +118,12 @@ function FooterBar() {
   if (loc.pathname === "/equipe") return null; // já é a página que o link abriria
   const padding = isChromeRoute(loc.pathname) ? (collapsed ? "md:pl-16" : "md:pl-64") : "";
   return (
-    <div className={`fixed inset-x-0 bottom-0 z-30 transition-[padding] duration-200 ${padding}`}>
-      <Footer />
+    // O contêiner cobre a largura toda (o padding só empurra o rodapé para o lado da sidebar), então
+    // ele não pode capturar cliques: senão tapava o botão de recolher, no pé da sidebar
+    <div className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 transition-[padding] duration-200 ${padding}`}>
+      <div className="pointer-events-auto">
+        <Footer />
+      </div>
     </div>
   );
 }

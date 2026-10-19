@@ -14,9 +14,9 @@ export const PREFIXOS = [
 ];
 
 export const STEPS = [
-  { key: "pessoa", label: "Você" },
-  { key: "trabalho", label: "Trabalho" },
-  { key: "acesso", label: "Acesso" },
+  { key: "pessoa", label: "Identificação" },
+  { key: "trabalho", label: "Setor e contato" },
+  { key: "acesso", label: "Senha e termo" },
 ];
 
 export function stepIsValid(step, f) {
@@ -25,30 +25,34 @@ export function stepIsValid(step, f) {
   return f.password.length >= 6 && f.password === f.confirm && f.termoLido && f.declaracao1 && f.declaracao2;
 }
 
+// Indicador das etapas, no alto do cartão: círculos ligados por uma linha, nome embaixo de cada um.
+// Dá para voltar a uma etapa já visitada clicando nela.
 export function Stepper({ step, maxStep, onGo }) {
   return (
-    <ol className="mb-5 flex items-center gap-2" aria-label="Etapas do cadastro">
+    <ol className="mb-6 grid grid-cols-3" aria-label="Etapas do cadastro">
       {STEPS.map((s, i) => {
         const done = i < step;
         const current = i === step;
         const reachable = i <= maxStep && !current;
         return (
-          <li key={s.key} className="flex flex-1 items-center gap-2">
+          <li key={s.key} className="relative flex justify-center">
+            {i < STEPS.length - 1 && (
+              <span aria-hidden="true" className={`absolute left-1/2 top-3.5 h-0.5 w-full ${done ? "bg-emerald-400" : "bg-slate-200 dark:bg-gray-700"}`} />
+            )}
             <button
               type="button"
               disabled={!reachable}
               onClick={() => onGo(i)}
               aria-current={current ? "step" : undefined}
-              className="flex items-center gap-2 disabled:cursor-default"
+              className="relative flex flex-col items-center gap-1.5 px-1 disabled:cursor-default"
             >
-              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${
+              <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ring-4 ring-white transition dark:ring-[#151925] ${
                 current ? "bg-brand-600 text-white" : done ? "bg-emerald-500 text-white" : "bg-slate-200 text-slate-500 dark:bg-gray-800 dark:text-gray-500"
               }`}>
                 {done ? <Check size={14} /> : i + 1}
               </span>
-              <span className={`text-sm font-medium ${current ? "text-slate-900 dark:text-gray-100" : "text-slate-400 dark:text-gray-500"}`}>{s.label}</span>
+              <span className={`text-center text-xs font-medium leading-tight ${current ? "text-slate-900 dark:text-gray-100" : "text-slate-400 dark:text-gray-500"}`}>{s.label}</span>
             </button>
-            {i < STEPS.length - 1 && <span className={`h-px flex-1 ${done ? "bg-emerald-400" : "bg-slate-200 dark:bg-gray-700"}`} />}
           </li>
         );
       })}

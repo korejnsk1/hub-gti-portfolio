@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { BookOpen, Headset, Moon, Sun } from "lucide-react";
+import { AlertTriangle, BookOpen, Headset, Moon, Sun } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext";
 
 // Moldura das telas de acesso (entrar, criar conta, esqueci a senha, trocar senha): tudo centralizado
@@ -21,10 +21,19 @@ function ThemeToggle() {
   );
 }
 
-export default function AuthShell({ title, subtitle, children, wide = false, footer }) {
+export default function AuthShell({ title, subtitle, children, wide = false, footer, notice }) {
   return (
     <div className="relative flex min-h-[calc(100vh-2.25rem)] flex-col overflow-hidden bg-canvas dark:bg-gray-950">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[28rem] bg-gradient-to-b from-brand-100/90 via-brand-50/40 to-transparent dark:from-brand-900/25 dark:via-brand-950/10" />
+
+      {/* Aviso geral do sistema (configurado pela GTI): fixo no topo da tela, acima de tudo */}
+      {notice && (
+        <div role="status" className="relative z-10 border-b border-amber-200 bg-amber-50 px-4 py-2.5 dark:border-amber-700/50 dark:bg-amber-900/20">
+          <p className="mx-auto flex max-w-3xl items-start justify-center gap-2 text-center text-sm text-amber-800 dark:text-amber-300">
+            <AlertTriangle size={15} className="mt-0.5 shrink-0" /> <span>{notice}</span>
+          </p>
+        </div>
+      )}
 
       <header className="relative flex items-center justify-end gap-1 px-4 pt-4 sm:px-6">
         <Link to="/manual" className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm text-slate-500 transition hover:bg-white/70 hover:text-slate-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100">
@@ -39,9 +48,9 @@ export default function AuthShell({ title, subtitle, children, wide = false, foo
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-card-md">
               <Headset size={26} />
             </span>
-            <p className="mt-3 text-sm font-bold tracking-wide text-slate-800 dark:text-gray-100">HUB GTI</p>
-            <p className="text-xs text-slate-500 dark:text-gray-400">Central de suporte de TI</p>
-            <h1 className="mt-6 text-2xl font-bold text-slate-900 dark:text-gray-100">{title}</h1>
+            <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-gray-50">HUB GTI</p>
+            <p className="text-sm text-slate-500 dark:text-gray-400">Central de suporte de TI</p>
+            <h1 className="mt-6 text-lg font-semibold text-slate-800 dark:text-gray-100">{title}</h1>
             {subtitle && <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-gray-400">{subtitle}</p>}
           </div>
 

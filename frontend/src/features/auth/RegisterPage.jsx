@@ -19,8 +19,8 @@ const EMPTY = {
 
 const TITLES = [
   ["Criar conta", "Comece pelos seus dados pessoais."],
-  ["Onde você trabalha", "Usamos estes dados para encaminhar seus chamados."],
-  ["Acesso e termo", "Defina sua senha e aceite o termo de responsabilidade."],
+  ["Criar conta", "Informe onde você trabalha e como falar com você."],
+  ["Criar conta", "Defina sua senha e aceite o termo de responsabilidade."],
 ];
 
 export default function RegisterPage() {
@@ -88,8 +88,8 @@ export default function RegisterPage() {
       subtitle={TITLES[step][1]}
       footer={<p className="text-center text-sm text-slate-500 dark:text-gray-400">Já tem conta? <Link to="/" className="font-medium text-brand-600 hover:underline dark:text-brand-400">Entrar</Link></p>}
     >
-      <Stepper step={step} maxStep={maxStep} onGo={go} />
       <form onSubmit={submit} className="card space-y-5 p-6" noValidate>
+        <Stepper step={step} maxStep={maxStep} onGo={go} />
         <div key={step} className="motion-rise">
           {step === 0 && <StepPessoa f={f} set={set} />}
           {step === 1 && <StepTrabalho f={f} set={set} departments={departments} />}

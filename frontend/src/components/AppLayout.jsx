@@ -6,6 +6,7 @@ import { PeekProvider } from "../features/peek/PeekContext";
 import PeekPanel from "../features/peek/PeekPanel";
 import { DockProvider } from "../features/dock/DockContext";
 import ChatDock from "../features/dock/ChatDock";
+import PhotoTutorial from "../features/profile/PhotoTutorial";
 
 function ContentSpinner() {
   return (
@@ -35,6 +36,7 @@ export default function AppLayout() {
         </div>
         <PeekPanel />
         <ChatDock />
+        <PhotoTutorial />
       </DockProvider>
     </PeekProvider>
   );

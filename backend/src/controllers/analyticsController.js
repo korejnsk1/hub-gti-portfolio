@@ -2,7 +2,7 @@ import { prisma } from "../config/prisma.js";
 import { maskCpf } from "../utils/cpf.js";
 import { isTicketSlaBreached } from "../utils/slaStatus.js";
 
-function parseRange(q) {
+export function parseRange(q) {
   const where = {};
   if (q.from || q.to) {
     where.openedAt = {};
@@ -12,11 +12,11 @@ function parseRange(q) {
   return where;
 }
 
-function unitScope(user) {
+export function unitScope(user) {
   return user.role === "TECHNICIAN" && user.unitId ? { unitId: user.unitId } : {};
 }
 
-function osUnitScope(user) {
+export function osUnitScope(user) {
   return user.role === "TECHNICIAN" && user.unitId ? { unitId: user.unitId } : {};
 }
 
@@ -555,7 +555,7 @@ function currentMonth() {
 // Resolve o período de feedback a partir de from/to (prioridade) ou month (fallback,
 // default mês corrente) — permite os mesmos endpoints atenderem tanto a navegação
 // mensal existente quanto um intervalo customizado, sem quebrar chamadas antigas.
-function feedbackRange(req) {
+export function feedbackRange(req) {
   const { from, to, month } = req.query;
   if (from) {
     return {
@@ -801,7 +801,7 @@ export async function voidFeedback(req, res) {
 
 // ── OS Analytics ──────────────────────────────────────────────────────────────
 
-function parseOsRange(q) {
+export function parseOsRange(q) {
   const where = {};
   if (q.from || q.to) {
     where.createdAt = {};

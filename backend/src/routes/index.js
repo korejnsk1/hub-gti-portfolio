@@ -50,6 +50,10 @@ import {
   ticketsSla, ticketsSlaByUnit, ticketsDetail, osDetail, periodTotals,
   assetsSummary,
 } from "../controllers/analyticsController.js";
+import {
+  ticketInsights, ticketBacklog, osInsights, inventoryInsights, assetsInsights, teamWorkload,
+  auditInsights, notificationInsights, feedbackResponseRate, feedbackTechnicianTrend,
+} from "../controllers/analyticsInsightsController.js";
 import { departmentCompare, departmentCompareTickets, departmentCompareOptions } from "../controllers/departmentCompareController.js";
 import { problemAssets } from "../controllers/problemAssetsController.js";
 import {
@@ -419,5 +423,17 @@ router.get("/analytics/department-compare/options", ...feedbackAccess, departmen
 router.get("/analytics/problem-assets",             ...feedbackAccess, problemAssets);
 router.get("/analytics/department-compare",         ...feedbackAccess, departmentCompare);
 router.get("/analytics/department-compare/tickets", ...feedbackAccess, departmentCompareTickets);
+
+// Indicadores adicionais (atendimento, fluxo, OS, estoque, equipe, uso do sistema)
+router.get("/analytics/tickets/insights", ...analyticsAccess, ticketInsights);
+router.get("/analytics/tickets/backlog",  ...analyticsAccess, ticketBacklog);
+router.get("/analytics/os/insights",      ...analyticsAccess, osInsights);
+router.get("/analytics/inventory/insights", ...analyticsAccess, inventoryInsights);
+router.get("/analytics/assets/insights",  ...analyticsAccess, assetsInsights);
+router.get("/analytics/team/workload",    ...analyticsAccess, teamWorkload);
+router.get("/analytics/audit/summary",         ...feedbackAccess, auditInsights);
+router.get("/analytics/notifications/summary", ...feedbackAccess, notificationInsights);
+router.get("/analytics/feedback/response-rate",      ...feedbackAccess, feedbackResponseRate);
+router.get("/analytics/feedback/technician-trend",   ...feedbackAccess, feedbackTechnicianTrend);
 
 export default router;
