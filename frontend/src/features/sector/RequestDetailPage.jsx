@@ -183,7 +183,7 @@ export default function RequestDetailPage() {
 
             <SectionCard compact icon={User} title="Solicitante">
               <div className="flex items-center gap-2.5">
-                <Avatar name={req.requester?.name ?? req.requesterName} userId={req.requester?.id} src={req.requester?.photoUrl} size="xl" />
+                <Avatar name={req.requester?.name ?? req.requesterName} userId={req.requester?.id} src={req.requester?.photoUrl} size="xl" zoomable />
                 <div className="min-w-0 text-sm">
                   <div className="truncate font-medium text-slate-800 dark:text-gray-100">{req.requester?.name ?? req.requesterName}</div>
                   {req.requester?.department && <div className="truncate text-xs text-slate-500 dark:text-gray-400">{req.requester.department}</div>}

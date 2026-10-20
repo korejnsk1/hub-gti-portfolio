@@ -51,7 +51,7 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
 
       <div className="max-h-[calc(100vh-9rem)] space-y-5 overflow-y-auto p-5">
         <div className="flex items-center gap-3">
-          <Avatar name={user.name} userId={user.id} src={user.photoUrl} size="2xl" />
+          <Avatar name={user.name} userId={user.id} src={user.photoUrl} size="2xl" zoomable />
           <div className="min-w-0">
             <p className="break-words font-semibold text-slate-900 dark:text-gray-100">{user.name}</p>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">

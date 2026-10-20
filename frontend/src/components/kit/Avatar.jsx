@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { User } from "lucide-react";
+import PhotoViewer from "./PhotoViewer";
 import { useUserPhoto } from "../../context/UserPhotosContext";
 
 // Avatar do usuário: foto quando houver (`src`) e, senão, as iniciais. A cor das iniciais vem
 // de um hash do nome, então a mesma pessoa tem sempre a mesma cor em qualquer tela. Com `userId`,
 // a foto de perfil do técnico vem do mapa de fotos (UserPhotosContext), sem cada tela precisar buscá-la. Sem nome,
 // mostra o ícone neutro de "ninguém atribuído". Se a foto falhar ao carregar, volta às iniciais.
+// Com `zoomable`, a foto vira um botão que a abre ampliada (só vale quando há foto para ampliar).
 
 const TONES = [
   "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300",
@@ -41,23 +43,39 @@ function toneFor(name) {
   return TONES[h % TONES.length];
 }
 
-export default function Avatar({ name, src, userId, size = "md", ring = false, title, className = "" }) {
+export default function Avatar({ name, src, userId, size = "md", ring = false, title, className = "", zoomable = false }) {
   const mapped = useUserPhoto(userId);
   const photo = src || mapped;
   // Guarda a URL que falhou (e não um booleano): ao trocar de foto, a nova é tentada de novo
   const [failedUrl, setFailedUrl] = useState(null);
+  const [viewing, setViewing] = useState(false);
   const base = `inline-flex shrink-0 items-center justify-center rounded-full font-medium select-none ${SIZES[size] ?? SIZES.md}`;
   const ringCls = ring ? "ring-2 ring-brand-500 ring-offset-1 ring-offset-white dark:ring-offset-gray-900" : "";
 
   if (photo && failedUrl !== photo) {
-    return (
+    const img = (
       <img
         src={photo}
         alt={name ?? ""}
-        title={title ?? name}
+        title={zoomable ? undefined : title ?? name}
         onError={() => setFailedUrl(photo)}
         className={`${base} object-cover ${ringCls} ${className}`}
       />
+    );
+    if (!zoomable) return img;
+    return (
+      <>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setViewing(true); }}
+          title="Ampliar foto"
+          aria-label={`Ampliar foto de ${name ?? "perfil"}`}
+          className="inline-flex shrink-0 cursor-zoom-in rounded-full transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900"
+        >
+          {img}
+        </button>
+        {viewing && <PhotoViewer src={photo} name={name} onClose={() => setViewing(false)} />}
+      </>
     );
   }
   if (!name) {

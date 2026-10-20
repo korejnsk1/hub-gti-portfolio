@@ -45,7 +45,7 @@ export default function TrackHero({ ticket: t, canRate, onRate }) {
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex items-center gap-3">
-          <Avatar name={t.technician} src={t.technicianPhotoUrl} size="xl" title={t.technician || "Aguardando um técnico"} />
+          <Avatar name={t.technician} src={t.technicianPhotoUrl} size="xl" zoomable title={t.technician || "Aguardando um técnico"} />
           <div className="min-w-0">
             <p className="text-[11px] text-slate-400 dark:text-gray-500">Técnico responsável</p>
             <p className="truncate text-sm font-medium text-slate-800 dark:text-gray-100">{t.technician || "Aguardando atribuição"}</p>
