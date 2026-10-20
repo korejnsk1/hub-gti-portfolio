@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, ChevronRight, Megaphone } from "lucide-react";
 import { api } from "../../lib/api";
 import { useToast } from "../../context/ToastContext";
-import { useSocket } from "../../context/SocketContext";
+import { useSocket, useSocketConnected } from "../../context/SocketContext";
 import RejectDialog from "../requester/RejectDialog";
 import { sectorPath } from "./sectorUtils";
 
@@ -12,15 +12,18 @@ import { sectorPath } from "./sectorUtils";
 
 export function useModuleApprovals() {
   const [items, setItems] = useState([]);
+  // useSocket devolve a ref do socket (o socket em si fica em .current e muda a cada reconexão)
   const socket = useSocket();
+  const connected = useSocketConnected();
   const reload = useCallback(() => api.get("/sectors/approvals/pending").then((r) => setItems(r.data)).catch(() => {}), []);
   useEffect(() => { reload(); }, [reload]);
   // Qualquer mudança em solicitação de módulo pode tirar (ou pôr) algo na caixa
   useEffect(() => {
-    if (!socket) return undefined;
-    socket.on("sector:request-updated", reload);
-    return () => socket.off("sector:request-updated", reload);
-  }, [socket, reload]);
+    const s = socket?.current;
+    if (!s) return undefined;
+    s.on("sector:request-updated", reload);
+    return () => s.off("sector:request-updated", reload);
+  }, [socket, connected, reload]);
   return { items, reload };
 }
 
