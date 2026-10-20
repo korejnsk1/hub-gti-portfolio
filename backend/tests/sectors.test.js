@@ -4,6 +4,9 @@ import { getApp, authFor } from "./helpers.js";
 import { syncSectors } from "../src/sectors/index.js";
 import { prisma } from "../src/config/prisma.js";
 import { USERS, dept } from "./setup.js";
+import { validateFlow } from "../src/utils/sectorFlow.js";
+import { validateFormFields } from "../src/utils/sectorForm.js";
+import { TEMPLATES } from "../src/sectors/templates.js";
 
 const req = () => supertest(getApp());
 const firstCategory = async (code) => (await prisma.sectorCategory.findFirst({ where: { sectorCode: code }, orderBy: { sortOrder: "asc" } })).id;
@@ -526,20 +529,44 @@ describe("Administração dos módulos (Configurações > Módulos)", () => {
     expect((await create("admin", body)).status).toBe(400);
   });
 
-  it("o módulo novo nasce com fluxo válido e já recebe pedidos depois de ter um item no catálogo", async () => {
-    const sectors = (await req().get("/api/sectors").set(await authFor("user"))).body;
-    const jur = sectors.find((s) => s.code === "JURIDICO");
+  it("o módulo novo nasce como rascunho: só quem monta o vê, e só recebe pedidos depois de publicado", async () => {
+    // quem pede não vê o rascunho
+    expect((await req().get("/api/sectors").set(await authFor("user"))).body.some((s) => s.code === "JURIDICO")).toBe(false);
+    expect((await req().get("/api/sectors/JURIDICO/config").set(await authFor("user"))).status).toBe(404);
+    // o gestor (chefe do departamento) vê, com o estado de rascunho
+    const jur = (await req().get("/api/sectors").set(await authFor("chefe"))).body.find((s) => s.code === "JURIDICO");
+    expect(jur.published).toBe(false);
     expect(jur.icon).toBe("Scale");
     expect(jur.features.calendar).toBe(true);
 
-    // o chefe do departamento é o gestor
+    // pendências: falta item no catálogo e equipe
+    const before = (await req().get("/api/sectors/JURIDICO/admin").set(await authFor("chefe"))).body;
+    expect(before.published).toBe(false);
+    expect(before.readiness.ready).toBe(false);
+    const missing = before.readiness.items.filter((i) => i.required && !i.done).map((i) => i.key);
+    expect(missing).toEqual(["catalog", "team"]);
+    const refused = await req().post("/api/sectors/JURIDICO/publish").set(await authFor("chefe"));
+    expect(refused.status).toBe(400);
+    expect(refused.body.missing).toEqual(["catalog", "team"]);
+
     const type = await req().post("/api/sectors/JURIDICO/types").set(await authFor("chefe")).send({ categoryId: await firstCategory("JURIDICO"), name: "Parecer" });
     expect(type.status).toBe(201);
-    const res = await req().post("/api/sectors/JURIDICO/requests").set(await authFor("user"))
+    expect((await req().post("/api/sectors/JURIDICO/members").set(await authFor("chefe")).send({ userId: USERS.tech.id })).status).toBe(201);
+    const send = async (role) => req().post("/api/sectors/JURIDICO/requests").set(await authFor(role))
       .field("data", JSON.stringify({ typeId: type.body.id, fields: { descricao: "Preciso de um parecer" } }));
+    // nem a equipe abre pedido num rascunho; quem pede nem enxerga o módulo
+    expect((await send("tech")).body.error).toMatch(/rascunho/);
+    expect((await send("user")).status).toBe(404);
+
+    expect((await req().post("/api/sectors/JURIDICO/publish").set(await authFor("user"))).status).toBe(403);
+    expect((await req().post("/api/sectors/JURIDICO/publish").set(await authFor("chefe"))).status).toBe(200);
+    expect((await req().get("/api/sectors").set(await authFor("user"))).body.find((s) => s.code === "JURIDICO").published).toBe(true);
+    const res = await send("user");
     expect(res.status).toBe(201);
     expect(res.body.number).toMatch(/^JUR-\d{8}-0001$/);
     expect(res.body.status).toBe("SOLICITADO");
+    // depois do primeiro pedido não volta a rascunho
+    expect((await req().post("/api/sectors/JURIDICO/unpublish").set(await authFor("chefe"))).body.error).toMatch(/já recebeu/);
   });
 
   it("gestor edita nome, textos e telas; prefixo, departamento e ativação são do admin", async () => {
@@ -598,6 +625,127 @@ describe("Administração dos módulos (Configurações > Módulos)", () => {
     // o admin ainda abre a configuração para reativar
     expect((await req().get("/api/sectors/JURIDICO/admin").set(await authFor("admin"))).body.active).toBe(false);
     expect((await patch("admin", "JURIDICO", { active: true })).status).toBe(200);
+  });
+});
+
+describe("Assistente de módulos: modelos, cópia, equipe inicial, publicação e ordem", () => {
+  const create = async (body, role = "admin") => req().post("/api/sectors").set(await authFor(role)).send(body);
+  const identity = (code, prefix, extra = {}) => ({ code, name: `Módulo ${code}`, prefix, settings: { icon: "Package", color: "#16a34a" }, ...extra });
+  const adminView = async (code, role = "admin") => (await req().get(`/api/sectors/${code}/admin`).set(await authFor(role))).body;
+
+  it("modelos: só o admin lista; todos têm fluxo e formulário válidos", async () => {
+    expect((await req().get("/api/sectors/templates").set(await authFor("chefe"))).status).toBe(403);
+    const res = await req().get("/api/sectors/templates").set(await authFor("admin"));
+    expect(res.status).toBe(200);
+    expect(res.body.map((t) => t.key)).toEqual(["blank", "material", "service", "approval"]);
+    expect(res.body[1].settings.catalogLabel).toBe("Materiais");
+    expect(res.body[1].settings.contact).toEqual({ label: "", phone: "" });
+    for (const t of TEMPLATES) {
+      expect(validateFlow(t.statuses).errors).toEqual([]);
+      expect(validateFormFields(t.formFields, { allowHighlight: true }).errors).toEqual([]);
+      for (const c of t.categories) for (const type of c.types) {
+        expect(validateFormFields(type.fields ?? [], {}).errors).toEqual([]);
+      }
+    }
+  });
+
+  it("verifica código e prefixo enquanto se digita", async () => {
+    const check = async (q) => (await req().get(`/api/sectors/admin/check?${q}`).set(await authFor("admin"))).body;
+    expect((await check("code=ascom")).code).toMatch(/Já existe/);
+    expect((await check("code=gti")).code).toMatch(/reservado/);
+    expect((await check("code=1x")).code).toMatch(/letra/);
+    expect((await check("code=compras&prefix=asc")).prefix).toMatch(/já é usado/);
+    expect(await check("code=compras&prefix=cmp")).toEqual({ code: null, prefix: null });
+    expect((await req().get("/api/sectors/admin/check?code=x").set(await authFor("chefe"))).status).toBe(403);
+  });
+
+  it("equipe inicial: busca sem lotados de outro módulo; inválidos são recusados", async () => {
+    const found = (await req().get("/api/sectors/admin/member-candidates?q=te").set(await authFor("admin"))).body.map((u) => u.id);
+    expect(found).toContain(USERS.tech.id);
+    expect(found).not.toContain(USERS.ascom.id);
+    expect((await create(identity("EQUIPE_X", "EQX", { memberIds: [USERS.ascom.id] }))).body.error).toMatch(/lotado em outro módulo/);
+    expect((await create(identity("EQUIPE_X", "EQX", { memberIds: [999999] }))).body.error).toMatch(/inválidas/);
+    expect((await create(identity("EQUIPE_X", "EQX", { template: "material", copyFrom: "ASCOM" }))).body.error).toMatch(/não os dois/);
+    expect((await create(identity("EQUIPE_X", "EQX", { copyFrom: "NAO_EXISTE" }))).body.error).toMatch(/origem/);
+    expect(await prisma.sector.count({ where: { code: "EQUIPE_X" } })).toBe(0);
+  });
+
+  it("a partir de um modelo: catálogo de exemplo, formulário, textos, tags e equipe já prontos", async () => {
+    const res = await create(identity("ALMOX", "ALM", { template: "material", memberIds: [USERS.tech.id], description: "Almoxarifado" }));
+    expect(res.status).toBe(201);
+    const sector = await prisma.sector.findUnique({ where: { code: "ALMOX" } });
+    expect(sector.published).toBe(false);
+    expect(sector.statuses.map((s) => s.key)).toContain("PRONTO");
+    expect(sector.formFields.map((f) => f.key)).toEqual(["quantidade", "dataEntrega", "localEntrega", "responsavel", "contato", "observacoes"]);
+    expect(sector.settings.catalogLabel).toBe("Materiais");
+    expect(sector.settings.icon).toBe("Package");
+    expect(sector.settings.formVersion).toBe(2);
+    expect(await prisma.sectorRequestType.count({ where: { sectorCode: "ALMOX" } })).toBe(2);
+    expect((await prisma.sectorTag.findMany({ where: { sectorCode: "ALMOX" } })).map((t) => t.label)).toEqual(["Urgente", "Recorrente"]);
+    expect(await prisma.sectorMember.count({ where: { sectorCode: "ALMOX", userId: USERS.tech.id } })).toBe(1);
+
+    // a equipe já vê o rascunho no menu (e quem pede, não)
+    expect((await req().get("/api/auth/me").set(await authFor("tech"))).body.sectorMemberships.map((s) => s.code)).toContain("ALMOX");
+    expect((await req().get("/api/sectors").set(await authFor("tech"))).body.find((s) => s.code === "ALMOX").published).toBe(false);
+    expect((await req().get("/api/sectors").set(await authFor("user"))).body.some((s) => s.code === "ALMOX")).toBe(false);
+
+    const view = await adminView("ALMOX");
+    expect(view.readiness.ready).toBe(true);
+    expect(view.readiness.items.find((i) => i.key === "manager").done).toBe(false);
+    expect(view.totalRequests).toBe(0);
+    expect((await req().post("/api/sectors/ALMOX/publish").set(await authFor("admin"))).status).toBe(200);
+    expect((await req().post("/api/sectors/ALMOX/publish").set(await authFor("admin"))).body.error).toMatch(/já está publicado/);
+    expect((await req().get("/api/sectors/ALMOX/config").set(await authFor("user"))).status).toBe(200);
+
+    // sem pedidos ainda, pode voltar a rascunho
+    expect((await req().post("/api/sectors/ALMOX/unpublish").set(await authFor("admin"))).status).toBe(200);
+    expect((await req().get("/api/sectors/ALMOX/config").set(await authFor("user"))).status).toBe(404);
+  });
+
+  it("modelo com aprovação: itens já exigem aprovação simples e dupla", async () => {
+    expect((await create(identity("LICENCAS", "LIC", { template: "approval" }))).status).toBe(201);
+    const types = await prisma.sectorRequestType.findMany({ where: { sectorCode: "LICENCAS" }, orderBy: { sortOrder: "asc" } });
+    expect(types.map((t) => [t.requiresApproval, t.dualApproval])).toEqual([[true, false], [true, true]]);
+    // sem equipe, o rascunho não publica
+    const refused = await req().post("/api/sectors/LICENCAS/publish").set(await authFor("admin"));
+    expect(refused.body.missing).toEqual(["team"]);
+  });
+
+  it("copiando um módulo: fluxo, formulário (com as condições apontando para os itens novos), catálogo e tags", async () => {
+    const src = await prisma.sector.findUnique({ where: { code: "ASCOM" } });
+    const srcTypes = await prisma.sectorRequestType.findMany({ where: { sectorCode: "ASCOM", active: true, category: { active: true } } });
+    await prisma.sectorTag.create({ data: { sectorCode: "ASCOM", label: "Evento grande", color: "#f97316" } });
+
+    expect((await create(identity("COMUNICA2", "CM2", { copyFrom: "ascom" }))).status).toBe(201);
+    const copy = await prisma.sector.findUnique({ where: { code: "COMUNICA2" } });
+    expect(copy.statuses).toEqual(src.statuses);
+    expect(copy.settings.catalogLabel).toBe("Materiais");
+    expect(copy.settings.icon).toBe("Package");
+    const copyTypes = await prisma.sectorRequestType.findMany({ where: { sectorCode: "COMUNICA2" } });
+    expect(copyTypes.map((t) => t.name).sort()).toEqual(srcTypes.map((t) => t.name).sort());
+    expect(copyTypes.every((t) => t.photo === null && t.defaultAssigneeId === null)).toBe(true);
+    const ids = new Set(copyTypes.map((t) => t.id));
+    const conditioned = copy.formFields.filter((f) => f.showWhen?.typeIds);
+    expect(conditioned.length).toBeGreaterThan(0);
+    expect(conditioned.every((f) => f.showWhen.typeIds.every((id) => ids.has(id)))).toBe(true);
+    expect(copy.formFields.some((f) => f.archived)).toBe(false);
+    expect((await prisma.sectorTag.findMany({ where: { sectorCode: "COMUNICA2" } })).map((t) => t.label)).toContain("Evento grande");
+    // o original não muda
+    expect((await prisma.sector.findUnique({ where: { code: "ASCOM" } })).formFields).toEqual(src.formFields);
+  });
+
+  it("visão geral traz estado e pendências; o admin reordena os módulos", async () => {
+    const overview = (await req().get("/api/sectors/admin/overview").set(await authFor("admin"))).body;
+    const almox = overview.find((s) => s.code === "ALMOX");
+    expect(almox.published).toBe(false);
+    expect(almox.readiness).toEqual({ done: expect.any(Number), total: 7, ready: true });
+
+    const codes = overview.map((s) => s.code).reverse();
+    expect((await req().patch("/api/sectors/admin/reorder").set(await authFor("chefe")).send({ codes })).status).toBe(403);
+    expect((await req().patch("/api/sectors/admin/reorder").set(await authFor("admin")).send({ codes: codes.slice(1) })).status).toBe(400);
+    expect((await req().patch("/api/sectors/admin/reorder").set(await authFor("admin")).send({ codes })).status).toBe(200);
+    const after = await prisma.sector.findMany({ orderBy: { sortOrder: "asc" }, select: { code: true } });
+    expect(after.map((s) => s.code)).toEqual(codes);
   });
 });
 
@@ -977,6 +1125,9 @@ describe("Campos de anexo: imagens, documentos e todos os arquivos", () => {
     expect(form.body.fields.find((f) => f.key === "docs").maxFiles).toBe(10);
     const type = await req().post("/api/sectors/ANEXOS/types").set(admin).send({ categoryId: await firstCategory("ANEXOS"), name: "Pedido" });
     typeId = type.body.id;
+    // módulo novo nasce rascunho: com item e equipe, publica para receber pedidos
+    expect((await req().post("/api/sectors/ANEXOS/members").set(admin).send({ userId: USERS.tech.id })).status).toBe(201);
+    expect((await req().post("/api/sectors/ANEXOS/publish").set(admin)).status).toBe(200);
   });
 
   it("o construtor valida o limite de arquivos dos tipos novos", async () => {

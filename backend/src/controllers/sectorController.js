@@ -11,6 +11,8 @@ import { statusByKey, initialStatus, isFinalStatus, availableTransitions, valida
 import { answerText, isFileField, validateFormFields, validateRequestForm, visibleFields } from "../utils/sectorForm.js";
 import { approvalLabel, approverIds, buildApprovals, canDecide, currentApproval } from "../utils/sectorApproval.js";
 import { getDefinition } from "../sectors/index.js";
+import { TEMPLATES, TEMPLATE_KEYS, getTemplate } from "../sectors/templates.js";
+import { applyContent, contentFromSector, inheritedSettings, readinessOf } from "../utils/sectorSetup.js";
 import { PRIORITIES, PRIORITY_LABEL, STARTER_FLOW, STARTER_FORM, hasFeature, publicSettings, sectorSettings, settingsSchema } from "../utils/sectorSettings.js";
 import {
   MAX_FILE_BYTES, MAX_FILES_PER_REQUEST, decodeOriginalName, fileExt, fileFieldAccepts, fileFieldDescription, serveInfo, sniffExt,
@@ -37,9 +39,16 @@ const dayEnd = (str) => new Date(`${str}T23:59:59.999-04:00`);
 async function loadSector(req, res) {
   const code = String(req.params.code || "").toUpperCase();
   const sector = await prisma.sector.findUnique({ where: { code } });
-  if (!sector || !sector.active) { res.status(404).json({ error: "Módulo não encontrado" }); return null; }
+  // Rascunho ou desativado: só a equipe, o gestor e o ADMIN continuam enxergando (para montar ou reativar)
+  const hidden = sector && (!sector.active || !sector.published);
+  if (!sector || (hidden && !(await sectorAccess(req.user, sector)).canSeeAll)) {
+    res.status(404).json({ error: "Módulo não encontrado" });
+    return null;
+  }
   return sector;
 }
+
+const isOpenForRequests = (sector) => sector.active && sector.published;
 
 // Tela/recurso desligado na configuração do módulo (Sector.settings.features)
 function featureOff(res, sector, key, label) {
@@ -200,11 +209,12 @@ export async function listSectors(req, res) {
   const sectors = await prisma.sector.findMany({
     where: { active: true },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    select: { code: true, name: true, description: true, departmentId: true, settings: true },
+    select: { code: true, name: true, description: true, departmentId: true, settings: true, published: true },
   });
   const out = [];
   for (const { departmentId, settings, ...s } of sectors) {
     const access = await sectorAccess(req.user, { code: s.code, departmentId });
+    if (!s.published && !access.canSeeAll) continue;
     const { icon, color, catalogLabel, features } = sectorSettings(settings);
     out.push({ ...s, icon, color, catalogLabel, features, isMember: access.member, canManage: access.manager });
   }
@@ -231,6 +241,10 @@ const createSectorSchema = sectorBaseSchema.extend({
   code: z.preprocess(upper, z.string().regex(CODE_RE, "Código: 2 a 20 letras maiúsculas, números ou _, começando por letra")),
   prefix: sectorAdminSchema.shape.prefix,
   departmentId: sectorAdminSchema.shape.departmentId.optional(),
+  // Ponto de partida: um modelo pronto ou a cópia de um módulo existente (não os dois)
+  template: z.enum(TEMPLATE_KEYS).optional(),
+  copyFrom: z.preprocess(upper, z.string().regex(CODE_RE, "Módulo de origem inválido")).optional(),
+  memberIds: z.array(z.number().int().positive()).max(30, "No máximo 30 pessoas na equipe inicial").optional(),
 });
 
 async function checkDepartment(departmentId) {
@@ -269,9 +283,11 @@ export async function adminOverview(req, res) {
       prisma.sectorRequest.count({ where: { sectorCode: s.code } }),
     ]);
     const { icon, color } = sectorSettings(s.settings);
+    const readiness = await readinessOf(s);
     out.push({
-      code: s.code, name: s.name, prefix: s.prefix, description: s.description, active: s.active, sortOrder: s.sortOrder,
-      icon, color, department: s.department, members: s._count.members, openRequests: open, totalRequests: total,
+      code: s.code, name: s.name, prefix: s.prefix, description: s.description, active: s.active, published: s.published,
+      sortOrder: s.sortOrder, icon, color, department: s.department, members: s._count.members, openRequests: open, totalRequests: total,
+      readiness: { done: readiness.done, total: readiness.total, ready: readiness.ready },
     });
   }
   res.json(out);
@@ -281,28 +297,135 @@ export async function adminOverview(req, res) {
 export async function createSector(req, res) {
   const parsed = createSectorSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Dados inválidos" });
-  const { code, name, prefix, description, departmentId, settings } = parsed.data;
+  const { code, name, prefix, description, departmentId, settings, template, copyFrom, memberIds = [] } = parsed.data;
   if (code === GTI_SECTOR) return res.status(400).json({ error: "O código GTI é reservado" });
+  if (template && copyFrom) return res.status(400).json({ error: "Escolha um modelo ou um módulo para copiar, não os dois" });
   if (await prisma.sector.findUnique({ where: { code }, select: { code: true } })) {
     return res.status(400).json({ error: `Já existe um módulo com o código ${code}` });
   }
   const problem = (await checkPrefix(prefix)) ?? (await checkDepartment(departmentId));
   if (problem) return res.status(400).json({ error: problem });
 
+  // Ponto de partida: módulo copiado, modelo escolhido ou o modelo em branco
+  const start = copyFrom ? await contentFromSector(copyFrom) : getTemplate(template ?? "blank");
+  if (!start) return res.status(400).json({ error: "Módulo de origem não encontrado" });
+
+  const members = memberIds.length
+    ? await prisma.user.findMany({ where: { id: { in: [...new Set(memberIds)] } }, select: { id: true, name: true, active: true, role: true, sector: true } })
+    : [];
+  if (members.length !== new Set(memberIds).size || members.some((u) => !u.active)) {
+    return res.status(400).json({ error: "Há pessoas inválidas ou inativas na equipe" });
+  }
+  const lotadoElsewhere = members.find((u) => u.role === "TECHNICIAN" && u.sector !== GTI_SECTOR);
+  if (lotadoElsewhere) return res.status(400).json({ error: `${lotadoElsewhere.name} é lotado em outro módulo. Altere a lotação em Usuários.` });
+
   const last = await prisma.sector.aggregate({ _max: { sortOrder: true } });
-  const sector = await prisma.sector.create({
-    data: {
-      code, name, prefix, description: description || null, departmentId: departmentId ?? null,
-      sortOrder: (last._max.sortOrder ?? 0) + 1,
-      statuses: STARTER_FLOW, formFields: STARTER_FORM, settings: { ...mergeSettings(null, settings ?? {}), formVersion: 2 },
-      categories: { create: { name: "Geral" } },
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.sector.create({
+      data: {
+        code, name, prefix, description: description || null, departmentId: departmentId ?? null,
+        sortOrder: (last._max.sortOrder ?? 0) + 1, published: false,
+        statuses: start.statuses, formFields: [],
+        settings: { ...mergeSettings(null, { ...inheritedSettings(start.settings), ...(settings ?? {}) }), formVersion: 2 },
+      },
+    });
+    const formFields = await applyContent(tx, code, start);
+    await tx.sector.update({ where: { code }, data: { formFields } });
+    if (members.length) await tx.sectorMember.createMany({ data: members.map((u) => ({ sectorCode: code, userId: u.id })) });
   });
+  const origin = copyFrom ? `cópia de ${start.sourceName}` : `modelo ${start.name}`;
   await createAuditLog(prisma, {
     actorId: req.user.id, actorName: req.user.name, action: "SECTOR_CREATE",
-    targetType: "Sector", targetId: code, details: `Módulo ${name} (${code}) criado`,
+    targetType: "Sector", targetId: code, details: `Módulo ${name} (${code}) criado como rascunho (${origin})`,
   });
-  res.status(201).json({ code: sector.code });
+  res.status(201).json({ code });
+}
+
+// ── Montagem: modelos, verificação, equipe inicial, publicação e ordem ────────────
+
+// GET /sectors/templates — modelos de partida, completos (o assistente pré-visualiza a tela de pedido)
+export async function listTemplates(req, res) {
+  res.json(TEMPLATES.map((t) => ({
+    key: t.key, name: t.name, summary: t.summary, settings: publicSettings(t.settings),
+    statuses: t.statuses, formFields: t.formFields, categories: t.categories, tags: t.tags,
+  })));
+}
+
+// GET /sectors/admin/check?code=&prefix= — disponibilidade enquanto se digita no assistente
+export async function checkAvailability(req, res) {
+  const code = upper(String(req.query.code ?? ""));
+  const prefix = upper(String(req.query.prefix ?? ""));
+  const out = {};
+  if (code) {
+    out.code = !CODE_RE.test(code) ? "Use 2 a 20 letras maiúsculas, números ou _, começando por letra"
+      : code === GTI_SECTOR ? "O código GTI é reservado"
+        : (await prisma.sector.findUnique({ where: { code }, select: { name: true } })) ? `Já existe um módulo com o código ${code}` : null;
+  }
+  if (prefix) out.prefix = !PREFIX_RE.test(prefix) ? "Use 2 a 8 letras ou números" : await checkPrefix(prefix);
+  res.json(out);
+}
+
+// GET /sectors/admin/member-candidates?q= — equipe inicial de um módulo que ainda não existe
+export async function newModuleCandidates(req, res) {
+  const q = String(req.query.q || "").trim();
+  if (q.length < 2) return res.json([]);
+  const users = await prisma.user.findMany({
+    where: { active: true, name: { contains: q }, NOT: { role: "TECHNICIAN", sector: { not: GTI_SECTOR } } },
+    select: { id: true, name: true, photo: true, role: true, department: { select: { name: true } } },
+    orderBy: { name: "asc" }, take: 15,
+  });
+  res.json(users.map((u) => ({ ...fmtUser(u), role: u.role, department: u.department?.name ?? null })));
+}
+
+// PATCH /sectors/admin/reorder { codes } — ordem dos módulos no menu e na tela de abrir chamado
+export async function reorderSectors(req, res) {
+  const codes = Array.isArray(req.body?.codes) ? req.body.codes.map((c) => upper(String(c))) : null;
+  const all = await prisma.sector.findMany({ select: { code: true } });
+  if (!codes || codes.length !== all.length || new Set(codes).size !== codes.length || !all.every((s) => codes.includes(s.code))) {
+    return res.status(400).json({ error: "Envie a lista completa de módulos, sem repetir" });
+  }
+  await prisma.$transaction(codes.map((code, i) => prisma.sector.update({ where: { code }, data: { sortOrder: i + 1 } })));
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name, action: "SECTOR_REORDER",
+    targetType: "Sector", targetId: null, details: `Ordem dos módulos: ${codes.join(", ")}`,
+  });
+  res.json({ ok: true });
+}
+
+// POST /sectors/:code/publish — o rascunho passa a aparecer para quem pede (se não houver pendência)
+export async function publishSector(req, res) {
+  const sector = await prisma.sector.findUnique({ where: { code: req.sectorCode } });
+  if (sector.published) return res.status(400).json({ error: "O módulo já está publicado" });
+  if (!sector.active) return res.status(400).json({ error: "Reative o módulo antes de publicá-lo" });
+  const readiness = await readinessOf(sector);
+  if (!readiness.ready) {
+    const missing = readiness.items.filter((i) => i.required && !i.done);
+    return res.status(400).json({ error: `Antes de publicar: ${missing.map((i) => i.label.toLowerCase()).join("; ")}`, missing: missing.map((i) => i.key) });
+  }
+  await prisma.sector.update({ where: { code: sector.code }, data: { published: true } });
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name, action: "SECTOR_PUBLISH",
+    targetType: "Sector", targetId: sector.code, details: `Módulo ${sector.name} publicado`,
+  });
+  signal(req, sector.code, null);
+  res.json({ ok: true });
+}
+
+// POST /sectors/:code/unpublish — volta a rascunho. Só antes de o módulo receber o primeiro pedido:
+// depois disso, quem pediu precisa continuar acompanhando, e o caminho é desativar (ADMIN).
+export async function unpublishSector(req, res) {
+  const sector = await prisma.sector.findUnique({ where: { code: req.sectorCode } });
+  if (!sector.published) return res.status(400).json({ error: "O módulo já é um rascunho" });
+  if (await prisma.sectorRequest.count({ where: { sectorCode: sector.code } })) {
+    return res.status(400).json({ error: "O módulo já recebeu solicitações e não pode voltar a rascunho. Para tirá-lo do ar, desative-o." });
+  }
+  await prisma.sector.update({ where: { code: sector.code }, data: { published: false } });
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name, action: "SECTOR_UNPUBLISH",
+    targetType: "Sector", targetId: sector.code, details: `Módulo ${sector.name} voltou a rascunho`,
+  });
+  signal(req, sector.code, null);
+  res.json({ ok: true });
 }
 
 // GET /sectors/:code/admin — configuração completa para a tela do módulo (gestor), inclusive se inativo
@@ -310,11 +433,14 @@ export async function getSectorAdmin(req, res) {
   const sector = await prisma.sector.findUnique({
     where: { code: req.sectorCode }, include: { department: { select: { id: true, name: true } } },
   });
+  const totalRequests = await prisma.sectorRequest.count({ where: { sectorCode: sector.code } });
   res.json({
     code: sector.code, name: sector.name, prefix: sector.prefix, description: sector.description,
-    active: sector.active, sortOrder: sector.sortOrder, department: sector.department,
+    active: sector.active, published: sector.published, sortOrder: sector.sortOrder, department: sector.department,
     settings: publicSettings(sector.settings),
     canAdmin: req.user.role === "ADMIN",
+    readiness: await readinessOf(sector),
+    totalRequests,
   });
 }
 
@@ -773,6 +899,9 @@ export async function deleteTypePhoto(req, res) {
 export async function createRequest(req, res) {
   const sector = await loadSector(req, res);
   if (!sector) return;
+  if (!isOpenForRequests(sector)) {
+    return res.status(400).json({ error: sector.published ? "Este módulo está desativado e não recebe solicitações." : "Este módulo ainda é um rascunho: publique-o para receber solicitações." });
+  }
 
   let body;
   try { body = JSON.parse(req.body?.data ?? "{}"); } catch { return res.status(400).json({ error: "Dados inválidos" }); }

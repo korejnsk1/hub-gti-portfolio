@@ -58,7 +58,12 @@ function SectorGlyph({ name, size }) {
 }
 
 // ── Item de nav reutilizável (desktop expandido/colapsado + drawer mobile) ────
-function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = "red", onNavigate }) {
+// Módulo ainda em rascunho: só quem o monta vê o atalho, com este selo
+function DraftTag({ active }) {
+  return <span className={`shrink-0 rounded-full px-1.5 py-px text-[9.5px] font-semibold uppercase tracking-wide ${active ? "bg-white/20 text-white" : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"}`}>Rascunho</span>;
+}
+
+function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = "red", tag, onNavigate }) {
   return (
     <Link
       to={to}
@@ -72,6 +77,7 @@ function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = 
     >
       <Icon size={18} className="shrink-0" />
       {expanded && <span className="flex-1 truncate">{label}</span>}
+      {tag && expanded && <DraftTag active={active} />}
       {badge > 0 && expanded && (
         <span className={`flex h-5 min-w-[1.25rem] items-center justify-center rounded-full text-white text-[10px] font-bold px-1 ${badgeColor === "amber" ? "bg-amber-500" : "bg-red-500 animate-pulse"}`}>
           {badge > 99 ? "99+" : badge}
@@ -156,7 +162,7 @@ function SidebarNavContent({
           {sectors.map((s) => (
             <Fragment key={s.code}>
               <NavItem to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
-                icon={sectorIcon(s.icon)} label={s.name} onNavigate={onNavigate} />
+                icon={sectorIcon(s.icon)} label={s.name} tag={s.published === false} onNavigate={onNavigate} />
               {sectorSubLinks(s)}
             </Fragment>
           ))}
@@ -208,7 +214,7 @@ function SidebarNavContent({
           {sectors.map((s) => (
             <Fragment key={s.code}>
               <NavItem to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
-                icon={sectorIcon(s.icon)} label={s.name} onNavigate={onNavigate} />
+                icon={sectorIcon(s.icon)} label={s.name} tag={s.published === false} onNavigate={onNavigate} />
               {sectorSubLinks(s)}
             </Fragment>
           ))}
@@ -313,7 +319,7 @@ function SidebarNavContent({
               {sectors.map((s) => (
                 <Fragment key={s.code}>
                   <Link to={sectorPath(s.code)} onClick={onNavigate} className={subLinkCls(loc.pathname.startsWith(sectorPath(s.code)))}>
-                    <SectorGlyph name={s.icon} size={14} /> {s.name}
+                    <SectorGlyph name={s.icon} size={14} /> <span className="flex-1 truncate">{s.name}</span>{s.published === false && <DraftTag />}
                   </Link>
                   {sectorSubLinks(s)}
                 </Fragment>

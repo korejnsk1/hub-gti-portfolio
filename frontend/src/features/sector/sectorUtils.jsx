@@ -58,7 +58,7 @@ export function formatBytes(n) {
 }
 
 // ── Configuração do módulo (fluxo, formulário, catálogo) ─────────────────────────
-export function useSectorConfig(code, { all = false } = {}) {
+export function useSectorConfig(code, { all = false, enabled = true } = {}) {
   const [config, setConfig] = useState(null);
   const [error, setError] = useState("");
 
@@ -72,7 +72,7 @@ export function useSectorConfig(code, { all = false } = {}) {
     }
   }, [code, all]);
 
-  useEffect(() => { setConfig(null); reload(); }, [reload]);
+  useEffect(() => { setConfig(null); if (enabled) reload(); }, [reload, enabled]);
 
   const statusOf = useCallback(
     (key) => config?.statuses.find((s) => s.key === key)

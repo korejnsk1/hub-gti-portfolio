@@ -33,7 +33,9 @@ function slugKey(label, taken) {
   return key;
 }
 
-export default function FlowEditorPage() {
+// `embedded`: aba da tela de configuração do módulo (sem moldura de página; as abas internas usam
+// `?vista=` para não brigar com o `?tab=` dela); `onChanged` avisa a página-mãe ao salvar.
+export default function FlowEditorPage({ embedded = false, onChanged }) {
   const { code } = useParams();
   const { user } = useAuth();
   const toast = useToast();
@@ -49,10 +51,11 @@ export default function FlowEditorPage() {
   // Cartões de exemplo da prévia: ficam aqui para sobreviver à troca de aba (somem ao recarregar)
   const [mocks, setMocks] = useState(null);
 
-  const tab = TABS.includes(params.get("tab")) ? params.get("tab") : "settings";
+  const tabParam = embedded ? "vista" : "tab";
+  const tab = TABS.includes(params.get(tabParam)) ? params.get(tabParam) : "settings";
   const onTab = (key) => setParams((p) => {
     const next = new URLSearchParams(p);
-    if (key === "settings") next.delete("tab"); else next.set("tab", key);
+    if (key === "settings") next.delete(tabParam); else next.set(tabParam, key);
     return next;
   }, { replace: true });
 
@@ -113,6 +116,7 @@ export default function FlowEditorPage() {
     try {
       await api.put(`/sectors/${code}/flow`, { statuses: draft });
       await Promise.all([load(), reload()]);
+      onChanged?.();
       toast({ message: "Fluxo salvo. Já vale para todos os pedidos.", type: "success" });
     } catch (err) {
       setErrors(err.response?.data?.errors ?? [err.response?.data?.error || "Não foi possível salvar o fluxo."]);
@@ -128,6 +132,7 @@ export default function FlowEditorPage() {
     try {
       await api.post(`/sectors/${code}/flow/reset`);
       await Promise.all([load(), reload()]);
+      onChanged?.();
       toast({ message: "Fluxo padrão restaurado.", type: "success" });
     } catch (err) {
       setErrors([err.response?.data?.error || "Não foi possível restaurar o fluxo."]);
@@ -137,11 +142,11 @@ export default function FlowEditorPage() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas dark:bg-gray-950">
-      <main className="space-y-4 p-4 md:p-6">
+    <div className={embedded ? "" : "min-h-screen bg-canvas dark:bg-gray-950"}>
+      <main className={embedded ? "space-y-4" : "space-y-4 p-4 md:p-6"}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Fluxo e status · {config.name}</h1>
+            {!embedded && <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Fluxo e status · {config.name}</h1>}
             <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-500">Defina os status dos pedidos e quem pode mover cada pedido de um para o outro. Vale para todos os pedidos do setor.</p>
           </div>
           {editable && (

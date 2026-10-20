@@ -3,6 +3,7 @@ import { authRequired, requireRole, sectorStaff } from "../middleware/auth.js";
 import {
   listSectors, getSectorConfig, listTeam, listMembers, addMember, removeMember, memberCandidates,
   adminOverview, createSector, getSectorAdmin, updateSector,
+  listTemplates, checkAvailability, newModuleCandidates, reorderSectors, publishSector, unpublishSector,
   createCategory, updateCategory, deleteCategory, reorderCategories, getForm, saveForm, getTypeUsage,
   createType, updateType, deleteType, reorderTypes, uploadTypePhoto, deleteTypePhoto, uploadTypePhotoMiddleware,
   createRequest, listRequests, getRequest, transitionRequest, assignRequest,
@@ -28,10 +29,19 @@ router.get("/", authRequired, listSectors);
 router.get("/approvals/pending", authRequired, pendingApprovals);
 
 // Administração dos módulos: o ADMIN cria e vê todos; o gestor configura o próprio
-router.get("/admin/overview", authRequired, requireRole("ADMIN"), adminOverview);
-router.post("/",              authRequired, requireRole("ADMIN"), createSector);
+// (as rotas /admin/... vêm antes das /:code/..., senão "admin" seria lido como código de módulo)
+const adminOnly = [authRequired, requireRole("ADMIN")];
+router.get("/admin/overview",          ...adminOnly, adminOverview);
+router.get("/admin/check",             ...adminOnly, checkAvailability);
+router.get("/admin/member-candidates", ...adminOnly, newModuleCandidates);
+router.patch("/admin/reorder",         ...adminOnly, reorderSectors);
+router.get("/templates",               ...adminOnly, listTemplates);
+router.post("/",                       ...adminOnly, createSector);
 router.get("/:code/admin",    ...manage, getSectorAdmin);
 router.patch("/:code",        ...manage, updateSector);
+// Rascunho × publicado (o gestor publica quando a lista de pendências estiver em dia)
+router.post("/:code/publish",   ...manage, publishSector);
+router.post("/:code/unpublish", ...manage, unpublishSector);
 
 router.get("/:code/config", authRequired, getSectorConfig);
 router.get("/:code/team", ...read, listTeam);

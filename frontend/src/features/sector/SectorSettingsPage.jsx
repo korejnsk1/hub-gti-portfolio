@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
-  ClipboardList, GitBranch, Info, LayoutGrid, List, MonitorCog, Palette, Power, RotateCcw, Save, Search, Settings2, Tags, Type, UserMinus, UserPlus, Users,
+  ClipboardList, Eye, GitBranch, Info, LayoutGrid, List, MonitorCog, Palette, Power, RotateCcw, Save, Search, Settings2, Tags, Type, UserMinus, UserPlus, Users,
 } from "lucide-react";
 import { api } from "../../lib/api";
 import { useToast } from "../../context/ToastContext";
@@ -9,23 +9,32 @@ import { Alert, Spinner } from "../../components/ui";
 import Avatar from "../../components/kit/Avatar";
 import Segmented from "../../components/kit/Segmented";
 import Tabs from "../../components/kit/Tabs";
+import CatalogPage from "./CatalogPage";
+import FlowEditorPage from "./FlowEditorPage";
 import FormTab from "./FormTab";
+import ReadinessPanel, { ModuleStateChip } from "./ReadinessPanel";
 import TagsTab from "./TagsTab";
 import { ColorPicker, IconPicker, SectorBadge } from "./IdentityPickers";
 import { SectorLoading, notifySectorsChanged, sectorPath } from "./sectorUtils";
 
-// Configuração do módulo — gestor (chefe do departamento dono) e ADMIN. Identidade, telas ligadas,
-// textos da abertura e equipe. Fluxo de status e catálogo têm telas próprias (atalhos no topo).
-// Prefixo, departamento e ativação são só do ADMIN.
+// Configuração do módulo — gestor (chefe do departamento dono) e ADMIN. Tudo num lugar só: identidade,
+// catálogo, formulário, fluxo, equipe, textos, tags e telas. Enquanto o módulo é rascunho, o topo mostra
+// as pendências para publicar. Prefixo, departamento e ativação são só do ADMIN.
 
-const TABS = [
+// O rótulo do catálogo vem do módulo ("Materiais", "Serviços"...)
+const tabsFor = (catalogLabel) => [
   { key: "geral", label: "Geral", icon: Settings2 },
-  { key: "telas", label: "Telas e painel", icon: MonitorCog },
+  { key: "catalogo", label: catalogLabel, icon: Palette },
   { key: "formulario", label: "Formulário", icon: ClipboardList },
+  { key: "fluxo", label: "Fluxo e status", icon: GitBranch },
+  { key: "equipe", label: "Equipe", icon: Users },
   { key: "textos", label: "Textos", icon: Type },
   { key: "tags", label: "Tags e pendências", icon: Tags },
-  { key: "equipe", label: "Equipe", icon: Users },
+  { key: "telas", label: "Telas e painel", icon: MonitorCog },
 ];
+const TAB_KEYS = tabsFor("").map((t) => t.key);
+// Abas que salvam por conta própria (as demais usam o botão do topo)
+const SELF_SAVING = ["catalogo", "formulario", "fluxo", "equipe", "tags"];
 
 const FEATURES = [
   { key: "calendar", label: "Calendário", help: "Prazos e datas de evento das solicitações, e lembretes da equipe." },
@@ -64,7 +73,7 @@ const editable = (s) => ({
 });
 
 // ── Equipe ──────────────────────────────────────────────────────────────────────
-function TeamTab({ code }) {
+function TeamTab({ code, onChanged }) {
   const toast = useToast();
   const [members, setMembers] = useState(null);
   const [q, setQ] = useState("");
@@ -89,6 +98,7 @@ function TeamTab({ code }) {
       toast({ message: ok, type: "success" });
       setQ("");
       await load();
+      onChanged?.();
     } catch (err) {
       toast({ message: err.response?.data?.error || "Não foi possível alterar a equipe.", type: "error" });
     } finally {
@@ -162,7 +172,7 @@ export default function SectorSettingsPage() {
   const { code } = useParams();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const tab = TABS.some((t) => t.key === params.get("tab")) ? params.get("tab") : "geral";
+  const tab = TAB_KEYS.includes(params.get("tab")) ? params.get("tab") : "geral";
   const onTab = (key) => setParams(key === "geral" ? {} : { tab: key }, { replace: true });
 
   const [server, setServer] = useState(null);
@@ -171,6 +181,7 @@ export default function SectorSettingsPage() {
   const [error, setError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -184,6 +195,15 @@ export default function SectorSettingsPage() {
   }, [code]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Depois de mexer no catálogo, formulário, fluxo, equipe ou tags: só o estado e as pendências (sem
+  // descartar o que estiver sendo editado na aba Geral)
+  const refreshStatus = useCallback(async () => {
+    try {
+      const { data } = await api.get(`/sectors/${code}/admin`);
+      setServer((prev) => (prev ? { ...prev, readiness: data.readiness, published: data.published, totalRequests: data.totalRequests } : data));
+    } catch { /* a próxima carga completa resolve */ }
+  }, [code]);
   useEffect(() => {
     if (server?.canAdmin) api.get("/departments").then((r) => setDepartments(r.data)).catch(() => {});
   }, [server?.canAdmin]);
@@ -229,8 +249,26 @@ export default function SectorSettingsPage() {
     }
   }
 
-  // Equipe e formulário salvam por conta própria; as demais abas usam o botão do topo
-  const savable = !["equipe", "formulario", "tags"].includes(tab);
+  async function setPublished(next) {
+    const question = next
+      ? `Publicar ${server.name}? O módulo passa a aparecer para todos em "Abrir chamado".`
+      : `Voltar ${server.name} a rascunho? Ele some de "Abrir chamado" até ser publicado de novo.`;
+    if (!window.confirm(question)) return;
+    setPublishing(true);
+    try {
+      await api.post(`/sectors/${code}/${next ? "publish" : "unpublish"}`);
+      await refreshStatus();
+      notifySectorsChanged();
+      toast({ message: next ? "Módulo publicado. Já aparece em Abrir chamado." : "O módulo voltou a ser rascunho.", type: "success" });
+    } catch (err) {
+      toast({ message: err.response?.data?.error || "Não foi possível alterar o módulo.", type: "error" });
+      await refreshStatus();
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  const savable = !SELF_SAVING.includes(tab);
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
@@ -239,7 +277,7 @@ export default function SectorSettingsPage() {
           <div className="flex items-center gap-3">
             <SectorBadge icon={s.icon} color={s.color} />
             <div>
-              <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Configurações · {server.name}</h1>
+              <h1 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-slate-900 dark:text-gray-100">Configurações · {server.name} <ModuleStateChip active={server.active} published={server.published} /></h1>
               <p className="text-xs text-slate-500 dark:text-gray-500">
                 <span className="font-mono">{server.code}</span>
                 {server.department ? ` · gestor: chefe de ${server.department.name}` : " · sem departamento: a equipe configura"}
@@ -248,8 +286,7 @@ export default function SectorSettingsPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link to={sectorPath(code, "/materiais")} className="btn-secondary px-3.5 py-2 text-sm"><Palette size={14} /> {server.settings.catalogLabel}</Link>
-            <Link to={sectorPath(code, "/fluxo")} className="btn-secondary px-3.5 py-2 text-sm"><GitBranch size={14} /> Fluxo e status</Link>
+            {!server.active ? <Link to={sectorPath(code, "/previa")} className="btn-secondary px-3.5 py-2 text-sm"><Eye size={14} /> Pré-visualizar</Link> : null}
             {savable && (
               <>
                 {dirty && <button type="button" className="btn-secondary px-3.5 py-2 text-sm" onClick={() => { setDraft(editable(server)); setSaveError(""); }}><RotateCcw size={14} /> Descartar</button>}
@@ -268,7 +305,9 @@ export default function SectorSettingsPage() {
         )}
         <Alert message={saveError} />
 
-        <Tabs items={TABS} value={tab} onChange={onTab} />
+        <ReadinessPanel server={server} code={code} onTab={onTab} busy={publishing} onPublish={() => setPublished(true)} onUnpublish={() => setPublished(false)} />
+
+        <Tabs items={tabsFor(server.settings.catalogLabel)} value={tab} onChange={onTab} />
 
         {tab === "geral" && (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -379,15 +418,17 @@ export default function SectorSettingsPage() {
               </div>
               <p className="flex items-start gap-2 text-xs text-slate-500 dark:text-gray-400">
                 <Info size={13} className="mt-0.5 shrink-0" />
-                <span>As mensagens mostradas ao solicitante em cada status ficam em <Link to={sectorPath(code, "/fluxo")} className="text-brand-600 hover:underline dark:text-brand-400">Fluxo e status</Link>.</span>
+                <span>As mensagens mostradas ao solicitante em cada status ficam em <button type="button" onClick={() => onTab("fluxo")} className="text-brand-600 hover:underline dark:text-brand-400">Fluxo e status</button>.</span>
               </p>
             </section>
           </div>
         )}
 
-        {tab === "formulario" && <FormTab code={code} />}
-        {tab === "tags" && <TagsTab code={code} />}
-        {tab === "equipe" && <TeamTab code={code} />}
+        {tab === "catalogo" && <CatalogPage embedded onChanged={refreshStatus} />}
+        {tab === "formulario" && <FormTab code={code} onChanged={refreshStatus} />}
+        {tab === "fluxo" && <FlowEditorPage embedded onChanged={refreshStatus} />}
+        {tab === "tags" && <TagsTab code={code} onChanged={refreshStatus} />}
+        {tab === "equipe" && <TeamTab code={code} onChanged={refreshStatus} />}
       </main>
     </div>
   );

@@ -107,3 +107,57 @@ export function fieldKey(label, taken) {
   while (taken.has(key)) key = `${base}${n++}`;
   return key;
 }
+
+// ── Pré-visualização da tela de pedido ──────────────────────────────────────────
+// Na prévia nada vai ao servidor: as respostas são conferidas aqui com as mesmas regras de
+// validateRequestForm (backend/src/utils/sectorForm.js), conferidas por formUtils.test.js.
+// `fileCounts` = arquivos escolhidos por campo; `today` = YYYY-MM-DD no fuso do órgão.
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const isValidDate = (str) => {
+  if (!DATE_RE.test(str)) return false;
+  const d = new Date(`${str}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === str;
+};
+
+export function previewErrors(fields, answers, fileCounts, today) {
+  const errors = {};
+  const input = answers && typeof answers === "object" ? answers : {};
+  for (const field of fields) {
+    if (isFileField(field)) {
+      const count = fileCounts?.[field.key] ?? 0;
+      if (field.required && count === 0) errors[field.key] = "Anexe ao menos um arquivo";
+      if (count > (field.maxFiles ?? 10)) errors[field.key] = `Máximo de ${field.maxFiles ?? 10} arquivos`;
+      continue;
+    }
+    const raw = input[field.key];
+    if (field.type === "checkbox") {
+      if (field.required && !(raw === true || raw === "true")) errors[field.key] = "Marque para continuar";
+      continue;
+    }
+    const value = typeof raw === "string" ? raw.trim() : raw;
+    if (value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0)) {
+      if (field.required) errors[field.key] = "Campo obrigatório";
+      continue;
+    }
+    if (field.type === "number") {
+      const n = Number(value);
+      const min = field.min ?? 0;
+      const max = field.max ?? 1000000;
+      if (!Number.isInteger(n) || n < min || n > max) errors[field.key] = `Informe um número inteiro entre ${min} e ${max}`;
+    } else if (field.type === "date") {
+      if (!isValidDate(String(value))) errors[field.key] = "Data inválida";
+      else if (field.semantic && value < today) errors[field.key] = "A data não pode estar no passado";
+    } else if (field.type === "text" && String(value).length > 191) {
+      errors[field.key] = "Texto inválido (máx. 191 caracteres)";
+    }
+  }
+  // Prazo depois da data do evento (a mesma checagem de createRequest)
+  const deadline = fields.find((f) => f.semantic === "deliveryDate");
+  const event = fields.find((f) => f.semantic === "eventDate");
+  if (deadline && event && !errors[deadline.key] && !errors[event.key]) {
+    const d = input[deadline.key];
+    const e = input[event.key];
+    if (d && e && d > e) errors[deadline.key] = `Deve ser até ${event.label.toLowerCase()}`;
+  }
+  return errors;
+}

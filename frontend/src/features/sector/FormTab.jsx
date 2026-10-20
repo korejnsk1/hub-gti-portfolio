@@ -7,7 +7,7 @@ import FieldsEditor, { cleanFields, withIds } from "./FieldsEditor";
 
 // Aba "Formulário" da configuração do módulo: os campos gerais, que valem para toda solicitação
 // (os de uma subcategoria só ficam no cadastro dela, no catálogo).
-export default function FormTab({ code }) {
+export default function FormTab({ code, onChanged }) {
   const toast = useToast();
   const [server, setServer] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -42,6 +42,7 @@ export default function FormTab({ code }) {
       const { data } = await api.put(`/sectors/${code}/form`, { fields: cleanFields(draft) });
       toast({ message: data.archived?.length ? `Formulário salvo. Arquivados (tinham respostas): ${data.archived.join(", ")}.` : "Formulário salvo.", type: "success" });
       await load();
+      onChanged?.();
     } catch (err) {
       setErrors(err.response?.data?.errors ?? [err.response?.data?.error || "Não foi possível salvar o formulário."]);
     } finally {

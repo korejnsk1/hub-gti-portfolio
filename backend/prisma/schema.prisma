@@ -975,6 +975,9 @@ model Sector {
   prefix      String   @db.VarChar(8)
   description String?  @db.Text
   active      Boolean  @default(true)
+  // Rascunho (false): só a equipe, o gestor e o ADMIN o veem, enquanto montam; quem pede só o vê depois
+  // de publicado (POST /sectors/:code/publish, que confere a lista de pendências)
+  published   Boolean  @default(true)
   sortOrder   Int      @default(0)
   // [{ key, label, color, initial?, final?, done?, requesterNotice?, next: [{ to, by: "staff"|"requester"|"both", label?, requiresNote?, danger? }] }]
   statuses    Json

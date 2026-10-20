@@ -234,7 +234,8 @@ function TypeModal({ code, config, type, categoryId, onClose, onSaved }) {
   );
 }
 
-export default function CatalogPage() {
+// `embedded`: aba da tela de configuração (sem a moldura de página); `onChanged` avisa a página-mãe
+export default function CatalogPage({ embedded = false, onChanged }) {
   const { code } = useParams();
   const { user } = useAuth();
   const toast = useToast();
@@ -248,7 +249,7 @@ export default function CatalogPage() {
   const item = settings.itemLabel;
 
   const act = async (fn, fail) => {
-    try { await fn(); await reload(); } catch (err) { toast({ message: err.response?.data?.error || fail, type: "error" }); }
+    try { await fn(); await reload(); onChanged?.(); } catch (err) { toast({ message: err.response?.data?.error || fail, type: "error" }); }
   };
 
   // A ordem das subcategorias é uma só no módulo: trocar com a vizinha da mesma categoria
@@ -285,14 +286,14 @@ export default function CatalogPage() {
     ...categories.map((c) => ({ category: c, items: types.filter((t) => t.categoryId === c.id) })),
     ...(types.some((t) => !categories.some((c) => c.id === t.categoryId)) ? [{ category: null, items: types.filter((t) => !categories.some((c) => c.id === t.categoryId)) }] : []),
   ];
-  const done = () => { setEditingType(null); setEditingCategory(null); reload(); };
+  const done = () => { setEditingType(null); setEditingCategory(null); reload(); onChanged?.(); };
 
   return (
-    <div className="min-h-screen bg-canvas dark:bg-gray-950">
-      <main className="space-y-4 p-4 md:p-6">
+    <div className={embedded ? "" : "min-h-screen bg-canvas dark:bg-gray-950"}>
+      <main className={embedded ? "space-y-4" : "space-y-4 p-4 md:p-6"}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">{settings.catalogLabel} · {config.name}</h1>
+            {!embedded && <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">{settings.catalogLabel} · {config.name}</h1>}
             <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-500">Categorias e o que se pode pedir em cada uma. Itens desativados ficam ocultos, mas o histórico é mantido.</p>
           </div>
           {canEdit && <button className="btn-primary px-4 py-2 text-sm" onClick={() => setEditingCategory("new")}><FolderPlus size={15} /> Nova categoria</button>}

@@ -8,7 +8,7 @@ import { TagChip } from "./badges";
 
 // Aba "Tags e pendências" da configuração do módulo: as tags que a equipe aplica nas solicitações
 // (filtro no painel e gráfico nos relatórios) e as pendências prontas, abertas com um clique.
-export default function TagsTab({ code }) {
+export default function TagsTab({ code, onChanged }) {
   const toast = useToast();
   const [tags, setTags] = useState(null);
   const [draft, setDraft] = useState({ label: "", color: "#3b82f6" });
@@ -32,6 +32,7 @@ export default function TagsTab({ code }) {
       await fn();
       if (ok) toast({ message: ok, type: "success" });
       await load();
+      onChanged?.();
     } catch (err) {
       toast({ message: err.response?.data?.error || "Não foi possível salvar.", type: "error" });
     } finally {

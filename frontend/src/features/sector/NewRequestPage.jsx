@@ -6,7 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { Alert, Field, Spinner } from "../../components/ui";
 import { Lightbox } from "../osDetail/ImageDialogs";
 import { SectorLoading, formatBytes, sectorPath, todayStr, useSectorConfig } from "./sectorUtils";
-import { FILE_FIELDS, fileAccept, fileAccepted, isFileField, visibleFields } from "./formUtils";
+import { FILE_FIELDS, fileAccept, fileAccepted, isFileField, previewErrors, visibleFields } from "./formUtils";
 
 // Pedido a um módulo de setor, feito pela tela "Abrir chamado" (aba do setor ao lado da GTI), no mesmo
 // molde da abertura de chamado da GTI: à esquerda o material (com foto), à direita os detalhes, que
@@ -171,10 +171,15 @@ function FieldInput({ field, value, onChange, error }) {
   );
 }
 
-export default function NewRequestFlow({ code, onStep }) {
+// `preview`: pré-visualização para quem configura o módulo — confere as respostas aqui mesmo e mostra
+// como ficaria a confirmação, sem abrir pedido. `config` dispensa a busca (assistente de criação, em que
+// o módulo ainda não existe).
+export default function NewRequestFlow({ code, onStep, preview = false, config: configOverride }) {
   const nav = useNavigate();
   const { user } = useAuth();
-  const { config, error: loadError } = useSectorConfig(code);
+  const remote = useSectorConfig(code, { enabled: !configOverride });
+  const config = configOverride ?? remote.config;
+  const loadError = remote.error;
   const detailsRef = useRef(null);
 
   const [type, setType] = useState(null);
@@ -219,6 +224,20 @@ export default function NewRequestFlow({ code, onStep }) {
 
   async function submit(e) {
     e.preventDefault();
+    if (preview) {
+      const counts = Object.fromEntries(Object.entries(files).map(([k, list]) => [k, list.length]));
+      const errors = previewErrors(fields, answers, counts, todayStr());
+      setFieldErrors(errors);
+      if (Object.keys(errors).length) {
+        setError("Corrija os campos destacados");
+        detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      setError("");
+      const day = todayStr().replace(/-/g, "");
+      setDone({ preview: true, number: `${config.prefix || "PRE"}-${day}-0001`, approvalStatus: type.requiresApproval ? "PENDING" : "NOT_REQUIRED" });
+      return;
+    }
     setSending(true);
     setError("");
     setFieldErrors({});
@@ -238,6 +257,25 @@ export default function NewRequestFlow({ code, onStep }) {
     } finally {
       setSending(false);
     }
+  }
+
+  if (done?.preview) {
+    return (
+      <div className="card motion-rise mx-auto w-full max-w-md space-y-5 p-8 lg:col-span-2">
+        <div className="space-y-3 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400"><CheckCircle2 size={28} /></div>
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Tudo certo com o pedido</h2>
+            <p className="mt-1 font-mono text-sm text-brand-600 dark:text-brand-400">{done.number}</p>
+          </div>
+          <p className="text-sm text-slate-500 dark:text-gray-400">
+            Na pré-visualização nada é enviado. Com o módulo publicado, o pedido seria aberto com um número assim
+            {done.approvalStatus === "PENDING" ? " e iria primeiro para a aprovação do chefe de quem pediu." : " e a equipe seria avisada."}
+          </p>
+        </div>
+        <button type="button" className="btn-secondary w-full" onClick={() => { setDone(null); setType(null); setAnswers({}); setFiles({}); }}>Testar outro pedido</button>
+      </div>
+    );
   }
 
   if (done) {
@@ -326,7 +364,7 @@ export default function NewRequestFlow({ code, onStep }) {
 
               <div className="flex gap-2 pt-1">
                 <button type="submit" disabled={sending} className="btn-primary flex-1">
-                  {sending ? <><Spinner className="h-4 w-4" /> Enviando...</> : <><CheckCircle2 size={16} /> Abrir chamado</>}
+                  {sending ? <><Spinner className="h-4 w-4" /> Enviando...</> : <><CheckCircle2 size={16} /> {preview ? "Testar envio" : "Abrir chamado"}</>}
                 </button>
               </div>
             </form>
