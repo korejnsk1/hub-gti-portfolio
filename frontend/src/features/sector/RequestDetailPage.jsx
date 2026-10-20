@@ -17,7 +17,7 @@ import RequestMessages from "./RequestMessages";
 import { DeadlineChip, canViewSector, fmtDate, fmtDateTime, sectorPath, useSectorConfig, useSectorLive } from "./sectorUtils";
 import RequestTriage from "./RequestTriage";
 import ApprovalPanel from "./ApprovalPanel";
-import { answerText, semanticField } from "./formUtils";
+import { answerText, isFileField, semanticField } from "./formUtils";
 
 // Detalhe da solicitação — mesmo molde da OS: cabeçalho fixo com as ações do momento, os dados e a
 // conversa à esquerda e, à direita, o andamento (prazos, solicitante, responsável, histórico).
@@ -118,7 +118,7 @@ export default function RequestDetailPage() {
   }
 
   // Na ordem do formulário (o JSON do MySQL reordena as chaves)
-  const answered = allFields.filter((f) => req.formData[f.key] !== undefined && f.type !== "files");
+  const answered = allFields.filter((f) => req.formData[f.key] !== undefined && !isFileField(f));
   // Pedidos feitos antes de nome e contato virarem campos separados guardam os dois juntos em "responsavel"
   const legacyContact = req.formData.responsavel;
   const kindLabel = (k) => (k === "ENTREGA" ? "Entregues pela equipe" : k === "COMPLEMENTO" ? "Complementos" : fieldByKey[k]?.label ?? k);

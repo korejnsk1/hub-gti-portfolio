@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, ImageOff, Info, Paperclip, Phone, X, ZoomIn } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileText, ImageIcon, ImageOff, Info, Paperclip, Phone, X, ZoomIn } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import { Alert, Field, Spinner } from "../../components/ui";
 import { Lightbox } from "../osDetail/ImageDialogs";
 import { SectorLoading, formatBytes, sectorPath, todayStr, useSectorConfig } from "./sectorUtils";
-import { visibleFields } from "./formUtils";
+import { FILE_FIELDS, fileAccept, fileAccepted, isFileField, visibleFields } from "./formUtils";
 
 // Pedido a um módulo de setor, feito pela tela "Abrir chamado" (aba do setor ao lado da GTI), no mesmo
 // molde da abertura de chamado da GTI: à esquerda o material (com foto), à direita os detalhes, que
@@ -14,7 +14,6 @@ import { visibleFields } from "./formUtils";
 
 const MAX_BYTES = 15 * 1024 * 1024;
 const MAX_FILES = 10;
-const ACCEPT = ".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.rar,.psd,.ai,.eps,.cdr,.svg,.mp4";
 
 function Radio({ selected }) {
   return (
@@ -83,12 +82,15 @@ function TypeList({ types, selectedId, onSelect, onZoom, label = "Item" }) {
 function FilesField({ field, files, onChange, error }) {
   const input = useRef(null);
   const [localError, setLocalError] = useState("");
+  const max = field.maxFiles ?? MAX_FILES;
+  const AddIcon = field.type === "images" ? ImageIcon : field.type === "documents" ? FileText : Paperclip;
 
   function add(list) {
     const next = [...files];
     for (const f of list) {
+      if (!fileAccepted(field.type, f.name)) { setLocalError(`"${f.name}" não é aceito aqui. ${FILE_FIELDS[field.type].hint}.`); continue; }
       if (f.size > MAX_BYTES) { setLocalError(`"${f.name}" passa de 15 MB.`); continue; }
-      if (next.length >= (field.maxFiles ?? MAX_FILES)) { setLocalError(`Máximo de ${field.maxFiles ?? MAX_FILES} arquivos.`); break; }
+      if (next.length >= max) { setLocalError(`Máximo de ${max} arquivo${max !== 1 ? "s" : ""}.`); break; }
       next.push(f);
     }
     onChange(next);
@@ -98,9 +100,9 @@ function FilesField({ field, files, onChange, error }) {
     <Field label={`${field.label}${field.required ? " *" : ""}`} error={error || localError}>
       <div className="space-y-2">
         <button type="button" onClick={() => input.current?.click()} className="btn-secondary w-full justify-start text-slate-500 dark:text-gray-400">
-          <Paperclip size={15} /> Adicionar arquivo
+          <AddIcon size={15} /> {FILE_FIELDS[field.type].add}
         </button>
-        <input ref={input} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { setLocalError(""); add([...e.target.files]); e.target.value = ""; }} />
+        <input ref={input} type="file" multiple accept={fileAccept(field.type)} className="hidden" onChange={(e) => { setLocalError(""); add([...e.target.files]); e.target.value = ""; }} />
         {files.length > 0 && (
           <ul className="space-y-1">
             {files.map((f, i) => (
@@ -108,12 +110,13 @@ function FilesField({ field, files, onChange, error }) {
                 <Paperclip size={13} className="shrink-0 text-slate-400" />
                 <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-gray-200">{f.name}</span>
                 <span className="shrink-0 text-xs text-slate-400">{formatBytes(f.size)}</span>
-                <button type="button" onClick={() => onChange(files.filter((_, j) => j !== i))} className="text-slate-400 hover:text-red-500" title="Remover"><X size={14} /></button>
+                <button type="button" onClick={() => onChange(files.filter((_, j) => j !== i))} className="text-slate-400 hover:text-red-500" title="Remover" aria-label={`Remover ${f.name}`}><X size={14} /></button>
               </li>
             ))}
           </ul>
         )}
         {field.help && <p className="text-xs text-slate-400 dark:text-gray-500">{field.help}</p>}
+        <p className="text-[11px] text-slate-400 dark:text-gray-500">{FILE_FIELDS[field.type].hint} · até {max} arquivo{max !== 1 ? "s" : ""} de 15 MB</p>
       </div>
     </Field>
   );
@@ -221,9 +224,9 @@ export default function NewRequestFlow({ code, onStep }) {
     setFieldErrors({});
     try {
       const body = new FormData();
-      const visible = Object.fromEntries(fields.filter((f) => f.type !== "files").map((f) => [f.key, answers[f.key] ?? ""]));
+      const visible = Object.fromEntries(fields.filter((f) => !isFileField(f)).map((f) => [f.key, answers[f.key] ?? ""]));
       body.append("data", JSON.stringify({ typeId: type.id, fields: visible }));
-      for (const f of fields.filter((x) => x.type === "files")) {
+      for (const f of fields.filter(isFileField)) {
         for (const file of files[f.key] ?? []) body.append(f.key, file);
       }
       const { data } = await api.post(`/sectors/${code}/requests`, body);
@@ -313,8 +316,8 @@ export default function NewRequestFlow({ code, onStep }) {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 {fields.map((f) => (
-                  <div key={f.key} className={["textarea", "files", "multiselect", "checkbox"].includes(f.type) ? "sm:col-span-2" : ""}>
-                    {f.type === "files"
+                  <div key={f.key} className={isFileField(f) || ["textarea", "multiselect", "checkbox"].includes(f.type) ? "sm:col-span-2" : ""}>
+                    {isFileField(f)
                       ? <FilesField field={f} files={files[f.key] ?? []} onChange={(list) => setFiles((p) => ({ ...p, [f.key]: list }))} error={fieldErrors[f.key]} />
                       : <FieldInput field={f} value={answers[f.key]} onChange={(v) => setAnswers((p) => ({ ...p, [f.key]: v }))} error={fieldErrors[f.key]} />}
                   </div>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Archive, ArrowDown, ArrowUp, ChevronDown, Eye, Plus, RotateCcw, Star, Trash2 } from "lucide-react";
 import {
-  CONDITION_TYPES, FIELD_TYPES, HIGHLIGHT_TYPES, MAX_HIGHLIGHTS, PREFILLS, SEMANTICS, conditionValues, fieldKey, fieldTypeLabel,
+  CONDITION_TYPES, FIELD_TYPES, HIGHLIGHT_TYPES, MAX_HIGHLIGHTS, PREFILLS, SEMANTICS, conditionValues, fieldKey, fieldTypeLabel, isFileField, FILE_FIELDS,
 } from "./formUtils";
 
 // Construtor de campos — o mesmo para os campos gerais do módulo e os de cada subcategoria.
@@ -105,10 +105,11 @@ function FieldCard({ field, index, total, list, usage, types, allowHighlight, se
               <div><label className="field-label">Máximo</label><input type="number" className="field-input text-sm" value={field.max ?? ""} onChange={(e) => onPatch({ max: e.target.value === "" ? undefined : Number(e.target.value) })} /></div>
             </div>
           )}
-          {field.type === "files" && (
+          {isFileField(field) && (
             <div>
               <label className="field-label">Máximo de arquivos</label>
               <input type="number" min={1} max={10} className="field-input text-sm" value={field.maxFiles ?? 10} onChange={(e) => onPatch({ maxFiles: Number(e.target.value) || 1 })} />
+              <p className="mt-1 text-[11px] text-slate-400">{FILE_FIELDS[field.type].hint}.</p>
             </div>
           )}
           {(field.type === "text" || field.type === "textarea") && (

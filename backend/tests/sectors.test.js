@@ -137,7 +137,7 @@ describe("Abertura de solicitação", () => {
   });
 
   it("cria a solicitação com número, status inicial e anexos", async () => {
-    const res = await submit("user", bannerId, validFields(), [["referencias", Buffer.from("fakepng"), "ref.png"]]);
+    const res = await submit("user", bannerId, validFields(), [["referencias", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]), "ref.png"]]);
     expect(res.status).toBe(201);
     expect(res.body.number).toMatch(/^ASC-\d{8}-0001$/);
     expect(res.body.status).toBe("SOLICITADO");
@@ -943,5 +943,120 @@ describe("Aprovação do chefe (simples e dupla) e notificações", () => {
     expect((await req().post(`/api/sectors/JURIDICO/requests/${created.id}/transition`).set(await authFor("user")).send({ to: "CANCELADO", note: "Desisti" })).status).toBe(200);
     expect((await prisma.sectorRequest.findUnique({ where: { id: created.id } })).approvalStatus).toBe("CANCELED");
     expect((await req().get("/api/sectors/approvals/pending").set(await authFor("chefe"))).body.map((a) => a.request.id)).not.toContain(created.id);
+  });
+});
+
+describe("Campos de anexo: imagens, documentos e todos os arquivos", () => {
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("resto-do-png")]);
+  const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("resto-do-jpeg")]);
+  const PDF = Buffer.from("%PDF-1.4\n%resto do pdf");
+  const XLSX = Buffer.from("PK\x03\x04planilha");
+  let typeId;
+
+  const open = async (files, role = "user") => {
+    let r = req().post("/api/sectors/ANEXOS/requests").set(await authFor(role))
+      .field("data", JSON.stringify({ typeId, fields: { descricao: "Pedido com anexos" } }));
+    for (const [name, buf, filename] of files) r = r.attach(name, buf, filename);
+    return r;
+  };
+
+  beforeAll(async () => {
+    const admin = await authFor("admin");
+    const created = await req().post("/api/sectors").set(admin).send({ code: "anexos", name: "Anexos", prefix: "anx" });
+    expect(created.status).toBe(201);
+    const form = await req().put("/api/sectors/ANEXOS/form").set(admin).send({
+      fields: [
+        { key: "descricao", label: "Descrição", type: "textarea", required: true },
+        { key: "fotos", label: "Fotos", type: "images", maxFiles: 2 },
+        { key: "docs", label: "Documentos", type: "documents" },
+        { key: "outros", label: "Outros", type: "files" },
+      ],
+    });
+    expect(form.status).toBe(200);
+    expect(form.body.fields.find((f) => f.key === "fotos")).toMatchObject({ type: "images", maxFiles: 2 });
+    expect(form.body.fields.find((f) => f.key === "docs").maxFiles).toBe(10);
+    const type = await req().post("/api/sectors/ANEXOS/types").set(admin).send({ categoryId: await firstCategory("ANEXOS"), name: "Pedido" });
+    typeId = type.body.id;
+  });
+
+  it("o construtor valida o limite de arquivos dos tipos novos", async () => {
+    const admin = await authFor("admin");
+    const base = (await req().get("/api/sectors/ANEXOS/form").set(admin)).body.fields;
+    const res = await req().put("/api/sectors/ANEXOS/form").set(admin).send({ fields: [...base, { key: "mais", label: "Mais", type: "documents", maxFiles: 11 }] });
+    expect(res.body.error).toMatch(/de 1 a 10 arquivos/);
+    const highlight = await req().put("/api/sectors/ANEXOS/form").set(admin).send({ fields: [...base, { key: "mais", label: "Mais", type: "images", highlight: true }] });
+    expect(highlight.body.error).toMatch(/destacado/);
+  });
+
+  it("campo de imagens recusa documento; campo de documentos recusa imagem", async () => {
+    const pdfInImages = await open([["fotos", PDF, "contrato.pdf"]]);
+    expect(pdfInImages.status).toBe(400);
+    expect(pdfInImages.body.error).toMatch(/"Fotos" aceita só imagens/);
+    expect(pdfInImages.body.fields.fotos).toBeTruthy();
+    const svgInImages = await open([["fotos", Buffer.from("<svg/>"), "logo.svg"]]);
+    expect(svgInImages.status).toBe(400);
+    const jpgInDocs = await open([["docs", JPG, "foto.jpg"]]);
+    expect(jpgInDocs.status).toBe(400);
+    expect(jpgInDocs.body.fields.docs).toMatch(/aceita só documentos/);
+  });
+
+  it("cada campo aceita o seu grupo, e o campo geral aceita tudo", async () => {
+    const res = await open([
+      ["fotos", PNG, "foto.png"], ["docs", PDF, "oficio.pdf"], ["docs", XLSX, "planilha.xlsx"],
+      ["outros", Buffer.from("8BPS"), "arte.psd"], ["outros", JPG, "foto.jpg"],
+    ]);
+    expect(res.status).toBe(201);
+    const files = await prisma.sectorRequestFile.findMany({ where: { requestId: res.body.id }, orderBy: { id: "asc" } });
+    expect(files.map((f) => f.kind)).toEqual(["fotos", "docs", "docs", "outros", "outros"]);
+  });
+
+  it("o limite de arquivos do campo vale no servidor", async () => {
+    const res = await open([["fotos", PNG, "a.png"], ["fotos", PNG, "b.png"], ["fotos", PNG, "c.png"]]);
+    expect(res.status).toBe(400);
+    expect(res.body.fields.fotos).toMatch(/Máximo de 2/);
+  });
+
+  it("conteúdo precisa bater com o formato de quem abre no navegador", async () => {
+    const html = await open([["fotos", Buffer.from("<html><script>alert(1)</script></html>"), "foto.png"]]);
+    expect(html.status).toBe(400);
+    expect(html.body.error).toMatch(/não corresponde/);
+    const fakePdf = await open([["docs", Buffer.from("<html></html>"), "oficio.pdf"]]);
+    expect(fakePdf.status).toBe(400);
+    // .jpg que na verdade é PNG: aceito, guardado e servido como PNG
+    const renamed = await open([["fotos", PNG, "foto.jpg"]]);
+    expect(renamed.status).toBe(201);
+    const [file] = await prisma.sectorRequestFile.findMany({ where: { requestId: renamed.body.id } });
+    expect(file.filename).toMatch(/\.png$/);
+    expect(file.mime).toBe("image/png");
+    const download = await req().get(`/api/sectors/ANEXOS/requests/${renamed.body.id}/files/${file.id}`).set(await authFor("user"));
+    expect(download.headers["content-type"]).toMatch(/^image\/png/);
+    expect(download.headers["x-content-type-options"]).toBe("nosniff");
+  });
+
+  it("extensões que coincidem com nomes do protótipo não passam", async () => {
+    for (const name of ["x.constructor", "x.__proto__", "x.tostring", "x.hasownproperty"]) {
+      expect((await open([["outros", Buffer.from("x"), name]])).status).toBe(400);
+    }
+    const proto = await open([["__proto__", PNG, "foto.png"]]);
+    expect(proto.status).toBe(400);
+    expect(proto.body.error).toMatch(/Campo de arquivo inválido/);
+  });
+
+  it("campo de anexo com respostas não troca de tipo, nem entre os tipos de anexo", async () => {
+    const admin = await authFor("admin");
+    const form = (await req().get("/api/sectors/ANEXOS/form").set(admin)).body;
+    expect(form.usage.fotos).toBeGreaterThan(0);
+    const retyped = form.fields.map((f) => (f.key === "fotos" ? { ...f, type: "files" } : f));
+    expect((await req().put("/api/sectors/ANEXOS/form").set(admin).send({ fields: retyped })).body.error).toMatch(/tipo não pode mudar/);
+  });
+
+  it("anexos da conversa continuam aceitando qualquer formato permitido", async () => {
+    const created = await open([]);
+    const res = await req().post(`/api/sectors/ANEXOS/requests/${created.body.id}/files`).set(await authFor("user"))
+      .attach("files", Buffer.from("8BPS"), "arte.psd").attach("files", PDF, "oficio.pdf");
+    expect(res.status).toBe(201);
+    const fake = await req().post(`/api/sectors/ANEXOS/requests/${created.body.id}/files`).set(await authFor("user"))
+      .attach("files", Buffer.from("<html></html>"), "foto.png");
+    expect(fake.status).toBe(400);
   });
 });

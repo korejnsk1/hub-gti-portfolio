@@ -15,7 +15,7 @@ const OUTLINE = `${BTN} border border-slate-200 bg-white text-slate-700 hover:bg
 
 // Ícone da ação a partir do que ela faz no fluxo (o fluxo é editável, então nada aqui depende do nome do status):
 // entrega = check, encerramento/destrutiva = X, volta de um status final = reabrir, o resto = avançar
-const iconOf = (t, fromFinal) => (t.danger || (t.final && !t.done) ? XCircle : t.done ? CheckCircle2 : fromFinal ? RotateCcw : Play);
+export const iconOf = (t, fromFinal) => (t.danger || (t.final && !t.done) ? XCircle : t.done ? CheckCircle2 : fromFinal ? RotateCcw : Play);
 
 export function TransitionModal({ action, onClose, onConfirm, busy }) {
   const [note, setNote] = useState("");
