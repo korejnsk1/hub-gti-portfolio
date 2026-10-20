@@ -3,6 +3,8 @@ import { ImageOff } from "lucide-react";
 import Avatar from "../../components/kit/Avatar";
 import { usePeek } from "../peek/PeekContext";
 import { DeadlineChip, StatusPill, fmtDay, sectorPath } from "./sectorUtils";
+import { requestSummary } from "./formUtils";
+import { ApprovalBadge, FlagCount, PriorityBadge, SlaChip, TagList } from "./badges";
 
 // Cartão do quadro (mesmo desenho do cartão de chamado): material, quem pediu, prazo, número e responsável.
 // Clique abre o resumo rápido (peek); Ctrl/⌘+clique abre a página completa.
@@ -32,13 +34,18 @@ export default function SectorRequestCard({ code, request: r, final, showStatus 
         <div className="min-w-0">
           <p className="line-clamp-2 text-sm leading-snug text-slate-800 dark:text-gray-100">{r.typeName}</p>
           <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-gray-500">
-            {r.requesterName}{r.secretaria ? ` · ${r.secretaria}` : ""}
+            {[r.requesterName, requestSummary(r)].filter(Boolean).join(" · ")}
           </p>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
+        <ApprovalBadge status={r.approvalStatus} />
+        <PriorityBadge priority={r.priority} quiet />
+        <SlaChip dueAt={r.dueAt} final={final} quiet />
         <DeadlineChip date={r.deliveryDate} final={final} />
+        <FlagCount count={r.openFlags} />
+        <TagList tags={r.tags} />
         {showStatus && <StatusPill status={r.status} statusOf={statusOf} />}
       </div>
 

@@ -12,6 +12,7 @@ import PendingTasks from "./PendingTasks";
 import RejectDialog from "./RejectDialog";
 import useChefeData from "./useChefeData";
 import useRequesterTasks from "./useRequesterTasks";
+import ModuleApprovals, { useModuleApprovals } from "../sector/ModuleApprovals";
 
 // Painel do chefe de setor. Em "Pendências" fica tudo que espera uma decisão dele (aprovar chamados
 // do setor, eventos da GTI, autorizar OS, aceitar termos); em "Chamados do setor", o acompanhamento
@@ -58,9 +59,10 @@ export default function ChefeDashboard() {
   const tab = params.get("tab") === "setor" ? "setor" : "pendencias";
   const data = useChefeData();
   const tasks = useRequesterTasks();
+  const modules = useModuleApprovals();
   const [query, setQuery] = useState("");
 
-  const pending = data.approvals.length + data.gti.length + tasks.count;
+  const pending = data.approvals.length + data.gti.length + tasks.count + modules.items.length;
   const tabs = [
     { key: "pendencias", label: "Pendências", count: pending },
     { key: "setor", label: "Chamados do setor", count: data.open.length },
@@ -81,7 +83,7 @@ export default function ChefeDashboard() {
             <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">Painel de aprovações — Chefe de Setor</p>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => { data.reload(); tasks.reload(); }} title="Atualizar" aria-label="Atualizar" className="rounded-xl p-2 text-slate-500 transition hover:bg-white hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800"><RefreshCw size={16} /></button>
+            <button type="button" onClick={() => { data.reload(); tasks.reload(); modules.reload(); }} title="Atualizar" aria-label="Atualizar" className="rounded-xl p-2 text-slate-500 transition hover:bg-white hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800"><RefreshCw size={16} /></button>
             <Link to="/novo-chamado" className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Abrir chamado</Link>
           </div>
         </div>
@@ -102,6 +104,8 @@ export default function ChefeDashboard() {
                 </div>
               </section>
             )}
+
+            <ModuleApprovals data={modules} />
 
             {data.isGtiChief && data.gti.length > 0 && (
               <section aria-label="Eventos aguardando a GTI">

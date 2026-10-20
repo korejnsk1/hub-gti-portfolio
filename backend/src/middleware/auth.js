@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import { prisma } from "../config/prisma.js";
-import { effectiveRole, SECTOR_STAFF_ROLE } from "../utils/sector.js";
+import { effectiveRole, sectorAccess } from "../utils/sector.js";
 
 function extractToken(req) {
   if (req.cookies?.hd_token) return req.cookies.hd_token;
@@ -21,7 +21,10 @@ export async function authRequired(req, res, next) {
     // independente do que estava no JWT quando foi emitido
     const dbUser = await prisma.user.findUnique({
       where: { id: req.user.id },
-      select: { role: true, active: true, nucleoResponsavel: true, sector: true },
+      select: {
+        role: true, active: true, nucleoResponsavel: true, sector: true,
+        sectorMemberships: { select: { sectorCode: true } },
+      },
     });
     if (!dbUser || !dbUser.active) {
       return res.status(401).json({ error: "Token inválido ou expirado" });
@@ -32,6 +35,7 @@ export async function authRequired(req, res, next) {
       ...req.user,
       role: effectiveRole(dbUser),
       sector: dbUser.sector,
+      sectors: dbUser.sectorMemberships.map((m) => m.sectorCode),
       nucleoResponsavel: dbUser.nucleoResponsavel,
     };
 
@@ -66,17 +70,21 @@ export function requireRole(...roles) {
   };
 }
 
-// Acesso à área interna de um módulo de setor (:code na rota): a equipe do próprio setor tem
-// acesso total; o ADMIN da GTI só supervisiona (leitura). Técnicos de outros setores e da GTI
-// ficam de fora.
-export function sectorStaff({ write = true } = {}) {
-  return (req, res, next) => {
+// Acesso à área interna de um módulo de setor (:code na rota), por nível:
+//  · read   = equipe, gestor e ADMIN da GTI (supervisão);
+//  · write  = só a equipe (quem atende);
+//  · manage = só o gestor (ADMIN da GTI ou chefe do departamento do módulo) — configuração.
+// Técnicos de outros setores e da GTI que não são membros ficam de fora.
+export function sectorStaff({ level = "write" } = {}) {
+  return async (req, res, next) => {
     const code = String(req.params.code || "").toUpperCase();
-    const u = req.user;
-    const own = u?.role === SECTOR_STAFF_ROLE && u.sector === code;
-    const supervising = u?.role === "ADMIN" && !write;
-    if (!own && !supervising) return res.status(403).json({ error: "Acesso negado" });
+    const sector = await prisma.sector.findUnique({ where: { code }, select: { code: true, departmentId: true } });
+    if (!sector) return res.status(404).json({ error: "Módulo não encontrado" });
+    const access = await sectorAccess(req.user, sector);
+    const allowed = level === "manage" ? access.manager : level === "read" ? access.canSeeAll : access.member;
+    if (!allowed) return res.status(403).json({ error: "Acesso negado" });
     req.sectorCode = code;
+    req.sectorAccess = access;
     next();
   };
 }

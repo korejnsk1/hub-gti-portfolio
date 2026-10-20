@@ -8,7 +8,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // Usa as credenciais do .env raiz, trocando apenas o banco para helpdesk_test
 const rootEnv = dotenv.config({ path: resolve(__dirname, "../.env") }).parsed ?? {};
 const rootPassword = rootEnv.MYSQL_ROOT_PASSWORD || "root";
-const testDbUrl = `mysql://root:${rootPassword}@localhost:3303/helpdesk_test`;
+const testDbUrl = `mysql://root:${rootPassword}@${process.env.TEST_DB_HOST || "localhost"}:${process.env.TEST_DB_PORT || 3303}/helpdesk_test`;
 
 export default defineConfig({
   test: {

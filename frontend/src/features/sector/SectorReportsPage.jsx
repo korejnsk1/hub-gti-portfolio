@@ -6,7 +6,8 @@ import { api } from "../../lib/api";
 import { ChartShell, ChartState, KpiCard, RankBars, useChartTheme } from "../analytics/charts";
 import { fmtMonth, localDateStr } from "../analytics/dates";
 import PeriodBar from "../analytics/PeriodBar";
-import { DeadlineTag, SectorLoading, StatusPill, sectorPath, useSectorConfig } from "./sectorUtils";
+import { DeadlineTag, FeatureOff, SectorLoading, StatusPill, sectorPath, useSectorConfig } from "./sectorUtils";
+import { semanticField } from "./formUtils";
 
 // Relatórios do setor — só dados do módulo (solicitações do próprio setor), nunca da GTI.
 // O recorte é pela data de abertura do pedido.
@@ -44,9 +45,14 @@ export default function SectorReportsPage() {
   useEffect(() => { load(); }, [load]);
 
   if (!config) return <SectorLoading error={error} />;
+  if (config.settings.features?.reports === false) return <FeatureOff config={config} feature="reports" />;
 
   const t = data?.totals;
   const lead = hoursLabel(t?.avgLeadHours);
+  // Indicadores de prazo e de quantidade só existem se o formulário tiver esses campos especiais
+  const deadline = semanticField(config, "deliveryDate");
+  const quantity = semanticField(config, "quantity");
+  const hasSla = config.types.some((x) => x.slaHours);
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
@@ -63,10 +69,12 @@ export default function SectorReportsPage() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <KpiCard label="Pedidos no período" value={t?.requested ?? 0} loading={loading && !data} hint={`${t?.active ?? 0} em aberto`} />
         <KpiCard label="Concluídos" value={t?.done ?? 0} loading={loading && !data} hint={`${t?.closedWithoutDelivery ?? 0} recusados/cancelados`} />
-        <KpiCard label="Atrasados agora" value={t?.overdue ?? 0} loading={loading && !data} hint="Em aberto com prazo vencido" />
-        <KpiCard label="Concluídos no prazo" value={t?.onTimeRate ?? "—"} unit={t?.onTimeRate != null ? "%" : undefined} loading={loading && !data} hint="Entrega até a data pedida" />
+        {deadline && <KpiCard label="Atrasados agora" value={t?.overdue ?? 0} loading={loading && !data} hint={`Em aberto com ${deadline.label.toLowerCase()} vencido`} />}
+        {deadline && <KpiCard label="Concluídos no prazo" value={t?.onTimeRate ?? "—"} unit={t?.onTimeRate != null ? "%" : undefined} loading={loading && !data} hint={`Concluído até ${deadline.label.toLowerCase()}`} />}
         <KpiCard label="Tempo médio até concluir" value={lead === "—" ? "—" : lead.value} unit={lead === "—" ? undefined : lead.unit} loading={loading && !data} hint="Da abertura à conclusão" />
-        <KpiCard label="Unidades impressas pedidas" value={t?.printedUnits ?? 0} loading={loading && !data} hint="Soma das quantidades" />
+        {quantity && <KpiCard label={`${quantity.label} (soma)`} value={t?.quantityTotal ?? 0} loading={loading && !data} hint="Soma das quantidades pedidas" />}
+        {hasSla && <KpiCard label="Concluídos dentro do SLA" value={t?.slaRate ?? "—"} unit={t?.slaRate != null ? "%" : undefined} loading={loading && !data} hint="Concluídos antes do limite do SLA" />}
+        {hasSla && <KpiCard label="SLA estourado agora" value={t?.slaBreached ?? 0} loading={loading && !data} hint="Em aberto além do limite" />}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
@@ -114,20 +122,33 @@ export default function SectorReportsPage() {
       </div>
 
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-        <ChartShell title="Materiais mais pedidos" icon={Layers}>
+        <ChartShell title="Mais pedidos" icon={Layers}>
           <ChartState loading={loading && !data} empty={!data?.byType.length}><RankBars data={data?.byType ?? []} xKey="key" yKey="count" /></ChartState>
         </ChartShell>
-        <ChartShell title="Por secretaria" icon={Building2}>
-          <ChartState loading={loading && !data} empty={!data?.bySecretaria.length}><RankBars data={data?.bySecretaria ?? []} xKey="key" yKey="count" /></ChartState>
+        {config.categories.length > 1 && (
+          <ChartShell title="Por categoria" icon={Layers}>
+            <ChartState loading={loading && !data} empty={!data?.byCategory?.length}><RankBars data={data?.byCategory ?? []} xKey="key" yKey="count" /></ChartState>
+          </ChartShell>
+        )}
+        <ChartShell title="Por prioridade" icon={Layers}>
+          <ChartState loading={loading && !data} empty={!data?.byPriority?.some((p) => p.count)}><RankBars data={(data?.byPriority ?? []).filter((p) => p.count).map((p) => ({ key: p.label, count: p.count }))} xKey="key" yKey="count" /></ChartState>
         </ChartShell>
-        <ChartShell title="Setores que mais pedem" icon={Building2}>
-          <ChartState loading={loading && !data} empty={!data?.bySetor.length}><RankBars data={data?.bySetor ?? []} xKey="key" yKey="count" /></ChartState>
-        </ChartShell>
+        {config.tags.length > 0 && (
+          <ChartShell title="Por tag" icon={Layers}>
+            <ChartState loading={loading && !data} empty={!data?.byTag?.length}><RankBars data={data?.byTag ?? []} xKey="key" yKey="count" /></ChartState>
+          </ChartShell>
+        )}
+        {/* Um gráfico por campo destacado no painel (Configurações › Formulário) */}
+        {(data?.byField ?? []).map((f) => (
+          <ChartShell key={f.key} title={`Por ${f.label.toLowerCase()}`} icon={Building2}>
+            <ChartState loading={loading && !data} empty={!f.items.length}><RankBars data={f.items} xKey="key" yKey="count" /></ChartState>
+          </ChartShell>
+        ))}
         <ChartShell title="Pedidos por responsável" icon={Users}>
           <ChartState loading={loading && !data} empty={!data?.byAssignee.length}><RankBars data={data?.byAssignee ?? []} xKey="key" yKey="count" /></ChartState>
         </ChartShell>
 
-        <ChartShell title="Próximas entregas" icon={CalendarClock} className="md:col-span-2">
+        {deadline && <ChartShell title="Próximos prazos" icon={CalendarClock} className="md:col-span-2">
           <ChartState loading={loading && !data} empty={!data?.upcoming.length}>
             <ul className="divide-y divide-slate-100 dark:divide-gray-800">
               {(data?.upcoming ?? []).map((u) => (
@@ -141,7 +162,7 @@ export default function SectorReportsPage() {
               ))}
             </ul>
           </ChartState>
-        </ChartShell>
+        </ChartShell>}
       </div>
       </main>
     </div>

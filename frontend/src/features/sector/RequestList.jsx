@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { CalendarClock, ImageOff, PartyPopper } from "lucide-react";
 import Avatar from "../../components/kit/Avatar";
 import { DeadlineTag, StatusPill, fmtDate, sectorPath } from "./sectorUtils";
+import { requestSummary } from "./formUtils";
 
 // Lista de solicitações (painel da equipe e "meus pedidos"): uma linha por pedido, que vira
 // cartão empilhado no celular. `showRequester` esconde/mostra quem pediu (só faz sentido para a equipe).
@@ -25,13 +26,13 @@ export default function RequestList({ code, items, config, statusOf, showRequest
                 <span className="font-mono text-[11px] text-slate-400">{r.number}</span>
               </div>
               <div className="truncate text-xs text-slate-500 dark:text-gray-400">
-                {showRequester ? `${r.requesterName}${r.secretaria ? ` · ${r.secretaria}` : ""}${r.setor ? ` · ${r.setor}` : ""}` : [r.secretaria, r.setor].filter(Boolean).join(" · ") || "—"}
+                {[showRequester ? r.requesterName : null, requestSummary(r)].filter(Boolean).join(" · ") || "—"}
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs md:justify-end">
-            <span className="flex items-center gap-1 text-slate-500 dark:text-gray-400" title="Entrega da arte">
+            <span className="flex items-center gap-1 text-slate-500 dark:text-gray-400" title="Prazo">
               <CalendarClock size={13} /> <DeadlineTag date={r.deliveryDate} final={finals.has(r.status)} />
             </span>
             <span className="flex items-center gap-1 text-slate-500 dark:text-gray-400" title="Data do evento">

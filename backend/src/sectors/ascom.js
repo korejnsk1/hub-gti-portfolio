@@ -1,6 +1,6 @@
-// Módulo ASCOM (Assessoria de Comunicação) — pedidos de materiais gráficos.
-// Substitui o Google Forms "Pedidos de Materiais Gráficos". Um novo setor é só outro arquivo
-// como este, registrado em sectors/index.js: fluxo de status, formulário de abertura e catálogo.
+// Modelo do módulo ASCOM (Assessoria de Comunicação) — pedidos de materiais gráficos.
+// Substitui o Google Forms "Pedidos de Materiais Gráficos". É só a semente: cria o módulo na primeira
+// subida (ver sectors/index.js); depois disso tudo é editado pela tela de configuração do módulo.
 
 const staff = "staff";
 const both = "both";
@@ -12,11 +12,17 @@ export default {
   prefix: "ASC",
   description: "Assessoria de Comunicação — banners, flyers, cards, adesivos e demais materiais gráficos",
   sortOrder: 1,
+  // Categoria em que o catálogo inicial entra (a equipe cria outras depois)
+  category: "Materiais gráficos",
 
   // Aviso e contato exibidos no topo do formulário de pedido (vieram do Google Forms)
   settings: {
     // Título da coluna do catálogo na tela "Abrir chamado"
     catalogTitle: "Solicitação de material gráfico",
+    catalogLabel: "Materiais",
+    itemLabel: "material",
+    icon: "Megaphone",
+    color: "#f97316",
     notice: "A ASCOM avaliará a adequação do formato, a viabilidade de produção e o prazo de atendimento. Solicitações com informações incompletas poderão retornar ao setor para complementação.",
     contact: { label: "Dúvidas? Fale com a ASCOM", phone: "(92) 90000-0000" },
   },
@@ -91,13 +97,15 @@ export default {
 
   // `semantic` liga o campo a uma coluna indexada de SectorRequest (filtro, calendário, relatórios).
   // `prefill` sugere o valor a partir do perfil de quem pede. `showWhen.typeName` só exibe o campo
-  // para aquele item do catálogo; `onlyIfType: "requiresQuantity"` só para itens impressos.
+  // para aquele item do catálogo; `onlyIfType: "requiresQuantity"` só para itens impressos. Esses dois
+  // são do formato antigo: na primeira subida viram `showWhen.typeIds` (ver upgradeFormV2 em index.js).
+  // `highlight` mostra a resposta nos cartões do painel e vira filtro e gráfico nos relatórios.
   formFields: [
     {
-      key: "secretaria", label: "Secretaria Executiva", type: "select", required: true,
+      key: "secretaria", label: "Secretaria Executiva", type: "select", required: true, highlight: true,
       options: ["SEDH", "SEDCA", "SECID", "SEPM", "SEADPI"],
     },
-    { key: "setor", label: "Setor / Departamento / Gerência", type: "text", required: true, prefill: "department" },
+    { key: "setor", label: "Setor / Departamento / Gerência", type: "text", required: true, prefill: "department", highlight: true },
     { key: "responsavelNome", label: "Nome do responsável", type: "text", required: true, prefill: "name", help: "Quem a ASCOM deve procurar para tirar dúvidas." },
     { key: "responsavelContato", label: "Contato do responsável", type: "text", required: true, prefill: "phone", help: "Telefone ou WhatsApp." },
     { key: "memorando", label: "Número do memorando ou processo", type: "text", required: true },

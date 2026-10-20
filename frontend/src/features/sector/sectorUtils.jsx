@@ -10,11 +10,20 @@ import { Spinner } from "../../components/ui";
 
 export const SECTOR_STAFF_ROLE = "SECTOR_STAFF";
 
-// Equipe do próprio setor (age) ou ADMIN da GTI (só supervisiona)
-export const isSectorStaff = (user, code) => user?.role === SECTOR_STAFF_ROLE && user.sector === String(code).toUpperCase();
-export const canViewSector = (user, code) => isSectorStaff(user, code) || user?.role === "ADMIN";
+// Equipe do módulo (age), gestor (configura: ADMIN da GTI ou chefe do departamento do módulo) e
+// ADMIN da GTI (supervisiona). As listas vêm de /auth/me.
+const upper = (code) => String(code).toUpperCase();
+export const isSectorStaff = (user, code) =>
+  !!user?.sectorMemberships?.some((s) => s.code === upper(code))
+  || (user?.role === SECTOR_STAFF_ROLE && user.sector === upper(code));
+export const canManageSector = (user, code) => user?.role === "ADMIN" || !!user?.sectorManaged?.includes(upper(code));
+export const canViewSector = (user, code) => isSectorStaff(user, code) || canManageSector(user, code);
 
 export const sectorPath = (code, sub = "") => `/setor/${String(code).toLowerCase()}${sub}`;
+
+// Evento de janela: a configuração de algum módulo mudou (menu e telas recarregam a lista)
+export const SECTORS_CHANGED = "hd:sectors-changed";
+export const notifySectorsChanged = () => window.dispatchEvent(new Event(SECTORS_CHANGED));
 // Pedidos aos setores nascem na tela "Abrir chamado", na aba do setor
 export const newRequestPath = (code) => `/novo-chamado?setor=${String(code).toLowerCase()}`;
 
@@ -93,12 +102,32 @@ export function useSectorLive(code, onChange) {
 }
 
 // ── Guarda de rota: página interna do setor ──────────────────────────────────────
-// Só equipe do setor e ADMIN (supervisão) entram; os demais voltam para as próprias solicitações.
+// Só equipe, gestor e ADMIN (supervisão) entram; os demais voltam para as próprias solicitações.
 export function SectorStaffRoute({ children }) {
   const { code } = useParams();
   const { user } = useAuth();
   if (!canViewSector(user, code)) return <Navigate to={sectorPath(code, "/minhas")} replace />;
   return children;
+}
+
+// Configuração do módulo: só o gestor (chefe do departamento dono) e o ADMIN
+export function SectorManagerRoute({ children }) {
+  const { code } = useParams();
+  const { user } = useAuth();
+  if (!canManageSector(user, code)) return <Navigate to={sectorPath(code)} replace />;
+  return children;
+}
+
+// Tela desligada na configuração do módulo (ver Configurações > Telas e painel)
+export function FeatureOff({ config, feature, children }) {
+  if (config?.settings?.features?.[feature] !== false) return children;
+  return (
+    <div className="p-4 md:p-6">
+      <div className="card px-6 py-12 text-center text-sm text-slate-500 dark:text-gray-400">
+        Esta tela está desligada neste módulo. O gestor pode religá-la em Configurações › Telas e painel.
+      </div>
+    </div>
+  );
 }
 
 // ── Pílula de status: mesmo desenho do StatusBadge da GTI, com a cor vinda do fluxo do setor ──
@@ -151,8 +180,8 @@ export function groupByColumn(items, columns) {
   return out;
 }
 
-// Etiqueta do prazo de entrega da arte (neutra; vermelha se atrasado, âmbar se perto)
-export function DeadlineChip({ date, final, prefix = "Entrega" }) {
+// Etiqueta do prazo da solicitação (neutra; vermelha se atrasado, âmbar se perto)
+export function DeadlineChip({ date, final, prefix = "Prazo" }) {
   if (!date) return null;
   const diff = daysUntil(date);
   const tone = final || diff > 2
@@ -164,7 +193,7 @@ export function DeadlineChip({ date, final, prefix = "Entrega" }) {
   return <span title={`${prefix}: ${fmtDate(date)}`} className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-4 ${tone}`}>{label}</span>;
 }
 
-// Prazo de entrega da arte: vermelho se atrasado, âmbar se perto
+// Prazo da solicitação: vermelho se atrasado, âmbar se perto
 export function DeadlineTag({ date, final }) {
   if (!date) return <span className="text-slate-400">—</span>;
   const diff = daysUntil(date);

@@ -58,7 +58,7 @@ export default function useSectorCalendar(code, statusOf) {
       const st = statusOf(r.status);
       if (st.final && !st.done) continue;
       const done = !!st.final;
-      if (r.deliveryDate) list.push({ kind: "delivery", key: `d-${r.id}`, id: r.id, title: `Arte: ${r.typeName}`, color: KIND_COLOR.delivery, startDate: parseDay(r.deliveryDate), endDate: parseDay(r.deliveryDate), rawStart: r.deliveryDate, request: r, done });
+      if (r.deliveryDate) list.push({ kind: "delivery", key: `d-${r.id}`, id: r.id, title: `Prazo: ${r.typeName}`, color: KIND_COLOR.delivery, startDate: parseDay(r.deliveryDate), endDate: parseDay(r.deliveryDate), rawStart: r.deliveryDate, request: r, done });
       if (r.eventDate) list.push({ kind: "event", key: `e-${r.id}`, id: r.id, title: `Evento: ${r.typeName}`, color: KIND_COLOR.event, startDate: parseDay(r.eventDate), endDate: parseDay(r.eventDate), rawStart: r.eventDate, request: r, done });
     }
     for (const rem of reminders) {

@@ -7,6 +7,8 @@ import Tag from "../../components/kit/Tag";
 import PeekShell, { PeekSection } from "../peek/PeekShell";
 import useQuickAction from "../peek/useQuickAction";
 import { DeadlineChip, StatusPill, fmtDate, sectorPath, useSectorConfig, useSectorLive } from "./sectorUtils";
+import { requestSummary, semanticField } from "./formUtils";
+import { ApprovalBadge, FlagCount, PriorityBadge, SlaChip, TagList } from "./badges";
 
 // Resumo da solicitação no painel lateral (mesmo molde do resumo de chamado/OS). Ação rápida: assumir
 // a solicitação; mudar de status continua só na página completa.
@@ -39,13 +41,17 @@ export default function SectorPeek({ code, id }) {
     <button type="button" disabled={action.busy} onClick={assume} className="btn-primary px-3 py-1.5 text-xs"><UserCheck size={14} /> Assumir</button>
   );
 
-  const content = req?.formData?.conteudo;
+  // Primeira resposta de texto longo (ex.: ASCOM → conteúdo do material), como resumo do pedido
+  const longField = req && config ? [...(req.type?.fields ?? []), ...config.formFields].find((f) => f.type === "textarea" && req.formData?.[f.key]) : null;
+  const content = longField ? req.formData[longField.key] : null;
+  const deadlineLabel = semanticField(config, "deliveryDate")?.label ?? "Prazo";
+  const eventLabel = semanticField(config, "eventDate")?.label ?? "Data do evento";
 
   return (
     <PeekShell
       eyebrow={req?.number}
       title={req?.typeName ?? "Solicitação"}
-      subtitle={req ? [req.secretaria, req.setor].filter(Boolean).join(" · ") : null}
+      subtitle={req ? requestSummary(req) || req.categoryName : null}
       fullHref={sectorPath(code, `/solicitacao/${id}`)}
       loading={!req && !error}
       error={error}
@@ -58,12 +64,19 @@ export default function SectorPeek({ code, id }) {
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill status={req.status} statusOf={statusOf} />
             {req.quantity != null && <Tag>{req.quantity} un.</Tag>}
+            <ApprovalBadge status={req.approvalStatus} />
+            <PriorityBadge priority={req.priority} quiet />
+            <SlaChip dueAt={req.dueAt} final={final} />
+            <FlagCount count={req.openFlags} />
+            <TagList tags={req.tags} max={4} />
           </div>
 
-          <PeekSection title="Prazos">
-            <p className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200"><CalendarClock size={13} className="shrink-0 text-slate-400" /> Entrega da arte <DeadlineChip date={req.deliveryDate} final={final} prefix="" /></p>
-            <p className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200"><PartyPopper size={13} className="shrink-0 text-slate-400" /> Evento {fmtDate(req.eventDate)}</p>
-          </PeekSection>
+          {(req.deliveryDate || req.eventDate) && (
+            <PeekSection title="Prazos">
+              {req.deliveryDate && <p className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200"><CalendarClock size={13} className="shrink-0 text-slate-400" /> {deadlineLabel} <DeadlineChip date={req.deliveryDate} final={final} prefix="" /></p>}
+              {req.eventDate && <p className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200"><PartyPopper size={13} className="shrink-0 text-slate-400" /> {eventLabel} {fmtDate(req.eventDate)}</p>}
+            </PeekSection>
+          )}
 
           <PeekSection title="Solicitante">
             <p className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200">
@@ -79,7 +92,7 @@ export default function SectorPeek({ code, id }) {
           </PeekSection>
 
           {content && (
-            <PeekSection title="Conteúdo">
+            <PeekSection title={longField.label}>
               <p className="line-clamp-6 whitespace-pre-wrap break-words text-sm text-slate-700 [overflow-wrap:anywhere] dark:text-gray-200">{content}</p>
             </PeekSection>
           )}
