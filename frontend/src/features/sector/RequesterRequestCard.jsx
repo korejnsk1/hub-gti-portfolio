@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { TypeTile } from "./SectorRequestCard";
 import { DeadlineChip, StatusPill, fmtDay, progressOf, sectorPath } from "./sectorUtils";
+import { requestSummary } from "./formUtils";
+import { ApprovalBadge } from "./badges";
 
 // Cartão de um pedido de quem o abriu — mesmo desenho do cartão de chamado: número, situação,
 // material, uma barra de etapas que mostra o andamento de relance e o prazo.
@@ -41,13 +43,14 @@ export default function RequesterRequestCard({ code, request: r, config, statusO
         <TypeTile photo={r.typePhoto} name={r.typeName} className="h-10 w-14" />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-slate-800 dark:text-gray-100" title={r.typeName}>{r.typeName}</p>
-          <p className="truncate text-xs text-slate-400 dark:text-gray-500">{[r.secretaria, r.setor].filter(Boolean).join(" · ") || "—"}</p>
+          <p className="truncate text-xs text-slate-400 dark:text-gray-500">{requestSummary(r) || r.categoryName || "—"}</p>
         </div>
       </div>
 
       {progress.steps.length > 0 && <Progress stages={progress.steps} at={progress.at} done={progress.done} closed={progress.closed} label={status.label} />}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-slate-100 pt-3 dark:border-gray-700/60">
+        <ApprovalBadge status={r.approvalStatus} />
         <DeadlineChip date={r.deliveryDate} final={!!status.final} />
         <span className="ml-auto text-xs text-slate-400 dark:text-gray-500">
           {r.completedAt ? `Concluído ${fmtDay(r.completedAt)}` : `Aberto ${fmtDay(r.createdAt)}`}

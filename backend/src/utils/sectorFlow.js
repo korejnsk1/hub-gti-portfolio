@@ -1,6 +1,5 @@
-// Regras puras dos módulos de setor: fluxo de status e validação do formulário de abertura.
-// Tudo é guiado pelos JSON de Sector.statuses / Sector.formFields — nenhuma regra de um setor
-// específico mora aqui.
+// Regras puras do fluxo de status dos módulos de setor (Sector.statuses). O formulário de abertura
+// fica em sectorForm.js. Nenhuma regra de um setor específico mora aqui.
 
 export const statusByKey = (statuses, key) => statuses.find((s) => s.key === key) ?? null;
 export const initialStatus = (statuses) => statuses.find((s) => s.initial) ?? statuses[0];
@@ -11,85 +10,6 @@ export function availableTransitions(statuses, fromKey, viewer) {
   const from = statusByKey(statuses, fromKey);
   if (!from) return [];
   return (from.next ?? []).filter((e) => e.by === viewer || e.by === "both");
-}
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function isValidDate(str) {
-  if (!DATE_RE.test(str)) return false;
-  const d = new Date(`${str}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === str;
-}
-
-// O campo aparece para este item do catálogo? (showWhen / onlyIfType)
-export function fieldApplies(field, type) {
-  if (field.showWhen?.typeName && field.showWhen.typeName !== type?.name) return false;
-  if (field.onlyIfType && !type?.[field.onlyIfType]) return false;
-  return true;
-}
-
-// Valida as respostas e separa o que vira coluna indexada (semantic). Retorna { errors, formData, columns }.
-// `fileCounts` = quantos arquivos chegaram por campo; `today` = YYYY-MM-DD no fuso do órgão.
-export function validateRequestForm(formFields, type, answers, fileCounts, today) {
-  const errors = {};
-  const formData = {};
-  const columns = { quantity: null, deliveryDate: null, eventDate: null };
-  const input = answers && typeof answers === "object" ? answers : {};
-
-  for (const field of formFields) {
-    if (!fieldApplies(field, type)) continue;
-
-    if (field.type === "files") {
-      const count = fileCounts?.[field.key] ?? 0;
-      if (field.required && count === 0) errors[field.key] = "Anexe ao menos um arquivo";
-      if (count > (field.maxFiles ?? 10)) errors[field.key] = `Máximo de ${field.maxFiles ?? 10} arquivos`;
-      continue;
-    }
-
-    const raw = input[field.key];
-    const value = typeof raw === "string" ? raw.trim() : raw;
-    const empty = value === undefined || value === null || value === "";
-
-    if (empty) {
-      if (field.required) errors[field.key] = "Campo obrigatório";
-      continue;
-    }
-
-    switch (field.type) {
-      case "text":
-        if (typeof value !== "string" || value.length > 191) { errors[field.key] = "Texto inválido (máx. 191 caracteres)"; continue; }
-        formData[field.key] = value;
-        break;
-      case "textarea":
-        if (typeof value !== "string" || value.length > 8000) { errors[field.key] = "Texto muito longo (máx. 8000 caracteres)"; continue; }
-        formData[field.key] = value;
-        break;
-      case "select":
-        if (!field.options?.includes(value)) { errors[field.key] = "Opção inválida"; continue; }
-        formData[field.key] = value;
-        break;
-      case "number": {
-        const n = Number(value);
-        if (!Number.isInteger(n) || n < (field.min ?? 0) || n > 1_000_000) { errors[field.key] = "Número inválido"; continue; }
-        formData[field.key] = n;
-        break;
-      }
-      case "date":
-        if (typeof value !== "string" || !isValidDate(value)) { errors[field.key] = "Data inválida"; continue; }
-        if (field.semantic && value < today) { errors[field.key] = "A data não pode estar no passado"; continue; }
-        formData[field.key] = value;
-        break;
-      default:
-        errors[field.key] = "Tipo de campo desconhecido";
-        continue;
-    }
-
-    if (field.semantic === "quantity") columns.quantity = formData[field.key];
-    if (field.semantic === "deliveryDate") columns.deliveryDate = formData[field.key];
-    if (field.semantic === "eventDate") columns.eventDate = formData[field.key];
-  }
-
-  return { errors, formData, columns };
 }
 
 // ── Fluxo editável ──────────────────────────────────────────────────────────────

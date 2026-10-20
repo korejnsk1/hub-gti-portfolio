@@ -1,15 +1,17 @@
 import { z } from "zod";
 import multer from "multer";
 import fs from "fs";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { avatarUrl } from "../utils/avatarPhoto.js";
 import { notifyUsers } from "../utils/notifications.js";
 import { createAuditLog } from "./auditController.js";
-import { SECTOR_STAFF_ROLE } from "../utils/sector.js";
-import {
-  statusByKey, initialStatus, isFinalStatus, availableTransitions, validateRequestForm, validateFlow,
-} from "../utils/sectorFlow.js";
+import { GTI_SECTOR, sectorAccess, sectorMemberWhere } from "../utils/sector.js";
+import { statusByKey, initialStatus, isFinalStatus, availableTransitions, validateFlow } from "../utils/sectorFlow.js";
+import { answerText, validateFormFields, validateRequestForm, visibleFields } from "../utils/sectorForm.js";
+import { approvalLabel, approverIds, buildApprovals, canDecide, currentApproval } from "../utils/sectorApproval.js";
 import { getDefinition } from "../sectors/index.js";
+import { PRIORITIES, PRIORITY_LABEL, STARTER_FLOW, STARTER_FORM, hasFeature, publicSettings, sectorSettings, settingsSchema } from "../utils/sectorSettings.js";
 import {
   MAX_FILE_BYTES, MAX_FILES_PER_REQUEST, decodeOriginalName, fileExt, serveInfo,
   saveRequestFile, requestFilePath, deleteRequestFile, deleteRequestFiles,
@@ -23,13 +25,14 @@ const todayStr = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Man
 const dateOnly = (str) => (str ? new Date(`${str}T00:00:00Z`) : null);
 const dayStr = (d) => (d ? d.toISOString().slice(0, 10) : null);
 const ymd = (d) => (d ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Manaus" }).format(new Date(d)) : null);
+// Limites de um dia de Manaus (UTC-4 fixo, sem horário de verão) para filtrar timestamps: sem o
+// offset o dia seria o do servidor (UTC) e os pedidos das 20h à meia-noite cairiam fora do filtro.
+const dayStart = (str) => new Date(`${str}T00:00:00-04:00`);
+const dayEnd = (str) => new Date(`${str}T23:59:59.999-04:00`);
 
-// ── Acesso ──────────────────────────────────────────────────────────────────────
-// Equipe do próprio setor: tudo. ADMIN da GTI: só leitura (supervisão). Demais: apenas as
-// solicitações que eles mesmos abriram.
-const isSectorStaff = (u, code) => u.role === SECTOR_STAFF_ROLE && u.sector === code;
-const isSupervisor  = (u) => u.role === "ADMIN";
-const canSeeAll     = (u, code) => isSectorStaff(u, code) || isSupervisor(u);
+// ── Acesso (utils/sector.js → sectorAccess) ─────────────────────────────────────
+// Equipe do módulo: tudo. Gestor e ADMIN da GTI: leem todas (o gestor também configura, ver
+// routes/sectors.js). Demais: apenas as solicitações que eles mesmos abriram.
 
 async function loadSector(req, res) {
   const code = String(req.params.code || "").toUpperCase();
@@ -38,16 +41,20 @@ async function loadSector(req, res) {
   return sector;
 }
 
+// Tela/recurso desligado na configuração do módulo (Sector.settings.features)
+function featureOff(res, sector, key, label) {
+  if (hasFeature(sector, key)) return false;
+  res.status(404).json({ error: `${label} está desativado neste módulo` });
+  return true;
+}
+
 const io = (req) => req.app.get("io");
 // Sinal mínimo de invalidação (sem conteúdo): o socket é global, então quem escuta refaz a consulta,
 // que já aplica as regras de acesso.
 const signal = (req, sectorCode, id) => io(req)?.emit("sector:request-updated", { sectorCode, id });
 
 async function staffIds(sectorCode, excludeId = null) {
-  const users = await prisma.user.findMany({
-    where: { active: true, role: "TECHNICIAN", sector: sectorCode },
-    select: { id: true },
-  });
+  const users = await prisma.user.findMany({ where: sectorMemberWhere(sectorCode), select: { id: true } });
   return users.map((u) => u.id).filter((id) => id !== excludeId);
 }
 
@@ -128,16 +135,53 @@ async function storeFiles(requestId, grouped, uploadedById) {
 const userBrief = { select: { id: true, name: true, photo: true } };
 const fmtUser = (u) => (u ? { id: u.id, name: u.name, photoUrl: avatarUrl(u.id, u.photo) } : null);
 
-function fmtRequest(r) {
+// Campos gerais marcados "destacar no painel": aparecem nos cartões, viram filtro e gráfico
+const highlightFields = (sector) => (sector.formFields ?? []).filter((f) => f.highlight && !f.archived);
+
+// O que as listas (painel, calendário) trazem de cada solicitação
+const listInclude = {
+  assignedTo: userBrief, type: { select: { photo: true } },
+  tags: { include: { tag: true } }, flags: { where: { resolvedAt: null }, select: { id: true } },
+};
+const fmtTag = (t) => ({ id: t.id, label: t.label, color: t.color });
+
+function fmtRequest(r, highlights = []) {
   return {
     id: r.id, number: r.number, sectorCode: r.sectorCode, typeId: r.typeId, typeName: r.typeName,
+    categoryId: r.categoryId, categoryName: r.categoryName,
     typePhoto: r.type?.photo ?? null,
     status: r.status, requesterId: r.requesterId, requesterName: r.requesterName,
     assignedTo: fmtUser(r.assignedTo),
-    secretaria: r.formData?.secretaria ?? null, setor: r.formData?.setor ?? null,
+    priority: r.priority, dueAt: r.dueAt, approvalStatus: r.approvalStatus,
+    tags: (r.tags ?? []).map((x) => fmtTag(x.tag)),
+    openFlags: (r.flags ?? []).filter((f) => !f.resolvedAt).length,
+    highlights: highlights.map((f) => ({ key: f.key, label: f.label, value: answerText(f, r.formData?.[f.key]) })),
     quantity: r.quantity, deliveryDate: dayStr(r.deliveryDate), eventDate: dayStr(r.eventDate),
     createdAt: r.createdAt, updatedAt: r.updatedAt, startedAt: r.startedAt, completedAt: r.completedAt,
   };
+}
+
+// Quantas solicitações já responderam cada campo (campo com respostas não muda de tipo e, se
+// removido, fica arquivado). `typeId` restringe às solicitações daquela subcategoria.
+async function fieldUsage(sectorCode, fields, typeId = null) {
+  const usage = {};
+  const byType = typeId ? Prisma.sql`AND r.typeId = ${typeId}` : Prisma.empty;
+  for (const f of fields ?? []) {
+    const rows = f.type === "files"
+      ? await prisma.$queryRaw`SELECT COUNT(DISTINCT r.id) AS n FROM SectorRequestFile x JOIN SectorRequest r ON r.id = x.requestId WHERE r.sectorCode = ${sectorCode} AND x.kind = ${f.key} ${byType}`
+      : await prisma.$queryRaw`SELECT COUNT(*) AS n FROM SectorRequest r WHERE r.sectorCode = ${sectorCode} AND JSON_CONTAINS_PATH(r.formData, 'one', ${`$.${f.key}`}) ${byType}`;
+    usage[f.key] = Number(rows[0].n);
+  }
+  return usage;
+}
+
+// Chaves e campos especiais das subcategorias (não podem repetir nos campos gerais) e vice-versa
+const activeSemantics = (fields) => (fields ?? []).filter((f) => f.semantic && !f.archived).map((f) => f.semantic);
+async function typeFieldsOf(sectorCode, exceptTypeId = null) {
+  const types = await prisma.sectorRequestType.findMany({
+    where: { sectorCode, ...(exceptTypeId ? { id: { not: exceptTypeId } } : {}) }, select: { id: true, fields: true },
+  });
+  return types.flatMap((t) => t.fields ?? []);
 }
 
 // ── Módulos e configuração ──────────────────────────────────────────────────────
@@ -147,28 +191,214 @@ export async function listSectors(req, res) {
   const sectors = await prisma.sector.findMany({
     where: { active: true },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    select: { code: true, name: true, description: true },
+    select: { code: true, name: true, description: true, departmentId: true, settings: true },
   });
-  res.json(sectors.map((s) => ({ ...s, isMember: isSectorStaff(req.user, s.code) })));
+  const out = [];
+  for (const { departmentId, settings, ...s } of sectors) {
+    const access = await sectorAccess(req.user, { code: s.code, departmentId });
+    const { icon, color, catalogLabel, features } = sectorSettings(settings);
+    out.push({ ...s, icon, color, catalogLabel, features, isMember: access.member, canManage: access.manager });
+  }
+  res.json(out);
 }
 
-// GET /sectors/:code/config — fluxo, formulário e catálogo. ?all=1 inclui itens inativos (equipe)
+// ── Administração dos módulos ───────────────────────────────────────────────────
+const CODE_RE = /^[A-Z][A-Z0-9_]{1,19}$/;
+const PREFIX_RE = /^[A-Z0-9]{2,8}$/;
+const upper = (s) => (typeof s === "string" ? s.trim().toUpperCase() : s);
+
+const sectorBaseSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome do módulo").max(80),
+  description: z.string().trim().max(300).optional().nullable(),
+  settings: settingsSchema.optional(),
+});
+const sectorAdminSchema = z.object({
+  prefix: z.preprocess(upper, z.string().regex(PREFIX_RE, "Prefixo: 2 a 8 letras ou números")),
+  departmentId: z.number().int().positive().nullable(),
+  active: z.boolean(),
+  sortOrder: z.number().int().min(0).max(999),
+});
+const createSectorSchema = sectorBaseSchema.extend({
+  code: z.preprocess(upper, z.string().regex(CODE_RE, "Código: 2 a 20 letras maiúsculas, números ou _, começando por letra")),
+  prefix: sectorAdminSchema.shape.prefix,
+  departmentId: sectorAdminSchema.shape.departmentId.optional(),
+});
+
+async function checkDepartment(departmentId) {
+  if (departmentId == null) return null;
+  const dept = await prisma.department.findFirst({ where: { id: departmentId, active: true }, select: { id: true } });
+  return dept ? null : "Departamento inválido ou inativo";
+}
+
+async function checkPrefix(prefix, exceptCode = null) {
+  const taken = await prisma.sector.findFirst({ where: { prefix, ...(exceptCode ? { code: { not: exceptCode } } : {}) }, select: { name: true } });
+  return taken ? `O prefixo ${prefix} já é usado pelo módulo ${taken.name}` : null;
+}
+
+const lotadosCount = (code) => prisma.user.count({ where: { active: true, role: "TECHNICIAN", sector: code } });
+
+function mergeSettings(current, patch) {
+  const cur = sectorSettings(current);
+  return {
+    ...cur, ...patch,
+    contact: { ...cur.contact, ...(patch.contact ?? {}) },
+    features: { ...cur.features, ...(patch.features ?? {}) },
+  };
+}
+
+// GET /sectors/admin/overview — todos os módulos (inclusive inativos), para Configurações > Módulos
+export async function adminOverview(req, res) {
+  const sectors = await prisma.sector.findMany({
+    orderBy: [{ active: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
+    include: { department: { select: { id: true, name: true } }, _count: { select: { members: true } } },
+  });
+  const out = [];
+  for (const s of sectors) {
+    const finals = s.statuses.filter((st) => st.final).map((st) => st.key);
+    const [open, total] = await Promise.all([
+      prisma.sectorRequest.count({ where: { sectorCode: s.code, status: { notIn: finals } } }),
+      prisma.sectorRequest.count({ where: { sectorCode: s.code } }),
+    ]);
+    const { icon, color } = sectorSettings(s.settings);
+    out.push({
+      code: s.code, name: s.name, prefix: s.prefix, description: s.description, active: s.active, sortOrder: s.sortOrder,
+      icon, color, department: s.department, members: s._count.members, openRequests: open, totalRequests: total,
+    });
+  }
+  res.json(out);
+}
+
+// POST /sectors — cria um módulo com um fluxo e um formulário iniciais (ADMIN)
+export async function createSector(req, res) {
+  const parsed = createSectorSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Dados inválidos" });
+  const { code, name, prefix, description, departmentId, settings } = parsed.data;
+  if (code === GTI_SECTOR) return res.status(400).json({ error: "O código GTI é reservado" });
+  if (await prisma.sector.findUnique({ where: { code }, select: { code: true } })) {
+    return res.status(400).json({ error: `Já existe um módulo com o código ${code}` });
+  }
+  const problem = (await checkPrefix(prefix)) ?? (await checkDepartment(departmentId));
+  if (problem) return res.status(400).json({ error: problem });
+
+  const last = await prisma.sector.aggregate({ _max: { sortOrder: true } });
+  const sector = await prisma.sector.create({
+    data: {
+      code, name, prefix, description: description || null, departmentId: departmentId ?? null,
+      sortOrder: (last._max.sortOrder ?? 0) + 1,
+      statuses: STARTER_FLOW, formFields: STARTER_FORM, settings: { ...mergeSettings(null, settings ?? {}), formVersion: 2 },
+      categories: { create: { name: "Geral" } },
+    },
+  });
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name, action: "SECTOR_CREATE",
+    targetType: "Sector", targetId: code, details: `Módulo ${name} (${code}) criado`,
+  });
+  res.status(201).json({ code: sector.code });
+}
+
+// GET /sectors/:code/admin — configuração completa para a tela do módulo (gestor), inclusive se inativo
+export async function getSectorAdmin(req, res) {
+  const sector = await prisma.sector.findUnique({
+    where: { code: req.sectorCode }, include: { department: { select: { id: true, name: true } } },
+  });
+  res.json({
+    code: sector.code, name: sector.name, prefix: sector.prefix, description: sector.description,
+    active: sector.active, sortOrder: sector.sortOrder, department: sector.department,
+    settings: publicSettings(sector.settings),
+    canAdmin: req.user.role === "ADMIN",
+  });
+}
+
+// PATCH /sectors/:code — o gestor altera nome, descrição e interface; prefixo, departamento, ordem e
+// ativação são do ADMIN
+export async function updateSector(req, res) {
+  const sector = await prisma.sector.findUnique({ where: { code: req.sectorCode } });
+  const isAdmin = req.user.role === "ADMIN";
+  const adminKeys = Object.keys(sectorAdminSchema.shape).filter((k) => req.body?.[k] !== undefined);
+  if (adminKeys.length && !isAdmin) return res.status(403).json({ error: "Somente o administrador altera prefixo, departamento, ordem e ativação do módulo" });
+
+  const parsed = sectorBaseSchema.partial().merge(sectorAdminSchema.partial()).strict().safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Dados inválidos" });
+  const { settings, ...data } = parsed.data;
+  if (data.description !== undefined) data.description = data.description || null;
+
+  if (data.prefix && data.prefix !== sector.prefix) {
+    const problem = await checkPrefix(data.prefix, sector.code);
+    if (problem) return res.status(400).json({ error: problem });
+  }
+  if (data.departmentId !== undefined) {
+    const problem = await checkDepartment(data.departmentId);
+    if (problem) return res.status(400).json({ error: problem });
+  }
+  if (data.active === false && sector.active) {
+    const lotados = await lotadosCount(sector.code);
+    if (lotados > 0) {
+      return res.status(400).json({ error: `Há ${lotados} técnico(s) lotado(s) neste módulo. Mude a lotação deles em Usuários antes de desativá-lo.` });
+    }
+  }
+  if (settings) data.settings = mergeSettings(sector.settings, settings);
+
+  await prisma.sector.update({ where: { code: sector.code }, data });
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name, action: "SECTOR_UPDATE",
+    targetType: "Sector", targetId: sector.code,
+    details: `${sector.name}: alterado (${[...Object.keys(data).filter((k) => k !== "settings"), ...Object.keys(settings ?? {})].join(", ")})`,
+  });
+  signal(req, sector.code, null);
+  res.json({ ok: true });
+}
+
+// GET /sectors/:code/member-candidates?q= — usuários que podem entrar na equipe
+export async function memberCandidates(req, res) {
+  const q = String(req.query.q || "").trim();
+  if (q.length < 2) return res.json([]);
+  const code = req.sectorCode;
+  const users = await prisma.user.findMany({
+    where: {
+      active: true, name: { contains: q },
+      sectorMemberships: { none: { sectorCode: code } },
+      NOT: { role: "TECHNICIAN", sector: { notIn: [GTI_SECTOR, code] } },
+    },
+    select: { id: true, name: true, photo: true, role: true, department: { select: { name: true } } },
+    orderBy: { name: "asc" }, take: 15,
+  });
+  res.json(users.map((u) => ({ ...fmtUser(u), role: u.role, department: u.department?.name ?? null })));
+}
+
+// GET /sectors/:code/config — fluxo, formulário e catálogo. ?all=1 inclui itens inativos (equipe/gestor)
 export async function getSectorConfig(req, res) {
   const sector = await loadSector(req, res);
   if (!sector) return;
-  const includeInactive = req.query.all === "1" && canSeeAll(req.user, sector.code);
-  const types = await prisma.sectorRequestType.findMany({
-    where: { sectorCode: sector.code, ...(includeInactive ? {} : { active: true }) },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-  });
+  const access = await sectorAccess(req.user, sector);
+  const includeInactive = req.query.all === "1" && access.canSeeAll;
+  const [categories, tags, types] = await Promise.all([
+    prisma.sectorCategory.findMany({
+      where: { sectorCode: sector.code, ...(includeInactive ? {} : { active: true }) },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    }),
+    prisma.sectorTag.findMany({
+      where: { sectorCode: sector.code, ...(includeInactive ? {} : { active: true }) },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    }),
+    prisma.sectorRequestType.findMany({
+      // Subcategoria de categoria desativada também some para quem abre solicitação
+      where: { sectorCode: sector.code, ...(includeInactive ? {} : { active: true, category: { active: true } }) },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    }),
+  ]);
   res.json({
     code: sector.code, name: sector.name, description: sector.description,
-    statuses: sector.statuses, formFields: sector.formFields, settings: sector.settings ?? {},
+    statuses: sector.statuses, formFields: sector.formFields, settings: publicSettings(sector.settings),
+    categories: categories.map((c) => ({ id: c.id, name: c.name, description: c.description, active: c.active, sortOrder: c.sortOrder })),
     types: types.map((t) => ({
-      id: t.id, name: t.name, specs: t.specs, photo: t.photo, gallery: t.gallery ?? [],
-      requiresQuantity: t.requiresQuantity, active: t.active, sortOrder: t.sortOrder,
+      id: t.id, categoryId: t.categoryId, name: t.name, specs: t.specs, instructions: t.instructions,
+      fields: t.fields ?? [], photo: t.photo, gallery: t.gallery ?? [], active: t.active, sortOrder: t.sortOrder,
+      slaHours: t.slaHours, priority: t.priority, defaultAssigneeId: t.defaultAssigneeId,
+      requiresApproval: t.requiresApproval, dualApproval: t.dualApproval,
     })),
-    access: { staff: isSectorStaff(req.user, sector.code), supervisor: isSupervisor(req.user) },
+    // Tags são da equipe (quem só pede não as vê)
+    tags: access.canSeeAll ? tags.map((t) => ({ ...fmtTag(t), active: t.active })) : [],
+    access: { staff: access.member, manager: access.manager, supervisor: access.canSeeAll && !access.member },
   });
 }
 
@@ -177,37 +407,220 @@ export async function listTeam(req, res) {
   const sector = await loadSector(req, res);
   if (!sector) return;
   const users = await prisma.user.findMany({
-    where: { active: true, role: "TECHNICIAN", sector: sector.code },
+    where: sectorMemberWhere(sector.code),
     select: { id: true, name: true, photo: true }, orderBy: { name: "asc" },
   });
   res.json(users.map(fmtUser));
 }
 
-// ── Catálogo (equipe do setor) ──────────────────────────────────────────────────
-const typeSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  specs: z.string().trim().max(500).optional().nullable(),
-  requiresQuantity: z.boolean().optional(),
+// ── Equipe (tag de técnico do módulo) ────────────────────────────────────────────
+// Quem é LOTADO no módulo (User.sector) é sempre membro: para tirá-lo da equipe, troca-se a lotação
+// em Usuários. Os demais (ex.: técnico da GTI que também atende o módulo) entram e saem por aqui.
+
+// GET /sectors/:code/members
+export async function listMembers(req, res) {
+  const sector = await loadSector(req, res);
+  if (!sector) return;
+  const rows = await prisma.sectorMember.findMany({
+    where: { sectorCode: sector.code },
+    include: { user: { select: { id: true, name: true, photo: true, role: true, sector: true, active: true, department: { select: { name: true } } } } },
+    orderBy: { user: { name: "asc" } },
+  });
+  res.json(rows.map(({ user: u, createdAt }) => ({
+    ...fmtUser(u), role: u.role, active: u.active, department: u.department?.name ?? null,
+    lotado: u.sector === sector.code, since: createdAt,
+  })));
+}
+
+// POST /sectors/:code/members { userId }
+export async function addMember(req, res) {
+  const sector = await loadSector(req, res);
+  if (!sector) return;
+  const userId = Number(req.body?.userId);
+  const user = Number.isInteger(userId)
+    ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, active: true, role: true, sector: true } })
+    : null;
+  if (!user?.active) return res.status(400).json({ error: "Usuário inválido ou inativo" });
+  // Lotado em OUTRO módulo não enxerga nada fora dele — juntá-lo a este não teria como funcionar no menu
+  if (user.role === "TECHNICIAN" && user.sector !== GTI_SECTOR && user.sector !== sector.code) {
+    return res.status(400).json({ error: "Este técnico é lotado em outro módulo. Altere a lotação dele em Usuários." });
+  }
+  await prisma.sectorMember.upsert({
+    where: { sectorCode_userId: { sectorCode: sector.code, userId } },
+    create: { sectorCode: sector.code, userId }, update: {},
+  });
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name, action: "SECTOR_MEMBER_ADD",
+    targetType: "Sector", targetId: sector.code, details: `${sector.name}: ${user.name} entrou na equipe`,
+  });
+  res.status(201).json({ ok: true });
+}
+
+// DELETE /sectors/:code/members/:userId
+export async function removeMember(req, res) {
+  const sector = await loadSector(req, res);
+  if (!sector) return;
+  const userId = Number(req.params.userId);
+  const member = await prisma.sectorMember.findUnique({
+    where: { sectorCode_userId: { sectorCode: sector.code, userId } },
+    include: { user: { select: { name: true, role: true, sector: true } } },
+  });
+  if (!member) return res.status(404).json({ error: "Membro não encontrado" });
+  if (member.user.role === "TECHNICIAN" && member.user.sector === sector.code) {
+    return res.status(400).json({ error: "Técnico lotado neste módulo: para tirá-lo da equipe, altere a lotação dele em Usuários." });
+  }
+  await prisma.sectorMember.delete({ where: { id: member.id } });
+  // Pedidos em aberto com ele como responsável voltam para "sem responsável"; os encerrados mantêm
+  // o nome, que alimenta os relatórios por responsável
+  const finals = sector.statuses.filter((s) => s.final).map((s) => s.key);
+  await prisma.sectorRequest.updateMany({
+    where: { sectorCode: sector.code, assignedToId: userId, status: { notIn: finals } }, data: { assignedToId: null },
+  });
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name, action: "SECTOR_MEMBER_REMOVE",
+    targetType: "Sector", targetId: sector.code, details: `${sector.name}: ${member.user.name} saiu da equipe`,
+  });
+  signal(req, sector.code, null);
+  res.json({ ok: true });
+}
+
+// ── Catálogo: categorias (gestor) ───────────────────────────────────────────────
+const categorySchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome da categoria").max(80),
+  description: z.string().trim().max(300).optional().nullable(),
   active: z.boolean().optional(),
 });
+
+const audit = (req, action, targetType, targetId, details) =>
+  createAuditLog(prisma, { actorId: req.user.id, actorName: req.user.name, action, targetType, targetId, details });
+
+export async function createCategory(req, res) {
+  const sector = await loadSector(req, res);
+  if (!sector) return;
+  const parsed = categorySchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Dados inválidos" });
+  const last = await prisma.sectorCategory.aggregate({ where: { sectorCode: sector.code }, _max: { sortOrder: true } });
+  const category = await prisma.sectorCategory.create({
+    data: {
+      sectorCode: sector.code, name: parsed.data.name, description: parsed.data.description || null,
+      active: parsed.data.active ?? true, sortOrder: (last._max.sortOrder ?? -1) + 1,
+    },
+  });
+  await audit(req, "SECTOR_CATEGORY_CREATE", "SectorCategory", category.id, `${sector.name}: categoria "${category.name}" criada`);
+  res.status(201).json(category);
+}
+
+export async function updateCategory(req, res) {
+  const sector = await loadSector(req, res);
+  if (!sector) return;
+  const id = Number(req.params.categoryId);
+  const category = await prisma.sectorCategory.findFirst({ where: { id, sectorCode: sector.code } });
+  if (!category) return res.status(404).json({ error: "Categoria não encontrada" });
+  const parsed = categorySchema.partial().safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Dados inválidos" });
+  const data = { ...parsed.data };
+  if (data.description !== undefined) data.description = data.description || null;
+  const updated = await prisma.sectorCategory.update({ where: { id }, data });
+  await audit(req, "SECTOR_CATEGORY_UPDATE", "SectorCategory", id, `${sector.name}: categoria "${category.name}" alterada (${Object.keys(data).join(", ")})`);
+  signal(req, sector.code, null);
+  res.json(updated);
+}
+
+// Categoria com subcategorias não sai (mova ou exclua as subcategorias antes); a que já nomeou
+// solicitações é só desativada
+export async function deleteCategory(req, res) {
+  const sector = await loadSector(req, res);
+  if (!sector) return;
+  const id = Number(req.params.categoryId);
+  const category = await prisma.sectorCategory.findFirst({ where: { id, sectorCode: sector.code }, include: { _count: { select: { types: true, requests: true } } } });
+  if (!category) return res.status(404).json({ error: "Categoria não encontrada" });
+  if (category._count.types > 0) return res.status(400).json({ error: "A categoria ainda tem subcategorias. Mova-as para outra categoria ou exclua-as antes." });
+  const used = category._count.requests > 0;
+  if (used) await prisma.sectorCategory.update({ where: { id }, data: { active: false } });
+  else await prisma.sectorCategory.delete({ where: { id } });
+  await audit(req, "SECTOR_CATEGORY_DELETE", "SectorCategory", id, `${sector.name}: categoria "${category.name}" ${used ? "desativada" : "excluída"}`);
+  res.json({ ok: true, deactivated: used });
+}
+
+export async function reorderCategories(req, res) {
+  const sector = await loadSector(req, res);
+  if (!sector) return;
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Number.isInteger) : null;
+  if (!ids?.length) return res.status(400).json({ error: "Lista de categorias inválida" });
+  const owned = await prisma.sectorCategory.count({ where: { sectorCode: sector.code, id: { in: ids } } });
+  if (owned !== ids.length) return res.status(400).json({ error: "Categorias inválidas para este módulo" });
+  await prisma.$transaction(ids.map((id, i) => prisma.sectorCategory.update({ where: { id }, data: { sortOrder: i } })));
+  res.json({ ok: true });
+}
+
+// ── Catálogo: subcategorias (gestor) ────────────────────────────────────────────
+const typeSchema = z.object({
+  categoryId: z.number().int().positive(),
+  name: z.string().trim().min(2, "Informe o nome").max(120),
+  specs: z.string().trim().max(500).optional().nullable(),
+  instructions: z.string().trim().max(2000).optional().nullable(),
+  fields: z.array(z.any()).max(60).optional(),
+  active: z.boolean().optional(),
+  slaHours: z.number().int().min(1, "SLA mínimo de 1 hora").max(8760, "SLA máximo de 1 ano").nullable().optional(),
+  priority: z.enum(PRIORITIES).optional(),
+  defaultAssigneeId: z.number().int().positive().nullable().optional(),
+  requiresApproval: z.boolean().optional(),
+  dualApproval: z.boolean().optional(),
+  // Legado (formulário v1): aceito e ignorado na tela, a condição agora fica nos campos
+  requiresQuantity: z.boolean().optional(),
+});
+
+// Categoria do módulo e responsável padrão da equipe
+async function checkCategory(sector, categoryId) {
+  const category = await prisma.sectorCategory.findFirst({ where: { id: categoryId, sectorCode: sector.code }, select: { id: true } });
+  return category ? null : "Categoria inválida para este módulo";
+}
+async function checkAssignee(sector, userId) {
+  if (userId == null) return null;
+  const member = await prisma.user.findFirst({ where: { id: userId, ...sectorMemberWhere(sector.code) }, select: { id: true } });
+  return member ? null : "O responsável padrão precisa ser da equipe do módulo";
+}
+
+// Campos próprios da subcategoria: as chaves e os campos especiais não podem repetir os dos campos gerais
+async function checkTypeFields(sector, input, type = null) {
+  const general = sector.formFields ?? [];
+  const previous = type?.fields ?? [];
+  return validateFormFields(input, {
+    previous,
+    usage: type ? await fieldUsage(sector.code, previous, type.id) : {},
+    typeIds: null,
+    reservedKeys: new Set(general.map((f) => f.key)),
+    takenSemantic: activeSemantics(general),
+    allowHighlight: false,
+  });
+}
 
 export async function createType(req, res) {
   const sector = await loadSector(req, res);
   if (!sector) return;
   const parsed = typeSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Dados inválidos", details: parsed.error.issues });
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Dados inválidos" });
+  const problem = (await checkCategory(sector, parsed.data.categoryId)) ?? (await checkAssignee(sector, parsed.data.defaultAssigneeId));
+  if (problem) return res.status(400).json({ error: problem });
+  let fields;
+  if (parsed.data.fields) {
+    const result = await checkTypeFields(sector, parsed.data.fields);
+    if (result.errors.length) return res.status(400).json({ error: result.errors[0], errors: result.errors });
+    fields = result.fields;
+  }
   const last = await prisma.sectorRequestType.aggregate({ where: { sectorCode: sector.code }, _max: { sortOrder: true } });
   const type = await prisma.sectorRequestType.create({
     data: {
-      sectorCode: sector.code, name: parsed.data.name, specs: parsed.data.specs || null,
+      sectorCode: sector.code, categoryId: parsed.data.categoryId, name: parsed.data.name,
+      specs: parsed.data.specs || null, instructions: parsed.data.instructions || null, fields,
       requiresQuantity: parsed.data.requiresQuantity ?? false, active: parsed.data.active ?? true,
+      slaHours: parsed.data.slaHours ?? null, priority: parsed.data.priority ?? "MEDIUM", defaultAssigneeId: parsed.data.defaultAssigneeId ?? null,
+      // Dupla pressupõe a simples
+      requiresApproval: !!parsed.data.requiresApproval, dualApproval: !!(parsed.data.requiresApproval && parsed.data.dualApproval),
       sortOrder: (last._max.sortOrder ?? -1) + 1,
     },
   });
-  await createAuditLog(prisma, {
-    actorId: req.user.id, actorName: req.user.name, action: "SECTOR_TYPE_CREATE",
-    targetType: "SectorRequestType", targetId: type.id, details: `${sector.name}: item "${type.name}" criado`,
-  });
+  await audit(req, "SECTOR_TYPE_CREATE", "SectorRequestType", type.id, `${sector.name}: subcategoria "${type.name}" criada`);
   res.status(201).json(type);
 }
 
@@ -218,19 +631,37 @@ export async function updateType(req, res) {
   const type = await prisma.sectorRequestType.findFirst({ where: { id, sectorCode: sector.code } });
   if (!type) return res.status(404).json({ error: "Item não encontrado" });
   const parsed = typeSchema.partial().safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Dados inválidos", details: parsed.error.issues });
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Dados inválidos" });
   const data = { ...parsed.data };
   if (data.specs !== undefined) data.specs = data.specs || null;
+  if (data.instructions !== undefined) data.instructions = data.instructions || null;
+  if (data.categoryId !== undefined) {
+    const problem = await checkCategory(sector, data.categoryId);
+    if (problem) return res.status(400).json({ error: problem });
+  }
+  if (data.defaultAssigneeId !== undefined) {
+    const problem = await checkAssignee(sector, data.defaultAssigneeId);
+    if (problem) return res.status(400).json({ error: problem });
+  }
+  // Dupla pressupõe a simples
+  if (data.requiresApproval === false) data.dualApproval = false;
+  if (data.dualApproval === true && !(data.requiresApproval ?? type.requiresApproval)) data.requiresApproval = true;
+  let archived = [];
+  if (data.fields !== undefined) {
+    const result = await checkTypeFields(sector, data.fields, type);
+    if (result.errors.length) return res.status(400).json({ error: result.errors[0], errors: result.errors });
+    data.fields = result.fields;
+    archived = result.archived;
+  }
   const updated = await prisma.sectorRequestType.update({ where: { id }, data });
-  await createAuditLog(prisma, {
-    actorId: req.user.id, actorName: req.user.name, action: "SECTOR_TYPE_UPDATE",
-    targetType: "SectorRequestType", targetId: id,
-    details: `${sector.name}: item "${type.name}" alterado (${Object.keys(data).join(", ")})`,
-  });
-  res.json(updated);
+  await audit(req, "SECTOR_TYPE_UPDATE", "SectorRequestType", id, `${sector.name}: subcategoria "${type.name}" alterada (${Object.keys(data).join(", ")})`);
+  signal(req, sector.code, null);
+  res.json({ ...updated, archived });
 }
 
-// Item que já recebeu pedidos só é desativado (o histórico das solicitações continua apontando para ele)
+// Subcategoria que já recebeu pedidos só é desativada (o histórico continua apontando para ela). Excluída
+// de vez, sai também das condições "mostrar só para" dos campos gerais; campo que só valia para ela é
+// arquivado (sem condição ele passaria a aparecer para todas).
 export async function deleteType(req, res) {
   const sector = await loadSector(req, res);
   if (!sector) return;
@@ -243,13 +674,54 @@ export async function deleteType(req, res) {
   } else {
     await prisma.sectorRequestType.delete({ where: { id } });
     await deleteTypePhotos(id);
+    const fields = (sector.formFields ?? []).map((f) => {
+      if (!f.showWhen?.typeIds?.includes(id)) return f;
+      const typeIds = f.showWhen.typeIds.filter((x) => x !== id);
+      return typeIds.length ? { ...f, showWhen: { ...f.showWhen, typeIds } } : { ...f, archived: true, highlight: undefined, semantic: undefined };
+    });
+    await prisma.sector.update({ where: { code: sector.code }, data: { formFields: JSON.parse(JSON.stringify(fields)) } });
   }
-  await createAuditLog(prisma, {
-    actorId: req.user.id, actorName: req.user.name, action: "SECTOR_TYPE_DELETE",
-    targetType: "SectorRequestType", targetId: id,
-    details: `${sector.name}: item "${type.name}" ${used > 0 ? "desativado" : "excluído"}`,
-  });
+  await audit(req, "SECTOR_TYPE_DELETE", "SectorRequestType", id, `${sector.name}: subcategoria "${type.name}" ${used > 0 ? "desativada" : "excluída"}`);
   res.json({ ok: true, deactivated: used > 0 });
+}
+
+// GET /sectors/:code/types/:typeId/usage — quantas solicitações desta subcategoria responderam cada campo próprio
+export async function getTypeUsage(req, res) {
+  const type = await prisma.sectorRequestType.findFirst({ where: { id: Number(req.params.typeId), sectorCode: req.sectorCode } });
+  if (!type) return res.status(404).json({ error: "Item não encontrado" });
+  res.json({ usage: await fieldUsage(req.sectorCode, type.fields ?? [], type.id) });
+}
+
+// ── Formulário geral (gestor) ───────────────────────────────────────────────────
+
+// GET /sectors/:code/form — campos gerais e quantas solicitações já responderam cada um
+export async function getForm(req, res) {
+  const sector = await prisma.sector.findUnique({ where: { code: req.sectorCode } });
+  const fields = sector.formFields ?? [];
+  res.json({ fields, usage: await fieldUsage(sector.code, fields) });
+}
+
+// PUT /sectors/:code/form { fields }
+export async function saveForm(req, res) {
+  const sector = await prisma.sector.findUnique({ where: { code: req.sectorCode } });
+  const [types, typeFields] = await Promise.all([
+    prisma.sectorRequestType.findMany({ where: { sectorCode: sector.code }, select: { id: true } }),
+    typeFieldsOf(sector.code),
+  ]);
+  const previous = sector.formFields ?? [];
+  const result = validateFormFields(req.body?.fields, {
+    previous,
+    usage: await fieldUsage(sector.code, previous),
+    typeIds: new Set(types.map((t) => t.id)),
+    reservedKeys: new Set(typeFields.map((f) => f.key)),
+    takenSemantic: activeSemantics(typeFields),
+    allowHighlight: true,
+  });
+  if (result.errors.length) return res.status(400).json({ error: result.errors[0], errors: result.errors });
+  await prisma.sector.update({ where: { code: sector.code }, data: { formFields: result.fields } });
+  await audit(req, "SECTOR_FORM_UPDATE", "Sector", sector.code, `${sector.name}: formulário alterado (${result.fields.filter((f) => !f.archived).length} campos${result.archived.length ? `; arquivados: ${result.archived.join(", ")}` : ""})`);
+  signal(req, sector.code, null);
+  res.json({ fields: result.fields, archived: result.archived });
 }
 
 export async function reorderTypes(req, res) {
@@ -297,35 +769,52 @@ export async function createRequest(req, res) {
   try { body = JSON.parse(req.body?.data ?? "{}"); } catch { return res.status(400).json({ error: "Dados inválidos" }); }
   const typeId = Number(body.typeId);
   const type = Number.isInteger(typeId)
-    ? await prisma.sectorRequestType.findFirst({ where: { id: typeId, sectorCode: sector.code, active: true } })
+    ? await prisma.sectorRequestType.findFirst({
+      where: { id: typeId, sectorCode: sector.code, active: true, category: { active: true } }, include: { category: true },
+    })
     : null;
-  if (!type) return res.status(400).json({ error: "Selecione o tipo de material" });
+  if (!type) return res.status(400).json({ error: `Selecione o ${sectorSettings(sector.settings).itemLabel}` });
 
-  const fileKeys = sector.formFields.filter((f) => f.type === "files").map((f) => f.key);
-  const { grouped, error } = groupFiles(req.files, fileKeys);
+  // Campos que valem para esta subcategoria e estas respostas (condições "mostrar se...")
+  const fields = visibleFields(sector.formFields, type, body.fields);
+  const { grouped, error } = groupFiles(req.files, fields.filter((f) => f.type === "files").map((f) => f.key));
   if (error) return res.status(400).json({ error });
   const fileCounts = Object.fromEntries(Object.entries(grouped).map(([k, list]) => [k, list.length]));
 
-  const { errors, formData, columns } = validateRequestForm(sector.formFields, type, body.fields, fileCounts, todayStr());
+  const { errors, formData, columns } = validateRequestForm(fields, body.fields, fileCounts, todayStr());
   if (Object.keys(errors).length > 0) return res.status(400).json({ error: "Corrija os campos destacados", fields: errors });
   if (columns.deliveryDate && columns.eventDate && columns.deliveryDate > columns.eventDate) {
-    return res.status(400).json({ error: "A entrega da arte não pode ser depois do evento", fields: { dataEntrega: "Deve ser até a data do evento" } });
+    const deadline = fields.find((f) => f.semantic === "deliveryDate");
+    const event = fields.find((f) => f.semantic === "eventDate");
+    return res.status(400).json({
+      error: `"${deadline.label}" não pode ser depois de "${event.label}"`,
+      fields: { [deadline.key]: `Deve ser até ${event.label.toLowerCase()}` },
+    });
   }
 
-  const requester = await prisma.user.findUnique({ where: { id: req.user.id }, select: { id: true, name: true, active: true } });
+  const requester = await prisma.user.findUnique({ where: { id: req.user.id }, select: { id: true, name: true, active: true, departmentId: true } });
   if (!requester?.active) return res.status(401).json({ error: "Usuário não encontrado" });
+  const { approvalStatus, approvals } = await buildApprovals(sector, type, { ...req.user, ...requester });
+
+  // Responsável padrão da subcategoria só vale se ainda for da equipe
+  const assignee = type.defaultAssigneeId
+    ? await prisma.user.findFirst({ where: { id: type.defaultAssigneeId, ...sectorMemberWhere(sector.code) }, select: { id: true } })
+    : null;
 
   const initial = initialStatus(sector.statuses);
   const seq = await nextSectorSeq(sector.code);
   const request = await prisma.sectorRequest.create({
     data: {
       number: buildNumber(sector.prefix, seq), sectorCode: sector.code,
-      typeId: type.id, typeName: type.name, status: initial.key,
-      requesterId: requester.id, requesterName: requester.name,
+      typeId: type.id, typeName: type.name, categoryId: type.categoryId, categoryName: type.category?.name ?? null, status: initial.key,
+      requesterId: requester.id, requesterName: requester.name, assignedToId: assignee?.id ?? null,
+      priority: type.priority ?? "MEDIUM", dueAt: type.slaHours ? new Date(Date.now() + type.slaHours * 3600000) : null,
       formData, quantity: columns.quantity,
       deliveryDate: dateOnly(columns.deliveryDate), eventDate: dateOnly(columns.eventDate),
       history: { create: { toStatus: initial.key, actorId: requester.id } },
+      approvalStatus, approvals: approvals.length ? { create: approvals } : undefined,
     },
+    include: { approvals: true },
   });
 
   try {
@@ -337,15 +826,34 @@ export async function createRequest(req, res) {
   }
 
   signal(req, sector.code, request.id);
-  fire((async () => {
-    await notifyUsers(io(req), await staffIds(sector.code, requester.id), {
-      type: "new_ticket", title: `Nova solicitação — ${request.number}`,
-      body: [type.name, formData.setor, formData.secretaria].filter(Boolean).join(" · "),
-      href: requestHref(sector, request.id), tag: request.number,
-    });
-  })());
+  // Com aprovação pendente, quem é avisado agora é o aprovador; a equipe só quando aprovar
+  fire(approvalStatus === "PENDING"
+    ? notifyApprovers(req, sector, request, currentApproval(request.approvals))
+    : notifyNewRequest(req, sector, request));
 
-  res.status(201).json({ id: request.id, number: request.number, status: request.status });
+  res.status(201).json({ id: request.id, number: request.number, status: request.status, approvalStatus });
+}
+
+const requestBody = (sector, r) => [r.typeName, ...highlightFields(sector).map((f) => answerText(f, r.formData?.[f.key]))].filter(Boolean).join(" · ");
+
+// Equipe: nova solicitação (para o responsável já definido, "atribuída a você")
+async function notifyNewRequest(req, sector, request) {
+  const body = requestBody(sector, request);
+  const href = requestHref(sector, request.id);
+  const others = (await staffIds(sector.code, request.requesterId)).filter((id) => id !== request.assignedToId);
+  await notifyUsers(io(req), others, { type: "new_ticket", title: `Nova solicitação — ${request.number}`, body, href, tag: request.number });
+  if (request.assignedToId && request.assignedToId !== request.requesterId) {
+    await notifyUsers(io(req), [request.assignedToId], { type: "assignment", title: `Solicitação atribuída a você — ${request.number}`, body, href, tag: request.number });
+  }
+}
+
+async function notifyApprovers(req, sector, request, approval) {
+  if (!approval) return;
+  const ids = (await approverIds(sector, approval)).filter((id) => id !== request.requesterId);
+  await notifyUsers(io(req), ids, {
+    type: "approval", title: `Aprovação pendente — ${request.number}`,
+    body: `${request.requesterName} · ${requestBody(sector, request)}`, href: requestHref(sector, request.id), tag: `sector-approval-${request.id}`,
+  });
 }
 
 // GET /sectors/:code/requests — equipe/supervisão veem todas; os demais, só as próprias.
@@ -353,26 +861,35 @@ export async function createRequest(req, res) {
 export async function listRequests(req, res) {
   const sector = await loadSector(req, res);
   if (!sector) return;
-  const { scope, status, typeId, assignedTo, q, from, to, deadline } = req.query;
+  const { scope, status, typeId, categoryId, assignedTo, q, from, to, deadline } = req.query;
 
   const where = { sectorCode: sector.code };
-  if (!canSeeAll(req.user, sector.code) || scope === "mine") where.requesterId = req.user.id;
+  const { canSeeAll } = await sectorAccess(req.user, sector);
+  if (!canSeeAll || scope === "mine") where.requesterId = req.user.id;
 
   if (status) where.status = { in: String(status).split(",") };
   if (typeId) where.typeId = Number(typeId);
+  if (categoryId) where.categoryId = Number(categoryId);
   if (assignedTo === "none") where.assignedToId = null;
   else if (assignedTo) where.assignedToId = Number(assignedTo);
   if (from || to) {
     where.createdAt = {
-      ...(from ? { gte: new Date(`${from}T00:00:00`) } : {}),
-      ...(to ? { lte: new Date(`${to}T23:59:59.999`) } : {}),
+      ...(from ? { gte: dayStart(from) } : {}),
+      ...(to ? { lte: dayEnd(to) } : {}),
     };
   }
+  const finals = sector.statuses.filter((s) => s.final).map((s) => s.key);
   if (deadline === "overdue") {
-    const finals = sector.statuses.filter((s) => s.final).map((s) => s.key);
     where.deliveryDate = { lt: dateOnly(todayStr()) };
     where.status = { notIn: finals };
   }
+  if (req.query.sla === "overdue") {
+    where.dueAt = { lt: new Date() };
+    where.status = { notIn: finals };
+  }
+  if (req.query.tagId) where.tags = { some: { tagId: Number(req.query.tagId) } };
+  if (PRIORITIES.includes(req.query.priority)) where.priority = req.query.priority;
+  if (req.query.approval === "pending") where.approvalStatus = "PENDING";
   if (q) {
     const term = String(q).trim();
     where.OR = [
@@ -382,9 +899,11 @@ export async function listRequests(req, res) {
 
   const rows = await prisma.sectorRequest.findMany({
     where, orderBy: { createdAt: "desc" }, take: 500,
-    include: { assignedTo: userBrief, type: { select: { photo: true } } },
+    include: listInclude,
   });
-  res.json(rows.map(fmtRequest));
+  const hl = highlightFields(sector);
+  // Tags e pendências são da equipe: quem só pediu não as vê
+  res.json(rows.map((r) => (canSeeAll ? fmtRequest(r, hl) : { ...fmtRequest(r, hl), tags: [], openFlags: 0 })));
 }
 
 async function loadRequestFor(req, res, sector, { forWrite = false } = {}) {
@@ -393,15 +912,21 @@ async function loadRequestFor(req, res, sector, { forWrite = false } = {}) {
   const request = await prisma.sectorRequest.findFirst({ where: { id, sectorCode: sector.code } });
   if (!request) { res.status(404).json({ error: "Solicitação não encontrada" }); return null; }
 
-  const staff = isSectorStaff(req.user, sector.code);
+  const { member: staff, canSeeAll } = await sectorAccess(req.user, sector);
   const owner = request.requesterId === req.user.id;
-  const viewable = staff || owner || isSupervisor(req.user);
-  // Supervisão (ADMIN GTI) lê, mas não age; o ADMIN que é o próprio solicitante age como solicitante
+  // Chefe que aprova (ou aprovou) também abre a solicitação, só para ler e decidir
+  let approver = false;
+  if (!canSeeAll && !owner && request.approvalStatus !== "NOT_REQUIRED") {
+    const approvals = await prisma.sectorRequestApproval.findMany({ where: { requestId: request.id } });
+    approver = approvals.some((a) => a.decidedById === req.user.id) || await canDecide(req.user, sector, currentApproval(approvals));
+  }
+  const viewable = canSeeAll || owner || (approver && !forWrite);
+  // Supervisão (gestor/ADMIN GTI fora da equipe) lê, mas não age; quem é o próprio solicitante age como solicitante
   if (!viewable || (forWrite && !staff && !owner)) {
     res.status(404).json({ error: "Solicitação não encontrada" });
     return null;
   }
-  return { request, staff, owner };
+  return { request, staff, owner, canSeeAll };
 }
 
 // GET /sectors/:code/requests/:id
@@ -410,33 +935,41 @@ export async function getRequest(req, res) {
   if (!sector) return;
   const access = await loadRequestFor(req, res, sector);
   if (!access) return;
-  const { staff, owner } = access;
+  const { staff, owner, canSeeAll } = access;
 
   const request = await prisma.sectorRequest.findUnique({
     where: { id: access.request.id },
     include: {
       assignedTo: userBrief, requester: { select: { id: true, name: true, photo: true, email: true, telefone: true, department: { select: { name: true } } } },
-      type: { select: { photo: true, specs: true, gallery: true } },
+      type: { select: { photo: true, specs: true, gallery: true, fields: true } },
       history: { orderBy: { createdAt: "asc" }, include: { actor: userBrief } },
       files: { orderBy: { createdAt: "asc" } },
+      tags: { include: { tag: true } },
+      flags: { orderBy: { createdAt: "asc" }, include: { createdBy: userBrief, resolvedBy: userBrief } },
+      approvals: { orderBy: { stage: "asc" }, include: { department: { select: { name: true } }, decidedBy: userBrief } },
     },
   });
 
   const viewerRole = staff ? "staff" : "requester";
-  // Dono que também é equipe pode agir nos dois papéis
-  const transitions = [
-    ...(staff ? availableTransitions(sector.statuses, request.status, "staff") : []),
-    ...(owner && !staff ? availableTransitions(sector.statuses, request.status, "requester") : []),
-  ];
+  // Tags e pendências são da equipe: quem só pediu não as vê
+  const internal = canSeeAll ? {
+    flags: request.flags.map((f) => ({
+      id: f.id, label: f.label, createdAt: f.createdAt, createdBy: fmtUser(f.createdBy),
+      resolvedAt: f.resolvedAt, resolvedBy: fmtUser(f.resolvedBy),
+    })),
+  } : { tags: [], openFlags: 0, flags: [] };
+  const transitions = allowedEdges(sector, request, { staff, owner: owner && !staff });
+  const pendingApproval = currentApproval(request.approvals);
 
   res.json({
-    ...fmtRequest(request),
+    ...fmtRequest(request, highlightFields(sector)),
+    ...internal,
     formData: request.formData,
     cancelNote: request.cancelNote,
-    type: request.type ? { specs: request.type.specs, gallery: request.type.gallery ?? [] } : null,
+    type: request.type ? { specs: request.type.specs, gallery: request.type.gallery ?? [], fields: request.type.fields ?? [] } : null,
     requester: request.requester ? {
       id: request.requester.id, name: request.requester.name, photoUrl: avatarUrl(request.requester.id, request.requester.photo),
-      ...(staff || isSupervisor(req.user) ? { email: request.requester.email, telefone: request.requester.telefone, department: request.requester.department?.name ?? null } : {}),
+      ...(canSeeAll ? { email: request.requester.email, telefone: request.requester.telefone, department: request.requester.department?.name ?? null } : {}),
     } : null,
     history: request.history.map((h) => ({
       id: h.id, fromStatus: h.fromStatus, toStatus: h.toStatus, note: h.note, createdAt: h.createdAt, actor: fmtUser(h.actor),
@@ -450,10 +983,242 @@ export async function getRequest(req, res) {
       done: !!statusByKey(sector.statuses, to)?.done, final: !!statusByKey(sector.statuses, to)?.final,
     })),
     can: {
-      assign: staff, upload: staff || (owner && !isFinalStatus(sector.statuses, request.status)),
-      message: staff || owner, viewerRole,
+      assign: staff,
+      upload: (staff && hasFeature(sector, "deliveryFiles")) || (owner && !staff && !isFinalStatus(sector.statuses, request.status)),
+      message: (staff || owner) && hasFeature(sector, "messages"), viewerRole,
+      // Prioridade, tags e pendências: só a equipe
+      manage: staff,
+      approve: await canDecide(req.user, sector, pendingApproval),
     },
+    approvals: request.approvals.map((a) => ({
+      id: a.id, stage: a.stage, label: approvalLabel(a, sector), status: a.status, note: a.note,
+      decidedAt: a.decidedAt, decidedBy: fmtUser(a.decidedBy), current: a.id === pendingApproval?.id,
+    })),
   });
+}
+
+// ── Aprovação ───────────────────────────────────────────────────────────────────
+
+// POST /sectors/:code/requests/:id/approval { decision: "APPROVE" | "REJECT", note }
+export async function decideApproval(req, res) {
+  const sector = await loadSector(req, res);
+  if (!sector) return;
+  const request = await prisma.sectorRequest.findFirst({
+    where: { id: Number(req.params.id), sectorCode: sector.code }, include: { approvals: { orderBy: { stage: "asc" } } },
+  });
+  if (!request) return res.status(404).json({ error: "Solicitação não encontrada" });
+  const current = currentApproval(request.approvals);
+  if (!current || request.approvalStatus !== "PENDING") return res.status(400).json({ error: "Nada aguardando aprovação nesta solicitação" });
+  if (!(await canDecide(req.user, sector, current))) return res.status(403).json({ error: "Você não aprova esta etapa" });
+
+  const decision = req.body?.decision;
+  const note = String(req.body?.note || "").trim().slice(0, 2000) || null;
+  if (!["APPROVE", "REJECT"].includes(decision)) return res.status(400).json({ error: "Decisão inválida" });
+  if (decision === "REJECT" && !note) return res.status(400).json({ error: "Informe o motivo da reprovação" });
+
+  const href = requestHref(sector, request.id);
+  const decided = { decidedById: req.user.id, decidedAt: new Date(), note };
+  let approvalStatus = "PENDING";
+
+  if (decision === "APPROVE") {
+    await prisma.sectorRequestApproval.update({ where: { id: current.id }, data: { status: "APPROVED", ...decided } });
+    const next = currentApproval(request.approvals.filter((a) => a.id !== current.id));
+    if (next) {
+      fire(notifyApprovers(req, sector, request, next));
+    } else {
+      approvalStatus = "APPROVED";
+      await prisma.sectorRequest.update({ where: { id: request.id }, data: { approvalStatus } });
+      fire((async () => {
+        if (request.requesterId) {
+          await notifyUsers(io(req), [request.requesterId], { type: "status", title: `${request.number}: aprovada`, body: request.typeName, href, tag: `sector-${request.id}` });
+        }
+        await notifyNewRequest(req, sector, request);
+      })());
+    }
+  } else {
+    // Reprovada: as etapas seguintes não acontecem e a solicitação vai para o primeiro status de
+    // encerramento sem entrega do fluxo (ex.: Recusado), com o motivo
+    approvalStatus = "REJECTED";
+    const closing = sector.statuses.find((s) => s.final && !s.done);
+    await prisma.$transaction([
+      prisma.sectorRequestApproval.update({ where: { id: current.id }, data: { status: "REJECTED", ...decided } }),
+      prisma.sectorRequestApproval.updateMany({ where: { requestId: request.id, status: "PENDING", id: { not: current.id } }, data: { status: "SKIPPED", note: "Etapa anterior reprovou" } }),
+      prisma.sectorRequest.update({
+        where: { id: request.id },
+        data: {
+          approvalStatus, cancelNote: note,
+          ...(closing && closing.key !== request.status ? {
+            status: closing.key,
+            history: { create: { fromStatus: request.status, toStatus: closing.key, actorId: req.user.id, note: `Reprovada na aprovação: ${note}` } },
+          } : {}),
+        },
+      }),
+    ]);
+    if (request.requesterId && request.requesterId !== req.user.id) {
+      fire(notifyUsers(io(req), [request.requesterId], { type: "status", title: `${request.number}: reprovada`, body: note.slice(0, 200), href, tag: `sector-${request.id}` }));
+    }
+  }
+
+  await audit(req, "SECTOR_APPROVAL", "SectorRequest", request.id, `${request.number}: etapa ${current.stage} ${decision === "APPROVE" ? "aprovada" : "reprovada"}${note ? ` — ${note}` : ""}`);
+  signal(req, sector.code, request.id);
+  res.json({ ok: true, approvalStatus });
+}
+
+// GET /sectors/approvals/pending — o que espera a decisão de quem está logado, em todos os módulos
+export async function pendingApprovals(req, res) {
+  const rows = await prisma.sectorRequestApproval.findMany({
+    where: { status: "PENDING", request: { approvalStatus: "PENDING", sector: { active: true } } },
+    include: { department: { select: { name: true } }, request: { include: { sector: true, approvals: true } } },
+    orderBy: { createdAt: "asc" },
+    take: 200,
+  });
+  const out = [];
+  for (const a of rows) {
+    const { request } = a;
+    if (currentApproval(request.approvals)?.id !== a.id) continue;
+    if (!(await canDecide(req.user, request.sector, a))) continue;
+    out.push({
+      id: a.id, stage: a.stage, label: approvalLabel(a, request.sector),
+      request: {
+        id: request.id, number: request.number, sectorCode: request.sectorCode, sectorName: request.sector.name,
+        typeName: request.typeName, categoryName: request.categoryName, requesterName: request.requesterName,
+        createdAt: request.createdAt, summary: requestBody(request.sector, request),
+      },
+    });
+  }
+  res.json(out);
+}
+
+// Transições possíveis para quem vê. Aguardando aprovação, a equipe não move a solicitação (quem
+// pediu ainda pode cancelá-la); reprovada, ninguém move.
+function allowedEdges(sector, request, { staff, owner }) {
+  if (request.approvalStatus === "REJECTED") return [];
+  const pending = request.approvalStatus === "PENDING";
+  const closesWithoutDelivery = (e) => { const s = statusByKey(sector.statuses, e.to); return s?.final && !s.done; };
+  return [
+    ...(staff && !pending ? availableTransitions(sector.statuses, request.status, "staff") : []),
+    ...(owner ? availableTransitions(sector.statuses, request.status, "requester").filter((e) => !pending || closesWithoutDelivery(e)) : []),
+  ];
+}
+
+// ── Prioridade, tags e pendências da solicitação (equipe) ───────────────────────
+async function staffRequest(req, res) {
+  const sector = await loadSector(req, res);
+  if (!sector) return null;
+  const access = await loadRequestFor(req, res, sector, { forWrite: true });
+  if (!access) return null;
+  if (!access.staff) { res.status(403).json({ error: "Acesso negado" }); return null; }
+  return { sector, request: access.request };
+}
+
+// PATCH /sectors/:code/requests/:id/priority { priority }
+export async function setPriority(req, res) {
+  const found = await staffRequest(req, res);
+  if (!found) return;
+  const priority = String(req.body?.priority || "");
+  if (!PRIORITIES.includes(priority)) return res.status(400).json({ error: "Prioridade inválida" });
+  await prisma.sectorRequest.update({ where: { id: found.request.id }, data: { priority } });
+  signal(req, found.sector.code, found.request.id);
+  res.json({ ok: true, priority });
+}
+
+// PUT /sectors/:code/requests/:id/tags { tagIds } — substitui as tags da solicitação
+export async function setRequestTags(req, res) {
+  const found = await staffRequest(req, res);
+  if (!found) return;
+  const ids = Array.isArray(req.body?.tagIds) ? [...new Set(req.body.tagIds.map(Number).filter(Number.isInteger))] : null;
+  if (!ids) return res.status(400).json({ error: "Lista de tags inválida" });
+  const valid = await prisma.sectorTag.count({ where: { id: { in: ids }, sectorCode: found.sector.code } });
+  if (valid !== ids.length) return res.status(400).json({ error: "Tag inválida para este módulo" });
+  await prisma.$transaction([
+    prisma.sectorRequestTag.deleteMany({ where: { requestId: found.request.id } }),
+    prisma.sectorRequestTag.createMany({ data: ids.map((tagId) => ({ requestId: found.request.id, tagId })) }),
+  ]);
+  signal(req, found.sector.code, found.request.id);
+  res.json({ ok: true });
+}
+
+// POST /sectors/:code/requests/:id/flags { label }
+export async function createFlag(req, res) {
+  const found = await staffRequest(req, res);
+  if (!found) return;
+  const label = String(req.body?.label || "").trim();
+  if (!label || label.length > 120) return res.status(400).json({ error: "Descreva a pendência (até 120 caracteres)" });
+  const flag = await prisma.sectorRequestFlag.create({ data: { requestId: found.request.id, label, createdById: req.user.id } });
+  signal(req, found.sector.code, found.request.id);
+  const { request } = found;
+  if (request.assignedToId && request.assignedToId !== req.user.id) {
+    fire(notifyUsers(io(req), [request.assignedToId], {
+      type: "status", title: `Pendência em ${request.number}`, body: label,
+      href: requestHref(found.sector, request.id), tag: `sector-flag-${request.id}`,
+    }));
+  }
+  res.status(201).json({ id: flag.id });
+}
+
+// PATCH /sectors/:code/requests/:id/flags/:flagId { resolved } — resolve ou reabre
+export async function updateFlag(req, res) {
+  const found = await staffRequest(req, res);
+  if (!found) return;
+  const flag = await prisma.sectorRequestFlag.findFirst({ where: { id: Number(req.params.flagId), requestId: found.request.id } });
+  if (!flag) return res.status(404).json({ error: "Pendência não encontrada" });
+  const resolved = req.body?.resolved === true;
+  await prisma.sectorRequestFlag.update({
+    where: { id: flag.id },
+    data: resolved ? { resolvedAt: new Date(), resolvedById: req.user.id } : { resolvedAt: null, resolvedById: null },
+  });
+  signal(req, found.sector.code, found.request.id);
+  res.json({ ok: true });
+}
+
+export async function deleteFlag(req, res) {
+  const found = await staffRequest(req, res);
+  if (!found) return;
+  const flag = await prisma.sectorRequestFlag.findFirst({ where: { id: Number(req.params.flagId), requestId: found.request.id } });
+  if (!flag) return res.status(404).json({ error: "Pendência não encontrada" });
+  await prisma.sectorRequestFlag.delete({ where: { id: flag.id } });
+  signal(req, found.sector.code, found.request.id);
+  res.json({ ok: true });
+}
+
+// ── Tags do módulo (gestor) ─────────────────────────────────────────────────────
+const tagSchema = z.object({
+  label: z.string().trim().min(1, "Informe o nome da tag").max(40),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida").optional(),
+  active: z.boolean().optional(),
+});
+
+export async function createTag(req, res) {
+  const parsed = tagSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Dados inválidos" });
+  const last = await prisma.sectorTag.aggregate({ where: { sectorCode: req.sectorCode }, _max: { sortOrder: true } });
+  const tag = await prisma.sectorTag.create({
+    data: { sectorCode: req.sectorCode, ...parsed.data, sortOrder: (last._max.sortOrder ?? -1) + 1 },
+  });
+  await audit(req, "SECTOR_TAG_CREATE", "SectorTag", tag.id, `${req.sectorCode}: tag "${tag.label}" criada`);
+  res.status(201).json(fmtTag(tag));
+}
+
+export async function updateTag(req, res) {
+  const tag = await prisma.sectorTag.findFirst({ where: { id: Number(req.params.tagId), sectorCode: req.sectorCode } });
+  if (!tag) return res.status(404).json({ error: "Tag não encontrada" });
+  const parsed = tagSchema.partial().safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Dados inválidos" });
+  const updated = await prisma.sectorTag.update({ where: { id: tag.id }, data: parsed.data });
+  signal(req, req.sectorCode, null);
+  res.json({ ...fmtTag(updated), active: updated.active });
+}
+
+// Tag já aplicada em solicitações só é desativada (some das escolhas, mas segue nas solicitações)
+export async function deleteTag(req, res) {
+  const tag = await prisma.sectorTag.findFirst({ where: { id: Number(req.params.tagId), sectorCode: req.sectorCode }, include: { _count: { select: { requests: true } } } });
+  if (!tag) return res.status(404).json({ error: "Tag não encontrada" });
+  const used = tag._count.requests > 0;
+  if (used) await prisma.sectorTag.update({ where: { id: tag.id }, data: { active: false } });
+  else await prisma.sectorTag.delete({ where: { id: tag.id } });
+  await audit(req, "SECTOR_TAG_DELETE", "SectorTag", tag.id, `${req.sectorCode}: tag "${tag.label}" ${used ? "desativada" : "excluída"}`);
+  signal(req, req.sectorCode, null);
+  res.json({ ok: true, deactivated: used });
 }
 
 // POST /sectors/:code/requests/:id/transition { to, note }
@@ -467,16 +1232,23 @@ export async function transitionRequest(req, res) {
   const to = String(req.body?.to || "");
   const note = String(req.body?.note || "").trim().slice(0, 2000) || null;
 
-  const edges = [
-    ...(staff ? availableTransitions(sector.statuses, request.status, "staff") : []),
-    ...(owner ? availableTransitions(sector.statuses, request.status, "requester") : []),
-  ];
-  const edge = edges.find((e) => e.to === to);
-  if (!edge) return res.status(400).json({ error: "Transição não permitida a partir do status atual" });
+  const edge = allowedEdges(sector, request, { staff, owner }).find((e) => e.to === to);
+  if (!edge) {
+    const why = request.approvalStatus === "PENDING" ? "A solicitação aguarda aprovação"
+      : request.approvalStatus === "REJECTED" ? "A solicitação foi reprovada" : "Transição não permitida a partir do status atual";
+    return res.status(400).json({ error: why });
+  }
   if (edge.requiresNote && !note) return res.status(400).json({ error: "Informe o motivo/observação" });
 
   const target = statusByKey(sector.statuses, to);
   const data = { status: to };
+  // Quem pediu cancelou antes da decisão: a aprovação pendente sai da caixa de quem aprova
+  if (request.approvalStatus === "PENDING" && target.final) {
+    data.approvalStatus = "CANCELED";
+    await prisma.sectorRequestApproval.updateMany({
+      where: { requestId: request.id, status: "PENDING" }, data: { status: "SKIPPED", note: "Solicitação cancelada antes da decisão" },
+    });
+  }
   if (!request.startedAt && statusByKey(sector.statuses, request.status)?.initial && !target.final) data.startedAt = new Date();
   if (target.done) data.completedAt = new Date();
   else if (request.completedAt) data.completedAt = null;
@@ -524,9 +1296,7 @@ export async function assignRequest(req, res) {
   let assignedToId = null;
   if (raw !== null && raw !== undefined && raw !== "") {
     assignedToId = Number(raw);
-    const member = await prisma.user.findFirst({
-      where: { id: assignedToId, active: true, role: "TECHNICIAN", sector: sector.code }, select: { id: true },
-    });
+    const member = await prisma.user.findFirst({ where: { id: assignedToId, ...sectorMemberWhere(sector.code) }, select: { id: true } });
     if (!member) return res.status(400).json({ error: "Responsável inválido para este módulo" });
   }
   await prisma.sectorRequest.update({ where: { id: access.request.id }, data: { assignedToId } });
@@ -554,7 +1324,7 @@ export async function listMessages(req, res) {
 
 export async function sendMessage(req, res) {
   const sector = await loadSector(req, res);
-  if (!sector) return;
+  if (!sector || featureOff(res, sector, "messages", "A conversa")) return;
   const access = await loadRequestFor(req, res, sector, { forWrite: true });
   if (!access) return;
   const content = String(req.body?.content || "").trim();
@@ -593,6 +1363,7 @@ export async function addFiles(req, res) {
   if (!staff && isFinalStatus(sector.statuses, request.status)) {
     return res.status(400).json({ error: "A solicitação já foi encerrada" });
   }
+  if (staff && featureOff(res, sector, "deliveryFiles", "O envio de arquivos de entrega")) return;
   const kind = staff ? "ENTREGA" : "COMPLEMENTO";
   const files = (req.files ?? []).map((f) => ({ ...f, fieldname: kind }));
   if (files.length === 0) return res.status(400).json({ error: "Nenhum arquivo enviado" });
@@ -664,7 +1435,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // GET /sectors/:code/calendar?from=&to= — prazos de entrega da arte, datas de evento e lembretes do setor
 export async function sectorCalendar(req, res) {
   const sector = await loadSector(req, res);
-  if (!sector) return;
+  if (!sector || featureOff(res, sector, "calendar", "O calendário")) return;
   const { from, to } = req.query;
   if (!DATE_RE.test(from || "") || !DATE_RE.test(to || "")) return res.status(400).json({ error: "Parâmetros 'from' e 'to' (YYYY-MM-DD) são obrigatórios" });
   const range = { gte: dateOnly(from), lte: dateOnly(to) };
@@ -672,7 +1443,7 @@ export async function sectorCalendar(req, res) {
   const [requests, reminders] = await Promise.all([
     prisma.sectorRequest.findMany({
       where: { sectorCode: sector.code, OR: [{ deliveryDate: range }, { eventDate: range }] },
-      include: { assignedTo: userBrief, type: { select: { photo: true } } },
+      include: listInclude,
       orderBy: { deliveryDate: "asc" },
     }),
     prisma.calendarReminder.findMany({
@@ -681,7 +1452,7 @@ export async function sectorCalendar(req, res) {
     }),
   ]);
   res.json({
-    requests: requests.map(fmtRequest),
+    requests: requests.map((r) => fmtRequest(r, highlightFields(sector))),
     reminders: reminders.map((r) => ({ id: r.id, title: r.title, note: r.note, date: dayStr(r.date), color: r.color, createdBy: r.createdBy })),
   });
 }
@@ -695,7 +1466,7 @@ const reminderSchema = z.object({
 
 export async function createSectorReminder(req, res) {
   const sector = await loadSector(req, res);
-  if (!sector) return;
+  if (!sector || featureOff(res, sector, "calendar", "O calendário")) return;
   const parsed = reminderSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || "Dados inválidos" });
   const { title, note, date, color } = parsed.data;
@@ -726,15 +1497,16 @@ const countBy = (rows, keyFn) => {
 // GET /sectors/:code/reports?from=&to= — recorte pela data de abertura (createdAt)
 export async function sectorReports(req, res) {
   const sector = await loadSector(req, res);
-  if (!sector) return;
+  if (!sector || featureOff(res, sector, "reports", "Os relatórios")) return;
   const today = todayStr();
   const to = DATE_RE.test(req.query.to || "") ? req.query.to : today;
   const from = DATE_RE.test(req.query.from || "") ? req.query.from : ymd(new Date(Date.now() - 89 * 86400000));
 
   const rows = await prisma.sectorRequest.findMany({
-    where: { sectorCode: sector.code, createdAt: { gte: new Date(`${from}T00:00:00`), lte: new Date(`${to}T23:59:59.999`) } },
+    where: { sectorCode: sector.code, createdAt: { gte: dayStart(from), lte: dayEnd(to) } },
     select: {
-      id: true, number: true, status: true, typeName: true, formData: true, quantity: true,
+      id: true, number: true, status: true, typeName: true, categoryName: true, formData: true, quantity: true, priority: true, dueAt: true,
+      tags: { select: { tag: { select: { label: true } } } },
       deliveryDate: true, eventDate: true, createdAt: true, startedAt: true, completedAt: true,
       assignedTo: { select: { id: true, name: true } },
     },
@@ -745,6 +1517,10 @@ export async function sectorReports(req, res) {
   const active = rows.filter((r) => !finals.has(r.status));
   const done = rows.filter((r) => doneKeys.has(r.status) && r.completedAt);
   const overdue = active.filter((r) => r.deliveryDate && dayStr(r.deliveryDate) < today);
+  // SLA: concluídas dentro do limite (abertura + horas da subcategoria) e abertas já estouradas
+  const withSla = done.filter((r) => r.dueAt);
+  const slaMet = withSla.filter((r) => r.completedAt <= r.dueAt).length;
+  const slaBreached = active.filter((r) => r.dueAt && r.dueAt < new Date()).length;
 
   const leadHours = done.map((r) => (r.completedAt - r.createdAt) / 3600000);
   const avgLeadHours = leadHours.length ? leadHours.reduce((a, b) => a + b, 0) / leadHours.length : null;
@@ -767,12 +1543,17 @@ export async function sectorReports(req, res) {
       overdue: overdue.length,
       avgLeadHours: avgLeadHours === null ? null : Math.round(avgLeadHours * 10) / 10,
       onTimeRate: withDeadline.length ? Math.round((onTime / withDeadline.length) * 100) : null,
-      printedUnits: rows.reduce((sum, r) => sum + (r.quantity ?? 0), 0),
+      quantityTotal: rows.reduce((sum, r) => sum + (r.quantity ?? 0), 0),
+      slaRate: withSla.length ? Math.round((slaMet / withSla.length) * 100) : null,
+      slaBreached,
     },
     byStatus: countBy(rows, (r) => r.status).map((s) => ({ ...s, label: labelOf(s.key), color: colorOf(s.key) })),
     byType: countBy(rows, (r) => r.typeName),
-    bySecretaria: countBy(rows, (r) => r.formData?.secretaria),
-    bySetor: countBy(rows, (r) => r.formData?.setor).slice(0, 10),
+    byCategory: countBy(rows, (r) => r.categoryName),
+    byPriority: PRIORITIES.map((p) => ({ key: p, label: PRIORITY_LABEL[p], count: rows.filter((r) => r.priority === p).length })),
+    byTag: countBy(rows.flatMap((r) => r.tags.map((t) => ({ label: t.tag.label }))), (x) => x.label),
+    // Um gráfico por campo destacado no painel (ex.: ASCOM → Secretaria, Setor)
+    byField: highlightFields(sector).map((f) => ({ key: f.key, label: f.label, items: countBy(rows, (r) => answerText(f, r.formData?.[f.key])).slice(0, 10) })),
     byAssignee: countBy(rows, (r) => r.assignedTo?.name ?? "Sem responsável"),
     byMonth: countBy(rows, (r) => ymd(r.createdAt).slice(0, 7)).sort((a, b) => a.key.localeCompare(b.key)),
     upcoming,

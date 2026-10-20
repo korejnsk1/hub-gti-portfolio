@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Headset, LogOut, Megaphone, ShieldCheck, Truck, Users } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Headset, LogOut, ShieldCheck, Truck, Users } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import NewRequestFlow from "../sector/NewRequestPage";
@@ -14,6 +14,7 @@ import { N1TipsBox, SimilarTicketsNotice } from "./Notices";
 import SubcategoryOptions from "./SubcategoryOptions";
 import TicketCreated from "./SuccessScreens";
 import { getCategoryColorClass, getCategoryIcon } from "./categories";
+import { sectorIcon } from "../sector/sectorIcons";
 import useNewTicket from "./useNewTicket";
 
 // Abrir chamado em duas etapas: o tipo do problema (à esquerda) e os detalhes que ele pede (à direita,
@@ -77,7 +78,7 @@ export default function NewTicketPage() {
   // têm módulo: aparecem desabilitados.
   const options = [
     { key: "gti", label: "GTI", short: "Suporte de TI", hint: "Suporte de TI: computador, rede, acessos, impressora", icon: Headset },
-    ...sectors.map((s) => ({ key: s.code.toLowerCase(), label: s.name, short: s.description?.split(" — ")[0] ?? "", hint: s.description ?? "", icon: Megaphone })),
+    ...sectors.map((s) => ({ key: s.code.toLowerCase(), label: s.name, short: s.description?.split(" — ")[0] ?? "", hint: s.description ?? "", icon: sectorIcon(s.icon) })),
     ...[{ key: "gerh", label: "GERH", icon: Users }, { key: "gtran", label: "GTRAN", icon: Truck }]
       .filter((x) => !sectors.some((s) => s.code.toLowerCase() === x.key))
       .map((x) => ({ ...x, soon: true })),

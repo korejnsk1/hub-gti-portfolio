@@ -3,6 +3,7 @@ import { Bell, CalendarClock, CalendarDays, PartyPopper, Plus } from "lucide-rea
 import EmptyState from "../../components/kit/EmptyState";
 import { parseDay } from "../calendar/dates";
 import { StatusPill, sectorPath } from "./sectorUtils";
+import { requestSummary } from "./formUtils";
 
 // Painel do dia selecionado (mesmo desenho do painel do calendário da GTI): entregas de arte,
 // eventos e lembretes do dia, com atalho para criar um lembrete naquela data.
@@ -13,14 +14,14 @@ function EventRow({ ev, code, statusOf, onOpenReminder }) {
       <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: ev.color }} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-slate-800 dark:text-gray-100">
-          {ev.kind === "delivery" ? "Entregar arte" : ev.kind === "event" ? "Evento" : ev.reminder.title}
+          {ev.kind === "delivery" ? "Prazo" : ev.kind === "event" ? "Evento" : ev.reminder.title}
           {ev.request ? ` — ${ev.request.typeName}` : ""}
         </span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 dark:text-gray-400">
           {ev.request ? (
             <>
               <span className="font-mono">{ev.request.number}</span>
-              <span className="truncate">{ev.request.requesterName}{ev.request.secretaria ? ` · ${ev.request.secretaria}` : ""}</span>
+              <span className="truncate">{[ev.request.requesterName, requestSummary(ev.request)].filter(Boolean).join(" · ")}</span>
             </>
           ) : (
             <span className="inline-flex items-center gap-1"><Bell size={10} /> Lembrete</span>

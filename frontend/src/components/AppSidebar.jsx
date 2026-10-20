@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { useSocketConnected } from "../context/SocketContext";
@@ -13,7 +13,8 @@ import {
   Settings2, Search, X, Calendar, Menu, Store, Lock, Megaphone, Palette, LifeBuoy, GitBranch,
 } from "lucide-react";
 import QuickSearch from "./QuickSearch";
-import { sectorPath } from "../features/sector/sectorUtils";
+import { SECTORS_CHANGED, sectorPath } from "../features/sector/sectorUtils";
+import { sectorIcon } from "../features/sector/sectorIcons";
 
 // (movido de AppHeader.jsx, inalterado)
 function LogoMark() {
@@ -32,8 +33,29 @@ const ROLE_LABEL = { ADMIN: "Administrador", TECHNICIAN: "Técnico", CHEFE_SETOR
 const STAFF_ROLES      = ["TECHNICIAN", "ADMIN", "CHEFE_SETOR"];
 const FULL_STAFF_ROLES = ["TECHNICIAN", "ADMIN"];
 
+// Páginas internas de um módulo de setor (equipe, gestor e supervisão). `feature` some quando a tela
+// está desligada no módulo; `manage` só aparece para o gestor.
+const SECTOR_PAGES = [
+  { sub: "",               label: "Painel",         icon: LayoutDashboard },
+  { sub: "/calendario",    label: "Calendário",     icon: Calendar, feature: "calendar" },
+  { sub: "/relatorios",    label: "Relatórios",     icon: BarChart2, feature: "reports" },
+  { sub: "/materiais",     label: null,             icon: Palette },
+  { sub: "/fluxo",         label: "Fluxo e status", icon: GitBranch },
+  { sub: "/configuracoes", label: "Configurações",  icon: Settings2, manage: true },
+];
+const sectorPages = (s) => SECTOR_PAGES
+  .filter((p) => (!p.feature || s?.features?.[p.feature] !== false) && (!p.manage || s?.canManage))
+  .map((p) => ({ ...p, label: p.label ?? s?.catalogLabel ?? "Catálogo" }));
+const sectorPageActive = (loc, base, sub) =>
+  sub ? loc.pathname === `${base}${sub}` : loc.pathname === base || loc.pathname.startsWith(`${base}/solicitacao`);
+
 const isActive       = (loc, path)         => loc.pathname === path;
 const isActiveSearch = (loc, path, search) => loc.pathname === path && loc.search.includes(search);
+
+function SectorGlyph({ name, size }) {
+  const Icon = sectorIcon(name);
+  return <Icon size={size} />;
+}
 
 // ── Item de nav reutilizável (desktop expandido/colapsado + drawer mobile) ────
 function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = "red", onNavigate }) {
@@ -75,7 +97,7 @@ function SidebarNavContent({
   useEffect(() => { if (supervisionActive) setSupervisionOpen(true); }, [supervisionActive]);
 
   const configActive =
-    isActive(loc, "/painel/setores") || isActive(loc, "/painel/categorias") ||
+    isActive(loc, "/painel/setores") || isActive(loc, "/painel/categorias") || isActive(loc, "/painel/modulos") ||
     isActive(loc, "/painel/auditoria") || isActive(loc, "/painel/sistema") ||
     isActiveSearch(loc, "/painel/usuarios", "tab=resets") || isActiveSearch(loc, "/painel/usuarios", "tab=bloqueios") ||
     isActive(loc, "/painel/admin/tipos-os") || isActive(loc, "/painel/admin/catalogo-ativos");
@@ -89,19 +111,34 @@ function SidebarNavContent({
         : "text-slate-600 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-gray-100"
     }`;
 
-  // Equipe de um módulo de setor (ex: ASCOM): só enxerga o próprio setor — nada da GTI
+  // Quem atende, gerencia ou supervisiona o módulo vê as páginas internas dele abaixo do atalho,
+  // enquanto estiver dentro do módulo
+  const canViewSectorPages = (s) => s.isMember || s.canManage || isAdmin;
+  const sectorSubLinks = (s) => {
+    const base = sectorPath(s.code);
+    if (!expanded || !canViewSectorPages(s) || !loc.pathname.startsWith(base)) return null;
+    return (
+      <div className="mt-0.5 ml-4 pl-3 border-l border-slate-200 dark:border-white/10 space-y-0.5">
+        {sectorPages(s).map(({ sub, label, icon: Icon }) => (
+          <Link key={sub} to={`${base}${sub}`} onClick={onNavigate} className={subLinkCls(sectorPageActive(loc, base, sub))}>
+            <Icon size={14} /> {label}
+          </Link>
+        ))}
+      </div>
+    );
+  };
+
+  // Equipe lotada num módulo de setor (ex: ASCOM): só enxerga o próprio setor — nada da GTI
   if (user?.role === "SECTOR_STAFF") {
     const base = sectorPath(user.sector);
     const name = user.sectorInfo?.name ?? user.sector;
-    const here = (sub) => loc.pathname === `${base}${sub}`;
+    const mine = sectors.find((s) => s.code === user.sector);
     return (
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3 space-y-0.5">
         {expanded && <div className="px-3 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">{name}</div>}
-        <NavItem to={base} active={here("") || loc.pathname.startsWith(`${base}/solicitacao`)} expanded={expanded} icon={LayoutDashboard} label="Painel" onNavigate={onNavigate} />
-        <NavItem to={`${base}/calendario`} active={here("/calendario")} expanded={expanded} icon={Calendar} label="Calendário" onNavigate={onNavigate} />
-        <NavItem to={`${base}/relatorios`} active={here("/relatorios")} expanded={expanded} icon={BarChart2} label="Relatórios" onNavigate={onNavigate} />
-        <NavItem to={`${base}/materiais`} active={here("/materiais")} expanded={expanded} icon={Palette} label="Materiais" onNavigate={onNavigate} />
-        <NavItem to={`${base}/fluxo`} active={here("/fluxo")} expanded={expanded} icon={GitBranch} label="Fluxo e status" onNavigate={onNavigate} />
+        {sectorPages(mine).map(({ sub, label, icon }) => (
+          <NavItem key={sub} to={`${base}${sub}`} active={sectorPageActive(loc, base, sub)} expanded={expanded} icon={icon} label={label} onNavigate={onNavigate} />
+        ))}
         <div className="my-2 border-t border-slate-200 dark:border-white/10" />
         <NavItem to="/meus-chamados" active={isActive(loc, "/meus-chamados")} expanded={expanded} icon={LifeBuoy} label="Suporte GTI" onNavigate={onNavigate} />
       </nav>
@@ -117,8 +154,11 @@ function SidebarNavContent({
           <NavItem to="/meus-chamados" active={isActive(loc, "/meus-chamados")} expanded={expanded}
             icon={Ticket} label="GTI" onNavigate={onNavigate} />
           {sectors.map((s) => (
-            <NavItem key={s.code} to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
-              icon={Megaphone} label={s.name} onNavigate={onNavigate} />
+            <Fragment key={s.code}>
+              <NavItem to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
+                icon={sectorIcon(s.icon)} label={s.name} onNavigate={onNavigate} />
+              {sectorSubLinks(s)}
+            </Fragment>
           ))}
           <div className="my-1.5 border-t border-slate-200 dark:border-white/10" />
         </>
@@ -166,8 +206,11 @@ function SidebarNavContent({
           {expanded && <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Setores</div>}
           {!expanded && <div className="my-1 border-t border-slate-200 dark:border-white/10" />}
           {sectors.map((s) => (
-            <NavItem key={s.code} to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
-              icon={Megaphone} label={s.name} onNavigate={onNavigate} />
+            <Fragment key={s.code}>
+              <NavItem to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
+                icon={sectorIcon(s.icon)} label={s.name} onNavigate={onNavigate} />
+              {sectorSubLinks(s)}
+            </Fragment>
           ))}
         </>
       )}
@@ -206,6 +249,9 @@ function SidebarNavContent({
               </Link>
               <Link to="/painel/setores" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/setores"))}>
                 <Building2 size={14} /> Setores
+              </Link>
+              <Link to="/painel/modulos" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/modulos"))}>
+                <Megaphone size={14} /> Módulos
               </Link>
               <Link to="/painel/categorias" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/categorias"))}>
                 <Tag size={14} /> Categorias
@@ -265,9 +311,12 @@ function SidebarNavContent({
           {expanded && supervisionOpen && (
             <div className="mt-0.5 ml-4 pl-3 border-l border-slate-200 dark:border-white/10 space-y-0.5">
               {sectors.map((s) => (
-                <Link key={s.code} to={sectorPath(s.code)} onClick={onNavigate} className={subLinkCls(loc.pathname.startsWith(sectorPath(s.code)))}>
-                  <Megaphone size={14} /> {s.name}
-                </Link>
+                <Fragment key={s.code}>
+                  <Link to={sectorPath(s.code)} onClick={onNavigate} className={subLinkCls(loc.pathname.startsWith(sectorPath(s.code)))}>
+                    <SectorGlyph name={s.icon} size={14} /> {s.name}
+                  </Link>
+                  {sectorSubLinks(s)}
+                </Fragment>
               ))}
             </div>
           )}
@@ -373,10 +422,15 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
     if (loc.pathname === logoTarget) e.preventDefault();
   }
 
-  // Módulos de setor ativos (ASCOM...) — viram atalhos no menu de quem pode abri-los
+  // Módulos de setor ativos (ASCOM...) — viram atalhos no menu de quem pode abri-los (para quem é
+  // lotado num módulo, trazem as telas ligadas e o nome do catálogo). A tela de configuração avisa
+  // pelo evento SECTORS_CHANGED quando algo muda.
   useEffect(() => {
-    if (!user || user.mustChangePassword || user.role === "SECTOR_STAFF") { setSectors([]); return; }
-    api.get("/sectors").then((r) => setSectors(r.data)).catch(() => {});
+    if (!user || user.mustChangePassword) { setSectors([]); return; }
+    const load = () => api.get("/sectors").then((r) => setSectors(r.data)).catch(() => {});
+    load();
+    window.addEventListener(SECTORS_CHANGED, load);
+    return () => window.removeEventListener(SECTORS_CHANGED, load);
   }, [user?.id, user?.role, user?.mustChangePassword]);
 
   // ── polling (idêntico ao AppHeader original, ficam só aqui — nunca em SidebarNavContent) ──

@@ -14,7 +14,10 @@ import { usePeek } from "../peek/PeekContext";
 import RequestFiles from "./RequestFiles";
 import RequestHeader, { TransitionModal } from "./RequestHeader";
 import RequestMessages from "./RequestMessages";
-import { DeadlineChip, fmtDate, fmtDateTime, sectorPath, useSectorConfig, useSectorLive } from "./sectorUtils";
+import { DeadlineChip, canViewSector, fmtDate, fmtDateTime, sectorPath, useSectorConfig, useSectorLive } from "./sectorUtils";
+import RequestTriage from "./RequestTriage";
+import ApprovalPanel from "./ApprovalPanel";
+import { answerText, semanticField } from "./formUtils";
 
 // Detalhe da solicitação — mesmo molde da OS: cabeçalho fixo com as ações do momento, os dados e a
 // conversa à esquerda e, à direita, o andamento (prazos, solicitante, responsável, histórico).
@@ -61,7 +64,9 @@ export default function RequestDetailPage() {
   }
   if (!req || !config) return <div className="flex min-h-screen items-center justify-center bg-canvas dark:bg-gray-950"><Spinner className="h-8 w-8" /></div>;
 
-  const fieldByKey = Object.fromEntries(config.formFields.map((f) => [f.key, f]));
+  // Campos desta subcategoria e gerais, inclusive arquivados: as respostas antigas continuam legíveis
+  const allFields = [...(req.type?.fields ?? []), ...config.formFields];
+  const fieldByKey = Object.fromEntries(allFields.map((f) => [f.key, f]));
   const final = !!statusOf(req.status).final;
   const staff = req.can.viewerRole === "staff";
   const watching = !staff && user.role === "ADMIN";
@@ -113,10 +118,10 @@ export default function RequestDetailPage() {
   }
 
   // Na ordem do formulário (o JSON do MySQL reordena as chaves)
-  const answered = config.formFields.filter((f) => req.formData[f.key] !== undefined && f.type !== "files");
+  const answered = allFields.filter((f) => req.formData[f.key] !== undefined && f.type !== "files");
   // Pedidos feitos antes de nome e contato virarem campos separados guardam os dois juntos em "responsavel"
   const legacyContact = req.formData.responsavel;
-  const kindLabel = (k) => (k === "ENTREGA" ? "Arte e arquivos entregues" : k === "COMPLEMENTO" ? "Complementos" : fieldByKey[k]?.label ?? k);
+  const kindLabel = (k) => (k === "ENTREGA" ? "Entregues pela equipe" : k === "COMPLEMENTO" ? "Complementos" : fieldByKey[k]?.label ?? k);
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
@@ -140,11 +145,13 @@ export default function RequestDetailPage() {
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="min-w-0 space-y-4">
+            <ApprovalPanel code={code} req={req} onChanged={load} />
+
             <SectionCard icon={FileText} title="Dados do pedido" label="Dados do pedido">
               <div className="space-y-3">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <div className="mb-0.5 text-xs text-slate-400 dark:text-gray-500">Material</div>
+                    <div className="mb-0.5 text-xs text-slate-400 dark:text-gray-500">{req.categoryName ?? config.settings.catalogLabel}</div>
                     <div className="mt-0.5 flex items-center gap-2 text-sm text-slate-800 dark:text-gray-100">
                       {req.typePhoto && <img src={req.typePhoto} alt="" className="h-8 w-12 rounded object-cover" />}
                       <span>{req.typeName}{req.type?.specs ? <span className="text-slate-400 dark:text-gray-500"> · {req.type.specs}</span> : null}</span>
@@ -153,7 +160,7 @@ export default function RequestDetailPage() {
                   {legacyContact && <InfoRow label="Responsável / contato" value={String(legacyContact)} />}
                   {answered.filter((f) => f.type !== "textarea").map((f) => {
                     const v = req.formData[f.key];
-                    return <InfoRow key={f.key} label={f.label} value={f.type === "date" ? fmtDate(v) : String(v)} />;
+                    return <InfoRow key={f.key} label={f.label} value={answerText(f, v) ?? "—"} />;
                   })}
                 </div>
                 {answered.filter((f) => f.type === "textarea").map((f) => <InfoRow key={f.key} label={f.label} value={String(req.formData[f.key])} />)}
@@ -162,24 +169,28 @@ export default function RequestDetailPage() {
 
             <RequestFiles
               code={code} req={req} labels={kindLabel} onOpen={setLightbox}
-              canUpload={req.can.upload} uploadLabel={staff ? "Enviar arte / arquivos" : "Enviar complemento"}
+              canUpload={req.can.upload} uploadLabel={staff ? "Enviar arquivos de entrega" : "Enviar complemento"}
               canRemove={staff} onUpload={sendFiles} onRemove={removeFile}
             />
 
-            <RequestMessages code={code} id={id} canWrite={req.can.message} myId={user.id} statusKey={req.status} />
+            {config.settings.features?.messages !== false && (
+              <RequestMessages code={code} id={id} canWrite={req.can.message} myId={user.id} statusKey={req.status} />
+            )}
           </div>
 
           <aside aria-label="Andamento da solicitação" className="space-y-4">
             <SectionCard compact icon={CalendarClock} title="Prazos">
-              <KV label="Entrega da arte"><DeadlineChip date={req.deliveryDate} final={final} prefix="" /></KV>
-              <KV label="Evento">{req.eventDate && fmtDate(req.eventDate)}</KV>
-              <KV label="Quantidade">{req.quantity}</KV>
+              {req.deliveryDate && <KV label={semanticField(config, "deliveryDate")?.label ?? "Prazo"}><DeadlineChip date={req.deliveryDate} final={final} prefix="" /></KV>}
+              <KV label={semanticField(config, "eventDate")?.label ?? "Data do evento"}>{req.eventDate && fmtDate(req.eventDate)}</KV>
+              <KV label={semanticField(config, "quantity")?.label ?? "Quantidade"}>{req.quantity}</KV>
               <div className="mt-1 space-y-2 border-t border-slate-100 pt-2 dark:border-gray-700/60">
                 <KV label="Aberto em">{fmtDateTime(req.createdAt)}</KV>
                 <KV label="Iniciado em">{req.startedAt && fmtDateTime(req.startedAt)}</KV>
                 <KV label="Concluído em">{req.completedAt && fmtDateTime(req.completedAt)}</KV>
               </div>
             </SectionCard>
+
+            {canViewSector(user, code) && <RequestTriage code={code} req={req} config={config} final={final} onChanged={load} />}
 
             <SectionCard compact icon={User} title="Solicitante">
               <div className="flex items-center gap-2.5">

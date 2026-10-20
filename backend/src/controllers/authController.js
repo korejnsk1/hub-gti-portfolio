@@ -12,13 +12,26 @@ import { registerBlock } from "../utils/loginBlocks.js";
 import { notifyUser, notifyUsers } from "../utils/notifications.js";
 import { adminRecipients } from "../utils/notificationRecipients.js";
 import { createAuditLog } from "./auditController.js";
-import { effectiveRole, GTI_SECTOR } from "../utils/sector.js";
+import { effectiveRole, GTI_SECTOR, sectorAccess } from "../utils/sector.js";
 
-// Módulo a que o usuário pertence, para o frontend montar menu e rotas (null = GTI)
+// Módulos do usuário, para o frontend montar menu e rotas: a lotação (sector/sectorInfo, null = GTI),
+// os módulos que ele atende (sectorMemberships) e os que ele gerencia (sectorManaged)
 async function sectorPayload(user) {
-  if (!user.sector || user.sector === GTI_SECTOR) return { sector: GTI_SECTOR, sectorInfo: null };
-  const sector = await prisma.sector.findUnique({ where: { code: user.sector }, select: { code: true, name: true } });
-  return { sector: user.sector, sectorInfo: sector };
+  const lotado = user.sector && user.sector !== GTI_SECTOR;
+  const [sectorInfo, sectors, memberships] = await Promise.all([
+    lotado ? prisma.sector.findUnique({ where: { code: user.sector }, select: { code: true, name: true } }) : null,
+    prisma.sector.findMany({ where: { active: true }, select: { code: true, name: true, departmentId: true } }),
+    prisma.sectorMember.findMany({ where: { userId: user.id }, select: { sectorCode: true } }),
+  ]);
+  const ctx = { id: user.id, role: effectiveRole(user), sector: user.sector, sectors: memberships.map((m) => m.sectorCode) };
+  const sectorMemberships = [];
+  const sectorManaged = [];
+  for (const s of sectors) {
+    const access = await sectorAccess(ctx, s);
+    if (access.member) sectorMemberships.push({ code: s.code, name: s.name });
+    if (access.manager) sectorManaged.push(s.code);
+  }
+  return { sector: lotado ? user.sector : GTI_SECTOR, sectorInfo, sectorMemberships, sectorManaged };
 }
 
 const normalize = (s) => s.trim().toLowerCase().replace(/\s+/g, " ");

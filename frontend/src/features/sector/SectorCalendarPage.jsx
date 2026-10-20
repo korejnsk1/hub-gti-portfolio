@@ -10,7 +10,8 @@ import { CreateReminderModal, ViewReminderModal } from "../calendar/ReminderModa
 import { todayStr } from "../calendar/dates";
 import SectorDayPanel from "./SectorDayPanel";
 import useSectorCalendar from "./useSectorCalendar";
-import { SectorLoading, isSectorStaff, sectorPath, useSectorConfig } from "./sectorUtils";
+import { FeatureOff, SectorLoading, isSectorStaff, sectorPath, useSectorConfig } from "./sectorUtils";
+import { semanticField } from "./formUtils";
 
 // Calendário do setor — mesmo desenho do calendário da GTI (grade com barras, painel do dia, atalhos
 // ← → e T), mas com a agenda do módulo: prazo de entrega da arte, data do evento e lembretes da equipe.
@@ -44,8 +45,12 @@ export default function SectorCalendarPage() {
   }, [cal.step, cal.goToday, modalDate, viewReminder]);
 
   if (!config) return <SectorLoading error={error} />;
+  if (config.settings.features?.calendar === false) return <FeatureOff config={config} feature="calendar" />;
 
   const today = todayStr();
+  // Só aparecem as datas que o formulário do módulo tem (campos especiais Prazo e Data do evento)
+  const deadlineLabel = semanticField(config, "deliveryDate")?.label;
+  const eventLabel = semanticField(config, "eventDate")?.label;
   const dayEvents = cal.eventsOn(cal.selected);
   const openEvent = (ev) => (ev.request ? nav(sectorPath(code, `/solicitacao/${ev.request.id}`)) : setViewReminder(ev.reminder));
   const toggle = (key) => cal.setFilters({ ...cal.filters, [key]: !cal.filters[key] });
@@ -68,16 +73,16 @@ export default function SectorCalendarPage() {
           <h2 className="min-w-[10rem] text-sm font-semibold text-slate-800 first-letter:uppercase dark:text-gray-100" aria-live="polite">{cal.label}</h2>
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <Chip active={cal.filters.delivery} onClick={() => toggle("delivery")} icon={CalendarClock}>Entrega da arte</Chip>
-            <Chip active={cal.filters.event} onClick={() => toggle("event")} icon={PartyPopper}>Eventos</Chip>
+            {deadlineLabel && <Chip active={cal.filters.delivery} onClick={() => toggle("delivery")} icon={CalendarClock}>{deadlineLabel}</Chip>}
+            {eventLabel && <Chip active={cal.filters.event} onClick={() => toggle("event")} icon={PartyPopper}>{eventLabel}</Chip>}
             <Chip active={cal.filters.reminder} onClick={() => toggle("reminder")} icon={Bell}>Lembretes</Chip>
             <Segmented options={VIEWS} value={cal.view} onChange={cal.setView} />
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-gray-500">
-          <span className="inline-flex items-center gap-1.5">{dot("#0ea5e9")} Entrega da arte</span>
-          <span className="inline-flex items-center gap-1.5">{dot("#8b5cf6")} Evento</span>
+          {deadlineLabel && <span className="inline-flex items-center gap-1.5">{dot("#0ea5e9")} {deadlineLabel}</span>}
+          {eventLabel && <span className="inline-flex items-center gap-1.5">{dot("#8b5cf6")} {eventLabel}</span>}
           <span className="inline-flex items-center gap-1.5"><Bell size={10} /> Lembrete</span>
         </div>
 

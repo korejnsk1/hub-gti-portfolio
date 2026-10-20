@@ -102,6 +102,8 @@ model Department {
   users           User[]           @relation("UserDepartment")
   ticketApprovals TicketApproval[]
   chiefs          DepartmentChief[]
+  sectors         Sector[]
+  sectorApprovals SectorRequestApproval[]
 }
 
 // Setores adicionais sob a alçada de aprovação de um CHEFE_SETOR
@@ -202,6 +204,11 @@ model User {
   sectorRequestHistory   SectorRequestHistory[] @relation("SectorRequestHistoryActor")
   sectorRequestMessages  SectorRequestMessage[] @relation("SectorRequestMessageAuthor")
   sectorRequestFiles     SectorRequestFile[]    @relation("SectorRequestFileUploader")
+  sectorMemberships      SectorMember[]
+  sectorDefaultTypes     SectorRequestType[]    @relation("SectorTypeDefaultAssignee")
+  sectorFlagsCreated     SectorRequestFlag[]    @relation("SectorFlagCreatedBy")
+  sectorFlagsResolved    SectorRequestFlag[]    @relation("SectorFlagResolvedBy")
+  sectorApprovalsDecided SectorRequestApproval[] @relation("SectorApprovalDecider")
 
   @@index([departmentId])
   @@index([role, active])
@@ -971,35 +978,91 @@ model Sector {
   sortOrder   Int      @default(0)
   // [{ key, label, color, initial?, final?, done?, requesterNotice?, next: [{ to, by: "staff"|"requester"|"both", label?, requiresNote?, danger? }] }]
   statuses    Json
-  // true depois que a equipe do setor edita o fluxo pela tela: o código deixa de sobrescrevê-lo
+  // true depois que o fluxo é editado pela tela (difere do padrão do arquivo de definição, se houver)
   flowCustomized Boolean @default(false)
   // Campos do formulário de abertura: [{ key, label, type, required?, options?, ... }]
   formFields  Json
   // Textos da tela de pedido: { notice, contact: { label, phone } }
   settings    Json?
+  // Departamento dono do módulo: o(s) chefe(s) dele são os gestores (editam a configuração)
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   createdAt   DateTime @default(now())
   types       SectorRequestType[]
   requests    SectorRequest[]
+  members     SectorMember[]
+  categories  SectorCategory[]
+  tags        SectorTag[]
+
+  @@index([departmentId])
 }
 
-// Catálogo do setor (ex: ASCOM → Banner, Flyer, Faixa...). Navegável como uma vitrine.
+// Equipe do módulo (a "tag" de técnico). Um usuário pode atender vários módulos; `User.sector`
+// continua sendo só a lotação, que decide se ele também enxerga a GTI.
+model SectorMember {
+  id         Int      @id @default(autoincrement())
+  sectorCode String   @db.VarChar(20)
+  sector     Sector   @relation(fields: [sectorCode], references: [code], onDelete: Cascade)
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([sectorCode, userId])
+  @@index([userId])
+}
+
+// Categorias do catálogo do módulo (ex: ASCOM → Impressos, Digitais). Agrupam as subcategorias,
+// como Categoria > Subcategoria na GTI.
+model SectorCategory {
+  id          Int      @id @default(autoincrement())
+  sectorCode  String   @db.VarChar(20)
+  sector      Sector   @relation(fields: [sectorCode], references: [code], onDelete: Cascade)
+  name        String
+  description String?  @db.Text
+  sortOrder   Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  types       SectorRequestType[]
+  requests    SectorRequest[]
+
+  @@index([sectorCode, active, sortOrder])
+}
+
+// Subcategoria do catálogo (ex: ASCOM → Banner, Flyer, Faixa...). Navegável como uma vitrine.
 model SectorRequestType {
   id               Int      @id @default(autoincrement())
   sectorCode       String   @db.VarChar(20)
   sector           Sector   @relation(fields: [sectorCode], references: [code], onDelete: Cascade)
+  categoryId       Int?
+  category         SectorCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   name             String
   specs            String?  @db.Text
+  // Orientações mostradas a quem escolhe esta subcategoria ao abrir a solicitação
+  instructions     String?  @db.Text
+  // Campos extras do formulário só desta subcategoria (mesmo formato de Sector.formFields)
+  fields           Json?
   photo            String?  @db.VarChar(255)
   // Fotos extras de exemplo (ex: folder aberto), URLs na ordem de exibição
   gallery          Json?
-  // Pergunta a quantidade ao solicitante (só faz sentido para materiais impressos)
+  // Legado (formulário v1): virou condição "mostrar para estas subcategorias" nos campos
   requiresQuantity Boolean  @default(false)
+  // Prazo de atendimento (SLA) em horas a partir da abertura; null = sem SLA
+  slaHours         Int?
+  // Prioridade com que a solicitação nasce: LOW | MEDIUM | HIGH | URGENT
+  priority         String   @default("MEDIUM") @db.VarChar(10)
+  // Quem já recebe a solicitação ao ser aberta (precisa ser da equipe do módulo)
+  defaultAssigneeId Int?
+  defaultAssignee  User?    @relation("SectorTypeDefaultAssignee", fields: [defaultAssigneeId], references: [id], onDelete: SetNull)
+  // Exige aprovação do chefe de quem pede; dupla = também do gestor do módulo, depois
+  requiresApproval Boolean  @default(false)
+  dualApproval     Boolean  @default(false)
   sortOrder        Int      @default(0)
   active           Boolean  @default(true)
   createdAt        DateTime @default(now())
   requests         SectorRequest[]
 
   @@index([sectorCode, active, sortOrder])
+  @@index([categoryId])
 }
 
 model SectorRequest {
@@ -1011,6 +1074,9 @@ model SectorRequest {
   type          SectorRequestType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
   // Nome do tipo no momento do pedido — sobrevive a renomear/excluir o item do catálogo
   typeName      String
+  categoryId    Int?
+  category      SectorCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryName  String?
   status        String    @db.VarChar(40)
   requesterId   Int?
   requester     User?     @relation("SectorRequester", fields: [requesterId], references: [id], onDelete: SetNull)
@@ -1028,17 +1094,27 @@ model SectorRequest {
   updatedAt     DateTime  @updatedAt
   startedAt     DateTime?
   completedAt   DateTime?
+  priority      String    @default("MEDIUM") @db.VarChar(10)
+  // NOT_REQUIRED | PENDING | APPROVED | REJECTED — enquanto PENDING a equipe não move a solicitação
+  approvalStatus String   @default("NOT_REQUIRED") @db.VarChar(12)
+  // Limite do SLA (abertura + slaHours da subcategoria); null = sem SLA
+  dueAt         DateTime?
   history       SectorRequestHistory[]
   messages      SectorRequestMessage[]
   files         SectorRequestFile[]
+  tags          SectorRequestTag[]
+  flags         SectorRequestFlag[]
+  approvals     SectorRequestApproval[]
 
   @@index([sectorCode, status])
   @@index([sectorCode, deliveryDate])
   @@index([sectorCode, eventDate])
   @@index([sectorCode, createdAt])
+  @@index([sectorCode, dueAt])
   @@index([requesterId])
   @@index([assignedToId])
   @@index([typeId])
+  @@index([categoryId])
 }
 
 model SectorRequestHistory {
@@ -1071,6 +1147,69 @@ model SectorRequestMessage {
 
 // Anexos da solicitação. `kind` = chave do campo do formulário em que foi enviado, ou "ENTREGA"
 // para os arquivos que a equipe do setor devolve (arte final).
+// Etiquetas do módulo (ex.: Urgente, Evento externo) que a equipe aplica nas solicitações para filtrar
+model SectorTag {
+  id         Int      @id @default(autoincrement())
+  sectorCode String   @db.VarChar(20)
+  sector     Sector   @relation(fields: [sectorCode], references: [code], onDelete: Cascade)
+  label      String   @db.VarChar(40)
+  color      String   @default("#3b82f6") @db.VarChar(20)
+  sortOrder  Int      @default(0)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  requests   SectorRequestTag[]
+
+  @@index([sectorCode, active, sortOrder])
+}
+
+model SectorRequestTag {
+  requestId Int
+  request   SectorRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  tagId     Int
+  tag       SectorTag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([requestId, tagId])
+  @@index([tagId])
+}
+
+// Pendências da solicitação (ex.: aguardando fornecedor), abertas e resolvidas pela equipe — como as
+// flags das OS da GTI
+model SectorRequestFlag {
+  id           Int           @id @default(autoincrement())
+  requestId    Int
+  request      SectorRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  label        String        @db.VarChar(120)
+  createdAt    DateTime      @default(now())
+  createdById  Int?
+  createdBy    User?         @relation("SectorFlagCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  resolvedAt   DateTime?
+  resolvedById Int?
+  resolvedBy   User?         @relation("SectorFlagResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([requestId])
+}
+
+// Aprovação da solicitação: etapa 1 = chefe do departamento de quem pede; etapa 2 (aprovação dupla) =
+// gestor do módulo. Uma etapa só pode ser decidida depois da anterior. status: PENDING | APPROVED |
+// REJECTED | SKIPPED (pulada: sem chefe cadastrado, ou outra etapa reprovou).
+model SectorRequestApproval {
+  id           Int           @id @default(autoincrement())
+  requestId    Int
+  request      SectorRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  stage        Int
+  departmentId Int?
+  department   Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  status       String        @default("PENDING") @db.VarChar(12)
+  note         String?       @db.Text
+  decidedById  Int?
+  decidedBy    User?         @relation("SectorApprovalDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt    DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@index([requestId])
+  @@index([departmentId, status])
+}
+
 model SectorRequestFile {
   id           Int           @id @default(autoincrement())
   requestId    Int

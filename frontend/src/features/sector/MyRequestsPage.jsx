@@ -8,6 +8,7 @@ import Segmented from "../../components/kit/Segmented";
 import { Spinner } from "../../components/ui";
 import RequesterRequestCard from "./RequesterRequestCard";
 import { newRequestPath, useSectorConfig, useSectorLive } from "./sectorUtils";
+import { requestSummary } from "./formUtils";
 
 // Meus pedidos — o que a própria pessoa pediu ao setor, em cartões com o andamento de relance
 // (mesmo desenho da tela "Meus chamados").
@@ -52,7 +53,7 @@ export default function MyRequestsPage() {
     const q = search.trim().toLowerCase();
     return items
       .filter((r) => group === "" || (group === "active" ? !finals.has(r.status) : doneKeys.has(r.status)))
-      .filter((r) => !q || [r.number, r.typeName, r.secretaria, r.setor].some((v) => String(v ?? "").toLowerCase().includes(q)));
+      .filter((r) => !q || [r.number, r.typeName, r.categoryName, requestSummary(r)].some((v) => String(v ?? "").toLowerCase().includes(q)));
   }, [items, group, search, finals, doneKeys]);
 
   const options = [
@@ -82,7 +83,7 @@ export default function MyRequestsPage() {
             <Segmented options={options} value={group} onChange={setGroup} />
             <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Número, material ou secretaria" aria-label="Buscar pedido" className="field-input rounded-full py-1.5 pl-8 pr-8 text-sm" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Número ou o que foi pedido" aria-label="Buscar pedido" className="field-input rounded-full py-1.5 pl-8 pr-8 text-sm" />
               {search && <button type="button" onClick={() => setSearch("")} aria-label="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"><X size={14} /></button>}
             </div>
           </div>

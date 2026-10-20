@@ -1,11 +1,12 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import supertest from "supertest";
 import { getApp, authFor } from "./helpers.js";
 import { syncSectors } from "../src/sectors/index.js";
 import { prisma } from "../src/config/prisma.js";
-import { USERS } from "./setup.js";
+import { USERS, dept } from "./setup.js";
 
 const req = () => supertest(getApp());
+const firstCategory = async (code) => (await prisma.sectorCategory.findFirst({ where: { sectorCode: code }, orderBy: { sortOrder: "asc" } })).id;
 const todayPlus = (days) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Manaus" }).format(new Date(Date.now() + days * 86400000));
 
@@ -179,12 +180,13 @@ describe("Visibilidade das solicitações", () => {
     expect((await supertest(getApp()).get(`/uploads/sector-files/${reqId}/qualquer.png`)).status).toBe(404);
   });
 
-  it("admin supervisiona: lê, mas não age", async () => {
+  it("admin supervisiona as solicitações (lê, mas não age) e pode configurar o módulo", async () => {
     const headers = await authFor("admin");
     expect((await req().get(`/api/sectors/ASCOM/requests/${reqId}`).set(headers)).status).toBe(200);
     expect((await req().post(`/api/sectors/ASCOM/requests/${reqId}/transition`).set(headers).send({ to: "EM_CRIACAO" })).status).toBe(404);
     expect((await req().post(`/api/sectors/ASCOM/requests/${reqId}/messages`).set(headers).send({ content: "oi" })).status).toBe(404);
-    expect((await req().post("/api/sectors/ASCOM/types").set(headers).send({ name: "X" })).status).toBe(403);
+    // passa da permissão e cai na validação (nome curto demais)
+    expect((await req().post("/api/sectors/ASCOM/types").set(headers).send({ name: "X" })).status).toBe(400);
   });
 });
 
@@ -257,7 +259,7 @@ describe("Mensagens, atribuição e catálogo", () => {
 
   it("equipe edita o catálogo; item já usado é só desativado", async () => {
     const staff = await authFor("ascom");
-    const created = await req().post("/api/sectors/ASCOM/types").set(staff).send({ name: "Totem", specs: "1,80 m", requiresQuantity: true });
+    const created = await req().post("/api/sectors/ASCOM/types").set(staff).send({ categoryId: await firstCategory("ASCOM"), name: "Totem", specs: "1,80 m" });
     expect(created.status).toBe(201);
     expect((await req().patch(`/api/sectors/ASCOM/types/${created.body.id}`).set(staff).send({ name: "Totem Digital" })).body.name).toBe("Totem Digital");
     expect((await req().delete(`/api/sectors/ASCOM/types/${created.body.id}`).set(staff)).body.deactivated).toBe(false);
@@ -300,7 +302,11 @@ describe("Gestão de usuários", () => {
     const demote = await req().patch(`/api/users/${USERS.ascom2.id}`).set(admin).send({ role: "USER" });
     expect(demote.status).toBe(200);
     expect(demote.body.sector).toBe("GTI");
-    await prisma.user.update({ where: { id: USERS.ascom2.id }, data: { role: "TECHNICIAN", sector: "ASCOM" } });
+    // saiu da lotação → saiu da equipe
+    expect(await prisma.sectorMember.count({ where: { userId: USERS.ascom2.id, sectorCode: "ASCOM" } })).toBe(0);
+    const back = await req().patch(`/api/users/${USERS.ascom2.id}`).set(admin).send({ role: "TECHNICIAN", sector: "ASCOM" });
+    expect(back.status).toBe(200);
+    expect(await prisma.sectorMember.count({ where: { userId: USERS.ascom2.id, sectorCode: "ASCOM" } })).toBe(1);
   });
 });
 
@@ -316,11 +322,12 @@ describe("Fluxo de status editável", () => {
     expect((await getFlow("tech")).status).toBe(403);
   });
 
-  it("só a equipe do setor edita (admin da GTI e demais não)", async () => {
+  it("só o gestor edita: o admin e, enquanto o módulo não tem departamento, a própria equipe", async () => {
     const flow = (await getFlow("ascom")).body.statuses;
-    expect((await putFlow("admin", flow)).status).toBe(403);
     expect((await putFlow("user", flow)).status).toBe(403);
-    expect((await req().post("/api/sectors/ASCOM/flow/reset").set(await authFor("admin"))).status).toBe(403);
+    expect((await putFlow("tech", flow)).status).toBe(403);
+    expect((await putFlow("admin", flow)).status).toBe(200);
+    expect((await req().post("/api/sectors/ASCOM/flow/reset").set(await authFor("admin"))).status).toBe(200);
   });
 
   it("recusa fluxo inválido, com a mensagem do problema", async () => {
@@ -397,5 +404,544 @@ describe("Fluxo de status editável", () => {
     expect(config.statuses.find((s) => s.key === "EM_CRIACAO").label).toBe("Em criação");
     expect(config.statuses.some((s) => s.key === "REVISAO_FINAL")).toBe(false);
     expect((await getFlow("ascom")).body.customized).toBe(false);
+  });
+});
+
+describe("Equipe do módulo e gestor (chefe do departamento)", () => {
+  const members = async (role) => req().get("/api/sectors/ASCOM/members").set(await authFor(role));
+  const addMember = async (role, userId) => req().post("/api/sectors/ASCOM/members").set(await authFor(role)).send({ userId });
+  const removeMember = async (role, userId) => req().delete(`/api/sectors/ASCOM/members/${userId}`).set(await authFor(role));
+
+  it("técnicos lotados no módulo já são membros da equipe", async () => {
+    const res = await members("ascom");
+    expect(res.status).toBe(200);
+    const ascom = res.body.find((m) => m.id === USERS.ascom.id);
+    expect(ascom.lotado).toBe(true);
+    expect(res.body.map((m) => m.id)).toContain(USERS.ascom2.id);
+  });
+
+  it("técnico da GTI entra na equipe: atende o módulo sem perder a GTI", async () => {
+    expect((await req().get("/api/sectors/ASCOM/reports").set(await authFor("tech"))).status).toBe(403);
+    expect((await addMember("user", USERS.tech.id)).status).toBe(403);
+    expect((await addMember("admin", USERS.tech.id)).status).toBe(201);
+
+    const me = (await req().get("/api/auth/me").set(await authFor("tech"))).body;
+    expect(me.role).toBe("TECHNICIAN");
+    expect(me.sectorMemberships.map((s) => s.code)).toContain("ASCOM");
+    expect((await req().get("/api/sectors/ASCOM/reports").set(await authFor("tech"))).status).toBe(200);
+    expect((await req().get("/api/tickets").set(await authFor("tech"))).status).toBe(200);
+    const sectors = (await req().get("/api/sectors").set(await authFor("tech"))).body;
+    expect(sectors.find((s) => s.code === "ASCOM").isMember).toBe(true);
+
+    // pode ser responsável e agir nas solicitações
+    expect((await req().patch(`/api/sectors/ASCOM/requests/${reqId}/assign`).set(await authFor("ascom")).send({ assignedToId: USERS.tech.id })).status).toBe(200);
+    expect((await req().post(`/api/sectors/ASCOM/requests/${reqId}/messages`).set(await authFor("tech")).send({ content: "Assumo daqui." })).status).toBe(201);
+  });
+
+  it("ao sair da equipe perde o acesso; pedidos em aberto dele ficam sem responsável", async () => {
+    const open = await submit("user", bannerId, validFields());
+    await req().patch(`/api/sectors/ASCOM/requests/${open.body.id}/assign`).set(await authFor("ascom")).send({ assignedToId: USERS.tech.id });
+    expect((await removeMember("admin", USERS.tech.id)).status).toBe(200);
+    expect((await req().get("/api/sectors/ASCOM/reports").set(await authFor("tech"))).status).toBe(403);
+    expect((await prisma.sectorRequest.findUnique({ where: { id: open.body.id } })).assignedToId).toBeNull();
+  });
+
+  it("lotado não sai pela equipe, e lotado em outro módulo não entra", async () => {
+    expect((await removeMember("admin", USERS.ascom.id)).status).toBe(400);
+    await prisma.sector.create({
+      data: {
+        code: "TESTE", name: "Teste", prefix: "TST", formFields: [],
+        statuses: [{ key: "A", label: "A", initial: true, next: [{ to: "B", by: "staff" }] }, { key: "B", label: "B", final: true, done: true, next: [] }],
+      },
+    });
+    const res = await req().post("/api/sectors/TESTE/members").set(await authFor("admin")).send({ userId: USERS.ascom.id });
+    expect(res.status).toBe(400);
+    await prisma.sector.delete({ where: { code: "TESTE" } });
+  });
+
+  describe("módulo vinculado a um departamento", () => {
+    beforeAll(async () => {
+      await prisma.sector.update({ where: { code: "ASCOM" }, data: { departmentId: dept.id } });
+      await prisma.departmentChief.create({ data: { userId: USERS.chefe.id, departmentId: dept.id } });
+    });
+    afterAll(async () => {
+      await prisma.departmentChief.deleteMany({ where: { userId: USERS.chefe.id } });
+      await prisma.sector.update({ where: { code: "ASCOM" }, data: { departmentId: null } });
+    });
+
+    it("o chefe do departamento é o gestor: configura, lê tudo, mas não atende", async () => {
+      const flow = (await req().get("/api/sectors/ASCOM/flow").set(await authFor("chefe"))).body.statuses;
+      expect((await req().put("/api/sectors/ASCOM/flow").set(await authFor("chefe")).send({ statuses: flow })).status).toBe(200);
+      expect((await req().post("/api/sectors/ASCOM/types").set(await authFor("chefe")).send({ categoryId: await firstCategory("ASCOM"), name: "Placa" })).status).toBe(201);
+      expect((await addMember("chefe", USERS.tech.id)).status).toBe(201);
+      expect((await removeMember("chefe", USERS.tech.id)).status).toBe(200);
+      expect((await req().get("/api/sectors/ASCOM/reports").set(await authFor("chefe"))).status).toBe(200);
+      const me = (await req().get("/api/auth/me").set(await authFor("chefe"))).body;
+      expect(me.sectorManaged).toContain("ASCOM");
+      // atender é da equipe
+      expect((await req().post(`/api/sectors/ASCOM/requests/${reqId}/messages`).set(await authFor("chefe")).send({ content: "x" })).status).toBe(404);
+      expect((await req().post("/api/sectors/ASCOM/reminders").set(await authFor("chefe")).send({ title: "x", date: todayPlus(1) })).status).toBe(403);
+    });
+
+    it("com departamento, a equipe atende mas não configura mais", async () => {
+      const flow = (await req().get("/api/sectors/ASCOM/flow").set(await authFor("ascom"))).body.statuses;
+      expect((await req().put("/api/sectors/ASCOM/flow").set(await authFor("ascom")).send({ statuses: flow })).status).toBe(403);
+      expect((await req().post("/api/sectors/ASCOM/types").set(await authFor("ascom")).send({ name: "Outra placa" })).status).toBe(403);
+      expect((await addMember("ascom", USERS.tech.id)).status).toBe(403);
+      expect((await req().post(`/api/sectors/ASCOM/requests/${reqId}/messages`).set(await authFor("ascom")).send({ content: "Seguimos." })).status).toBe(201);
+    });
+
+    it("chefe de outro departamento não é gestor", async () => {
+      const other = await prisma.department.create({ data: { name: "Outro Depto", active: true } });
+      await prisma.sector.update({ where: { code: "ASCOM" }, data: { departmentId: other.id } });
+      expect((await req().get("/api/sectors/ASCOM/flow").set(await authFor("chefe"))).status).toBe(403);
+      await prisma.sector.update({ where: { code: "ASCOM" }, data: { departmentId: dept.id } });
+    });
+  });
+});
+
+describe("Administração dos módulos (Configurações > Módulos)", () => {
+  const create = async (role, body) => req().post("/api/sectors").set(await authFor(role)).send(body);
+  const patch = async (role, code, body) => req().patch(`/api/sectors/${code}`).set(await authFor(role)).send(body);
+  let deptJur;
+
+  beforeAll(async () => {
+    deptJur = await prisma.department.create({ data: { name: "Jurídico Teste", active: true } });
+    await prisma.departmentChief.create({ data: { userId: USERS.chefe.id, departmentId: deptJur.id } });
+  });
+  afterAll(async () => {
+    await prisma.departmentChief.deleteMany({ where: { userId: USERS.chefe.id, departmentId: deptJur.id } });
+  });
+
+  it("só o admin cria; código, prefixo e departamento são validados", async () => {
+    const body = { code: "juridico", name: "Jurídico", prefix: "jur", departmentId: deptJur.id, settings: { icon: "Scale", color: "#123abc" } };
+    expect((await create("chefe", body)).status).toBe(403);
+    expect((await create("admin", { ...body, code: "GTI" })).status).toBe(400);
+    expect((await create("admin", { ...body, prefix: "ASC" })).body.error).toMatch(/já é usado/);
+    expect((await create("admin", { ...body, departmentId: 999999 })).status).toBe(400);
+    expect((await create("admin", { ...body, settings: { color: "azul" } })).status).toBe(400);
+    const ok = await create("admin", body);
+    expect(ok.status).toBe(201);
+    expect(ok.body.code).toBe("JURIDICO");
+    expect((await create("admin", body)).status).toBe(400);
+  });
+
+  it("o módulo novo nasce com fluxo válido e já recebe pedidos depois de ter um item no catálogo", async () => {
+    const sectors = (await req().get("/api/sectors").set(await authFor("user"))).body;
+    const jur = sectors.find((s) => s.code === "JURIDICO");
+    expect(jur.icon).toBe("Scale");
+    expect(jur.features.calendar).toBe(true);
+
+    // o chefe do departamento é o gestor
+    const type = await req().post("/api/sectors/JURIDICO/types").set(await authFor("chefe")).send({ categoryId: await firstCategory("JURIDICO"), name: "Parecer" });
+    expect(type.status).toBe(201);
+    const res = await req().post("/api/sectors/JURIDICO/requests").set(await authFor("user"))
+      .field("data", JSON.stringify({ typeId: type.body.id, fields: { descricao: "Preciso de um parecer" } }));
+    expect(res.status).toBe(201);
+    expect(res.body.number).toMatch(/^JUR-\d{8}-0001$/);
+    expect(res.body.status).toBe("SOLICITADO");
+  });
+
+  it("gestor edita nome, textos e telas; prefixo, departamento e ativação são do admin", async () => {
+    expect((await patch("chefe", "JURIDICO", { name: "Assessoria Jurídica", settings: { notice: "Prazo médio: 5 dias", panelView: "list" } })).status).toBe(200);
+    expect((await patch("chefe", "JURIDICO", { prefix: "AJU" })).status).toBe(403);
+    expect((await patch("chefe", "JURIDICO", { active: false })).status).toBe(403);
+    expect((await patch("user", "JURIDICO", { name: "X y" })).status).toBe(403);
+    expect((await patch("chefe", "JURIDICO", { settings: { inventado: 1 } })).status).toBe(400);
+
+    const admin = (await req().get("/api/sectors/JURIDICO/admin").set(await authFor("chefe"))).body;
+    expect(admin.name).toBe("Assessoria Jurídica");
+    expect(admin.settings.notice).toBe("Prazo médio: 5 dias");
+    expect(admin.settings.panelView).toBe("list");
+    expect(admin.settings.contact).toEqual({ label: "", phone: "" });
+    expect(admin.canAdmin).toBe(false);
+    expect((await patch("admin", "JURIDICO", { prefix: "aju" })).status).toBe(200);
+  });
+
+  it("telas desligadas somem também no servidor", async () => {
+    expect((await req().post("/api/sectors/JURIDICO/members").set(await authFor("chefe")).send({ userId: USERS.tech.id })).status).toBe(201);
+    expect((await req().get("/api/sectors/JURIDICO/reports").set(await authFor("tech"))).status).toBe(200);
+    expect((await patch("chefe", "JURIDICO", { settings: { features: { reports: false, messages: false } } })).status).toBe(200);
+    expect((await req().get("/api/sectors/JURIDICO/reports").set(await authFor("tech"))).status).toBe(404);
+    const list = (await req().get("/api/sectors/JURIDICO/requests").set(await authFor("tech"))).body;
+    const msg = await req().post(`/api/sectors/JURIDICO/requests/${list[0].id}/messages`).set(await authFor("tech")).send({ content: "oi" });
+    expect(msg.status).toBe(404);
+    const detail = (await req().get(`/api/sectors/JURIDICO/requests/${list[0].id}`).set(await authFor("tech"))).body;
+    expect(detail.can.message).toBe(false);
+    // o calendário, que não foi desligado, continua
+    expect((await req().get(`/api/sectors/JURIDICO/calendar?from=${todayPlus(0)}&to=${todayPlus(30)}`).set(await authFor("tech"))).status).toBe(200);
+  });
+
+  it("busca de membros: não lista quem já é da equipe nem quem é lotado em outro módulo", async () => {
+    const res = await req().get("/api/sectors/JURIDICO/member-candidates?q=te").set(await authFor("chefe"));
+    expect(res.status).toBe(200);
+    const ids = res.body.map((u) => u.id);
+    expect(ids).toContain(USERS.admin.id);
+    expect(ids).not.toContain(USERS.tech.id);
+    expect(ids).not.toContain(USERS.ascom.id);
+    expect((await req().get("/api/sectors/JURIDICO/member-candidates?q=te").set(await authFor("tech"))).status).toBe(403);
+  });
+
+  it("visão geral do admin e desativação (bloqueada se houver técnico lotado)", async () => {
+    const overview = await req().get("/api/sectors/admin/overview").set(await authFor("admin"));
+    expect(overview.status).toBe(200);
+    const jur = overview.body.find((s) => s.code === "JURIDICO");
+    expect(jur.department.name).toBe("Jurídico Teste");
+    expect(jur.openRequests).toBe(1);
+    expect(jur.members).toBe(1);
+    expect((await req().get("/api/sectors/admin/overview").set(await authFor("chefe"))).status).toBe(403);
+
+    expect((await patch("admin", "ASCOM", { active: false })).body.error).toMatch(/lotado/);
+    expect((await patch("admin", "JURIDICO", { active: false })).status).toBe(200);
+    expect((await req().get("/api/sectors").set(await authFor("user"))).body.some((s) => s.code === "JURIDICO")).toBe(false);
+    expect((await req().get("/api/sectors/JURIDICO/config").set(await authFor("user"))).status).toBe(404);
+    // o admin ainda abre a configuração para reativar
+    expect((await req().get("/api/sectors/JURIDICO/admin").set(await authFor("admin"))).body.active).toBe(false);
+    expect((await patch("admin", "JURIDICO", { active: true })).status).toBe(200);
+  });
+});
+
+describe("Categorias e construtor de campos", () => {
+  const admin = () => authFor("admin");
+  const putForm = async (code, fields) => req().put(`/api/sectors/${code}/form`).set(await admin()).send({ fields });
+  const openReq = async (role, code, typeId, fields) => req().post(`/api/sectors/${code}/requests`).set(await authFor(role))
+    .field("data", JSON.stringify({ typeId, fields }));
+
+  it("ASCOM antiga foi convertida: categoria, condições por subcategoria e destaques", async () => {
+    const sector = await prisma.sector.findUnique({ where: { code: "ASCOM" } });
+    expect(sector.settings.formVersion).toBe(2);
+    const types = await prisma.sectorRequestType.findMany({ where: { sectorCode: "ASCOM" } });
+    expect(types.every((t) => t.categoryId)).toBe(true);
+    const qty = sector.formFields.find((f) => f.key === "quantidade");
+    expect(qty.onlyIfType).toBeUndefined();
+    expect(qty.showWhen.typeIds).toContain(bannerId);
+    expect(qty.showWhen.typeIds).not.toContain(outroId);
+    expect(sector.formFields.find((f) => f.key === "tipoOutro").showWhen.typeIds).toEqual([outroId]);
+    expect(sector.formFields.find((f) => f.key === "secretaria").highlight).toBe(true);
+
+    const list = (await req().get("/api/sectors/ASCOM/requests").set(await authFor("ascom"))).body;
+    expect(list[0].highlights.map((h) => h.label)).toEqual(["Secretaria Executiva", "Setor / Departamento / Gerência"]);
+    expect(list[0].categoryName).toBe("Materiais gráficos");
+    const reports = (await req().get("/api/sectors/ASCOM/reports").set(await authFor("ascom"))).body;
+    expect(reports.byField[0].items[0]).toEqual({ key: "SEDH", count: expect.any(Number) });
+    expect(reports.byCategory[0].key).toBe("Materiais gráficos");
+  });
+
+  it("o construtor recusa definições inválidas", async () => {
+    expect((await req().get("/api/sectors/JURIDICO/form").set(await authFor("user"))).status).toBe(403);
+    const base = (await req().get("/api/sectors/JURIDICO/form").set(await admin())).body.fields;
+    const bad = async (extra) => (await putForm("JURIDICO", [...base, extra])).body.error;
+    expect(await bad({ key: "descricao", label: "Repetido", type: "text" })).toMatch(/repetido/);
+    expect(await bad({ key: "tipo", label: "Tipo", type: "select", options: [] })).toMatch(/opção/);
+    expect(await bad({ key: "prazo", label: "Prazo", type: "text", semantic: "deliveryDate" })).toMatch(/tipo/);
+    expect(await bad({ key: "x", label: "X", type: "text", showWhen: { field: "naoExiste", values: ["a"] } })).toMatch(/condição/);
+    expect(await bad({ key: "x", label: "X", type: "text", showWhen: { typeIds: [999999] } })).toMatch(/subcategoria/);
+    expect(await bad({ key: "Maiuscula", label: "X", type: "text" })).toMatch(/identificador/);
+  });
+
+  it("condições por resposta, caixa de seleção e múltipla escolha valem na abertura", async () => {
+    const res = await putForm("JURIDICO", [
+      { key: "descricao", label: "Descreva o que você precisa", type: "textarea", required: true },
+      { key: "urgencia", label: "Urgência", type: "select", options: ["Baixa", "Alta"], required: true, highlight: true },
+      { key: "justificativa", label: "Justificativa da urgência", type: "text", required: true, showWhen: { field: "urgencia", values: ["Alta"] } },
+      { key: "temas", label: "Temas", type: "multiselect", options: ["Contratos", "Licitações", "Pessoal"] },
+      { key: "prazo", label: "Prazo desejado", type: "date", semantic: "deliveryDate" },
+      { key: "ciente", label: "Li as orientações", type: "checkbox", required: true },
+    ]);
+    expect(res.status).toBe(200);
+    const typeId = (await prisma.sectorRequestType.findFirst({ where: { sectorCode: "JURIDICO" } })).id;
+
+    const missing = await openReq("user", "JURIDICO", typeId, { descricao: "x", urgencia: "Alta", ciente: true });
+    expect(missing.status).toBe(400);
+    expect(missing.body.fields.justificativa).toBeTruthy();
+    const unchecked = await openReq("user", "JURIDICO", typeId, { descricao: "x", urgencia: "Baixa", ciente: false });
+    expect(unchecked.body.fields.ciente).toBeTruthy();
+    const badOption = await openReq("user", "JURIDICO", typeId, { descricao: "x", urgencia: "Baixa", ciente: true, temas: ["Outro"] });
+    expect(badOption.body.fields.temas).toBeTruthy();
+
+    const ok = await openReq("user", "JURIDICO", typeId, {
+      descricao: "Parecer sobre contrato", urgencia: "Baixa", justificativa: "ignorada", ciente: true, temas: ["Pessoal", "Contratos"], prazo: todayPlus(5),
+    });
+    expect(ok.status).toBe(201);
+    const saved = await prisma.sectorRequest.findUnique({ where: { id: ok.body.id } });
+    expect(saved.formData.justificativa).toBeUndefined();
+    expect(saved.formData.temas).toEqual(["Contratos", "Pessoal"]);
+    expect(saved.formData.ciente).toBe(true);
+    expect(saved.deliveryDate.toISOString().slice(0, 10)).toBe(todayPlus(5));
+    const row = (await req().get("/api/sectors/JURIDICO/requests").set(await admin())).body.find((r) => r.id === ok.body.id);
+    expect(row.highlights).toEqual([{ key: "urgencia", label: "Urgência", value: "Baixa" }]);
+  });
+
+  it("campo com respostas não muda de tipo e, removido, fica arquivado", async () => {
+    const form = (await req().get("/api/sectors/JURIDICO/form").set(await admin())).body;
+    expect(form.usage.urgencia).toBeGreaterThan(0);
+    expect(form.usage.justificativa).toBe(0);
+    const retyped = form.fields.map((f) => (f.key === "urgencia" ? { ...f, type: "text", options: undefined } : f));
+    expect((await putForm("JURIDICO", retyped)).body.error).toMatch(/tipo não pode mudar/);
+
+    const without = form.fields.filter((f) => !["temas", "justificativa"].includes(f.key));
+    const res = await putForm("JURIDICO", without);
+    expect(res.status).toBe(200);
+    expect(res.body.archived).toEqual(["Temas"]);
+    expect(res.body.fields.find((f) => f.key === "temas").archived).toBe(true);
+    expect(res.body.fields.some((f) => f.key === "justificativa")).toBe(false);
+  });
+
+  it("subcategoria com campos próprios e orientações", async () => {
+    const catId = await firstCategory("JURIDICO");
+    const clash = await req().post("/api/sectors/JURIDICO/types").set(await admin())
+      .send({ categoryId: catId, name: "Contrato", fields: [{ key: "urgencia", label: "Urgência", type: "text" }] });
+    expect(clash.body.error).toMatch(/repetido/);
+    const semantic = await req().post("/api/sectors/JURIDICO/types").set(await admin())
+      .send({ categoryId: catId, name: "Contrato", fields: [{ key: "entrega", label: "Entrega", type: "date", semantic: "deliveryDate" }] });
+    expect(semantic.body.error).toMatch(/campo especial/);
+
+    const created = await req().post("/api/sectors/JURIDICO/types").set(await admin()).send({
+      categoryId: catId, name: "Contrato", instructions: "Anexe a minuta.",
+      fields: [{ key: "numeroContrato", label: "Número do contrato", type: "text", required: true }],
+    });
+    expect(created.status).toBe(201);
+    const config = (await req().get("/api/sectors/JURIDICO/config").set(await authFor("user"))).body;
+    const t = config.types.find((x) => x.id === created.body.id);
+    expect(t.instructions).toBe("Anexe a minuta.");
+    expect(t.fields[0].key).toBe("numeroContrato");
+
+    const base = { descricao: "x", urgencia: "Baixa", ciente: true };
+    expect((await openReq("user", "JURIDICO", created.body.id, base)).body.fields.numeroContrato).toBeTruthy();
+    const ok = await openReq("user", "JURIDICO", created.body.id, { ...base, numeroContrato: "12/2026" });
+    expect(ok.status).toBe(201);
+    const detail = (await req().get(`/api/sectors/JURIDICO/requests/${ok.body.id}`).set(await authFor("user"))).body;
+    expect(detail.formData.numeroContrato).toBe("12/2026");
+    expect(detail.type.fields[0].label).toBe("Número do contrato");
+  });
+
+  it("categorias: criar, mover subcategoria, desativar e excluir", async () => {
+    const created = await req().post("/api/sectors/JURIDICO/categories").set(await admin()).send({ name: "Contratos" });
+    expect(created.status).toBe(201);
+    expect((await req().post("/api/sectors/JURIDICO/categories").set(await authFor("user")).send({ name: "Xx" })).status).toBe(403);
+    const contrato = await prisma.sectorRequestType.findFirst({ where: { sectorCode: "JURIDICO", name: "Contrato" } });
+    expect((await req().patch(`/api/sectors/JURIDICO/types/${contrato.id}`).set(await admin()).send({ categoryId: created.body.id })).status).toBe(200);
+    expect((await req().patch(`/api/sectors/JURIDICO/types/${contrato.id}`).set(await admin()).send({ categoryId: 999999 })).status).toBe(400);
+
+    // categoria desativada esconde as subcategorias de quem abre
+    await req().patch(`/api/sectors/JURIDICO/categories/${created.body.id}`).set(await admin()).send({ active: false });
+    const config = (await req().get("/api/sectors/JURIDICO/config").set(await authFor("user"))).body;
+    expect(config.categories.some((c) => c.id === created.body.id)).toBe(false);
+    expect(config.types.some((t) => t.id === contrato.id)).toBe(false);
+    expect((await openReq("user", "JURIDICO", contrato.id, { descricao: "x", urgencia: "Baixa", ciente: true, numeroContrato: "1" })).status).toBe(400);
+
+    expect((await req().delete(`/api/sectors/JURIDICO/categories/${created.body.id}`).set(await admin())).body.error).toMatch(/subcategorias/);
+    const empty = await req().post("/api/sectors/JURIDICO/categories").set(await admin()).send({ name: "Vazia" });
+    const del = await req().delete(`/api/sectors/JURIDICO/categories/${empty.body.id}`).set(await admin());
+    expect(del.body).toEqual({ ok: true, deactivated: false });
+  });
+
+  it("excluir uma subcategoria tira ela das condições dos campos gerais", async () => {
+    const catId = await firstCategory("JURIDICO");
+    const temp = await req().post("/api/sectors/JURIDICO/types").set(await admin()).send({ categoryId: catId, name: "Temporária" });
+    const form = (await req().get("/api/sectors/JURIDICO/form").set(await admin())).body.fields;
+    await putForm("JURIDICO", [...form, { key: "soTemp", label: "Só da temporária", type: "text", showWhen: { typeIds: [temp.body.id] } }]);
+    await req().delete(`/api/sectors/JURIDICO/types/${temp.body.id}`).set(await admin());
+    const after = (await req().get("/api/sectors/JURIDICO/form").set(await admin())).body.fields;
+    expect(after.find((f) => f.key === "soTemp").archived).toBe(true);
+  });
+});
+
+describe("SLA, prioridade, responsável padrão, tags e pendências", () => {
+  const admin = () => authFor("admin");
+  const answers = { descricao: "Parecer", urgencia: "Baixa", ciente: true };
+  let parecerId;
+  let requestId;
+  const path = (sub = "") => `/api/sectors/JURIDICO/requests/${requestId}${sub}`;
+
+  beforeAll(async () => {
+    parecerId = (await prisma.sectorRequestType.findFirst({ where: { sectorCode: "JURIDICO", name: "Parecer" } })).id;
+    await req().patch("/api/sectors/JURIDICO").set(await admin()).send({ settings: { features: { reports: true } } });
+  });
+
+  it("a subcategoria define SLA, prioridade e responsável padrão (da equipe)", async () => {
+    const bad = await req().patch(`/api/sectors/JURIDICO/types/${parecerId}`).set(await admin()).send({ defaultAssigneeId: USERS.user.id });
+    expect(bad.body.error).toMatch(/equipe/);
+    expect((await req().patch(`/api/sectors/JURIDICO/types/${parecerId}`).set(await admin()).send({ priority: "MAXIMA" })).status).toBe(400);
+    const ok = await req().patch(`/api/sectors/JURIDICO/types/${parecerId}`).set(await admin()).send({ slaHours: 4, priority: "HIGH", defaultAssigneeId: USERS.tech.id });
+    expect(ok.status).toBe(200);
+  });
+
+  it("a solicitação nasce com prioridade, limite do SLA e responsável", async () => {
+    const before = Date.now();
+    const res = await req().post("/api/sectors/JURIDICO/requests").set(await authFor("user")).field("data", JSON.stringify({ typeId: parecerId, fields: answers }));
+    expect(res.status).toBe(201);
+    requestId = res.body.id;
+    const saved = await prisma.sectorRequest.findUnique({ where: { id: requestId } });
+    expect(saved.priority).toBe("HIGH");
+    expect(saved.assignedToId).toBe(USERS.tech.id);
+    const hours = (saved.dueAt.getTime() - before) / 3600000;
+    expect(hours).toBeGreaterThan(3.99);
+    expect(hours).toBeLessThan(4.01);
+  });
+
+  it("só a equipe muda a prioridade", async () => {
+    expect((await req().patch(path("/priority")).set(await authFor("user")).send({ priority: "LOW" })).status).toBe(403);
+    expect((await req().patch(path("/priority")).set(await authFor("tech")).send({ priority: "XX" })).status).toBe(400);
+    expect((await req().patch(path("/priority")).set(await authFor("tech")).send({ priority: "URGENT" })).status).toBe(200);
+    const list = (await req().get("/api/sectors/JURIDICO/requests?priority=URGENT").set(await authFor("tech"))).body;
+    expect(list.map((r) => r.id)).toContain(requestId);
+  });
+
+  it("tags: o gestor cria, a equipe aplica, quem pediu não vê", async () => {
+    expect((await req().post("/api/sectors/JURIDICO/tags").set(await authFor("tech")).send({ label: "X" })).status).toBe(403);
+    expect((await req().post("/api/sectors/JURIDICO/tags").set(await admin()).send({ label: "Prazo legal", color: "azul" })).status).toBe(400);
+    const tag = await req().post("/api/sectors/JURIDICO/tags").set(await admin()).send({ label: "Prazo legal", color: "#dc2626" });
+    expect(tag.status).toBe(201);
+
+    expect((await req().put(path("/tags")).set(await authFor("user")).send({ tagIds: [tag.body.id] })).status).toBe(403);
+    expect((await req().put(path("/tags")).set(await authFor("tech")).send({ tagIds: [999999] })).status).toBe(400);
+    expect((await req().put(path("/tags")).set(await authFor("tech")).send({ tagIds: [tag.body.id] })).status).toBe(200);
+
+    const staffList = (await req().get(`/api/sectors/JURIDICO/requests?tagId=${tag.body.id}`).set(await authFor("tech"))).body;
+    expect(staffList).toHaveLength(1);
+    expect(staffList[0].tags).toEqual([{ id: tag.body.id, label: "Prazo legal", color: "#dc2626" }]);
+    const mine = (await req().get("/api/sectors/JURIDICO/requests").set(await authFor("user"))).body.find((r) => r.id === requestId);
+    expect(mine.tags).toEqual([]);
+    expect((await req().get("/api/sectors/JURIDICO/config").set(await authFor("user"))).body.tags).toEqual([]);
+
+    // tag já usada só é desativada
+    expect((await req().delete(`/api/sectors/JURIDICO/tags/${tag.body.id}`).set(await admin())).body.deactivated).toBe(true);
+  });
+
+  it("pendências: a equipe abre e resolve; quem pediu não vê", async () => {
+    expect((await req().post(path("/flags")).set(await authFor("user")).send({ label: "x" })).status).toBe(403);
+    expect((await req().post(path("/flags")).set(await authFor("tech")).send({ label: "" })).status).toBe(400);
+    const flag = await req().post(path("/flags")).set(await authFor("tech")).send({ label: "Aguardando documento" });
+    expect(flag.status).toBe(201);
+
+    let detail = (await req().get(path()).set(await authFor("tech"))).body;
+    expect(detail.openFlags).toBe(1);
+    expect(detail.flags[0].label).toBe("Aguardando documento");
+    expect(detail.can.manage).toBe(true);
+    expect((await req().get(path()).set(await authFor("user"))).body.flags).toEqual([]);
+
+    expect((await req().patch(path(`/flags/${flag.body.id}`)).set(await authFor("tech")).send({ resolved: true })).status).toBe(200);
+    detail = (await req().get(path()).set(await authFor("tech"))).body;
+    expect(detail.openFlags).toBe(0);
+    expect(detail.flags[0].resolvedBy.id).toBe(USERS.tech.id);
+    expect((await req().delete(path(`/flags/${flag.body.id}`)).set(await authFor("tech"))).status).toBe(200);
+  });
+
+  it("SLA estourado aparece no filtro e nos relatórios", async () => {
+    await prisma.sectorRequest.update({ where: { id: requestId }, data: { dueAt: new Date(Date.now() - 3600000) } });
+    const overdue = (await req().get("/api/sectors/JURIDICO/requests?sla=overdue").set(await authFor("tech"))).body;
+    expect(overdue.map((r) => r.id)).toEqual([requestId]);
+    const reports = (await req().get("/api/sectors/JURIDICO/reports").set(await authFor("tech"))).body;
+    expect(reports.totals.slaBreached).toBe(1);
+    expect(reports.byPriority.find((p) => p.key === "URGENT").count).toBe(1);
+    expect(reports.byTag[0].key).toBe("Prazo legal");
+  });
+
+  it("a tela de configuração salva de volta o que recebeu (sem chaves internas)", async () => {
+    const loaded = (await req().get("/api/sectors/ASCOM/admin").set(await admin())).body;
+    expect(loaded.settings.formVersion).toBeUndefined();
+    const { flagPresets, ...settings } = loaded.settings;
+    const res = await req().patch("/api/sectors/ASCOM").set(await admin()).send({ name: loaded.name, description: loaded.description, settings });
+    expect(res.status).toBe(200);
+    expect((await prisma.sector.findUnique({ where: { code: "ASCOM" } })).settings.formVersion).toBe(2);
+  });
+
+  it("pendências prontas ficam na configuração do módulo", async () => {
+    const res = await req().patch("/api/sectors/JURIDICO").set(await admin()).send({ settings: { flagPresets: ["Aguardando documento", "Aguardando assinatura"] } });
+    expect(res.status).toBe(200);
+    expect((await req().get("/api/sectors/JURIDICO/config").set(await authFor("tech"))).body.settings.flagPresets).toHaveLength(2);
+  });
+});
+
+describe("Aprovação do chefe (simples e dupla) e notificações", () => {
+  const admin = () => authFor("admin");
+  const answers = { descricao: "Parecer", urgencia: "Baixa", ciente: true };
+  let parecerId;
+  const open = async (role = "user") => (await req().post("/api/sectors/JURIDICO/requests").set(await authFor(role))
+    .field("data", JSON.stringify({ typeId: parecerId, fields: answers }))).body;
+  const decide = async (role, id, decision, note) => req().post(`/api/sectors/JURIDICO/requests/${id}/approval`).set(await authFor(role)).send({ decision, note });
+  const detail = async (role, id) => req().get(`/api/sectors/JURIDICO/requests/${id}`).set(await authFor(role));
+  const setType = async (data) => req().patch(`/api/sectors/JURIDICO/types/${parecerId}`).set(await admin()).send(data);
+
+  beforeAll(async () => {
+    parecerId = (await prisma.sectorRequestType.findFirst({ where: { sectorCode: "JURIDICO", name: "Parecer" } })).id;
+    // "chefe" chefia o departamento de "user"; o JURIDICO é de outro departamento, sem chefe → gestor = admin
+    await prisma.departmentChief.create({ data: { userId: USERS.chefe.id, departmentId: dept.id } });
+  });
+  afterAll(async () => {
+    await prisma.departmentChief.deleteMany({ where: { userId: USERS.chefe.id, departmentId: dept.id } });
+    await setType({ requiresApproval: false });
+  });
+
+  it("aprovação simples: a equipe espera, o chefe de quem pede decide", async () => {
+    expect((await setType({ requiresApproval: true, dualApproval: false })).status).toBe(200);
+    const notifiedBefore = await prisma.notification.count({ where: { userId: USERS.tech.id, type: "new_ticket" } });
+    const created = await open();
+    expect(created.approvalStatus).toBe("PENDING");
+
+    // equipe não move nem é avisada ainda; o chefe é
+    const staffView = (await detail("tech", created.id)).body;
+    expect(staffView.transitions).toEqual([]);
+    expect(staffView.approvals[0]).toMatchObject({ stage: 1, status: "PENDING", current: true });
+    expect((await req().post(`/api/sectors/JURIDICO/requests/${created.id}/transition`).set(await authFor("tech")).send({ to: "EM_ANDAMENTO" })).body.error).toMatch(/aguarda aprovação/);
+    expect(await prisma.notification.count({ where: { userId: USERS.tech.id, type: "new_ticket" } })).toBe(notifiedBefore);
+    expect(await prisma.notification.count({ where: { userId: USERS.chefe.id, type: "approval", href: { contains: `/${created.id}` } } })).toBe(1);
+
+    // o chefe abre (só para ler e decidir), está na caixa dele; estranho não
+    const chefView = await detail("chefe", created.id);
+    expect(chefView.status).toBe(200);
+    expect(chefView.body.can.approve).toBe(true);
+    expect((await detail("other", created.id)).status).toBe(404);
+    expect((await req().get("/api/sectors/approvals/pending").set(await authFor("chefe"))).body.map((a) => a.request.id)).toContain(created.id);
+    expect((await decide("tech", created.id, "APPROVE")).status).toBe(403);
+
+    expect((await decide("chefe", created.id, "APPROVE")).body.approvalStatus).toBe("APPROVED");
+    expect((await detail("tech", created.id)).body.transitions.length).toBeGreaterThan(0);
+    expect(await prisma.notification.count({ where: { userId: USERS.tech.id, href: { contains: `/${created.id}` } } })).toBeGreaterThan(0);
+    expect((await req().get("/api/sectors/approvals/pending").set(await authFor("chefe"))).body.map((a) => a.request.id)).not.toContain(created.id);
+  });
+
+  it("reprovada: exige motivo e encerra a solicitação", async () => {
+    const created = await open();
+    expect((await decide("chefe", created.id, "REJECT")).status).toBe(400);
+    expect((await decide("chefe", created.id, "REJECT", "Fora do escopo")).body.approvalStatus).toBe("REJECTED");
+    const view = (await detail("user", created.id)).body;
+    expect(view.status).toBe("CANCELADO");
+    expect(view.cancelNote).toBe("Fora do escopo");
+    expect(view.transitions).toEqual([]);
+    expect(await prisma.notification.count({ where: { userId: USERS.user.id, title: { contains: "reprovada" } } })).toBe(1);
+  });
+
+  it("aprovação dupla: chefe de quem pede e depois o gestor do módulo", async () => {
+    await setType({ dualApproval: true });
+    const created = await open();
+    expect((await decide("chefe", created.id, "APPROVE")).body.approvalStatus).toBe("PENDING");
+    expect((await decide("chefe", created.id, "APPROVE")).status).toBe(403);
+    expect((await req().get("/api/sectors/approvals/pending").set(await admin())).body.find((a) => a.request.id === created.id).stage).toBe(2);
+    expect((await decide("admin", created.id, "APPROVE")).body.approvalStatus).toBe("APPROVED");
+  });
+
+  it("quem pede e já é o aprovador da etapa aprova sozinho; departamento sem chefe pula a etapa", async () => {
+    const byChief = await open("chefe");
+    const view = (await detail("chefe", byChief.id)).body;
+    expect(view.approvals[0].status).toBe("APPROVED");
+    expect(view.approvalStatus).toBe("PENDING"); // falta o gestor (dupla)
+
+    await setType({ dualApproval: false });
+    const lonely = await prisma.department.create({ data: { name: "Sem Chefe", active: true } });
+    await prisma.user.update({ where: { id: USERS.other.id }, data: { departmentId: lonely.id } });
+    const noChief = await open("other");
+    expect(noChief.approvalStatus).toBe("APPROVED");
+    await prisma.user.update({ where: { id: USERS.other.id }, data: { departmentId: dept.id } });
+  });
+
+  it("quem pediu ainda pode cancelar enquanto aguarda; a aprovação sai da caixa do chefe", async () => {
+    const created = await open();
+    const view = (await detail("user", created.id)).body;
+    expect(view.transitions.map((t) => t.to)).toEqual(["CANCELADO"]);
+    expect((await req().post(`/api/sectors/JURIDICO/requests/${created.id}/transition`).set(await authFor("user")).send({ to: "CANCELADO", note: "Desisti" })).status).toBe(200);
+    expect((await prisma.sectorRequest.findUnique({ where: { id: created.id } })).approvalStatus).toBe("CANCELED");
+    expect((await req().get("/api/sectors/approvals/pending").set(await authFor("chefe"))).body.map((a) => a.request.id)).not.toContain(created.id);
   });
 });

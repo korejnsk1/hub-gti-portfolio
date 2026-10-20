@@ -13,7 +13,7 @@ import Footer from "./components/Footer";
 import AppLayout from "./components/AppLayout";
 import ChunkErrorBoundary from "./components/ChunkErrorBoundary";
 import { isChromeRoute } from "./lib/chromeRoutes";
-import { SectorStaffRoute, canViewSector, newRequestPath, sectorPath } from "./features/sector/sectorUtils";
+import { SectorManagerRoute, SectorStaffRoute, canViewSector, newRequestPath, sectorPath } from "./features/sector/sectorUtils";
 import "./index.css";
 
 // ── Lazy imports — cada página vira chunk separado ────────────────────────────
@@ -64,6 +64,8 @@ const SectorCalendarPage  = lazy(() => import("./features/sector/SectorCalendarP
 const SectorReportsPage   = lazy(() => import("./features/sector/SectorReportsPage"));
 const SectorCatalogPage   = lazy(() => import("./features/sector/CatalogPage"));
 const SectorFlowPage      = lazy(() => import("./features/sector/FlowEditorPage"));
+const SectorSettingsPage  = lazy(() => import("./features/sector/SectorSettingsPage"));
+const ModulesAdminPage    = lazy(() => import("./features/sector/ModulesAdminPage"));
 
 // /setor/:code — equipe do setor e ADMIN (supervisão) caem no painel; os demais, nos próprios pedidos
 function SectorIndex() {
@@ -212,6 +214,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                         <Route path="/setor/:code/relatorios"       element={<Protected><SectorStaffRoute><SectorReportsPage /></SectorStaffRoute></Protected>} />
                         <Route path="/setor/:code/materiais"        element={<Protected><SectorStaffRoute><SectorCatalogPage /></SectorStaffRoute></Protected>} />
                         <Route path="/setor/:code/fluxo"            element={<Protected><SectorStaffRoute><SectorFlowPage /></SectorStaffRoute></Protected>} />
+                        <Route path="/setor/:code/configuracoes"    element={<Protected><SectorManagerRoute><SectorSettingsPage /></SectorManagerRoute></Protected>} />
 
                         {/* Staff completo — CHEFE_SETOR é redirecionado para /painel */}
                         <Route path="/painel/chamado/:id" element={<Protected fullStaffOnly><TicketDetailPage /></Protected>} />
@@ -228,6 +231,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                         {/* Admin only */}
                         <Route path="/painel/usuarios"         element={<Protected adminOnly><UsersPage /></Protected>} />
                         <Route path="/painel/setores"          element={<Protected adminOnly><DepartmentsPage /></Protected>} />
+                        <Route path="/painel/modulos"          element={<Protected adminOnly><ModulesAdminPage /></Protected>} />
                         <Route path="/painel/categorias"       element={<Protected adminOnly><CategoriesPage /></Protected>} />
                         <Route path="/painel/auditoria"        element={<Protected adminOnly><AuditPage /></Protected>} />
                         <Route path="/painel/sistema"          element={<Protected adminOnly><SystemConfigPage /></Protected>} />

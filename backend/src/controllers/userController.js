@@ -249,6 +249,21 @@ export async function updateUser(req, res) {
       await tx.departmentChief.deleteMany({ where: { userId: id } });
     }
 
+    // Lotação num módulo = membro dele, e só dele (quem é lotado num módulo não enxerga outros).
+    // Ao sair da lotação, sai também daquela equipe.
+    if (u.sector !== user.sector) {
+      if (user.sector !== GTI_SECTOR) {
+        await tx.sectorMember.deleteMany({ where: { userId: id, sectorCode: user.sector } });
+      }
+      if (u.sector !== GTI_SECTOR) {
+        await tx.sectorMember.deleteMany({ where: { userId: id, sectorCode: { not: u.sector } } });
+        await tx.sectorMember.upsert({
+          where: { sectorCode_userId: { sectorCode: u.sector, userId: id } },
+          create: { sectorCode: u.sector, userId: id }, update: {},
+        });
+      }
+    }
+
     const chiefDepartments = await tx.departmentChief.findMany({
       where: { userId: id },
       select: { department: { select: { id: true, name: true } } },

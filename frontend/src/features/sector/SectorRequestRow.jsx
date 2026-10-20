@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { usePeek } from "../peek/PeekContext";
 import { DeadlineChip, StatusPill, fmtDay, sectorPath } from "./sectorUtils";
+import { requestSummary } from "./formUtils";
+import { ApprovalBadge, FlagCount, PriorityBadge, SlaChip, TagList } from "./badges";
 import { TypeTile } from "./SectorRequestCard";
 
 // Linha da lista (histórico e pendências) — mesmo desenho da linha de chamado: barra de cor do
@@ -22,13 +24,18 @@ export default function SectorRequestRow({ code, request: r, final, statusOf }) 
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{r.number}</span>
           <StatusPill status={r.status} statusOf={statusOf} />
+          <ApprovalBadge status={r.approvalStatus} />
+          <PriorityBadge priority={r.priority} quiet />
+          <SlaChip dueAt={r.dueAt} final={final} quiet />
           <DeadlineChip date={r.deliveryDate} final={final} />
+          <FlagCount count={r.openFlags} />
+          <TagList tags={r.tags} max={3} />
         </div>
         <div className="mt-0.5 truncate text-sm font-medium text-slate-800 dark:text-gray-100">
           {r.typeName}
-          <span className="font-normal text-slate-400 dark:text-gray-500"> · {r.requesterName}{r.secretaria ? ` · ${r.secretaria}` : ""}</span>
+          <span className="font-normal text-slate-400 dark:text-gray-500"> · {r.requesterName}</span>
         </div>
-        <div className="mt-0.5 truncate text-xs text-slate-400 dark:text-gray-500">{r.setor || "—"}</div>
+        <div className="mt-0.5 truncate text-xs text-slate-400 dark:text-gray-500">{requestSummary(r) || r.categoryName || "—"}</div>
       </div>
       <div className="shrink-0 text-right">
         <div className="text-xs text-slate-500 dark:text-gray-400">{fmtDay(r.createdAt)}</div>

@@ -6,7 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { Spinner } from "../../components/ui";
 import Segmented from "../../components/kit/Segmented";
-import { SectorLoading, isSectorStaff, useSectorConfig } from "./sectorUtils";
+import { SectorLoading, canManageSector, useSectorConfig } from "./sectorUtils";
 
 // Fluxo e status do setor: a própria equipe decide quais são os status dos pedidos e quem pode mover
 // o pedido de um para outro. O servidor valida o fluxo (um status inicial, ao menos uma entrega, sem
@@ -183,7 +183,7 @@ export default function FlowEditorPage() {
   const { code } = useParams();
   const { user } = useAuth();
   const toast = useToast();
-  const editable = isSectorStaff(user, code);
+  const editable = canManageSector(user, code);
   const { config, error, reload } = useSectorConfig(code);
 
   const [server, setServer] = useState(null);
@@ -278,7 +278,7 @@ export default function FlowEditorPage() {
 
         {!editable && (
           <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-300">
-            <Info size={15} className="mt-0.5 shrink-0" /> <span>Supervisão: você vê o fluxo, mas só a equipe do setor pode alterá-lo.</span>
+            <Info size={15} className="mt-0.5 shrink-0" /> <span>Somente leitura: o fluxo é alterado pelo gestor do módulo (chefe do departamento) ou pelo administrador.</span>
           </div>
         )}
         {dirty && editable && (

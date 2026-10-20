@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { Alert, Field, Spinner } from "../../components/ui";
 import { Lightbox } from "../osDetail/ImageDialogs";
 import { SectorLoading, formatBytes, sectorPath, todayStr, useSectorConfig } from "./sectorUtils";
+import { visibleFields } from "./formUtils";
 
 // Pedido a um módulo de setor, feito pela tela "Abrir chamado" (aba do setor ao lado da GTI), no mesmo
 // molde da abertura de chamado da GTI: à esquerda o material (com foto), à direita os detalhes, que
@@ -23,10 +24,27 @@ function Radio({ selected }) {
   );
 }
 
-// Primeira etapa: o material, em lista com a foto de exemplo (clicar na foto amplia)
-function TypePicker({ types, selectedId, onSelect, onZoom }) {
+// Primeira etapa: o item do catálogo, agrupado por categoria (quando há mais de uma), com a foto de
+// exemplo (clicar na foto amplia)
+function TypePicker({ categories, types, selectedId, onSelect, onZoom }) {
+  const groups = categories.map((c) => ({ c, items: types.filter((t) => t.categoryId === c.id) })).filter((g) => g.items.length);
+  if (groups.length <= 1) return <TypeList types={types} selectedId={selectedId} onSelect={onSelect} onZoom={onZoom} />;
   return (
-    <div role="radiogroup" aria-label="Material" className="motion-stagger space-y-2">
+    <div className="space-y-4">
+      {groups.map(({ c, items }) => (
+        <div key={c.id}>
+          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-gray-400">{c.name}</h3>
+          {c.description && <p className="-mt-1 mb-1.5 text-xs text-slate-400 dark:text-gray-500">{c.description}</p>}
+          <TypeList types={items} selectedId={selectedId} onSelect={onSelect} onZoom={onZoom} label={c.name} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TypeList({ types, selectedId, onSelect, onZoom, label = "Item" }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="motion-stagger space-y-2">
       {types.map((t) => {
         const selected = selectedId === t.id;
         return (
@@ -51,7 +69,7 @@ function TypePicker({ types, selectedId, onSelect, onZoom }) {
             <button type="button" role="radio" aria-checked={selected} data-type={t.id} onClick={() => onSelect(t)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
               <span className="min-w-0 flex-1">
                 <span className={`block text-sm font-semibold ${selected ? "text-brand-700 dark:text-brand-300" : "text-slate-800 dark:text-gray-100"}`}>{t.name}</span>
-                <span className="mt-0.5 block truncate text-xs text-slate-400 dark:text-gray-500">{t.specs || (t.requiresQuantity ? "Material impresso" : "Material digital")}</span>
+                {t.specs && <span className="mt-0.5 block truncate text-xs text-slate-400 dark:text-gray-500">{t.specs}</span>}
               </span>
               <Radio selected={selected} />
             </button>
@@ -103,9 +121,31 @@ function FilesField({ field, files, onChange, error }) {
 
 function FieldInput({ field, value, onChange, error }) {
   const common = { id: `sf-${field.key}`, value: value ?? "", className: "field-input" };
+  if (field.type === "checkbox") {
+    return (
+      <Field error={error}>
+        <label className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-gray-200">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 rounded" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+          <span>{field.label}{field.required ? " *" : ""}{field.help && <span className="mt-0.5 block text-xs text-slate-400 dark:text-gray-500">{field.help}</span>}</span>
+        </label>
+      </Field>
+    );
+  }
   let control;
   if (field.type === "textarea") {
     control = <textarea {...common} rows={field.key === "conteudo" ? 7 : 4} className="field-input resize-none" onChange={(e) => onChange(e.target.value)} />;
+  } else if (field.type === "multiselect") {
+    const list = Array.isArray(value) ? value : [];
+    control = (
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1" role="group" aria-label={field.label}>
+        {field.options.map((o) => (
+          <label key={o} className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200">
+            <input type="checkbox" className="h-4 w-4 rounded" checked={list.includes(o)} onChange={(e) => onChange(e.target.checked ? [...list, o] : list.filter((x) => x !== o))} />
+            {o}
+          </label>
+        ))}
+      </div>
+    );
   } else if (field.type === "select") {
     control = (
       <select {...common} onChange={(e) => onChange(e.target.value)}>
@@ -116,7 +156,7 @@ function FieldInput({ field, value, onChange, error }) {
   } else if (field.type === "date") {
     control = <input {...common} type="date" min={field.semantic ? todayStr() : undefined} onChange={(e) => onChange(e.target.value)} />;
   } else if (field.type === "number") {
-    control = <input {...common} type="number" min={field.min ?? 0} inputMode="numeric" onChange={(e) => onChange(e.target.value)} />;
+    control = <input {...common} type="number" min={field.min ?? 0} max={field.max} inputMode="numeric" onChange={(e) => onChange(e.target.value)} />;
   } else {
     control = <input {...common} type="text" maxLength={191} onChange={(e) => onChange(e.target.value)} />;
   }
@@ -127,9 +167,6 @@ function FieldInput({ field, value, onChange, error }) {
     </Field>
   );
 }
-
-const applies = (field, type) =>
-  (!field.showWhen?.typeName || field.showWhen.typeName === type.name) && (!field.onlyIfType || type[field.onlyIfType]);
 
 export default function NewRequestFlow({ code, onStep }) {
   const nav = useNavigate();
@@ -150,6 +187,7 @@ export default function NewRequestFlow({ code, onStep }) {
     department: user?.department?.name ?? "",
     name: user?.name ?? "",
     phone: user?.telefone ?? "",
+    email: user?.email ?? "",
   }), [user]);
 
   useEffect(() => { onStep?.(type ? 2 : 1); }, [type?.id]);
@@ -163,12 +201,13 @@ export default function NewRequestFlow({ code, onStep }) {
 
   if (!config) return <SectorLoading error={loadError} />;
 
-  const fields = config.formFields.filter((f) => type && applies(f, type));
-  const contact = config.settings?.contact;
+  // Campos da subcategoria e gerais que valem para as respostas atuais (condições "mostrar se...")
+  const fields = type ? visibleFields(config.formFields, type, answers) : [];
+  const contact = config.settings.contact?.phone || config.settings.contact?.label ? config.settings.contact : null;
 
   function pick(t) {
     const initial = {};
-    for (const f of config.formFields) if (f.prefill && prefill[f.prefill]) initial[f.key] = prefill[f.prefill];
+    for (const f of [...(t.fields ?? []), ...config.formFields]) if (f.prefill && prefill[f.prefill]) initial[f.key] = prefill[f.prefill];
     setAnswers((prev) => ({ ...initial, ...prev }));
     setType(t);
     setFieldErrors({});
@@ -207,7 +246,11 @@ export default function NewRequestFlow({ code, onStep }) {
             <h2 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Chamado aberto!</h2>
             <p className="mt-1 font-mono text-sm text-brand-600 dark:text-brand-400">{done.number}</p>
           </div>
-          <p className="text-sm text-slate-500 dark:text-gray-400">A {config.name} recebeu o seu pedido. Você será avisado a cada atualização.</p>
+          <p className="text-sm text-slate-500 dark:text-gray-400">
+            {done.approvalStatus === "PENDING"
+              ? `O pedido foi para aprovação. Depois de aprovado, a ${config.name} começa o atendimento. Você será avisado a cada atualização.`
+              : `A ${config.name} recebeu o seu pedido. Você será avisado a cada atualização.`}
+          </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <button type="button" className="btn-primary flex-1" onClick={() => nav(sectorPath(code, `/solicitacao/${done.id}`))}>Acompanhar pedido</button>
@@ -222,10 +265,10 @@ export default function NewRequestFlow({ code, onStep }) {
     <>
         <section aria-label="Material" className="card p-6 lg:sticky lg:top-8">
           <div className="mb-4">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">{config.settings?.catalogTitle ?? "Material"}</h2>
-            <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">Escolha o material. Um pedido por material.</p>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">{config.settings.catalogTitle || config.settings.catalogLabel}</h2>
+            <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">Escolha o {config.settings.itemLabel}. Um pedido por {config.settings.itemLabel}.</p>
           </div>
-          <TypePicker types={config.types} selectedId={type?.id} onSelect={pick} onZoom={setZoom} />
+          <TypePicker categories={config.categories} types={config.types} selectedId={type?.id} onSelect={pick} onZoom={setZoom} />
         </section>
 
         <section ref={detailsRef} aria-label="Detalhes" className="card min-h-[420px] scroll-mt-4 p-6">
@@ -234,14 +277,14 @@ export default function NewRequestFlow({ code, onStep }) {
               <Info size={16} className="mt-0.5 shrink-0" />
               <div className="space-y-1">
                 {config.settings?.notice && <p>{config.settings.notice}</p>}
-                {contact && <p className="flex items-center gap-1.5 font-medium"><Phone size={13} /> {contact.label}: {contact.phone}</p>}
+                {contact && <p className="flex items-center gap-1.5 font-medium"><Phone size={13} /> {[contact.label, contact.phone].filter(Boolean).join(": ")}</p>}
               </div>
             </div>
           )}
           {!type ? (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-center text-slate-400 dark:text-gray-600">
               <ArrowLeft size={22} className="rotate-90 opacity-60 lg:rotate-180" />
-              <p className="text-sm">Selecione um material para ver os detalhes</p>
+              <p className="text-sm">Selecione um {config.settings.itemLabel} para ver os detalhes</p>
             </div>
           ) : (
             <form key={type.id} onSubmit={submit} className="motion-rise space-y-4">
@@ -260,11 +303,17 @@ export default function NewRequestFlow({ code, onStep }) {
                 ))}
               </div>
 
+              {type.instructions && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-200">
+                  <Info size={15} className="mt-0.5 shrink-0" /> <p className="whitespace-pre-line">{type.instructions}</p>
+                </div>
+              )}
+
               <Alert message={error} />
 
               <div className="grid gap-4 sm:grid-cols-2">
                 {fields.map((f) => (
-                  <div key={f.key} className={f.type === "textarea" || f.type === "files" ? "sm:col-span-2" : ""}>
+                  <div key={f.key} className={["textarea", "files", "multiselect", "checkbox"].includes(f.type) ? "sm:col-span-2" : ""}>
                     {f.type === "files"
                       ? <FilesField field={f} files={files[f.key] ?? []} onChange={(list) => setFiles((p) => ({ ...p, [f.key]: list }))} error={fieldErrors[f.key]} />
                       : <FieldInput field={f} value={answers[f.key]} onChange={(v) => setAnswers((p) => ({ ...p, [f.key]: v }))} error={fieldErrors[f.key]} />}
