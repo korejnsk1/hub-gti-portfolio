@@ -8,12 +8,12 @@ import { notifyUsers } from "../utils/notifications.js";
 import { createAuditLog } from "./auditController.js";
 import { GTI_SECTOR, sectorAccess, sectorMemberWhere } from "../utils/sector.js";
 import { statusByKey, initialStatus, isFinalStatus, availableTransitions, validateFlow } from "../utils/sectorFlow.js";
-import { answerText, validateFormFields, validateRequestForm, visibleFields } from "../utils/sectorForm.js";
+import { answerText, isFileField, validateFormFields, validateRequestForm, visibleFields } from "../utils/sectorForm.js";
 import { approvalLabel, approverIds, buildApprovals, canDecide, currentApproval } from "../utils/sectorApproval.js";
 import { getDefinition } from "../sectors/index.js";
 import { PRIORITIES, PRIORITY_LABEL, STARTER_FLOW, STARTER_FORM, hasFeature, publicSettings, sectorSettings, settingsSchema } from "../utils/sectorSettings.js";
 import {
-  MAX_FILE_BYTES, MAX_FILES_PER_REQUEST, decodeOriginalName, fileExt, serveInfo,
+  MAX_FILE_BYTES, MAX_FILES_PER_REQUEST, decodeOriginalName, fileExt, fileFieldAccepts, fileFieldDescription, serveInfo, sniffExt,
   saveRequestFile, requestFilePath, deleteRequestFile, deleteRequestFiles,
   saveTypePhoto, deleteTypePhotos,
 } from "../utils/sectorFiles.js";
@@ -101,18 +101,27 @@ function runUpload(mw) {
 export const uploadAttachments = runUpload(attachmentUpload);
 export const uploadTypePhotoMiddleware = runUpload(photoUpload);
 
-// Valida e normaliza os arquivos recebidos: { kind → [{file, originalName, ext}] }
-function groupFiles(files, allowedKinds) {
+// Valida e normaliza os arquivos recebidos: { kind → [{file, originalName, ext}] }. `kinds` = { nome do
+// campo → { type, label } }; o tipo do campo (images/documents/files) limita as extensões.
+function groupFiles(files, kinds) {
   const grouped = {};
   for (const file of files ?? []) {
-    if (!allowedKinds.includes(file.fieldname)) return { error: `Campo de arquivo inválido: ${file.fieldname}` };
+    const kind = Object.hasOwn(kinds, file.fieldname) ? kinds[file.fieldname] : null;
+    if (!kind) return { error: `Campo de arquivo inválido: ${file.fieldname}` };
     const originalName = decodeOriginalName(file.originalname);
-    const ext = fileExt(originalName);
-    if (!ext) return { error: `Tipo de arquivo não permitido: ${originalName}` };
+    const declared = fileExt(originalName);
+    if (!declared) return { error: `Tipo de arquivo não permitido: ${originalName}` };
+    if (!fileFieldAccepts(kind.type, declared)) {
+      return { error: `"${kind.label}" aceita só ${fileFieldDescription(kind.type)}: ${originalName}`, field: file.fieldname };
+    }
+    const ext = sniffExt(file.buffer, declared);
+    if (!ext) return { error: `O conteúdo de "${originalName}" não corresponde ao formato do arquivo`, field: file.fieldname };
     (grouped[file.fieldname] ??= []).push({ file, originalName, ext });
   }
   return { grouped };
 }
+
+const fileKinds = (fields) => Object.fromEntries(fields.filter(isFileField).map((f) => [f.key, { type: f.type, label: f.label }]));
 
 async function storeFiles(requestId, grouped, uploadedById) {
   const rows = [];
@@ -167,7 +176,7 @@ async function fieldUsage(sectorCode, fields, typeId = null) {
   const usage = {};
   const byType = typeId ? Prisma.sql`AND r.typeId = ${typeId}` : Prisma.empty;
   for (const f of fields ?? []) {
-    const rows = f.type === "files"
+    const rows = isFileField(f)
       ? await prisma.$queryRaw`SELECT COUNT(DISTINCT r.id) AS n FROM SectorRequestFile x JOIN SectorRequest r ON r.id = x.requestId WHERE r.sectorCode = ${sectorCode} AND x.kind = ${f.key} ${byType}`
       : await prisma.$queryRaw`SELECT COUNT(*) AS n FROM SectorRequest r WHERE r.sectorCode = ${sectorCode} AND JSON_CONTAINS_PATH(r.formData, 'one', ${`$.${f.key}`}) ${byType}`;
     usage[f.key] = Number(rows[0].n);
@@ -387,7 +396,7 @@ export async function getSectorConfig(req, res) {
     }),
   ]);
   res.json({
-    code: sector.code, name: sector.name, description: sector.description,
+    code: sector.code, name: sector.name, prefix: sector.prefix, description: sector.description,
     statuses: sector.statuses, formFields: sector.formFields, settings: publicSettings(sector.settings),
     categories: categories.map((c) => ({ id: c.id, name: c.name, description: c.description, active: c.active, sortOrder: c.sortOrder })),
     types: types.map((t) => ({
@@ -777,8 +786,8 @@ export async function createRequest(req, res) {
 
   // Campos que valem para esta subcategoria e estas respostas (condições "mostrar se...")
   const fields = visibleFields(sector.formFields, type, body.fields);
-  const { grouped, error } = groupFiles(req.files, fields.filter((f) => f.type === "files").map((f) => f.key));
-  if (error) return res.status(400).json({ error });
+  const { grouped, error, field: badField } = groupFiles(req.files, fileKinds(fields));
+  if (error) return res.status(400).json({ error, ...(badField ? { fields: { [badField]: error } } : {}) });
   const fileCounts = Object.fromEntries(Object.entries(grouped).map(([k, list]) => [k, list.length]));
 
   const { errors, formData, columns } = validateRequestForm(fields, body.fields, fileCounts, todayStr());
@@ -1367,7 +1376,7 @@ export async function addFiles(req, res) {
   const kind = staff ? "ENTREGA" : "COMPLEMENTO";
   const files = (req.files ?? []).map((f) => ({ ...f, fieldname: kind }));
   if (files.length === 0) return res.status(400).json({ error: "Nenhum arquivo enviado" });
-  const { grouped, error } = groupFiles(files, [kind]);
+  const { grouped, error } = groupFiles(files, { [kind]: { type: "files", label: "Arquivos" } });
   if (error) return res.status(400).json({ error });
 
   const existing = await prisma.sectorRequestFile.count({ where: { requestId: request.id } });

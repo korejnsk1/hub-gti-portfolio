@@ -9,9 +9,27 @@ export const FIELD_TYPES = [
   { key: "select", label: "Lista (uma opção)" },
   { key: "multiselect", label: "Múltipla escolha" },
   { key: "checkbox", label: "Caixa de seleção (sim/não)" },
-  { key: "files", label: "Arquivos" },
+  { key: "images", label: "Imagens" },
+  { key: "documents", label: "Documentos" },
+  { key: "files", label: "Arquivos (todos)" },
 ];
 export const fieldTypeLabel = (type) => FIELD_TYPES.find((t) => t.key === type)?.label ?? type;
+
+// Campos de anexo: extensões aceitas por tipo (espelho de FILE_FIELD_EXTS em backend/src/utils/sectorFiles.js)
+const IMAGE_EXTS = ["jpg", "jpeg", "png", "gif", "webp"];
+const DOCUMENT_EXTS = ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "odt", "ods", "odp"];
+const ALL_EXTS = [...IMAGE_EXTS, ...DOCUMENT_EXTS, "svg", "zip", "rar", "psd", "ai", "eps", "cdr", "mp4"];
+export const FILE_FIELDS = {
+  images: { exts: IMAGE_EXTS, add: "Adicionar imagem", hint: "Aceita imagens: JPG, PNG, GIF ou WEBP" },
+  documents: { exts: DOCUMENT_EXTS, add: "Adicionar documento", hint: "Aceita documentos: PDF, Word, Excel, PowerPoint, TXT ou OpenDocument" },
+  files: { exts: ALL_EXTS, add: "Adicionar arquivo", hint: "Aceita imagens, documentos, ZIP/RAR, arquivos de design (PSD, AI, EPS, CDR, SVG) e MP4" },
+};
+export const isFileField = (field) => Object.prototype.hasOwnProperty.call(FILE_FIELDS, field?.type ?? "");
+export const fileAccept = (type) => FILE_FIELDS[type].exts.map((e) => `.${e}`).join(",");
+export function fileAccepted(type, name) {
+  const ext = String(name).split(".").pop().toLowerCase();
+  return String(name).includes(".") && FILE_FIELDS[type].exts.includes(ext);
+}
 
 // Campo especial → tipo exigido e o que ele alimenta
 export const SEMANTICS = [

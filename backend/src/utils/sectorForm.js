@@ -4,7 +4,10 @@
 //   { key, label, type, required?, help?, options?, min?, max?, maxFiles?, prefill?, semantic?,
 //     highlight?, archived?, showWhen?: { typeIds?: [id], field?: key, values?: [texto] } }
 
-export const FIELD_TYPES = ["text", "textarea", "number", "date", "select", "multiselect", "checkbox", "files"];
+// Anexos: `images` e `documents` aceitam só o seu grupo de extensões (utils/sectorFiles.js); `files`, todas
+export const FILE_FIELD_TYPES = ["images", "documents", "files"];
+export const FIELD_TYPES = ["text", "textarea", "number", "date", "select", "multiselect", "checkbox", ...FILE_FIELD_TYPES];
+export const isFileField = (field) => FILE_FIELD_TYPES.includes(field?.type);
 // Campo especial → coluna indexada de SectorRequest (calendário, atrasos, relatórios) e o tipo exigido
 export const SEMANTICS = { deliveryDate: "date", eventDate: "date", quantity: "number" };
 export const PREFILLS = ["name", "phone", "department", "email"];
@@ -66,7 +69,7 @@ export function validateRequestForm(fields, answers, fileCounts, today) {
   const input = answers && typeof answers === "object" ? answers : {};
 
   for (const field of fields) {
-    if (field.type === "files") {
+    if (isFileField(field)) {
       const count = fileCounts?.[field.key] ?? 0;
       if (field.required && count === 0) errors[field.key] = "Anexe ao menos um arquivo";
       if (count > (field.maxFiles ?? 10)) errors[field.key] = `Máximo de ${field.maxFiles ?? 10} arquivos`;
@@ -194,7 +197,7 @@ export function validateFormFields(input, ctx = {}) {
       if (min !== null) f.min = min;
       if (max !== null) f.max = max;
     }
-    if (type === "files") {
+    if (FILE_FIELD_TYPES.includes(type)) {
       const maxFiles = raw.maxFiles == null || raw.maxFiles === "" ? 10 : Number(raw.maxFiles);
       if (!Number.isInteger(maxFiles) || maxFiles < 1 || maxFiles > 10) { errors.push(`${where}: de 1 a 10 arquivos`); continue; }
       f.maxFiles = maxFiles;

@@ -3,6 +3,9 @@ import fs from "fs/promises";
 import path from "path";
 import sharp from "sharp";
 import { fileURLToPath } from "url";
+import { ALLOWED } from "./sectorFileTypes.js";
+
+export { fileFieldAccepts, fileFieldDescription, sniffExt } from "./sectorFileTypes.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS = path.join(__dirname, "../../uploads");
@@ -15,23 +18,6 @@ export const TYPE_PHOTOS_DIR = path.join(UPLOADS, "sector-types");
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 export const MAX_FILES_PER_REQUEST = 40;
 
-// extensão → [tipo para servir, abre no navegador?]. Imagem matricial e PDF abrem inline; o resto
-// (inclui SVG, que pode carregar script) só baixa.
-const ALLOWED = {
-  jpg: ["image/jpeg", true], jpeg: ["image/jpeg", true], png: ["image/png", true],
-  gif: ["image/gif", true], webp: ["image/webp", true], pdf: ["application/pdf", true],
-  svg: ["image/svg+xml", false], doc: ["application/msword", false],
-  docx: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", false],
-  xls: ["application/vnd.ms-excel", false],
-  xlsx: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", false],
-  ppt: ["application/vnd.ms-powerpoint", false],
-  pptx: ["application/vnd.openxmlformats-officedocument.presentationml.presentation", false],
-  txt: ["text/plain", false], zip: ["application/zip", false], rar: ["application/vnd.rar", false],
-  psd: ["image/vnd.adobe.photoshop", false], ai: ["application/postscript", false],
-  eps: ["application/postscript", false], cdr: ["application/octet-stream", false],
-  mp4: ["video/mp4", false],
-};
-
 // O multer lê o nome do arquivo como latin1; sem converter, "relatório.pdf" vira "relatÃ³rio.pdf"
 export function decodeOriginalName(name) {
   const decoded = Buffer.from(String(name || ""), "latin1").toString("utf8");
@@ -40,12 +26,12 @@ export function decodeOriginalName(name) {
 
 export function fileExt(originalName) {
   const ext = path.extname(originalName).slice(1).toLowerCase();
-  return ALLOWED[ext] ? ext : null;
+  return Object.hasOwn(ALLOWED, ext) ? ext : null;
 }
 
 export function serveInfo(storedName) {
   const ext = path.extname(storedName).slice(1).toLowerCase();
-  const [mime, inline] = ALLOWED[ext] ?? ["application/octet-stream", false];
+  const [mime, inline] = Object.hasOwn(ALLOWED, ext) ? ALLOWED[ext] : ["application/octet-stream", false];
   return { mime, inline };
 }
 
