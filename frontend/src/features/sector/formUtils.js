@@ -24,7 +24,7 @@ export const FILE_FIELDS = {
   documents: { exts: DOCUMENT_EXTS, add: "Adicionar documento", hint: "Aceita documentos: PDF, Word, Excel, PowerPoint, TXT ou OpenDocument" },
   files: { exts: ALL_EXTS, add: "Adicionar arquivo", hint: "Aceita imagens, documentos, ZIP/RAR, arquivos de design (PSD, AI, EPS, CDR, SVG) e MP4" },
 };
-export const isFileField = (field) => Object.hasOwn(FILE_FIELDS, field?.type ?? "");
+export const isFileField = (field) => Object.prototype.hasOwnProperty.call(FILE_FIELDS, field?.type ?? "");
 export const fileAccept = (type) => FILE_FIELDS[type].exts.map((e) => `.${e}`).join(",");
 export function fileAccepted(type, name) {
   const ext = String(name).split(".").pop().toLowerCase();
