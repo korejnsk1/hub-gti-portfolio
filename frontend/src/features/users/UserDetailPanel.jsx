@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Crown, KeyRound, Pencil, ShieldCheck, Trash2, UserCheck, UserX, X } from "lucide-react";
 import Avatar from "../../components/kit/Avatar";
+import { useUserPhoto } from "../../context/UserPhotosContext";
 import { CopyButton } from "../../components/UserInfoModal";
 import { api } from "../../lib/api";
 import { PREFIXO_LABEL } from "./constants";
@@ -28,7 +29,14 @@ const ACTION_NEUTRAL = `${ACTION} bg-slate-100 text-slate-700 hover:bg-slate-200
 const ACTION_PRIMARY = `${ACTION} bg-brand-600 text-white hover:bg-brand-700`;
 const ACTION_DANGER = `${ACTION} bg-red-50 text-red-700 ring-1 ring-red-200 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:ring-red-800 dark:hover:bg-red-900/40`;
 
-export default function UserDetailPanel({ user, me, units, departments, onUpdate, onGrantAdmin, onRevokeAdmin, onResetPassword, onDelete, onClose }) {
+function Shell({ inline, children }) {
+  return inline
+    ? <section aria-label="Detalhes do usuário" className="motion-fade border-t border-slate-100 bg-slate-50/70 px-4 py-4 dark:border-gray-700/60 dark:bg-gray-800/30 sm:px-5">{children}</section>
+    : <aside aria-label="Detalhes do usuário" className="card motion-slide-r w-full shrink-0 overflow-hidden lg:sticky lg:top-4 lg:w-96">{children}</aside>;
+}
+
+// `inline`: aberto na própria linha da lista (dados à esquerda, ações à direita), sem o cabeçalho de painel
+export default function UserDetailPanel({ user, me, units, departments, onUpdate, onGrantAdmin, onRevokeAdmin, onResetPassword, onDelete, onClose, inline = false }) {
   const [editing, setEditing] = useState(false);
   const [sectors, setSectors] = useState([]);
   useEffect(() => { api.get("/sectors").then((r) => setSectors(r.data)).catch(() => {}); }, []);
@@ -37,20 +45,21 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
   const isChef = user.role === "CHEFE_SETOR";
   const isBase = user.role === "USER";
   const isMe = me?.id === user.id;
+  const photo = useUserPhoto(user.id) || user.photoUrl;
   const opened = user._count?.openedTickets ?? 0;
   const assigned = user._count?.assignedTickets ?? 0;
 
   return (
-    <aside aria-label="Detalhes do usuário" className="card motion-slide-r w-full shrink-0 overflow-hidden lg:sticky lg:top-4 lg:w-96">
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 dark:border-gray-700">
+    <Shell inline={inline}>
+      {!inline && <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 dark:border-gray-700">
         <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-200">Detalhes do usuário</h2>
         <button type="button" onClick={onClose} aria-label="Fechar detalhes" className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 dark:hover:bg-gray-700">
           <X size={15} />
         </button>
-      </div>
+      </div>}
 
-      <div className="max-h-[calc(100vh-9rem)] space-y-5 overflow-y-auto p-5">
-        <div className="flex items-center gap-3">
+      <div className={inline ? "grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]" : "max-h-[calc(100vh-9rem)] space-y-5 overflow-y-auto p-5"}>
+        {!inline && <div className="flex items-center gap-3">
           <Avatar name={user.name} userId={user.id} src={user.photoUrl} size="2xl" zoomable />
           <div className="min-w-0">
             <p className="break-words font-semibold text-slate-900 dark:text-gray-100">{user.name}</p>
@@ -60,7 +69,7 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
               {!user.active && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10.5px] font-medium text-red-600 dark:bg-red-900/20 dark:text-red-400">Inativo</span>}
             </div>
           </div>
-        </div>
+        </div>}
 
         {editing ? (
           <UserEditForm
@@ -71,7 +80,9 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
             onCancel={() => setEditing(false)}
           />
         ) : (
-          <div className="space-y-2.5">
+          <div className={inline ? "grid content-start gap-x-6 gap-y-2.5 sm:grid-cols-2 xl:grid-cols-3" : "space-y-2.5"}>
+            {/* Na linha a foto é pequena: aqui ela aparece grande e abre ampliada */}
+            {inline && photo && <div className="row-span-2"><Avatar name={user.name} userId={user.id} src={user.photoUrl} size="2xl" zoomable /></div>}
             <Row label="CPF" value={user.cpf} mono copy />
             <Row label="Matrícula" value={user.matricula} copy />
             <Row label="Vínculo" value={PREFIXO_LABEL[user.prefixo]} />
@@ -106,7 +117,7 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
           </div>
         )}
 
-        <div className="space-y-2 border-t border-slate-100 pt-4 dark:border-gray-700">
+        <div className={inline ? "space-y-2 border-t border-slate-200 pt-4 dark:border-gray-700 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0" : "space-y-2 border-t border-slate-100 pt-4 dark:border-gray-700"}>
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Ações</p>
           <div className="flex flex-wrap gap-2">
             {isBase && <button type="button" onClick={() => onUpdate(user.id, { role: "TECHNICIAN" })} className={ACTION_PRIMARY}><UserCheck size={12} /> Tornar Técnico</button>}
@@ -136,6 +147,6 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
           </div>
         </div>
       </div>
-    </aside>
+    </Shell>
   );
 }

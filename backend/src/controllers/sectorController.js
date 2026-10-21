@@ -428,6 +428,46 @@ export async function unpublishSector(req, res) {
   res.json({ ok: true });
 }
 
+// DELETE /sectors/:code — exclui de vez um módulo que nunca recebeu solicitação (rascunho criado por
+// engano, módulo de teste). Com solicitações, o caminho é desativar: elas carregam histórico, mensagens,
+// anexos e entram nos relatórios. Catálogo, formulário, tags e equipe vão junto (cascata no banco);
+// lembretes do calendário e o contador de numeração não têm chave estrangeira e são apagados aqui.
+export async function deleteSector(req, res) {
+  const code = upper(String(req.params.code || ""));
+  const sector = await prisma.sector.findUnique({
+    where: { code },
+    include: { _count: { select: { requests: true, categories: true, types: true, members: true, tags: true } } },
+  });
+  if (!sector) return res.status(404).json({ error: "Módulo não encontrado" });
+  const requests = sector._count.requests;
+  if (requests > 0) {
+    return res.status(400).json({ error: `Este módulo já recebeu ${requests} solicitaç${requests === 1 ? "ão" : "ões"} e não pode ser excluído. Para tirá-lo do ar, desative-o.` });
+  }
+  const lotados = await lotadosCount(code);
+  if (lotados > 0) {
+    return res.status(400).json({ error: `Há ${lotados} técnico(s) lotado(s) neste módulo. Mude a lotação deles em Usuários antes de excluí-lo.` });
+  }
+
+  const types = await prisma.sectorRequestType.findMany({ where: { sectorCode: code }, select: { id: true } });
+  await prisma.$transaction([
+    prisma.calendarReminder.deleteMany({ where: { sectorCode: code } }),
+    prisma.sectorCounter.deleteMany({ where: { sectorCode: code } }),
+    prisma.sector.delete({ where: { code } }),
+  ]);
+  // Fotos do catálogo ficam em disco: falha ao apagar um arquivo não desfaz a exclusão
+  await Promise.all(types.map((t) => deleteTypePhotos(t.id).catch(() => {})));
+
+  const c = sector._count;
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name, action: "SECTOR_DELETE",
+    targetType: "Sector", targetId: code,
+    details: `Módulo ${sector.name} (${code}) excluído${sector.published ? "" : " (rascunho)"}: ${c.categories} categoria(s), ${c.types} item(ns) do catálogo, ${c.tags} tag(s), ${c.members} pessoa(s) na equipe`,
+    metadata: { name: sector.name, prefix: sector.prefix, published: sector.published, counts: { categories: c.categories, types: c.types, tags: c.tags, members: c.members } },
+  });
+  signal(req, code, null);
+  res.json({ ok: true });
+}
+
 // GET /sectors/:code/admin — configuração completa para a tela do módulo (gestor), inclusive se inativo
 export async function getSectorAdmin(req, res) {
   const sector = await prisma.sector.findUnique({

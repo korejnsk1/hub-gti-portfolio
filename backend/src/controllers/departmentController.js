@@ -19,7 +19,8 @@ export async function listDepartments(req, res) {
 export async function listAllDepartments(req, res) {
   const depts = await prisma.department.findMany({
     orderBy: { name: "asc" },
-    include: { _count: { select: { tickets: true } } },
+    // Módulos de setor que o departamento gerencia (o chefe dele é o gestor)
+    include: { _count: { select: { tickets: true } }, sectors: { select: { code: true, name: true } } },
   });
   res.json(depts);
 }

@@ -1,21 +1,46 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Lock, Search, UserX, Users, X, KeyRound } from "lucide-react";
 import { Alert, Spinner } from "../../components/ui";
 import UserInfoModal from "../../components/UserInfoModal";
 import Chip from "../../components/kit/Chip";
 import EmptyState from "../../components/kit/EmptyState";
+import GroupSection from "../../components/kit/GroupSection";
+import Segmented from "../../components/kit/Segmented";
 import Tabs from "../../components/kit/Tabs";
 import { useAuth } from "../../context/AuthContext";
-import useFlip from "../../lib/useFlip";
 import { LoginBlocksList, ResetRequestsList } from "./AccessLists";
-import { GROUPS } from "./constants";
+import { GROUPS, ROLE_LABEL } from "./constants";
 import { AdminDialog, DeleteDialog, ResetResultDialog } from "./UserDialogs";
-import UserCard from "./UserCard";
 import UserDetailPanel from "./UserDetailPanel";
+import UserRow from "./UserRow";
 import useUsers from "./useUsers";
 
-// Gestão de usuários: uma grade de cartões (foto, nome, função, setor) com o painel de detalhes ao
-// lado. As telas de redefinição de senha e de IPs bloqueados vivem na mesma rota (?tab=…).
+// Gestão de usuários: lista agrupada (por setor, por função ou sem grupos) em que cada linha abre os
+// detalhes e as ações ali mesmo. As telas de redefinição de senha e de IPs bloqueados vivem na mesma
+// rota (?tab=…).
+
+const GROUP_BY = [{ key: "setor", label: "Setor" }, { key: "funcao", label: "Função" }, { key: "nenhum", label: "Sem grupos" }];
+const GROUP_KEY = "usuarios_agrupar";
+const collator = new Intl.Collator("pt-BR");
+const roleGroup = (u) => (u.role === "TECHNICIAN" && u.sector && u.sector !== "GTI" ? `Equipe ${u.sector}` : u.role === "TECHNICIAN" ? "Técnico GTI" : ROLE_LABEL[u.role] ?? u.role);
+const ROLE_ORDER = ["Admin", "Técnico GTI", "Chefe de Setor", "Usuário"];
+
+function groupUsers(list, by) {
+  if (by === "nenhum") return [{ key: "_", title: null, items: list }];
+  const map = new Map();
+  for (const u of list) {
+    const key = by === "setor" ? u.department?.name ?? "Sem setor" : roleGroup(u);
+    map.set(key, [...(map.get(key) ?? []), u]);
+  }
+  const rank = (k) => (by === "setor" ? (k === "Sem setor" ? 1 : 0) : ROLE_ORDER.includes(k) ? ROLE_ORDER.indexOf(k) : 1.5);
+  return [...map.entries()]
+    .sort(([a], [b]) => rank(a) - rank(b) || collator.compare(a, b))
+    .map(([key, items]) => ({ key, title: key, items }));
+}
+
+function storedGroup() {
+  try { return GROUP_BY.some((g) => g.key === localStorage.getItem(GROUP_KEY)) ? localStorage.getItem(GROUP_KEY) : "setor"; } catch { return "setor"; }
+}
 
 export default function UsersPage() {
   const { user: me } = useAuth();
@@ -24,9 +49,28 @@ export default function UsersPage() {
   const [adminAsk, setAdminAsk] = useState(null);
   const [deleteAsk, setDeleteAsk] = useState(null);
   const [infoId, setInfoId] = useState(null);
-  const gridRef = useRef(null);
-  // Abrir/fechar o painel ou filtrar reorganiza a grade: os cartões deslizam até o novo lugar
-  useFlip(gridRef, `${u.selected ? 1 : 0}|${u.filterKey}`);
+  const [groupBy, setGroupByState] = useState(storedGroup);
+  const [collapsed, setCollapsed] = useState(() => new Set());
+  const setGroupBy = (key) => {
+    setGroupByState(key);
+    setCollapsed(new Set());
+    try { localStorage.setItem(GROUP_KEY, key); } catch { /* sem armazenamento: só não lembra */ }
+  };
+  const groups = useMemo(() => groupUsers(u.list, groupBy), [u.list, groupBy]);
+  // Com busca, todos os grupos abrem (o resultado não pode ficar escondido num grupo recolhido)
+  const isCollapsed = (key) => !u.search.trim() && collapsed.has(key);
+  const toggleGroup = (key) => setCollapsed((prev) => {
+    const next = new Set(prev);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
+
+  // Aberto pela URL (?user=) ou por outra tela: a linha vem para a vista
+  useEffect(() => {
+    if (!u.selected) return;
+    const el = document.querySelector(`[data-user-id="${u.selected.id}"]`);
+    el?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [u.selected?.id]);
 
   // Esc fecha o painel de detalhes (se não houver janela aberta)
   useEffect(() => {
@@ -96,6 +140,10 @@ export default function UsersPage() {
                   {u.units.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
                 </select>
               )}
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-slate-500 dark:text-gray-400">Agrupar por</span>
+                <Segmented options={GROUP_BY} value={groupBy} onChange={setGroupBy} />
+              </div>
               <span className="text-xs text-slate-400 dark:text-gray-500" aria-live="polite">
                 {u.list.length} {u.list.length === 1 ? "pessoa" : "pessoas"}
               </span>
@@ -108,33 +156,33 @@ export default function UsersPage() {
             {u.loading ? (
               <div className="flex items-center justify-center py-16"><Spinner className="h-8 w-8" /></div>
             ) : (
-              <div className="flex flex-col items-start gap-4 lg:flex-row">
-                <div className={`min-w-0 flex-1 ${u.selected ? "hidden w-full lg:block" : "w-full"}`}>
-                  {u.list.length === 0 ? (
-                    <EmptyState icon={u.tab === "inativos" ? UserX : Users} title="Nenhum usuário encontrado" description={u.search || u.deptFilter || u.unitFilter ? "Nenhum resultado com os filtros atuais." : "Não há ninguém nesta categoria."} />
-                  ) : (
-                    <div ref={gridRef} className="motion-stagger grid grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-3">
-                      {u.list.map((usr) => <UserCard key={usr.id} user={usr} selected={u.selected?.id === usr.id} onOpen={(id) => u.selectUser(u.selected?.id === id ? null : id)} />)}
-                    </div>
-                  )}
+              u.list.length === 0 ? (
+                <EmptyState icon={u.tab === "inativos" ? UserX : Users} title="Nenhum usuário encontrado" description={u.search || u.deptFilter || u.unitFilter ? "Nenhum resultado com os filtros atuais." : "Não há ninguém nesta categoria."} />
+              ) : (
+                <div className="space-y-4">
+                  {groups.map((g) => (
+                    <GroupSection key={g.key} title={g.title} count={g.items.length} collapsed={isCollapsed(g.key)} onToggle={() => toggleGroup(g.key)}>
+                      {g.items.map((usr) => (
+                        <UserRow key={usr.id} user={usr} showDept={groupBy !== "setor"} expanded={u.selected?.id === usr.id} onToggle={(id) => u.selectUser(u.selected?.id === id ? null : id)}>
+                          <UserDetailPanel
+                            inline
+                            user={usr}
+                            me={me}
+                            units={u.units}
+                            departments={u.departments}
+                            onUpdate={u.update}
+                            onGrantAdmin={() => setAdminAsk({ user: usr, action: "grant" })}
+                            onRevokeAdmin={() => setAdminAsk({ user: usr, action: "revoke" })}
+                            onResetPassword={() => doResetPassword(usr)}
+                            onDelete={() => setDeleteAsk(usr)}
+                            onClose={() => u.selectUser(null)}
+                          />
+                        </UserRow>
+                      ))}
+                    </GroupSection>
+                  ))}
                 </div>
-
-                {u.selected && (
-                  <UserDetailPanel
-                    key={u.selected.id}
-                    user={u.selected}
-                    me={me}
-                    units={u.units}
-                    departments={u.departments}
-                    onUpdate={u.update}
-                    onGrantAdmin={() => setAdminAsk({ user: u.selected, action: "grant" })}
-                    onRevokeAdmin={() => setAdminAsk({ user: u.selected, action: "revoke" })}
-                    onResetPassword={() => doResetPassword(u.selected)}
-                    onDelete={() => setDeleteAsk(u.selected)}
-                    onClose={() => u.selectUser(null)}
-                  />
-                )}
-              </div>
+              )
             )}
           </>
         )}

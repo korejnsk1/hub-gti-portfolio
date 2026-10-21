@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  ClipboardList, Eye, GitBranch, Info, LayoutGrid, List, MonitorCog, Palette, Power, RotateCcw, Save, Search, Settings2, Tags, Type, UserMinus, UserPlus, Users,
+  ClipboardList, Eye, GitBranch, Info, LayoutGrid, List, MonitorCog, Palette, Power, RotateCcw, Save, Search, Settings2, Tags, Trash2, Type, UserMinus, UserPlus, Users,
 } from "lucide-react";
 import { api } from "../../lib/api";
 import { useToast } from "../../context/ToastContext";
@@ -10,6 +10,7 @@ import Avatar from "../../components/kit/Avatar";
 import Segmented from "../../components/kit/Segmented";
 import Tabs from "../../components/kit/Tabs";
 import CatalogPage from "./CatalogPage";
+import DeleteModuleDialog from "./DeleteModuleDialog";
 import FlowEditorPage from "./FlowEditorPage";
 import FormTab from "./FormTab";
 import ReadinessPanel, { ModuleStateChip } from "./ReadinessPanel";
@@ -182,6 +183,8 @@ export default function SectorSettingsPage() {
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const navigate = useNavigate();
 
   const load = useCallback(async () => {
     try {
@@ -347,10 +350,25 @@ export default function SectorSettingsPage() {
                 <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-gray-700">
                   <div>
                     <p className="text-sm font-medium text-slate-700 dark:text-gray-200">{server.active ? "Módulo ativo" : "Módulo inativo"}</p>
-                    <p className="text-xs text-slate-500 dark:text-gray-400">{server.active ? "Aparece no menu e recebe solicitações." : "Fora do menu; nada foi apagado."}</p>
+                    <p className="text-xs text-slate-500 dark:text-gray-400">{!server.active ? "Fora do menu; nada foi apagado." : server.published ? "Aparece no menu e recebe solicitações." : "Ainda é rascunho: só aparece para quem pede depois de publicado."}</p>
                   </div>
                   <button type="button" onClick={toggleActive} className={server.active ? "btn-secondary !py-1.5 text-sm text-red-600" : "btn-primary !py-1.5 text-sm"}>
                     <Power size={14} /> {server.active ? "Desativar" : "Reativar"}
+                  </button>
+                </div>
+              )}
+              {server.canAdmin && (
+                <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-gray-700">
+                  <div>
+                    <p className="text-sm font-medium text-slate-700 dark:text-gray-200">Excluir módulo</p>
+                    <p className="text-xs text-slate-500 dark:text-gray-400">
+                      {server.totalRequests > 0
+                        ? `Já recebeu ${server.totalRequests} solicitaç${server.totalRequests === 1 ? "ão" : "ões"}: para tirá-lo do ar, desative-o.`
+                        : "Some de vez, com catálogo, formulário e equipe. Só para módulos sem solicitações."}
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => setDeleting(true)} disabled={server.totalRequests > 0} className="btn-secondary !py-1.5 text-sm text-red-600 disabled:opacity-40">
+                    <Trash2 size={14} /> Excluir
                   </button>
                 </div>
               )}
@@ -422,6 +440,13 @@ export default function SectorSettingsPage() {
               </p>
             </section>
           </div>
+        )}
+
+        {deleting && (
+          <DeleteModuleDialog
+            module={server} onClose={() => setDeleting(false)}
+            onDeleted={() => { notifySectorsChanged(); toast({ message: `Módulo ${server.name} excluído.`, type: "success" }); navigate("/painel/modulos"); }}
+          />
         )}
 
         {tab === "catalogo" && <CatalogPage embedded onChanged={refreshStatus} />}

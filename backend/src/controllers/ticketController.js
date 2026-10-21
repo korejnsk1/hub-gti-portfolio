@@ -655,6 +655,7 @@ export async function getTicket(req, res) {
       subcategory: true,
       unit:        true,
       assignedTech: { select: { id: true, name: true } },
+      openedBy:     { select: { id: true, photo: true } },
       history: {
         include: { actor: { select: { id: true, name: true } } },
         orderBy: { createdAt: "asc" },
@@ -689,6 +690,7 @@ export async function getTicket(req, res) {
     comments:     ticket.comments,
     allowedNext:  allowedNext(ticket.status),
     feedback:     ticket.feedback,
+    requesterPhotoUrl: ticket.openedBy ? avatarUrl(ticket.openedBy.id, ticket.openedBy.photo) : null,
   });
 }
 

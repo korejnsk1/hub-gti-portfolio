@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowDown, ArrowUp, Blocks, Copy, Eye, GripVertical, Inbox, Plus, Rocket, Settings2, Users } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Blocks, Copy, Eye, GripVertical, Inbox, Plus, Rocket, Settings2, Trash2, Users } from "lucide-react";
 import { api } from "../../lib/api";
 import { useToast } from "../../context/ToastContext";
 import { Alert, Spinner } from "../../components/ui";
 import EmptyState from "../../components/kit/EmptyState";
+import DeleteModuleDialog from "./DeleteModuleDialog";
 import { SectorBadge } from "./IdentityPickers";
 import { ModuleStateChip } from "./ReadinessPanel";
 import { notifySectorsChanged, sectorPath } from "./sectorUtils";
@@ -28,7 +29,7 @@ function Progress({ readiness }) {
   );
 }
 
-function ModuleRow({ m, index, total, onMove, onPublish, publishing, drag }) {
+function ModuleRow({ m, index, total, onMove, onPublish, onDelete, publishing, drag }) {
   const draft = m.active && !m.published;
   return (
     <li
@@ -72,6 +73,11 @@ function ModuleRow({ m, index, total, onMove, onPublish, publishing, drag }) {
         <Link to={sectorPath(m.code, "/previa")} className="btn-secondary !px-3 !py-1.5 text-xs" title="Ver a tela de pedido como quem pede"><Eye size={13} /> Prévia</Link>
         <Link to={`/painel/modulos/novo?copiar=${m.code.toLowerCase()}`} className="btn-secondary !px-3 !py-1.5 text-xs" title="Criar um módulo novo a partir deste"><Copy size={13} /> Duplicar</Link>
         <Link to={sectorPath(m.code, "/configuracoes")} className="btn-secondary !px-3 !py-1.5 text-xs"><Settings2 size={13} /> Configurar</Link>
+        {m.totalRequests === 0 && (
+          <button type="button" onClick={() => onDelete(m)} aria-label={`Excluir ${m.name}`} title="Excluir (nunca recebeu solicitação)" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20">
+            <Trash2 size={15} />
+          </button>
+        )}
       </div>
     </li>
   );
@@ -82,6 +88,7 @@ export default function ModulesAdminPage() {
   const [modules, setModules] = useState(null);
   const [error, setError] = useState("");
   const [publishing, setPublishing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const [dragging, setDragging] = useState(null);
   const [overIndex, setOverIndex] = useState(null);
   const saved = useRef(null);
@@ -163,9 +170,16 @@ export default function ModulesAdminPage() {
       {modules?.length > 0 && (
         <ol className="motion-stagger space-y-2" aria-label="Módulos">
           {modules.map((m, i) => (
-            <ModuleRow key={m.code} m={m} index={i} total={modules.length} onMove={(idx, dir) => moveTo(idx, idx + dir)} onPublish={publish} publishing={publishing} drag={drag} />
+            <ModuleRow key={m.code} m={m} index={i} total={modules.length} onMove={(idx, dir) => moveTo(idx, idx + dir)} onPublish={publish} onDelete={setDeleting} publishing={publishing} drag={drag} />
           ))}
         </ol>
+      )}
+
+      {deleting && (
+        <DeleteModuleDialog
+          module={deleting} onClose={() => setDeleting(null)}
+          onDeleted={() => { toast({ message: `Módulo ${deleting.name} excluído.`, type: "success" }); setDeleting(null); notifySectorsChanged(); load(); }}
+        />
       )}
     </main>
   );

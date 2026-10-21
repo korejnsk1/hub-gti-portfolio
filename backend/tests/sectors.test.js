@@ -734,6 +734,40 @@ describe("Assistente de módulos: modelos, cópia, equipe inicial, publicação 
     expect((await prisma.sector.findUnique({ where: { code: "ASCOM" } })).formFields).toEqual(src.formFields);
   });
 
+  it("exclusão: só o admin, só sem solicitações e sem lotados; leva catálogo, equipe, tags e lembretes", async () => {
+    expect((await create(identity("DESCARTE", "DSC", { template: "material", memberIds: [USERS.tech.id] }))).status).toBe(201);
+    await prisma.calendarReminder.create({ data: { title: "Reunião", date: new Date("2026-11-01T00:00:00Z"), sectorCode: "DESCARTE" } });
+    await prisma.sectorCounter.create({ data: { sectorCode: "DESCARTE", date: new Date("2026-10-20T00:00:00Z"), count: 0 } });
+
+    expect((await req().delete("/api/sectors/DESCARTE").set(await authFor("chefe"))).status).toBe(403);
+    expect((await req().delete("/api/sectors/NAO_EXISTE").set(await authFor("admin"))).status).toBe(404);
+    const res = await req().delete("/api/sectors/descarte").set(await authFor("admin"));
+    expect(res.status).toBe(200);
+    expect(await prisma.sector.count({ where: { code: "DESCARTE" } })).toBe(0);
+    expect(await prisma.sectorRequestType.count({ where: { sectorCode: "DESCARTE" } })).toBe(0);
+    expect(await prisma.sectorCategory.count({ where: { sectorCode: "DESCARTE" } })).toBe(0);
+    expect(await prisma.sectorMember.count({ where: { sectorCode: "DESCARTE" } })).toBe(0);
+    expect(await prisma.sectorTag.count({ where: { sectorCode: "DESCARTE" } })).toBe(0);
+    expect(await prisma.calendarReminder.count({ where: { sectorCode: "DESCARTE" } })).toBe(0);
+    expect(await prisma.sectorCounter.count({ where: { sectorCode: "DESCARTE" } })).toBe(0);
+    const log = await prisma.auditLog.findFirst({ where: { action: "SECTOR_DELETE", targetId: "DESCARTE" } });
+    expect(log.details).toMatch(/2 item\(ns\) do catálogo/);
+    // código e prefixo ficam livres para reuso
+    expect((await create(identity("DESCARTE", "DSC"))).status).toBe(201);
+  });
+
+  it("exclusão recusada: módulo com solicitações (desativar) ou com técnico lotado", async () => {
+    expect((await req().delete("/api/sectors/JURIDICO").set(await authFor("admin"))).body.error).toMatch(/já recebeu .* solicitaç.*desative/);
+    expect(await prisma.sector.count({ where: { code: "JURIDICO" } })).toBe(1);
+    await prisma.user.update({ where: { id: USERS.tech.id }, data: { sector: "DESCARTE" } });
+    try {
+      expect((await req().delete("/api/sectors/DESCARTE").set(await authFor("admin"))).body.error).toMatch(/lotado/);
+    } finally {
+      await prisma.user.update({ where: { id: USERS.tech.id }, data: { sector: "GTI" } });
+    }
+    expect((await req().delete("/api/sectors/DESCARTE").set(await authFor("admin"))).status).toBe(200);
+  });
+
   it("visão geral traz estado e pendências; o admin reordena os módulos", async () => {
     const overview = (await req().get("/api/sectors/admin/overview").set(await authFor("admin"))).body;
     const almox = overview.find((s) => s.code === "ALMOX");

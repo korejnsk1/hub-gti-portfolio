@@ -440,13 +440,14 @@ export default function ModuleWizardPage() {
           {step === 3 && <ReviewStep form={form} startLabel={startLabel} summary={summary} departments={departments} members={members} onGo={go} />}
         </div>
 
-        {step >= 1 && previewConfig && (previewOpen || step === 3) && (
+        {/* Prévia: no ponto de partida (quando aberta) e na revisão; volta ao início a cada etapa */}
+        {previewConfig && ((step === 1 && previewOpen) || step === 3) && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-300">Como quem pede vai ver</h2>
               {step !== 3 && <button type="button" onClick={() => setPreviewOpen(false)} className="text-xs text-slate-500 hover:text-slate-700 dark:text-gray-400">Esconder</button>}
             </div>
-            <ModulePreview config={previewConfig} code="PREVIA" resetKey={`${start}-${copyFrom}`} />
+            <ModulePreview config={previewConfig} code="PREVIA" resetKey={`${start}-${copyFrom}-${step}`} />
           </div>
         )}
 

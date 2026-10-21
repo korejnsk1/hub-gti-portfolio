@@ -41,7 +41,7 @@ export default function RequestMessages({ code, id, canWrite, myId, statusKey })
           const mine = m.author?.id === myId;
           return (
             <div key={m.id} className={`flex gap-2 ${mine ? "flex-row-reverse" : ""}`}>
-              <Avatar name={m.author?.name} userId={m.author?.id} src={m.author?.photoUrl} size="lg" />
+              <Avatar name={m.author?.name} userId={m.author?.id} src={m.author?.photoUrl} size="lg" zoomable />
               <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${mine ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-800 dark:bg-gray-800 dark:text-gray-100"}`}>
                 <div className={`mb-0.5 text-[11px] ${mine ? "text-white/70" : "text-slate-400"}`}>{m.author?.name ?? "—"} · {fmtDateTime(m.createdAt)}</div>
                 <div className="whitespace-pre-wrap break-words"><Linkify text={m.content} /></div>

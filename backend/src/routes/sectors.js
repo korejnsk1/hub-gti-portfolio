@@ -3,7 +3,7 @@ import { authRequired, requireRole, sectorStaff } from "../middleware/auth.js";
 import {
   listSectors, getSectorConfig, listTeam, listMembers, addMember, removeMember, memberCandidates,
   adminOverview, createSector, getSectorAdmin, updateSector,
-  listTemplates, checkAvailability, newModuleCandidates, reorderSectors, publishSector, unpublishSector,
+  listTemplates, checkAvailability, newModuleCandidates, reorderSectors, publishSector, unpublishSector, deleteSector,
   createCategory, updateCategory, deleteCategory, reorderCategories, getForm, saveForm, getTypeUsage,
   createType, updateType, deleteType, reorderTypes, uploadTypePhoto, deleteTypePhoto, uploadTypePhotoMiddleware,
   createRequest, listRequests, getRequest, transitionRequest, assignRequest,
@@ -39,6 +39,8 @@ router.get("/templates",               ...adminOnly, listTemplates);
 router.post("/",                       ...adminOnly, createSector);
 router.get("/:code/admin",    ...manage, getSectorAdmin);
 router.patch("/:code",        ...manage, updateSector);
+// Exclusão de vez: só o ADMIN e só sem solicitações (com elas, desativa-se)
+router.delete("/:code",       ...adminOnly, deleteSector);
 // Rascunho × publicado (o gestor publica quando a lista de pendências estiver em dia)
 router.post("/:code/publish",   ...manage, publishSector);
 router.post("/:code/unpublish", ...manage, unpublishSector);

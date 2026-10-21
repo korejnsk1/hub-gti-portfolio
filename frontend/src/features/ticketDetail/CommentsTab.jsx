@@ -40,7 +40,7 @@ export default function CommentsTab({ comments, canWrite, onAdd }) {
           const staff = ["ADMIN", "TECHNICIAN"].includes(c.author?.role);
           return (
             <div key={c.id} className="flex gap-2.5">
-              <Avatar name={c.author?.name} userId={c.author?.id} size="lg" />
+              <Avatar name={c.author?.name} userId={c.author?.id} size="lg" zoomable />
               <div className="min-w-0 flex-1">
                 <p className="text-xs">
                   <span className="font-medium text-slate-800 dark:text-gray-100">{c.author?.name}</span>
