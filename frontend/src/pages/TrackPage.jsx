@@ -14,6 +14,7 @@ import TrackChat, { TrackChatLoggedOut } from "../features/track/TrackChat";
 import TrackHero from "../features/track/TrackHero";
 import { FeedbackSummary, InfoCard } from "../features/track/TrackInfo";
 import TrackNotices, { EquipmentChain, EventFields } from "../features/track/TrackNotices";
+import backdropClose from "../lib/backdropClose";
 
 // Acompanhamento do chamado para o solicitante (link público com token). A tela só guarda o
 // estado e as chamadas à API; cada bloco visual está em features/track. No celular, andamento e
@@ -223,7 +224,7 @@ export default function TrackPage() {
       )}
 
       {showFeedbackModal && !ticket.hasFeedback && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) setShowFeedbackModal(false); }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" {...backdropClose(() => setShowFeedbackModal(false), { keep: true })}>
           <FeedbackForm
             ticketNumber={ticket.ticketNumber}
             token={token}

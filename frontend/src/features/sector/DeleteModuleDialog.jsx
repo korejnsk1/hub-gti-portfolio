@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Trash2, X } from "lucide-react";
 import { api } from "../../lib/api";
 import { Alert, Spinner } from "../../components/ui";
+import backdropClose from "../../lib/backdropClose";
 
 // Exclusão de vez de um módulo sem solicitações (ADMIN). Como não tem volta, pede o código digitado.
 // Com solicitações o servidor recusa e o caminho é desativar.
@@ -34,7 +35,7 @@ export default function DeleteModuleDialog({ module: m, onClose, onDeleted }) {
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="del-mod-title" className="motion-fade fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <div role="dialog" aria-modal="true" aria-labelledby="del-mod-title" className="motion-fade fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" {...backdropClose(onClose, { disabled: busy })}>
       <form onSubmit={confirm} className="card motion-pop w-full max-w-md space-y-4 p-6">
         <div className="flex items-start justify-between gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400"><AlertTriangle size={20} /></span>

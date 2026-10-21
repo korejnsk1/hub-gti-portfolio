@@ -205,7 +205,7 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={restore} className="btn-secondary px-3 py-1.5 text-sm" title="Volta aos cartões gerados a partir do fluxo atual"><RotateCcw size={14} /> Restaurar exemplos</button>
           <Popover
-            align="right" width="w-72"
+            align="right" width="w-72" keepOnEdit
             trigger={({ toggle, open }) => (
               <button type="button" onClick={toggle} aria-expanded={open} disabled={statuses.length === 0 || cards.length >= MAX_MOCKS} title={cards.length >= MAX_MOCKS ? `No máximo ${MAX_MOCKS} cartões de exemplo` : undefined} className="btn-primary px-3 py-1.5 text-sm">
                 <Plus size={14} /> Cartão de exemplo
@@ -220,7 +220,7 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
       <div className={`grid items-start gap-4 ${selected ? "xl:grid-cols-[minmax(0,1fr)_20rem]" : ""}`}>
         <div className="min-w-0">
           {columns.length === 0 ? (
-            <EmptyState icon={LayoutGrid} title="O quadro não tem colunas" description="O quadro mostra os status em andamento e os de entrega. Adicione ou ajuste os status na aba Configurações." />
+            <EmptyState icon={LayoutGrid} title="O quadro não tem colunas" description="O quadro mostra os status em andamento e os concluídos. Adicione ou ajuste os status na aba Configurações." />
           ) : (
             <>
               <DistributionBar items={distribution} noun="solicitação" nounPlural="solicitações" emptyText="Nenhum cartão no quadro" />
@@ -251,9 +251,9 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
       </div>
 
       {closed.length > 0 && (
-        <section aria-label="Encerrados sem entrega" className="card space-y-2 p-4">
+        <section aria-label="Encerrados sem atender" className="card space-y-2 p-4">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-gray-300"><Archive size={14} className="text-slate-400" /> Vão para o Histórico</h2>
-          <p className="text-xs text-slate-500 dark:text-gray-400">Encerrados sem entrega não aparecem no quadro do painel, só na aba Histórico.</p>
+          <p className="text-xs text-slate-500 dark:text-gray-400">Encerrados sem atender não aparecem no quadro do painel, só na aba Histórico.</p>
           <ul className="flex flex-wrap gap-2">
             {closed.map((s) => {
               const here = cards.filter((c) => c.status === s.key);

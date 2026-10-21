@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Spinner } from "../../components/ui";
 import { ExternalLink, Webhook, Send } from "lucide-react";
+import backdropClose from "../../lib/backdropClose";
 
 // Nova aba quando possível. Alguns navegadores barram o pop-up porque a chamada à API separa o
 // window.open do clique; nesse caso segue na mesma aba em vez de falhar em silêncio.
@@ -27,7 +28,7 @@ export default function FireWebhookModal({ webhook, osNumber, onConfirm, onClose
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget && !sending) onClose(); }}
+      {...backdropClose(onClose, { disabled: sending })}
     >
       <div className="card w-full max-w-sm p-6 space-y-4">
         <div className="flex items-center gap-3">

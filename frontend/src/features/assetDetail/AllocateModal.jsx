@@ -4,6 +4,7 @@ import { Spinner } from "../../components/ui";
 import { SetorPicker, ResponsavelPicker } from "../../components/LocationPickers";
 import { Check, History } from "lucide-react";
 import { STATUS_LABEL, STATUS_OPTIONS } from "./constants";
+import backdropClose from "../../lib/backdropClose";
 
 // ── Modal de movimentação (nova alocação) ─────────────────────────────────────
 export default function AllocateModal({ asset, onClose, onSaved }) {
@@ -37,7 +38,7 @@ export default function AllocateModal({ asset, onClose, onSaved }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      {...backdropClose(onClose, { keep: true })}
     >
       <div className="card w-full max-w-md p-6 space-y-4">
         <div className="flex items-center gap-3">

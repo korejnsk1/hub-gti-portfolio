@@ -8,14 +8,14 @@ const COLORS = ["#3b82f6", "#8b5cf6", "#0ea5e9", "#14b8a6", "#16a34a", "#f59e0b"
 const KINDS = [
   { key: "initial", label: "Inicial" },
   { key: "active", label: "Em andamento" },
-  { key: "done", label: "Entregue" },
+  { key: "done", label: "Concluído" },
   { key: "closed", label: "Encerrado" },
 ];
 const KIND_HELP = {
   initial: "Onde os pedidos entram. Só pode haver um.",
   active: "Pedido em andamento: precisa ter para onde seguir.",
-  done: "Fim do trabalho com o material entregue. Conta como entrega nos relatórios.",
-  closed: "Fim sem entrega (ex.: cancelado, recusado). O motivo fica registrado.",
+  done: "Fim do trabalho com o pedido atendido. Conta como concluído nos relatórios.",
+  closed: "Fim sem atender o pedido (ex.: cancelado, recusado). O motivo fica registrado.",
 };
 const WHO = [{ value: "staff", label: "Equipe" }, { value: "requester", label: "Solicitante" }, { value: "both", label: "Equipe e solicitante" }];
 const WHO_SHORT = { staff: "equipe", requester: "solicitante", both: "ambos" };
@@ -32,7 +32,7 @@ function FlowMap({ statuses }) {
         {statuses.map((s) => (
           <li key={s.key} className="text-xs">
             <span className="inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 font-medium" style={{ backgroundColor: `${s.color}1f`, color: s.color, boxShadow: `inset 0 0 0 1px ${s.color}40` }}>
-              <span className="truncate">{s.label || "Sem nome"}</span>{s.initial ? " · início" : s.final ? (s.done ? " · entrega" : " · fim") : ""}
+              <span className="truncate">{s.label || "Sem nome"}</span>{s.initial ? " · início" : s.final ? (s.done ? " · concluído" : " · encerrado") : ""}
             </span>
             {s.next?.length > 0 && (
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 pl-2 text-slate-500 dark:text-gray-400">
@@ -145,7 +145,7 @@ function StatusCard({ status: s, index, total, statuses, count, disabled, open, 
 
           <div>
             <label className="field-label">Aviso para quem pediu <span className="font-normal text-slate-400">(opcional)</span></label>
-            <textarea disabled={disabled} rows={2} maxLength={400} className="field-input resize-none text-sm" placeholder="Mostrado ao solicitante enquanto o pedido estiver neste status. Ex.: A arte está pronta para a sua aprovação." value={s.requesterNotice ?? ""} onChange={(e) => onChange({ ...s, requesterNotice: e.target.value })} />
+            <textarea disabled={disabled} rows={2} maxLength={400} className="field-input resize-none text-sm" placeholder="Mostrado ao solicitante enquanto o pedido estiver neste status. Ex.: Está pronto para a sua conferência." value={s.requesterNotice ?? ""} onChange={(e) => onChange({ ...s, requesterNotice: e.target.value })} />
           </div>
 
           <div className="space-y-2">

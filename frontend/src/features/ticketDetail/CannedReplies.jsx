@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2, X, Zap } from "lucide-react";
 import Popover from "../../components/kit/Popover";
 import Tag from "../../components/kit/Tag";
 import { Alert, Spinner } from "../../components/ui";
+import backdropClose from "../../lib/backdropClose";
 
 // Respostas prontas: um seletor ao lado do campo de mensagem e a janela para gerenciá-las.
 // Cada técnico mantém as suas; o administrador também cria respostas da equipe inteira.
@@ -93,7 +94,7 @@ export function CannedManager({ replies, userId, isAdmin, onSave, onRemove, onCl
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" {...backdropClose(onClose, { keep: true })}>
       <div className="card flex max-h-[90vh] w-full max-w-lg flex-col p-5">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-semibold text-slate-900 dark:text-gray-100">Respostas prontas</h3>

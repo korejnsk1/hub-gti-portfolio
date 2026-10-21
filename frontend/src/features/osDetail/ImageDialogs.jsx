@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Trash2, X } from "lucide-react";
 import { Spinner } from "../../components/ui";
+import backdropClose from "../../lib/backdropClose";
 
 // Imagem em tela cheia e confirmação para excluir uma imagem da OS.
 
@@ -25,7 +26,7 @@ export function ConfirmDeleteImage({ image, onConfirm, onClose }) {
     if (ok) onClose();
   }
   return (
-    <div role="dialog" aria-modal="true" aria-label="Excluir imagem" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div role="dialog" aria-modal="true" aria-label="Excluir imagem" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" {...backdropClose(onClose)}>
       <div className="card w-full max-w-sm space-y-4 p-6">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600 dark:bg-red-900/40"><Trash2 size={20} /></span>

@@ -71,7 +71,7 @@ export function validateFlow(input) {
 
   const initials = flow.filter((s) => s.initial);
   if (initials.length !== 1) errors.push("Defina exatamente um status inicial (onde os pedidos entram)");
-  if (!flow.some((s) => s.final && s.done)) errors.push("Defina ao menos um status final de entrega (pedido entregue)");
+  if (!flow.some((s) => s.final && s.done)) errors.push("Defina ao menos um status final de conclusão (pedido atendido)");
   for (const s of flow) {
     if (!s.final && s.next.length === 0) errors.push(`"${s.label}" não tem para onde seguir: adicione uma transição ou marque-o como final`);
   }

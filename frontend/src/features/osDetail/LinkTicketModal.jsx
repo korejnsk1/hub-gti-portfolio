@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { StatusBadge, Spinner } from "../../components/ui";
 import { Link2 } from "lucide-react";
+import backdropClose from "../../lib/backdropClose";
 
 // ── Link ticket modal ─────────────────────────────────────────────────────────
 export default function LinkTicketModal({ onLink, onClose }) {
@@ -29,7 +30,7 @@ export default function LinkTicketModal({ onLink, onClose }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      {...backdropClose(onClose)}
     >
       <div className="card w-full max-w-md p-6 space-y-3">
         <h3 className="font-semibold text-slate-900 dark:text-gray-100 flex items-center gap-2">

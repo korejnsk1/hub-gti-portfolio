@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2, MoreHorizontal, Play, RotateCcw, XCircle } fro
 import { Spinner } from "../../components/ui";
 import Popover from "../../components/kit/Popover";
 import { StatusPill } from "./sectorUtils";
+import backdropClose from "../../lib/backdropClose";
 
 // Cabeçalho do pedido, fixo ao rolar (mesmo desenho do cabeçalho da OS): voltar, número, material e
 // situação à esquerda; à direita as ações do momento e, no menu "⋯", as destrutivas (cancelar, recusar).
@@ -21,7 +22,7 @@ export function TransitionModal({ action, onClose, onConfirm, busy }) {
   const [note, setNote] = useState("");
   const Icon = iconOf(action, false);
   return (
-    <div role="dialog" aria-modal="true" aria-label={action.label} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div role="dialog" aria-modal="true" aria-label={action.label} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" {...backdropClose(onClose)}>
       <div className="card w-full max-w-sm space-y-4 p-6">
         <div className="flex items-center gap-3">
           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${action.danger ? "bg-red-100 text-red-600 dark:bg-red-900/40" : "bg-brand-100 text-brand-600 dark:bg-brand-900/40"}`}><Icon size={20} /></span>

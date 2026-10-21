@@ -121,7 +121,7 @@ export default function RequestDetailPage() {
   const answered = allFields.filter((f) => req.formData[f.key] !== undefined && !isFileField(f));
   // Pedidos feitos antes de nome e contato virarem campos separados guardam os dois juntos em "responsavel"
   const legacyContact = req.formData.responsavel;
-  const kindLabel = (k) => (k === "ENTREGA" ? "Entregues pela equipe" : k === "COMPLEMENTO" ? "Complementos" : fieldByKey[k]?.label ?? k);
+  const kindLabel = (k) => (k === "ENTREGA" ? "Enviados pela equipe" : k === "COMPLEMENTO" ? "Complementos" : fieldByKey[k]?.label ?? k);
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
@@ -169,7 +169,7 @@ export default function RequestDetailPage() {
 
             <RequestFiles
               code={code} req={req} labels={kindLabel} onOpen={setLightbox}
-              canUpload={req.can.upload} uploadLabel={staff ? "Enviar arquivos de entrega" : "Enviar complemento"}
+              canUpload={req.can.upload} uploadLabel={staff ? "Enviar arquivos do resultado" : "Enviar complemento"}
               canRemove={staff} onUpload={sendFiles} onRemove={removeFile}
             />
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Spinner } from "../../components/ui";
+import backdropClose from "../../lib/backdropClose";
 
 // Recorte da foto de perfil: o usuário arrasta e dá zoom dentro de um quadro quadrado; o que
 // aparece no círculo é o que vira avatar. Gera um JPEG 512×512 (o servidor ainda reduz para 256).
@@ -75,7 +76,7 @@ export default function PhotoCropper({ file, onCancel, onSave }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget && !saving) onCancel(); }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" {...backdropClose(onCancel, { disabled: saving, keep: true })}>
       <div className="card w-full max-w-sm space-y-4 p-5">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-slate-900 dark:text-gray-100">Ajustar foto</h3>

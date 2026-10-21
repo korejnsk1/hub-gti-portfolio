@@ -2,6 +2,7 @@ import { Monitor } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { CreateAssetModal } from "../assets/CreateAssetModal";
+import backdropClose from "../../lib/backdropClose";
 
 // depois reaproveita o formulário completo de CreateAssetModal (features/assets/CreateAssetModal.jsx).
 export default function QuickAssetModal({ onClose, onCreate }) {
@@ -21,7 +22,7 @@ export default function QuickAssetModal({ onClose, onCreate }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      {...backdropClose(onClose, { keep: true })}
     >
       <div className="card w-full max-w-sm p-6 space-y-4">
         <h3 className="font-semibold text-slate-900 dark:text-gray-100 flex items-center gap-2">

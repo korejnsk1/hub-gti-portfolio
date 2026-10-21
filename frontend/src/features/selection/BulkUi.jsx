@@ -2,6 +2,7 @@ import { CheckCircle2, MinusCircle, X, XCircle } from "lucide-react";
 import { Spinner } from "../../components/ui";
 import { useSidebar } from "../../context/SidebarContext";
 import { summarize } from "./runBulk";
+import backdropClose from "../../lib/backdropClose";
 
 // Peças visuais das ações em lote: a barra flutuante, a janela de confirmação e o resumo do que
 // aconteceu com cada item.
@@ -39,7 +40,7 @@ export function BulkButton({ icon: Icon, onClick, disabled, title, children }) {
 
 export function BulkDialog({ title, subtitle, onClose, onConfirm, confirmLabel, confirmDisabled, busy, danger, children }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" {...backdropClose(onClose, { disabled: busy })}>
       <div className="card w-full max-w-sm space-y-4 p-5">
         <div>
           <h3 className="font-semibold text-slate-900 dark:text-gray-100">{title}</h3>
@@ -84,7 +85,7 @@ export function BulkResult({ title, results, labelOf, onClose }) {
   const { ok, skipped, failed } = summarize(results);
   const rows = (list) => list.map((r) => ({ ...r, label: labelOf(r.item) }));
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" {...backdropClose(onClose)}>
       <div className="card flex max-h-[85vh] w-full max-w-md flex-col space-y-4 p-5">
         <div>
           <h3 className="font-semibold text-slate-900 dark:text-gray-100">{title}</h3>

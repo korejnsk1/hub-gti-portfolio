@@ -3,6 +3,7 @@ import { api } from "../../lib/api";
 import { Spinner } from "../../components/ui";
 import { Plus, ClipboardList } from "lucide-react";
 import OsImageField from "../newTicket/OsImageField";
+import backdropClose from "../../lib/backdropClose";
 
 // ── Modal criar OS para este ativo ────────────────────────────────────────────
 export default function CreateOsModal({ asset, types, onClose, onCreate }) {
@@ -40,7 +41,7 @@ export default function CreateOsModal({ asset, types, onClose, onCreate }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      {...backdropClose(onClose, { keep: true })}>
       <div className="card w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/40 text-brand-600">

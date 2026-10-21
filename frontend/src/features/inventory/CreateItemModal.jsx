@@ -4,6 +4,7 @@ import { api } from "../../lib/api";
 import { Spinner } from "../../components/ui";
 import { InventoryFieldsEditor } from "../../components/inventoryFields";
 import { NUCLEO_OPTIONS, UNIT_OPTIONS } from "./constants";
+import backdropClose from "../../lib/backdropClose";
 
 // Cadastro de um item do estoque. Dois jeitos de controlar: só a quantidade (30 canetas) ou unidades
 // individuais com tombo/SN (3 notebooks) — nesse caso os campos de cada unidade são definidos aqui e
@@ -51,7 +52,7 @@ export default function CreateItemModal({ onClose, onCreate, categories, assetSu
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Novo item" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div role="dialog" aria-modal="true" aria-label="Novo item" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" {...backdropClose(onClose, { keep: true })}>
       <div className="card max-h-[92vh] w-full max-w-lg overflow-y-auto">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4 dark:border-gray-700/60 dark:bg-[#151925]">
           <h2 className="flex items-center gap-2 text-base font-semibold text-slate-800 dark:text-gray-100"><Package size={16} className="text-slate-400" /> Novo item</h2>

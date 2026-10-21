@@ -3,6 +3,7 @@ import { api } from "../../lib/api";
 import { Spinner, Linkify } from "../../components/ui";
 import { Bell, Check, Globe, Megaphone, Plus, Trash2, X } from "lucide-react";
 import { parseDay } from "./dates";
+import backdropClose from "../../lib/backdropClose";
 
 // Janelas de lembretes do calendário: criar (com visibilidade pública e anúncio no dia) e ver/excluir.
 
@@ -74,7 +75,7 @@ export function CreateReminderModal({ initialDate, onClose, onCreated, sectorCod
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      {...backdropClose(onClose, { keep: true })}
     >
       <div className="card w-full max-w-md p-6 space-y-4">
         <div className="flex items-center gap-2">
@@ -186,7 +187,7 @@ export function ViewReminderModal({ reminder, canDelete, onClose, onDeleted, sec
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      {...backdropClose(onClose, { keep: true })}
     >
       <div className="card w-full max-w-md p-6 space-y-4">
         <div className="flex items-start justify-between gap-3">

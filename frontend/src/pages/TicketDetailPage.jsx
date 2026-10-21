@@ -24,6 +24,7 @@ import useCannedReplies from "../features/ticketDetail/useCannedReplies";
 import { CHAT_TAB_KEY, PRE_SERVICE_STATUSES, primaryTransition } from "../features/ticketDetail/constants";
 import { readImage } from "../features/ticketDetail/utils";
 import { AlertTriangle, ArrowLeft, Ban, Check as CheckIcon, Clock, Copy, MonitorSmartphone, RotateCcw, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, Users2, X } from "lucide-react";
+import backdropClose from "../lib/backdropClose";
 
 // Detalhe do chamado (equipe). A tela só guarda o estado e as chamadas à API; cada bloco visual
 // está em features/ticketDetail: cabeçalho fixo com o próximo passo, dados, próximo passo (form),
@@ -572,7 +573,7 @@ export default function TicketDetailPage() {
       {showDeleteModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) { setShowDeleteModal(false); setDeleteErr(""); } }}
+          {...backdropClose(() => { setShowDeleteModal(false); setDeleteErr(""); })}
         >
           <div className="card w-full max-w-sm p-4 sm:p-6 space-y-4">
             <div className="flex items-center gap-3">
@@ -618,7 +619,7 @@ export default function TicketDetailPage() {
       {showReopenModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setShowReopenModal(false); }}
+          {...backdropClose(() => setShowReopenModal(false))}
         >
           <div className="card w-full max-w-sm p-6 space-y-4">
             <div className="flex items-center gap-3">
@@ -668,7 +669,7 @@ export default function TicketDetailPage() {
       {showUnsavedModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setShowUnsavedModal(false); }}
+          {...backdropClose(() => setShowUnsavedModal(false))}
         >
           <div className="card w-full max-w-sm p-6 space-y-4">
             <div className="flex items-center gap-3">
@@ -705,7 +706,7 @@ export default function TicketDetailPage() {
       {showCancelModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setShowCancelModal(false); }}
+          {...backdropClose(() => setShowCancelModal(false))}
         >
           <div className="card w-full max-w-sm p-6 space-y-4">
             <div className="flex items-center gap-3">
@@ -760,7 +761,7 @@ export default function TicketDetailPage() {
       {showPauseModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setShowPauseModal(false); }}
+          {...backdropClose(() => setShowPauseModal(false))}
         >
           <div className="card w-full max-w-sm p-6 space-y-4">
             <div className="flex items-center gap-3">
@@ -806,7 +807,7 @@ export default function TicketDetailPage() {
       {showMaintenanceModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setShowMaintenanceModal(false); }}
+          {...backdropClose(() => setShowMaintenanceModal(false), { keep: true })}
         >
           <div className="card w-full max-w-sm p-6 space-y-4">
             <div className="flex items-center gap-3">
@@ -855,7 +856,7 @@ export default function TicketDetailPage() {
       {confirmDeleteNote && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setConfirmDeleteNote(null); }}
+          {...backdropClose(() => setConfirmDeleteNote(null))}
         >
           <div className="card w-full max-w-sm p-6 space-y-4">
             <div className="flex items-center gap-3">
@@ -888,7 +889,7 @@ export default function TicketDetailPage() {
       {confirmDeleteMessage && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setConfirmDeleteMessage(null); }}
+          {...backdropClose(() => setConfirmDeleteMessage(null))}
         >
           <div className="card w-full max-w-sm p-6 space-y-4">
             <div className="flex items-center gap-3">
@@ -1065,7 +1066,7 @@ function TransferModal({ units, techs, form, setForm, onClose, onConfirm, loadin
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      {...backdropClose(onClose, { keep: true })}
     >
       <div className="card w-full max-w-sm p-4 sm:p-6 space-y-4">
         <div className="flex items-center justify-between">

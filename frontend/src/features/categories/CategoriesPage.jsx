@@ -20,7 +20,7 @@ function NewCategory({ onCreate }) {
   const [busy, setBusy] = useState(false);
   return (
     <Popover
-      align="right" width="w-80"
+      align="right" width="w-80" keepOnEdit
       trigger={({ toggle }) => <button type="button" onClick={toggle} className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Nova categoria</button>}
     >
       {({ close }) => (

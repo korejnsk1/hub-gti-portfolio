@@ -8,6 +8,7 @@ import { Alert, Spinner } from "../../components/ui";
 import FieldsEditor, { cleanFields, withIds } from "./FieldsEditor";
 import { PRIORITIES } from "./badges";
 import { SectorLoading, canManageSector, useSectorConfig } from "./sectorUtils";
+import backdropClose from "../../lib/backdropClose";
 
 // Catálogo do módulo: categorias e, dentro delas, as subcategorias (o que se pode pedir), cada uma
 // com foto de exemplo, orientações e campos próprios. Só o gestor altera; equipe e supervisão veem.
@@ -21,7 +22,7 @@ const IconBtn = ({ title, onClick, disabled, danger, children }) => (
 
 function Modal({ title, icon: Icon = Palette, wide, onClose, children }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" {...backdropClose(onClose, { keep: true })}>
       <div className={`card max-h-[92vh] w-full space-y-5 overflow-y-auto p-6 ${wide ? "max-w-3xl" : "max-w-md"}`}>
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-600 dark:bg-brand-900/40"><Icon size={20} /></span>

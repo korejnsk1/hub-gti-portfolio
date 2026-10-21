@@ -10,6 +10,7 @@ import { Spinner } from "./ui";
 import ProblemAssetsSection from "./ProblemAssetsSection";
 import { useTheme } from "../context/ThemeContext";
 import { STATUS_LABEL } from "../lib/statuses";
+import backdropClose from "../lib/backdropClose";
 
 // Relatório "Por setor": compara dois meses (A e B) de um setor — chamados e técnicos.
 // Os números vêm prontos de GET /analytics/department-compare (ver
@@ -416,7 +417,7 @@ function DrillModal({ drill, departmentIds, techId, months, onClose }) {
   const fmtDate = (v) => (v ? new Date(v).toLocaleDateString("pt-BR") : "—");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" {...backdropClose(onClose)}>
       <div className="card w-full max-w-3xl max-h-[85vh] flex flex-col p-5 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

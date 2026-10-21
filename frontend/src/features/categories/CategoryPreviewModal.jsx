@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { X, Lightbulb, ShieldCheck, AlignLeft, Eye, Layout } from "lucide-react";
 import { FORM_TYPE_LABELS, getCatIcon, getCatColor } from "./constants";
+import backdropClose from "../../lib/backdropClose";
 
 // ── Dicas N1 simplificado (para preview) ─────────────────────────────────────
 function N1TipsPreview({ tips, title }) {
@@ -94,7 +95,7 @@ export default function CategoryPreviewModal({ cat, onClose }) {
   const CatIcon = getCatIcon(cat);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" {...backdropClose(onClose)}>
       <div className="card w-full max-w-lg max-h-[85vh] overflow-y-auto">
 
         {/* Header */}

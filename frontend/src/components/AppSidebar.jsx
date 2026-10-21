@@ -134,11 +134,13 @@ function SidebarNavContent({
     );
   };
 
-  // Equipe lotada num módulo de setor (ex: ASCOM): só enxerga o próprio setor — nada da GTI
+  // Equipe lotada num módulo de setor (ex: ASCOM): as telas do próprio módulo e, à parte, os pedidos
+  // que ela mesma fez à GTI e aos outros módulos (nesses só vê as próprias solicitações) — nada da GTI
   if (user?.role === "SECTOR_STAFF") {
     const base = sectorPath(user.sector);
     const name = user.sectorInfo?.name ?? user.sector;
     const mine = sectors.find((s) => s.code === user.sector);
+    const others = sectors.filter((s) => s.code !== user.sector);
     return (
       <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3 space-y-0.5">
         {expanded && <div className="px-3 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">{name}</div>}
@@ -146,7 +148,15 @@ function SidebarNavContent({
           <NavItem key={sub} to={`${base}${sub}`} active={sectorPageActive(loc, base, sub)} expanded={expanded} icon={icon} label={label} onNavigate={onNavigate} />
         ))}
         <div className="my-2 border-t border-slate-200 dark:border-white/10" />
+        {expanded && <div className="px-3 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Minhas solicitações</div>}
         <NavItem to="/meus-chamados" active={isActive(loc, "/meus-chamados")} expanded={expanded} icon={LifeBuoy} label="Suporte GTI" onNavigate={onNavigate} />
+        {others.map((s) => (
+          <Fragment key={s.code}>
+            <NavItem to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
+              icon={sectorIcon(s.icon)} label={s.name} tag={s.published === false} onNavigate={onNavigate} />
+            {sectorSubLinks(s)}
+          </Fragment>
+        ))}
       </nav>
     );
   }

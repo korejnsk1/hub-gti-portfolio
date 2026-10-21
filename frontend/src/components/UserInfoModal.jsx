@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { Spinner } from "./ui";
 import { User, X, Building2, Mail, Phone, CreditCard, UserCheck, CalendarDays, Check, Copy, MapPin } from "lucide-react";
+import backdropClose from "../lib/backdropClose";
 
 export const ROLE_LABEL = { ADMIN: "Admin", TECHNICIAN: "Técnico", CHEFE_SETOR: "Chefe de Setor", USER: "Usuário" };
 
@@ -65,7 +66,7 @@ export default function UserInfoModal({ userId, onClose }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      {...backdropClose(onClose)}
     >
       <div className="card w-full max-w-sm p-6 space-y-4">
         {loading ? (

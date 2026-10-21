@@ -1,6 +1,7 @@
 import { ShieldCheck, ThumbsDown } from "lucide-react";
 import { Spinner } from "../../../components/ui";
 import ApprovalCard from "./ApprovalCard";
+import backdropClose from "../../../lib/backdropClose";
 
 // Seção de aprovações pendentes: lista de cartões + modal de reprovação (motivo opcional).
 // `queue` vem de useApprovalQueue.
@@ -17,7 +18,7 @@ export default function ApprovalSection({ title, queue, rejectTitle }) {
       {queue.rejectId !== null && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
-          onClick={(e) => { if (e.target === e.currentTarget) queue.cancelReject(); }}
+          {...backdropClose(queue.cancelReject)}
         >
           <div className="card w-full max-w-sm space-y-4 p-6">
             <div className="flex items-center gap-3">

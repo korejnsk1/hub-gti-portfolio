@@ -41,7 +41,7 @@ const FEATURES = [
   { key: "calendar", label: "Calendário", help: "Prazos e datas de evento das solicitações, e lembretes da equipe." },
   { key: "reports", label: "Relatórios", help: "Totais, prazos cumpridos, distribuição por item, responsável e mês." },
   { key: "messages", label: "Conversa", help: "Mensagens entre quem pediu e a equipe dentro da solicitação." },
-  { key: "deliveryFiles", label: "Arquivos de entrega", help: "A equipe anexa o resultado (arte final, documento, parecer...) na solicitação." },
+  { key: "deliveryFiles", label: "Arquivos do resultado", help: "A equipe anexa o resultado (arte final, documento, parecer...) na solicitação." },
 ];
 
 const ROLE_LABEL = { ADMIN: "Administrador", TECHNICIAN: "Técnico", CHEFE_SETOR: "Chefe de setor", USER: "Usuário" };

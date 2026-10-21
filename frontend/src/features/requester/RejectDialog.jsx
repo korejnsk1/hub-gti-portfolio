@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { ThumbsDown } from "lucide-react";
 import { Spinner } from "../../components/ui";
+import backdropClose from "../../lib/backdropClose";
 
 // Janela para recusar/reprovar com um motivo opcional (OS, chamado ou evento da GTI).
 
 export default function RejectDialog({ title, placeholder = "Motivo (opcional)...", confirmLabel = "Recusar", acting, error, onConfirm, onCancel }) {
   const [note, setNote] = useState("");
   return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" {...backdropClose(onCancel)}>
       <div className="card w-full max-w-sm space-y-4 p-6">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400"><ThumbsDown size={18} /></span>

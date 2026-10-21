@@ -174,6 +174,9 @@
 /* Janelas (modais): o fundo escurece e o conteúdo "sobe" — vale para todas, sem mexer em cada uma */
 .fixed.inset-0[class*="bg-black/"]:not([class*="pointer-events-none"]) { animation: m-fade .18s ease-out backwards; }
 .fixed.inset-0[class*="bg-black/"]:not([class*="pointer-events-none"]) > * { animation: m-pop .26s var(--ease-out) backwards; transform-origin: center; }
+/* Clique fora de uma janela com algo preenchido: ela balança em vez de fechar (lib/backdropClose.js) */
+@keyframes m-nudge { 0%, 100% { transform: none; } 20% { transform: scale(1.015); } 40% { transform: translateX(-6px); } 60% { transform: translateX(5px); } 80% { transform: translateX(-2px); } }
+.fixed.inset-0[class*="bg-black/"] > .modal-nudge { animation: m-nudge .36s ease-out; }
 
 /* Cartões clicáveis reagem ao mouse: sobem um pouco e afundam ao clicar */
 button.card, a.card { transition: transform .18s var(--ease-out), box-shadow .18s ease; }

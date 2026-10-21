@@ -1541,7 +1541,7 @@ export async function addFiles(req, res) {
   if (!staff && isFinalStatus(sector.statuses, request.status)) {
     return res.status(400).json({ error: "A solicitação já foi encerrada" });
   }
-  if (staff && featureOff(res, sector, "deliveryFiles", "O envio de arquivos de entrega")) return;
+  if (staff && featureOff(res, sector, "deliveryFiles", "O envio de arquivos do resultado")) return;
   const kind = staff ? "ENTREGA" : "COMPLEMENTO";
   const files = (req.files ?? []).map((f) => ({ ...f, fieldname: kind }));
   if (files.length === 0) return res.status(400).json({ error: "Nenhum arquivo enviado" });

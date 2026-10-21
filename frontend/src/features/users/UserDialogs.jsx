@@ -3,6 +3,7 @@ import { AlertTriangle, Check, Crown, KeyRound, MessageCircle, Phone, Trash2 } f
 import { api } from "../../lib/api";
 import { Spinner } from "../../components/ui";
 import { useToast } from "../../context/ToastContext";
+import backdropClose from "../../lib/backdropClose";
 
 // Janelas de confirmação da página de Usuários.
 
@@ -13,7 +14,7 @@ function Dialog({ tone, icon: Icon, title, subtitle, onClose, children }) {
     red: "bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400",
   };
   return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" {...backdropClose(onClose)}>
       <div className="card w-full max-w-sm space-y-4 p-6">
         <div className="flex items-center gap-3">
           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}><Icon size={20} /></span>

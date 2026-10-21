@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { Spinner } from "../../components/ui";
 import { Check, X, Package } from "lucide-react";
+import backdropClose from "../../lib/backdropClose";
 
 // ── Vincular ao Estoque ────────────────────────────────────────────────────────
 // Um ativo do Parqueamento pode virar um item buscável no Estoque (ex: pra ser
@@ -56,7 +57,7 @@ export default function LinkInventoryModal({ asset, onClose, onSaved }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      {...backdropClose(onClose)}
     >
       <div className="card w-full max-w-md p-6 space-y-4">
         <div className="flex items-center gap-3">

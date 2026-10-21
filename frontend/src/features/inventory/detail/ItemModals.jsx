@@ -4,12 +4,13 @@ import { api } from "../../../lib/api";
 import { Spinner } from "../../../components/ui";
 import { InventoryAttributesForm, InventoryFieldsEditor } from "../../../components/inventoryFields";
 import { NUCLEO_OPTIONS, UNIT_OPTIONS } from "../constants";
+import backdropClose from "../../../lib/backdropClose";
 
 // Janelas da página do item: adicionar tombo, editar o item e confirmar uma exclusão.
 
 function Dialog({ label, icon: Icon, title, onClose, children, narrow }) {
   return (
-    <div role="dialog" aria-modal="true" aria-label={label} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div role="dialog" aria-modal="true" aria-label={label} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" {...backdropClose(onClose, { keep: true })}>
       <div className={`card max-h-[92vh] w-full overflow-y-auto ${narrow ? "max-w-sm" : "max-w-md"}`}>
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4 dark:border-gray-700/60 dark:bg-[#151925]">
           <h2 className="flex items-center gap-2 text-base font-semibold text-slate-800 dark:text-gray-100"><Icon size={15} className="text-slate-400" /> {title}</h2>

@@ -4,6 +4,7 @@ import { api } from "../../lib/api";
 import { Spinner } from "../../components/ui";
 import DynamicField from "./DynamicField";
 import QuickAssetModal from "./QuickAssetModal";
+import backdropClose from "../../lib/backdropClose";
 
 // Também usado pelo "Criar e vincular" do chamado (TicketDetailPage), com preTicketId.
 export default function CreateOsModal({ onClose, onCreate, units, types, preTicketId = null, preTipoId = null, preAssetId = null, preAssetIds = null }) {
@@ -166,7 +167,7 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      {...backdropClose(onClose, { keep: true })}
     >
       <div className="card w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center gap-3">

@@ -343,7 +343,7 @@ describe("Fluxo de status editável", () => {
       { key: "AA", label: "A", initial: true, next: [edge("BB")] },
       { key: "BB", label: "B", final: true, next: [] },
     ];
-    expect((await putFlow("ascom", noDone)).body.errors.join(" ")).toMatch(/entrega/);
+    expect((await putFlow("ascom", noDone)).body.errors.join(" ")).toMatch(/final de conclusão/);
     const stuck = [
       { key: "AA", label: "A", initial: true, next: [edge("BB")] },
       { key: "BB", label: "B", next: [] },

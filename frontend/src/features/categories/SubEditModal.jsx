@@ -7,6 +7,7 @@ import { NUCLEO_OPTIONS, PRIORITY_OPTIONS, FORM_TYPE_OPTIONS } from "./constants
 import { DropLine, ToggleRow } from "./widgets";
 import useDragReorder from "./useDragReorder";
 import { CustomFieldRow } from "./CustomFields";
+import backdropClose from "../../lib/backdropClose";
 
 export default function SubEditModal({ sub, catId, onClose, onUpdate }) {
   const addToast = useToast();
@@ -82,7 +83,7 @@ export default function SubEditModal({ sub, catId, onClose, onUpdate }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" {...backdropClose(onClose, { keep: true })}>
       <div className="card w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-5">
 
         <div className="flex items-center justify-between">
