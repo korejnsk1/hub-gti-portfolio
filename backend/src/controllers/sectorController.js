@@ -1084,6 +1084,26 @@ export async function listRequests(req, res) {
   res.json(rows.map((r) => (canSeeAll ? fmtRequest(r, hl) : { ...fmtRequest(r, hl), tags: [], openFlags: 0 })));
 }
 
+// GET /sectors/requests/mine — o que o usuário pediu a todos os módulos (o perfil junta com os
+// chamados da GTI). Vale para qualquer função: o ADMIN e a equipe de um módulo também pedem aos outros.
+export async function listMyRequestsAllSectors(req, res) {
+  const rows = await prisma.sectorRequest.findMany({
+    where: { requesterId: req.user.id }, orderBy: { createdAt: "desc" }, take: 300,
+    include: { type: { select: { photo: true } }, sector: { select: { code: true, name: true, statuses: true, settings: true } } },
+  });
+  res.json(rows.map((r) => {
+    const { icon, color } = sectorSettings(r.sector.settings);
+    const st = statusByKey(r.sector.statuses, r.status);
+    return {
+      id: r.id, number: r.number, typeName: r.typeName, categoryName: r.categoryName, typePhoto: r.type?.photo ?? null,
+      approvalStatus: r.approvalStatus, deliveryDate: dayStr(r.deliveryDate),
+      createdAt: r.createdAt, completedAt: r.completedAt,
+      sector: { code: r.sector.code, name: r.sector.name, icon, color },
+      status: { key: r.status, label: st?.label ?? r.status, color: st?.color ?? null, final: !!st?.final, done: !!st?.done },
+    };
+  }));
+}
+
 async function loadRequestFor(req, res, sector, { forWrite = false } = {}) {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) { res.status(400).json({ error: "ID inválido" }); return null; }

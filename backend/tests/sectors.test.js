@@ -169,6 +169,17 @@ describe("Visibilidade das solicitações", () => {
     expect(gti.body).toHaveLength(0);
   });
 
+  it("/sectors/requests/mine junta o que o usuário pediu a todos os módulos, com o status do fluxo", async () => {
+    const mine = (await req().get("/api/sectors/requests/mine").set(await authFor("user"))).body;
+    expect(mine).toHaveLength(1);
+    expect(mine[0].sector).toMatchObject({ code: "ASCOM", name: expect.any(String) });
+    expect(mine[0].status).toMatchObject({ key: expect.any(String), label: expect.any(String), final: false });
+    const others = (await req().get("/api/sectors/requests/mine").set(await authFor("other"))).body;
+    expect(others.map((r) => r.id)).not.toContain(mine[0].id);
+    expect((await req().get("/api/sectors/requests/mine").set(await authFor("tech"))).body).toEqual([]);
+    expect((await req().get("/api/sectors/requests/mine")).status).toBe(401);
+  });
+
   it("outro usuário não abre a solicitação alheia", async () => {
     const res = await req().get(`/api/sectors/ASCOM/requests/${reqId}`).set(await authFor("other"));
     expect(res.status).toBe(404);

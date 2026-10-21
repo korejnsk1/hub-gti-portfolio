@@ -8,7 +8,7 @@ import {
   createType, updateType, deleteType, reorderTypes, uploadTypePhoto, deleteTypePhoto, uploadTypePhotoMiddleware,
   createRequest, listRequests, getRequest, transitionRequest, assignRequest,
   setPriority, setRequestTags, createFlag, updateFlag, deleteFlag, createTag, updateTag, deleteTag,
-  decideApproval, pendingApprovals,
+  decideApproval, pendingApprovals, listMyRequestsAllSectors,
   listMessages, sendMessage, addFiles, downloadFile, removeFile, uploadAttachments,
   sectorCalendar, createSectorReminder, deleteSectorReminder, sectorReports, getFlow, saveFlow, resetFlow,
 } from "../controllers/sectorController.js";
@@ -27,6 +27,8 @@ const manage = [authRequired, sectorStaff({ level: "manage" })];
 router.get("/", authRequired, listSectors);
 // Aprovações que esperam quem está logado (chefe de quem pede / gestor do módulo), em todos os módulos
 router.get("/approvals/pending", authRequired, pendingApprovals);
+// Pedidos do próprio usuário a todos os módulos (perfil › Meus chamados)
+router.get("/requests/mine", authRequired, listMyRequestsAllSectors);
 
 // Administração dos módulos: o ADMIN cria e vê todos; o gestor configura o próprio
 // (as rotas /admin/... vêm antes das /:code/..., senão "admin" seria lido como código de módulo)
