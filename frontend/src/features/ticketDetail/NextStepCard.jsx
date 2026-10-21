@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Ban, CheckCircle2, ChevronDown, Clock, ImageIcon, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, Clock, ImageIcon, RotateCcw, X } from "lucide-react";
 import { Alert, Spinner } from "../../components/ui";
 import { STATUS_LABEL } from "../../lib/statuses";
 import { DONE_STATUSES, NUCLEO_LABEL, PAUSED_STATUSES, TRANSITION_LABEL, TRANSITION_LABEL_REMOTE } from "./constants";
@@ -26,11 +26,10 @@ function Counter({ value, bad }) {
 }
 
 export default function NextStepCard({
-  ticket, canTransition, canPauseOrResume, form, setForm, techs, units, inventoryRequests,
+  ticket, canTransition, canPauseOrResume, form, setForm, techs, inventoryRequests,
   unitOptions, unitSelections, setUnitSelections, noteImageErr, onNoteImage, err, loading, isDirty,
   primary, onTransition, onReopen, onResume,
 }) {
-  const [showDetails, setShowDetails] = useState(false);
   const [showNote, setShowNote] = useState(false);
   const allowed = ticket.allowedNext ?? [];
   const status = ticket.status;
@@ -70,39 +69,13 @@ export default function NextStepCard({
             <>
               <div>
                 <label className="field-label">Técnico responsável</label>
-                <select
-                  className="field-input"
-                  value={form.assignedTechId}
-                  onChange={(e) => {
-                    const tech = techs.find((t) => String(t.id) === e.target.value);
-                    set({ assignedTechId: e.target.value, unitId: tech?.unitId ? String(tech.unitId) : form.unitId });
-                  }}
-                >
+                <select className="field-input" value={form.assignedTechId} onChange={(e) => set({ assignedTechId: e.target.value })}>
                   <option value="">Selecione o técnico…</option>
                   {techs.map((t) => <option key={t.id} value={t.id}>{t.name}{t.unit ? ` (${t.unit.name})` : ""}</option>)}
                 </select>
+                {/* O chamado fica no grupo em que foi criado; para mudar de núcleo, recategorize */}
+                <p className="mt-1 text-[11px] text-slate-400 dark:text-gray-500">O chamado continua {ticket.nucleoResponsavel ? `no ${NUCLEO_LABEL[ticket.nucleoResponsavel]?.split(" – ")[0] ?? ticket.nucleoResponsavel}` : "no grupo em que foi criado"}.</p>
               </div>
-              <button type="button" onClick={() => setShowDetails((v) => !v)} aria-expanded={showDetails} className="flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200">
-                <ChevronDown size={13} className={`transition ${showDetails ? "" : "-rotate-90"}`} /> Detalhes de atribuição
-              </button>
-              {showDetails && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="field-label">Unidade responsável</label>
-                    <select className="field-input" value={form.unitId} onChange={(e) => set({ unitId: e.target.value })}>
-                      <option value="">— Sem unidade</option>
-                      {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="field-label">Núcleo responsável</label>
-                    <select className="field-input" value={form.nucleoResponsavel ?? ""} onChange={(e) => set({ nucleoResponsavel: e.target.value })}>
-                      <option value="">— Não definido</option>
-                      {Object.entries(NUCLEO_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                    </select>
-                  </div>
-                </div>
-              )}
             </>
           )}
 

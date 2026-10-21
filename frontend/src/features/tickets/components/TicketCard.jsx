@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Clock, Eye } from "lucide-react";
-import { StatusBadge } from "../../../components/ui";
+import { STATUS_LABEL, StatusBadge } from "../../../components/ui";
 import Avatar from "../../../components/kit/Avatar";
 import { categoryIcon, categoryTone } from "../../../lib/categoryTheme";
 import { usePeek } from "../../peek/PeekContext";
@@ -13,8 +13,26 @@ import { fmtDateShort } from "../utils";
 
 // Cartão mínimo do quadro (estilo Jira): assunto, solicitante, número, prioridade e quem
 // atende. Selos extras (status, OS, aprovação, mensagens novas) só aparecem quando existem.
-// O clique navega para o chamado; mudar de status continua só pela tela do chamado
-// (as regras de transição estão espalhadas em vários endpoints, ver ticketStateMachine.js).
+// O clique navega para o chamado. Arrastar entre colunas muda o status (regras em ../boardMoves.js);
+// o que pede mais que um motivo (ex.: baixa de itens do estoque) continua na tela do chamado.
+
+// Em atendimento (IN_SERVICE): bolinha verde pulsando; qualquer outro status: aro cinza vazio
+function ServiceDot({ status }) {
+  const on = status === "IN_SERVICE";
+  const label = on ? "Em atendimento" : `Fora de atendimento (${STATUS_LABEL[status] ?? status})`;
+  return (
+    <span title={label} aria-label={label} role="img" className="relative inline-flex h-2.5 w-2.5 shrink-0">
+      {on ? (
+        <>
+          <span className="absolute inset-0 rounded-full bg-emerald-400 opacity-75 motion-safe:animate-ping" />
+          <span className="relative h-2.5 w-2.5 rounded-full bg-emerald-500" />
+        </>
+      ) : (
+        <span className="h-2.5 w-2.5 rounded-full border-2 border-slate-400 dark:border-gray-500" />
+      )}
+    </span>
+  );
+}
 
 export default function TicketCard({ ticket: t, unreadMsgCount = 0, onClearUnread, showStatus = false }) {
   const title = t.subcategory?.name ?? t.category?.name ?? "Chamado";
@@ -60,6 +78,7 @@ export default function TicketCard({ ticket: t, unreadMsgCount = 0, onClearUnrea
 
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
+          <ServiceDot status={t.status} />
           <PriorityIcon priority={t.priority} />
           <span className="font-mono text-[11px] text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
           {t.approvalStatus === "PENDING" && (

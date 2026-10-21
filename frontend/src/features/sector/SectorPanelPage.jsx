@@ -12,6 +12,7 @@ import Tabs from "../../components/kit/Tabs";
 import { usePeekList } from "../peek/PeekContext";
 import SectorRequestCard from "./SectorRequestCard";
 import SectorRequestRow from "./SectorRequestRow";
+import useSectorBoardMoves from "./useSectorBoardMoves";
 import {
   SectorLoading, boardColumns, daysUntil, fmtDate, groupByColumn, isSectorStaff, useSectorConfig, useSectorLive,
 } from "./sectorUtils";
@@ -147,6 +148,7 @@ export default function SectorPanelPage() {
 
   useEffect(() => { load().catch(() => setItems([])); }, [load]);
   useSectorLive(code, () => load().catch(() => {}));
+  const boardMoves = useSectorBoardMoves({ code, config, reload: load, enabled: staff });
 
   const finals = useMemo(() => new Set((config?.statuses ?? []).filter((s) => s.final).map((s) => s.key)), [config]);
   const doneKeys = useMemo(() => new Set((config?.statuses ?? []).filter((s) => s.done).map((s) => s.key)), [config]);
@@ -325,7 +327,7 @@ export default function SectorPanelPage() {
             <DistributionBar items={distribution} noun="solicitação" nounPlural="solicitações" emptyText="Nenhuma solicitação em aberto" />
             {boardView && visible.length > 0 && (
               <KanbanBoard
-                columns={columns} itemsBy={byColumn} emptyLabel="Nenhuma solicitação" fit={columns.length <= 6} minColWidth="min-w-[230px]"
+                columns={columns} itemsBy={byColumn} emptyLabel="Nenhuma solicitação" fit={columns.length <= 6} minColWidth="min-w-[230px]" dnd={boardMoves.dnd}
                 renderCard={(r, col) => (
                   <SectorRequestCard key={r.id} code={code} request={r} statusOf={statusOf} final={finals.has(r.status)} showStatus={r.status !== col.primaryStatus} />
                 )}
@@ -339,6 +341,7 @@ export default function SectorPanelPage() {
             {visible.map((r) => <SectorRequestRow key={r.id} code={code} request={r} statusOf={statusOf} final={finals.has(r.status)} />)}
           </div>
         )}
+        {boardMoves.dialog}
       </main>
     </div>
   );

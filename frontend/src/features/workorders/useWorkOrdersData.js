@@ -122,7 +122,7 @@ export default function useWorkOrdersData({ historyActive, histRange, tipoFilter
 
   return {
     orders, units, types, technicians, loading, refreshing,
-    reload: () => { load(); if (historyActive) loadHistory(false); },
+    reload: () => { if (historyActive) loadHistory(false); return load(); },
     history, histLoading, histHasMore, loadMoreHistory: () => loadHistory(true),
   };
 }

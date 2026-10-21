@@ -6,7 +6,8 @@ import { tipoTint } from "../utils";
 
 // Quadro agrupado em raias (como as swimlanes do Jira): uma faixa por tipo de OS ou por
 // técnico, cada uma com as mesmas colunas de status e recolhível. Uma OS com vários técnicos
-// aparece na raia do primeiro. Raias maiores primeiro; "sem técnico" por último.
+// aparece na raia do primeiro. Raias maiores primeiro; "sem técnico" por último. Arrastar (`dnd`) muda
+// o status dentro da raia; trocar de raia (técnico/tipo) continua pela tela da OS.
 
 function laneOf(os, groupBy) {
   if (groupBy === "tipo") {
@@ -16,7 +17,7 @@ function laneOf(os, groupBy) {
   return first ? { key: `u${first.id}`, label: first.name, person: first.name, personId: first.id } : { key: "none", label: "Sem técnico", person: null, last: true };
 }
 
-export default function SwimlaneBoard({ orders, groupBy, columns, renderCard }) {
+export default function SwimlaneBoard({ orders, groupBy, columns, renderCard, dnd = null }) {
   const [collapsed, setCollapsed] = useState(() => new Set());
 
   const lanes = useMemo(() => {
@@ -30,9 +31,9 @@ export default function SwimlaneBoard({ orders, groupBy, columns, renderCard }) 
   }, [orders, groupBy]);
 
   // Cancelada só ganha coluna se houver alguma; nas raias nenhuma coluna some individualmente,
-  // para as colunas ficarem alinhadas de uma raia para outra
+  // para as colunas ficarem alinhadas de uma raia para outra (sem nenhuma, fica oculta e só aparece ao arrastar)
   const hasCancelled = orders.some((o) => o.status === "CANCELADA");
-  const laneColumns = columns.filter((c) => !c.hideWhenEmpty || hasCancelled).map((c) => ({ ...c, hideWhenEmpty: false }));
+  const laneColumns = columns.map((c) => ({ ...c, hideWhenEmpty: !!c.hideWhenEmpty && !hasCancelled }));
 
   const toggle = (key) => setCollapsed((prev) => {
     const next = new Set(prev);
@@ -67,6 +68,7 @@ export default function SwimlaneBoard({ orders, groupBy, columns, renderCard }) 
                 columns={laneColumns}
                 itemsBy={itemsBy}
                 renderCard={renderCard}
+                dnd={dnd}
                 emptyLabel="—"
                 minColWidth="min-w-[260px]"
                 maxHeight="max-h-[46vh]"

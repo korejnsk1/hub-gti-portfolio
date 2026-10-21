@@ -14,7 +14,7 @@ import {
 } from "../controllers/userController.js";
 import {
   createTicket, getTicketPublic, listTickets, getTicket,
-  transitionTicket, approveTicket, deleteTicket, submitFeedback,
+  transitionTicket, startTicketService, approveTicket, deleteTicket, submitFeedback,
   reopenTicket, assignTicket, recategorizeTicket, listComments, addComment, submitFeedbackAuth, similarOpenTickets,
   listMessages, sendMessage, deleteMessage, listMessagesPublic, sendMessagePublic,
   getMessageImage, getMessageImagePublic, cancelTicket,
@@ -240,6 +240,7 @@ router.get("/tickets",     authRequired, requireRole("TECHNICIAN", "ADMIN", "CHE
 router.get("/tickets/similar-open", authRequired, similarOpenTickets);
 router.get("/tickets/:id", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), getTicket);
 router.post("/tickets/:id/transition", authRequired, requireRole("TECHNICIAN", "ADMIN"), transitionTicket);
+router.post("/tickets/:id/start",      authRequired, requireRole("TECHNICIAN", "ADMIN"), startTicketService);
 router.post("/tickets/:id/approve",    authRequired, approveTicket);
 router.post("/tickets/:id/reopen",     authRequired, reopenTicket);
 router.post("/tickets/:id/cancel",     authRequired, requireRole("TECHNICIAN", "ADMIN"), cancelTicket);

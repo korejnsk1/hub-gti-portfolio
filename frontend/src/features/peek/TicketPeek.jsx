@@ -84,21 +84,15 @@ export default function TicketPeek({ id }) {
   const pinned = dock.isPinned(id);
 
   function assume() {
+    // Assumir não muda o chamado de núcleo nem de unidade (o servidor mantém os do chamado)
     if (takeover) {
-      // O chamado também passa para o núcleo/unidade de quem assume (admin sem núcleo não altera)
-      const patch = { assignedTechId: user.id };
-      if (user.nucleoResponsavel) patch.nucleoResponsavel = user.nucleoResponsavel;
-      if (user.unit?.id) patch.unitId = user.unit.id;
       return action.run(async () => {
-        await api.patch(`/tickets/${id}/assign`, patch);
+        await api.patch(`/tickets/${id}/assign`, { assignedTechId: user.id });
         dock.pin(t, { open: false });
       }, "Chamado assumido");
     }
-    // nucleoResponsavel: o chamado passa a ser do núcleo de quem assume (admin sem núcleo não altera)
-    const body = { toStatus: "VIEWED", assignedTechId: user.id };
-    if (user.nucleoResponsavel) body.nucleoResponsavel = user.nucleoResponsavel;
     return action.run(async () => {
-      await api.post(`/tickets/${id}/transition`, body);
+      await api.post(`/tickets/${id}/transition`, { toStatus: "VIEWED", assignedTechId: user.id });
       dock.pin(t, { open: false }); // chamado assumido já vai para a barra de fixados
     }, "Chamado assumido");
   }
