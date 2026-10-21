@@ -49,6 +49,7 @@ export default function TicketPeek({ id }) {
   const [error, setError] = useState("");
   const [technicians, setTechnicians] = useState(null);
   const [transferTo, setTransferTo] = useState("");
+  const [moveNucleo, setMoveNucleo] = useState(true);
 
   const load = useCallback(async () => {
     try {
@@ -61,7 +62,7 @@ export default function TicketPeek({ id }) {
     }
   }, [id]);
 
-  useEffect(() => { setT(null); setError(""); setTransferTo(""); load(); }, [load]);
+  useEffect(() => { setT(null); setError(""); setTransferTo(""); setMoveNucleo(true); load(); }, [load]);
 
   // Mantém o resumo em dia quando o chamado muda (inclusive por ações feitas aqui mesmo)
   useEffect(() => {
@@ -104,7 +105,7 @@ export default function TicketPeek({ id }) {
 
   function transfer() {
     return action.run(async () => {
-      await api.patch(`/tickets/${id}/assign`, { assignedTechId: Number(transferTo) });
+      await api.patch(`/tickets/${id}/assign`, { assignedTechId: Number(transferTo), moveToTechNucleo: moveNucleo });
       setTransferTo("");
     }, "Chamado transferido");
   }
@@ -215,6 +216,15 @@ export default function TicketPeek({ id }) {
                 </select>
                 <button type="button" disabled={!transferTo || action.busy} onClick={transfer} className="btn-secondary px-3 py-1.5 text-xs">Transferir</button>
               </div>
+              {(() => {
+                const target = (technicians ?? []).find((x) => String(x.id) === String(transferTo))?.nucleoResponsavel;
+                return (
+                  <label className="mt-2 flex items-center gap-2 text-xs text-slate-600 dark:text-gray-300">
+                    <input type="checkbox" checked={moveNucleo} onChange={(e) => setMoveNucleo(e.target.checked)} />
+                    Transferir para o núcleo do técnico{target ? ` (${target})` : ""}
+                  </label>
+                );
+              })()}
             </PeekSection>
           )}
         </>

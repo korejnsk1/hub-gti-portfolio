@@ -1272,12 +1272,13 @@ export async function reopenTicket(req, res) {
 }
 
 // ── ASSIGN (transferir o responsável sem mudar status) ────────────────────────
-// O chamado fica no grupo em que foi criado: transferir (ou tomar para si) só troca quem atende. Núcleo
-// e unidade não mudam — quem recebe enxerga e age no chamado por ser o responsável. Para mudar o núcleo,
-// recategorize (a subcategoria define o núcleo).
+// Por padrão o chamado fica no grupo em que foi criado: transferir (ou tomar para si) só troca quem
+// atende, e quem recebe enxerga e age no chamado por ser o responsável. Com `moveToTechNucleo: true`
+// (caixa "Transferir para o núcleo do técnico", marcada por padrão nas telas de transferência) ele vai
+// junto para o núcleo e a unidade de quem recebe — se essa pessoa tiver núcleo.
 export async function assignTicket(req, res) {
   const id = Number(req.params.id);
-  const { assignedTechId } = req.body || {};
+  const { assignedTechId, moveToTechNucleo } = req.body || {};
   const ticket = await prisma.ticket.findUnique({ where: { id }, include: { assignedTech: { select: { name: true } } } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
   if ([STATUS.OPEN, STATUS.COMPLETED, STATUS.CANCELADO].includes(ticket.status)) {
@@ -1288,7 +1289,7 @@ export async function assignTicket(req, res) {
   if (!assignedTechId || !Number.isInteger(techId)) return res.status(400).json({ error: "Técnico inválido" });
   const newTech = await prisma.user.findUnique({
     where: { id: techId },
-    select: { id: true, name: true, role: true, sector: true, active: true, unitId: true },
+    select: { id: true, name: true, role: true, sector: true, active: true, unitId: true, nucleoResponsavel: true },
   });
   if (!newTech || !newTech.active || !["TECHNICIAN", "ADMIN"].includes(newTech.role) || effectiveRole(newTech) === SECTOR_STAFF_ROLE) {
     return res.status(400).json({ error: "Técnico inválido ou inativo" });
@@ -1296,10 +1297,20 @@ export async function assignTicket(req, res) {
   if (ticket.assignedTechId === techId) return res.status(400).json({ error: "O chamado já está com esse técnico" });
 
   const patch = { assignedTechId: techId };
-  // Chamado sem unidade ainda: preenche pelo núcleo dele (a de quem recebe só em último caso)
-  if (!ticket.unitId) patch.unitId = (await resolveUnitIdForNucleo(ticket.nucleoResponsavel)) ?? newTech.unitId ?? null;
+  const moveNucleo = moveToTechNucleo === true && techId !== req.user.id && !!newTech.nucleoResponsavel
+    && newTech.nucleoResponsavel !== ticket.nucleoResponsavel;
+  if (moveNucleo) {
+    patch.nucleoResponsavel = newTech.nucleoResponsavel;
+    patch.unitId = newTech.unitId ?? (await resolveUnitIdForNucleo(newTech.nucleoResponsavel)) ?? ticket.unitId;
+  } else if (!ticket.unitId) {
+    // Chamado sem unidade ainda: preenche pelo núcleo dele (a de quem recebe só em último caso)
+    patch.unitId = (await resolveUnitIdForNucleo(ticket.nucleoResponsavel)) ?? newTech.unitId ?? null;
+  }
 
-  const note = `Transferência de responsabilidade${ticket.assignedTech ? `: ${ticket.assignedTech.name} → ${newTech.name}` : ` para ${newTech.name}`}`;
+  const note = [
+    `Transferência de responsabilidade${ticket.assignedTech ? `: ${ticket.assignedTech.name} → ${newTech.name}` : ` para ${newTech.name}`}`,
+    moveNucleo ? `Núcleo: ${ticket.nucleoResponsavel ?? "GTI"} → ${newTech.nucleoResponsavel}` : null,
+  ].filter(Boolean).join(" · ");
 
   const updated = await prisma.ticket.update({
     where: { id },

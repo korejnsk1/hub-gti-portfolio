@@ -303,6 +303,20 @@ describe("O chamado fica no grupo em que foi criado", () => {
     expect((await req().patch(`/api/tickets/${id}/assign`).set(await admin()).send({ assignedTechId: USERS.tech.id })).body.error).toMatch(/já está com esse técnico/);
   });
 
+  it("com \"Transferir para o núcleo do técnico\" marcado, o chamado vai para o núcleo e a unidade de quem recebe", async () => {
+    const id = await nmtTicket();
+    await req().post(`/api/tickets/${id}/transition`).set(await admin()).send({ toStatus: "VIEWED", assignedTechId: USERS.admin.id });
+    const res = await req().patch(`/api/tickets/${id}/assign`).set(await admin()).send({ assignedTechId: USERS.tech.id, moveToTechNucleo: true });
+    expect(res.status).toBe(200);
+    const t = await get(id);
+    expect([t.assignedTechId, t.nucleoResponsavel, t.unitId]).toEqual([USERS.tech.id, "NSS", nss.id]);
+    const last = await prisma.ticketHistory.findFirst({ where: { ticketId: id }, orderBy: { id: "desc" } });
+    expect(last.internalNote).toMatch(/Núcleo: NMT → NSS/);
+    // Tomar para si nunca muda o núcleo, mesmo com a opção
+    await req().patch(`/api/tickets/${id}/assign`).set(await admin()).send({ assignedTechId: USERS.admin.id, moveToTechNucleo: true });
+    expect((await get(id)).nucleoResponsavel).toBe("NSS");
+  });
+
   describe("iniciar atendimento (arrastar para Em atendimento)", () => {
     const start = async (id, who = "tech") => req().post(`/api/tickets/${id}/start`).set(await authFor(who));
 
