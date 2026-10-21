@@ -1,35 +1,227 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors,
+} from "@dnd-kit/core";
+
 // Quadro por colunas no estilo do Jira: cada coluna é um painel em tom mais fundo que a
 // página, com ponto de cor, nome e contagem no cabeçalho.
 //   columns:   [{ key, label, dot, hideWhenEmpty? }]
 //   itemsBy:   { [chaveDaColuna]: itens[] }
 //   renderCard(item, column) → nó do cartão
+//
+// Arrastar para mudar de coluna (opcional) — `dnd`:
+//   canMove(item, fromKey, toKey) → true | false | "motivo" (texto mostrado na coluna que não aceita)
+//   onMove(item, fromKey, toKey)  → Promise<boolean>: true = mudou (a tela já recarregou ou vai
+//                                    recarregar), false = desistiu ou falhou (o cartão volta)
+//   getId(item)                   → id estável (padrão: item.id)
+// O cartão vai para a coluna nova assim que é solto e fica lá enquanto `onMove` decide. Mouse: arrastar
+// a partir de 6px (clique continua sendo clique). Toque: segurar 250ms (deslizar continua rolando).
 
-export default function KanbanBoard({ columns, itemsBy, renderCard, emptyLabel = "Nenhum item", minColWidth = "min-w-[220px]", maxHeight = "max-h-[68vh]", fit = true }) {
+const ANNOUNCEMENTS = {
+  onDragStart: () => "Cartão pego. Leve até a coluna de destino.",
+  onDragOver: ({ over }) => (over ? `Sobre a coluna ${over.data.current?.label ?? ""}.` : "Fora das colunas."),
+  onDragEnd: ({ over }) => (over ? `Cartão solto na coluna ${over.data.current?.label ?? ""}.` : "Cartão solto fora das colunas."),
+  onDragCancel: () => "Movimento cancelado.",
+};
+const SCREEN_READER = { draggable: "Para mover o cartão de coluna, arraste com o mouse ou toque e segure. As ações também ficam na página do item." };
+
+function DroppableColumn(props) {
+  const { setNodeRef, isOver } = useDroppable({ id: props.col.key, data: { label: props.col.label } });
+  return <Column {...props} nodeRef={setNodeRef} isOver={isOver} />;
+}
+
+function Column({ col, items, renderCard, emptyLabel, minColWidth, maxHeight, fit, drag = null, nodeRef, isOver = false }) {
+  const verdict = drag?.verdicts?.[col.key];
+  const allowed = verdict === true;
+  const isSource = drag && drag.fromKey === col.key;
+  const tone = !drag || isSource
+    ? "bg-canvas-deep dark:bg-gray-900"
+    : allowed
+      ? isOver
+        ? "bg-brand-50 ring-2 ring-brand-500 dark:bg-brand-900/30"
+        : "bg-canvas-deep ring-2 ring-brand-300/70 dark:bg-gray-900 dark:ring-brand-700/60"
+      : "bg-canvas-deep dark:bg-gray-900";
+  // Coluna que não aceita o cartão: o conteúdo apaga, o motivo (se houver) continua legível
+  const dim = drag && !isSource && !allowed ? "opacity-40 transition-opacity" : "transition-opacity";
+  return (
+    <section
+      ref={nodeRef}
+      aria-label={col.label}
+      className={`flex ${minColWidth} flex-1 flex-col rounded-xl p-2 transition-[box-shadow,background-color,opacity] duration-150 ${fit ? "md:min-w-0" : ""} ${tone}`}
+    >
+      <header className={`flex items-center justify-between px-1 pb-2 pt-1 ${dim}`}>
+        <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-gray-400">
+          <span className={`h-2 w-2 rounded-full ${col.dot ?? ""}`} style={col.dotColor ? { backgroundColor: col.dotColor } : undefined} />
+          {col.label}
+        </h2>
+        <span className="text-[11px] font-medium text-slate-500 dark:text-gray-500">{items.length}</span>
+      </header>
+      {drag && !isSource && !allowed && isOver && typeof verdict === "string" && (
+        <p role="status" className="mb-2 rounded-lg bg-amber-50 px-2 py-1.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{verdict}</p>
+      )}
+      <div className={`${maxHeight} motion-stagger min-h-[60px] flex-1 space-y-2 overflow-y-auto ${dim}`}>
+        {items.length === 0 ? (
+          <p className="py-6 text-center text-xs text-slate-500 dark:text-gray-500">{emptyLabel}</p>
+        ) : (
+          items.map((item) => renderCard(item, col))
+        )}
+      </div>
+    </section>
+  );
+}
+
+function DraggableCard({ id, fromKey, pending, disabled, children }) {
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id, data: { fromKey }, disabled: disabled || pending });
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      // Sem os `attributes` do dnd-kit: o cartão já é um link focável, um segundo foco por cartão só atrapalharia
+      onDragStart={(e) => e.preventDefault()}
+      className={`relative touch-manipulation select-none [-webkit-touch-callout:none] ${disabled ? "" : "cursor-grab active:cursor-grabbing"} ${isDragging ? "opacity-40" : ""} ${pending ? "pointer-events-none opacity-60" : ""}`}
+    >
+      {children}
+      {pending && (
+        <span className="absolute right-2 top-2 h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" aria-label="Salvando" />
+      )}
+    </div>
+  );
+}
+
+function StaticBoard({ columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHeight, fit }) {
   const shown = columns.filter((c) => !(c.hideWhenEmpty && itemsBy[c.key].length === 0));
   return (
     <div className="motion-stagger flex gap-3 overflow-x-auto pb-2">
       {shown.map((col) => (
-        <section
-          key={col.key}
-          aria-label={col.label}
-          className={`flex ${minColWidth} flex-1 flex-col rounded-xl bg-canvas-deep p-2 ${fit ? "md:min-w-0" : ""} dark:bg-gray-900`}
-        >
-          <header className="flex items-center justify-between px-1 pb-2 pt-1">
-            <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-gray-400">
-              <span className={`h-2 w-2 rounded-full ${col.dot ?? ""}`} style={col.dotColor ? { backgroundColor: col.dotColor } : undefined} />
-              {col.label}
-            </h2>
-            <span className="text-[11px] font-medium text-slate-500 dark:text-gray-500">{itemsBy[col.key].length}</span>
-          </header>
-          <div className={`${maxHeight} motion-stagger min-h-[60px] flex-1 space-y-2 overflow-y-auto`}>
-            {itemsBy[col.key].length === 0 ? (
-              <p className="py-6 text-center text-xs text-slate-500 dark:text-gray-500">{emptyLabel}</p>
-            ) : (
-              itemsBy[col.key].map((item) => renderCard(item, col))
-            )}
-          </div>
-        </section>
+        <Column key={col.key} col={col} items={itemsBy[col.key]} renderCard={renderCard} emptyLabel={emptyLabel} minColWidth={minColWidth} maxHeight={maxHeight} fit={fit} />
       ))}
     </div>
   );
+}
+
+function DndBoard({ columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHeight, fit, dnd }) {
+  const getId = dnd.getId ?? ((item) => item.id);
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
+  );
+  // { item, fromKey, verdicts: { colKey: true | false | "motivo" } } enquanto um cartão está no ar
+  const [drag, setDrag] = useState(null);
+  // Lido pelo DragOverlay no instante em que o cartão é solto: aceito = sem animação de volta (a origem
+  // já saiu do lugar, o cartão foi para a coluna nova); recusado/cancelado = volta animando
+  const [dropAccepted, setDropAccepted] = useState(false);
+  // Movimentos aguardando `onMove`: { [id]: { item, fromKey, toKey, settled } }. `settled` = deu certo
+  // e só espera a tela trazer os dados novos (evita o cartão piscar de volta antes do recarregamento).
+  const [pending, setPending] = useState({});
+  const suppressClick = useRef(false);
+  const itemsRef = useRef(itemsBy);
+  itemsRef.current = itemsBy;
+
+  // Dados novos da tela: o que já foi confirmado deixa de precisar do ajuste otimista
+  useEffect(() => {
+    setPending((p) => {
+      const entries = Object.entries(p).filter(([, v]) => !v.settled);
+      return entries.length === Object.keys(p).length ? p : Object.fromEntries(entries);
+    });
+  }, [itemsBy]);
+
+  // Onde cada item aparece agora: a posição real, com os movimentos pendentes aplicados por cima
+  const placed = useMemo(() => {
+    const out = Object.fromEntries(columns.map((c) => [c.key, []]));
+    const moved = new Set(Object.keys(pending));
+    for (const c of columns) for (const item of itemsBy[c.key] ?? []) if (!moved.has(String(getId(item)))) out[c.key].push(item);
+    for (const [, m] of Object.entries(pending)) (out[m.toKey] ??= []).unshift(m.item);
+    return out;
+  }, [columns, itemsBy, pending, getId]);
+
+  const colOf = useCallback((id) => {
+    for (const c of columns) if ((placed[c.key] ?? []).some((i) => String(getId(i)) === String(id))) return c.key;
+    return null;
+  }, [columns, placed, getId]);
+
+  function onDragStart({ active }) {
+    const fromKey = active.data.current?.fromKey ?? colOf(active.id);
+    const item = (placed[fromKey] ?? []).find((i) => String(getId(i)) === String(active.id));
+    if (!item) return;
+    const verdicts = {};
+    for (const c of columns) if (c.key !== fromKey) verdicts[c.key] = dnd.canMove(item, fromKey, c.key) ?? false;
+    setDrag({ item, fromKey, verdicts });
+  }
+
+  function finish(accepted = false) {
+    setDropAccepted(accepted);
+    setDrag(null);
+    // O clique que o navegador dispara ao soltar não pode abrir o cartão
+    suppressClick.current = true;
+    setTimeout(() => { suppressClick.current = false; }, 0);
+  }
+
+  async function onDragEnd({ over }) {
+    const current = drag;
+    const accepted = !!current && !!over && over.id !== current.fromKey && current.verdicts[over.id] === true;
+    finish(accepted);
+    if (!accepted) return;
+    const id = String(getId(current.item));
+    const toKey = String(over.id);
+    setPending((p) => ({ ...p, [id]: { item: current.item, fromKey: current.fromKey, toKey, settled: false } }));
+    const before = itemsRef.current;
+    let ok = false;
+    try { ok = await dnd.onMove(current.item, current.fromKey, toKey); } catch { ok = false; }
+    // Deu certo e a tela já trouxe os dados novos (o normal: as telas recarregam antes de responder):
+    // sai do ajuste otimista agora. Senão, espera os dados chegarem.
+    const refreshed = itemsRef.current !== before;
+    setPending((p) => {
+      if (!p[id]) return p;
+      if (!ok || refreshed) { const { [id]: _drop, ...rest } = p; return rest; }
+      return { ...p, [id]: { ...p[id], settled: true } };
+    });
+    // Se a tela não recarregar, não deixa o cartão preso na coluna otimista
+    if (ok) setTimeout(() => setPending((p) => { if (!p[id]?.settled) return p; const { [id]: _drop, ...rest } = p; return rest; }), 6000);
+  }
+
+  // Colunas que só aparecem com itens (ex.: Cancelada) aparecem durante o arrasto se aceitarem o cartão
+  const shown = columns.filter((c) => !(c.hideWhenEmpty && (placed[c.key] ?? []).length === 0) || drag?.verdicts?.[c.key] === true);
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={pointerWithin}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onDragCancel={() => finish(false)}
+      accessibility={{ announcements: ANNOUNCEMENTS, screenReaderInstructions: SCREEN_READER }}
+    >
+      <div
+        className="motion-stagger flex gap-3 overflow-x-auto pb-2"
+        onClickCapture={(e) => { if (suppressClick.current) { e.preventDefault(); e.stopPropagation(); } }}
+      >
+        {shown.map((col) => (
+          <DroppableColumn
+            key={col.key} col={col} items={placed[col.key] ?? []} emptyLabel={emptyLabel} minColWidth={minColWidth} maxHeight={maxHeight} fit={fit} drag={drag}
+            renderCard={(item, c) => {
+              const id = String(getId(item));
+              const blocked = !columns.some((other) => other.key !== c.key && dnd.canMove(item, c.key, other.key) === true);
+              return (
+                <DraggableCard key={id} id={id} fromKey={c.key} pending={!!pending[id]} disabled={blocked}>
+                  {renderCard(item, c)}
+                </DraggableCard>
+              );
+            }}
+          />
+        ))}
+      </div>
+      <DragOverlay dropAnimation={dropAccepted ? null : undefined}>
+        {drag && (
+          <div className="pointer-events-none rotate-[1.5deg] scale-[1.02] cursor-grabbing rounded-lg shadow-card-md ring-1 ring-brand-300 dark:ring-brand-700">
+            {renderCard(drag.item, columns.find((c) => c.key === drag.fromKey))}
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
+  );
+}
+
+export default function KanbanBoard({ columns, itemsBy, renderCard, emptyLabel = "Nenhum item", minColWidth = "min-w-[220px]", maxHeight = "max-h-[68vh]", fit = true, dnd = null }) {
+  const props = { columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHeight, fit };
+  return dnd && !dnd.disabled ? <DndBoard {...props} dnd={dnd} /> : <StaticBoard {...props} />;
 }

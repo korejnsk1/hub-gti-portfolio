@@ -51,18 +51,15 @@ export default function TicketBulkBar({ tickets, onReload }) {
 
   const assume = () => execute("Chamados assumidos", async (t) => {
     if (t.technician?.id === user.id) return { skip: "já está com você" };
-    // Núcleo e unidade passam para os de quem assume (admin sem núcleo não altera)
-    const mine = {};
-    if (user.nucleoResponsavel) mine.nucleoResponsavel = user.nucleoResponsavel;
-    if (user.unit?.id) mine.unitId = user.unit.id;
+    // Assumir não muda o chamado de núcleo nem de unidade (o servidor mantém os do chamado)
     if (t.status === "OPEN" && !t.technician) {
       if (t.approvalStatus === "PENDING") return { skip: "aguarda aprovação do chefe" };
       if (t.approvalStatus === "REJECTED") return { skip: "reprovado pelo chefe" };
-      await api.post(`/tickets/${t.id}/transition`, { toStatus: "VIEWED", assignedTechId: user.id, ...mine });
+      await api.post(`/tickets/${t.id}/transition`, { toStatus: "VIEWED", assignedTechId: user.id });
       return null;
     }
     if (t.technician && IN_PROGRESS.includes(t.status)) {
-      await api.patch(`/tickets/${t.id}/assign`, { assignedTechId: user.id, ...mine });
+      await api.patch(`/tickets/${t.id}/assign`, { assignedTechId: user.id });
       return null;
     }
     return { skip: "o status atual não permite assumir" };
@@ -122,7 +119,7 @@ export default function TicketBulkBar({ tickets, onReload }) {
               <option value="">{technicians ? "Selecione o técnico…" : "Carregando…"}</option>
               {(technicians ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}{t.unit ? ` (${t.unit.name})` : ""}</option>)}
             </select>
-            <p className="mt-1.5 text-[11px] text-slate-400 dark:text-gray-500">Unidade e núcleo dos chamados passam para os do novo técnico. Só chamados em andamento são transferidos.</p>
+            <p className="mt-1.5 text-[11px] text-slate-400 dark:text-gray-500">Os chamados continuam no núcleo em que foram criados; só o responsável muda. Só chamados em andamento são transferidos.</p>
           </div>
         </BulkDialog>
       )}

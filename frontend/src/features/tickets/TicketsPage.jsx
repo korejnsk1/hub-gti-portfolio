@@ -24,6 +24,7 @@ import TicketBulkBar from "./bulk/TicketBulkBar";
 import useApprovalQueue from "./useApprovalQueue";
 import useTicketFilters from "./useTicketFilters";
 import useTicketsData from "./useTicketsData";
+import useTicketBoardMoves from "./useTicketBoardMoves";
 import AdvancedFilters from "./components/AdvancedFilters";
 import FilterToolbar from "../../components/kit/FilterToolbar";
 import Tabs from "../../components/kit/Tabs";
@@ -53,6 +54,8 @@ export default function TicketsPage() {
   // Técnico: escopado ao próprio núcleo (sem núcleo definido, vê tudo o que o servidor permitir).
   // Admin: escopado pela aba selecionada.
   const effectiveNucleo = isTechnician ? (user?.nucleoResponsavel || null) : (isAdmin ? nucleoTab : null);
+  // O técnico também vê no quadro o que está com ele em outro núcleo (assumir não muda o chamado de núcleo)
+  const inBoardScope = (t) => matchesNucleo(t, effectiveNucleo) || (isTechnician && t.technician?.id === user?.id);
 
   const [filter, setFilter] = useState(() => {
     const tab = searchParams.get("tab");
@@ -83,6 +86,7 @@ export default function TicketsPage() {
     historyActive: isHistory,
     history: { ...filters, histRange },
   });
+  const boardMoves = useTicketBoardMoves({ reload: data.reload });
 
   const [options, setOptions] = useState({ departments: [], categories: [], units: [], technicians: [] });
   useEffect(() => {
@@ -105,11 +109,11 @@ export default function TicketsPage() {
     result = isHistory ? data.history : data.tickets;
 
     // Núcleo escopa só o Quadro
-    if (inBoard && effectiveNucleo) result = result.filter((t) => matchesNucleo(t, effectiveNucleo));
+    if (inBoard && effectiveNucleo) result = result.filter(inBoardScope);
     result = applyFilters(result, filters, { serverFiltered: isHistory });
     result = searchTickets(result, f.searchQuery);
     return isHistory ? result : sortByPriority(result);
-  }, [isHistory, inBoard, data.history, data.tickets, effectiveNucleo, filters, f.searchQuery]);
+  }, [isHistory, inBoard, data.history, data.tickets, effectiveNucleo, isTechnician, user?.id, filters, f.searchQuery]);
 
   const columns = useMemo(() => TICKET_BOARD_COLUMNS.reduce((acc, col) => {
     acc[col.key] = visible.filter((t) => STATUS_TO_COLUMN[t.status] === col.key);
@@ -124,7 +128,7 @@ export default function TicketsPage() {
 
   // Técnicos com chamados ativos no escopo atual, do que mais atende ao que menos
   const avatars = useMemo(() => {
-    const scope = inBoard && effectiveNucleo ? data.tickets.filter((t) => matchesNucleo(t, effectiveNucleo)) : data.tickets;
+    const scope = inBoard && effectiveNucleo ? data.tickets.filter(inBoardScope) : data.tickets;
     const counts = new Map();
     for (const t of scope) {
       if (!t.technician || !ACTIVE_STATUSES.includes(t.status)) continue;
@@ -139,7 +143,7 @@ export default function TicketsPage() {
       if (tech) counts.set(picked, { id: tech.id, name: tech.name, count: 0 });
     }
     return [...counts.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "pt-BR"));
-  }, [data.tickets, inBoard, effectiveNucleo, filters.techFilter, options.technicians]);
+  }, [data.tickets, inBoard, effectiveNucleo, isTechnician, user?.id, filters.techFilter, options.technicians]);
 
   // ── Barra de ferramentas ──
   const meId = user?.id ? String(user.id) : "";
@@ -298,7 +302,7 @@ export default function TicketsPage() {
             {!loading && inBoard && <StatusDistribution columns={columns} />}
 
             {!loading && visible.length > 0 && inBoard && (
-              <TicketBoard columns={columns} unreadMsgs={data.unreadMsgs} onClearUnread={data.clearUnread} />
+              <TicketBoard columns={columns} unreadMsgs={data.unreadMsgs} onClearUnread={data.clearUnread} dnd={boardMoves.dnd} />
             )}
 
             {!loading && visible.length > 0 && !inBoard && (
@@ -318,6 +322,7 @@ export default function TicketsPage() {
       </main>
 
       {inBoard && <TicketBulkBar tickets={visible} onReload={data.reload} />}
+      {boardMoves.dialog}
     </div>
     </SelectionScope>
   );

@@ -139,8 +139,10 @@ export default function useTicketsData({ categoryFilter, historyActive, history:
       // Mensagem da equipe para o solicitante não conta como "não lida" — só a resposta do
       // próprio solicitante gera badge (mesma regra do SocketContext)
       if (fromUserId != null) return;
-      if (isTechnician && user?.nucleoResponsavel && nucleoResponsavel && nucleoResponsavel !== user.nucleoResponsavel) return;
       if (assignedTechId != null && Number(assignedTechId) !== user?.id) return;
+      // Chamado meu conta em qualquer núcleo (assumir não muda o chamado de núcleo); os sem técnico, só os do meu
+      const mine = assignedTechId != null && Number(assignedTechId) === user?.id;
+      if (!mine && isTechnician && user?.nucleoResponsavel && nucleoResponsavel && nucleoResponsavel !== user.nucleoResponsavel) return;
       setUnreadMsgs((prev) => ({ ...prev, [ticketId]: (prev[ticketId] || 0) + 1 }));
     };
 

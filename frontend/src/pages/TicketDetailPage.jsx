@@ -51,7 +51,7 @@ export default function TicketDetailPage() {
   const [ticket, setTicket] = useState(null);
   const [units, setUnits] = useState([]);
   const [techs, setTechs] = useState([]);
-  const [form, setForm] = useState({ unitId: "", assignedTechId: "", nucleoResponsavel: "", internalNote: "", internalNoteImage: null, cause: "", solution: "", completionNote: "" });
+  const [form, setForm] = useState({ assignedTechId: "", internalNote: "", internalNoteImage: null, cause: "", solution: "", completionNote: "" });
   const [internalNoteImageErr, setInternalNoteImageErr] = useState("");
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
@@ -218,13 +218,12 @@ export default function TicketDetailPage() {
       return;
     }
     setTicket(data);
-    // Chamado sem técnico: o próprio usuário já vem selecionado (é o caso comum de "assumir")
+    // Chamado sem técnico: o próprio usuário já vem selecionado (é o caso comum de "assumir"). O chamado
+    // fica no grupo em que foi criado: assumir ou atribuir não muda núcleo nem unidade (regra do servidor).
     const self = !data.technician && isStaff;
     setForm((f) => ({
       ...f,
-      unitId: data.unit?.id || (self ? user?.unit?.id || "" : ""),
       assignedTechId: data.technician?.id || (self ? user?.id : ""),
-      nucleoResponsavel: data.nucleoResponsavel || (self ? user?.nucleoResponsavel || "" : ""),
     }));
   }
   loadRef.current = load;
@@ -261,9 +260,7 @@ export default function TicketDetailPage() {
     try {
       await api.post(`/tickets/${id}/transition`, {
         toStatus,
-        unitId: form.unitId || undefined,
         assignedTechId: form.assignedTechId || undefined,
-        nucleoResponsavel: form.nucleoResponsavel || undefined,
         internalNote: form.internalNote || undefined,
         internalNoteImage: form.internalNoteImage || undefined,
         cause: form.cause || undefined,
@@ -287,12 +284,9 @@ export default function TicketDetailPage() {
     }
   }
 
-  // Assumir direto pelo cabeçalho: técnico = quem clicou, núcleo e unidade passam para os dele
+  // Assumir direto pelo cabeçalho: técnico = quem clicou; núcleo e unidade continuam os do chamado
   function doAssume() {
-    const mine = {};
-    if (user.nucleoResponsavel) mine.nucleoResponsavel = user.nucleoResponsavel;
-    if (user.unit?.id) mine.unitId = user.unit.id;
-    return doTransition("VIEWED", { assignedTechId: user.id, ...mine });
+    return doTransition("VIEWED", { assignedTechId: user.id });
   }
 
   // Tomar um chamado que está com outro técnico
@@ -300,11 +294,7 @@ export default function TicketDetailPage() {
     setLoading(true);
     setErr("");
     try {
-      await api.patch(`/tickets/${id}/assign`, {
-        assignedTechId: user.id,
-        nucleoResponsavel: user.nucleoResponsavel || undefined,
-        unitId: user.unit?.id || undefined,
-      });
+      await api.patch(`/tickets/${id}/assign`, { assignedTechId: user.id });
       addToast({ message: "Chamado assumido", type: "success" });
       dock.pin(ticket, { open: false });
       load();
@@ -405,11 +395,8 @@ export default function TicketDetailPage() {
     setLoading(true);
     setTransferErr("");
     try {
-      await api.patch(`/tickets/${id}/assign`, {
-        assignedTechId:   transferForm.assignedTechId   ? Number(transferForm.assignedTechId) : undefined,
-        unitId:           transferForm.unitId           ? Number(transferForm.unitId)         : undefined,
-        nucleoResponsavel: transferForm.nucleoResponsavel || undefined,
-      });
+      // Só o responsável muda: o chamado continua no núcleo e na unidade em que está
+      await api.patch(`/tickets/${id}/assign`, { assignedTechId: Number(transferForm.assignedTechId) });
       addToast({ message: "Chamado transferido com sucesso", type: "success" });
       setShowTransfer(false);
       load();
@@ -421,7 +408,7 @@ export default function TicketDetailPage() {
   }
 
   function openTransfer() {
-    setTransferForm({ unitId: ticket.unit?.id || "", assignedTechId: ticket.technician?.id || "", nucleoResponsavel: ticket.nucleoResponsavel || "" });
+    setTransferForm({ unitId: "", assignedTechId: "" });
     setTransferErr("");
     setShowTransfer(true);
   }
@@ -559,7 +546,8 @@ export default function TicketDetailPage() {
       {showTransfer && (
         <TransferModal
           units={units}
-          techs={techs}
+          techs={techs.filter((t) => t.id !== ticket.technician?.id)}
+          nucleo={ticket.nucleoResponsavel}
           form={transferForm}
           setForm={setTransferForm}
           onClose={() => setShowTransfer(false)}
@@ -980,7 +968,6 @@ export default function TicketDetailPage() {
             form={form}
             setForm={setForm}
             techs={techs}
-            units={units}
             inventoryRequests={inventoryRequests}
             unitOptions={unitOptions}
             unitSelections={unitSelections}
@@ -1059,7 +1046,9 @@ export default function TicketDetailPage() {
 }
 
 // ── Modal transferir responsável ─────────────────────────────────────────────
-function TransferModal({ units, techs, form, setForm, onClose, onConfirm, loading, error }) {
+// Só troca quem atende: o chamado continua no núcleo e na unidade em que foi criado. A unidade aqui é
+// só um filtro da lista de técnicos.
+function TransferModal({ units, techs, nucleo, form, setForm, onClose, onConfirm, loading, error }) {
   const filtered = form.unitId
     ? techs.filter((t) => t.unitId === Number(form.unitId) || t.role === "ADMIN")
     : techs;
@@ -1076,55 +1065,38 @@ function TransferModal({ units, techs, form, setForm, onClose, onConfirm, loadin
             </span>
             <h3 className="font-semibold text-slate-900 dark:text-gray-100">Transferir responsável</h3>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-200 transition">
+          <button onClick={onClose} aria-label="Fechar" className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-200 transition">
             <X size={18} />
           </button>
         </div>
         <div className="space-y-3">
           <div>
-            <label className="field-label">Unidade</label>
+            <label className="field-label" htmlFor="transfer-unit">Filtrar técnicos por unidade</label>
             <select
+              id="transfer-unit"
               className="field-input"
               value={form.unitId}
               onChange={(e) => setForm({ ...form, unitId: e.target.value, assignedTechId: "" })}
             >
-              <option value="">Selecione a unidade...</option>
+              <option value="">Todas as unidades</option>
               {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </select>
           </div>
           <div>
-            <label className="field-label">Técnico responsável</label>
+            <label className="field-label" htmlFor="transfer-tech">Novo técnico responsável</label>
             <select
+              id="transfer-tech"
               className="field-input"
               value={form.assignedTechId}
-              onChange={(e) => {
-                // Unidade e núcleo acompanham o técnico escolhido (o chamado vai para onde ele atende)
-                const tech = techs.find((t) => String(t.id) === e.target.value);
-                setForm({
-                  ...form,
-                  assignedTechId: e.target.value,
-                  unitId: tech?.unitId ? String(tech.unitId) : form.unitId,
-                  nucleoResponsavel: tech?.nucleoResponsavel || form.nucleoResponsavel,
-                });
-              }}
+              onChange={(e) => setForm({ ...form, assignedTechId: e.target.value })}
             >
               <option value="">Selecione o técnico...</option>
-              {filtered.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {filtered.map((t) => <option key={t.id} value={t.id}>{t.name}{t.unit ? ` (${t.unit.name})` : ""}</option>)}
             </select>
           </div>
-          <div>
-            <label className="field-label">Núcleo responsável</label>
-            <select
-              className="field-input"
-              value={form.nucleoResponsavel ?? ""}
-              onChange={(e) => setForm({ ...form, nucleoResponsavel: e.target.value })}
-            >
-              <option value="">— Não definido</option>
-              <option value="NMT">NMT – Manutenção Técnica</option>
-              <option value="NIR">NIR – Infraestrutura e Redes</option>
-                      <option value="NSS">NSS – Núcleo de Suporte e Sistemas</option>
-            </select>
-          </div>
+          <p className="text-xs text-slate-500 dark:text-gray-400">
+            O chamado continua {nucleo ? <>no núcleo <b className="font-medium">{nucleo}</b></> : "no grupo em que foi criado"}; só o responsável muda.
+          </p>
         </div>
         {error && (
           <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{error}</p>
@@ -1133,7 +1105,7 @@ function TransferModal({ units, techs, form, setForm, onClose, onConfirm, loadin
           <button onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
           <button
             onClick={onConfirm}
-            disabled={loading || (!form.unitId && !form.assignedTechId)}
+            disabled={loading || !form.assignedTechId}
             className="btn-primary text-sm py-2 px-4 disabled:opacity-50"
           >
             Confirmar transferência

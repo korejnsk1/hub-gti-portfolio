@@ -7,7 +7,6 @@ import ChipGroup from "../../components/kit/ChipGroup";
 import DistributionBar from "../../components/kit/DistributionBar";
 import EmptyState from "../../components/kit/EmptyState";
 import FilterToolbar from "../../components/kit/FilterToolbar";
-import KanbanBoard from "../../components/kit/KanbanBoard";
 import Tabs from "../../components/kit/Tabs";
 import {
   ACTIVE_OS_STATUSES, GROUP_BY_KEY, GROUP_OPTIONS, HISTORY_RANGES,
@@ -24,10 +23,10 @@ import useWorkOrdersData from "./useWorkOrdersData";
 import { fmtDate, osCardMeta } from "./utils";
 import CreateOsModal from "./CreateOsModal";
 import OsAdvancedFilters from "./components/OsAdvancedFilters";
-import OsCard from "./components/OsCard";
 import OsPendingView from "./components/OsPendingView";
 import OsRow from "./components/OsRow";
-import SwimlaneBoard from "./components/SwimlaneBoard";
+import OsBoard from "./components/OsBoard";
+import useOsBoardMoves from "./useOsBoardMoves";
 
 // Página de Ordens de Serviço: quadro (opcionalmente em raias), lista, histórico e pendências.
 // Fica só com a "cola" — estado de navegação, derivação das listas e composição dos
@@ -59,6 +58,7 @@ export default function WorkOrdersPage() {
   const f = useWorkOrderFilters();
   const { filters } = f;
   const data = useWorkOrdersData({ ...filters, historyActive: isHistory, histRange });
+  const boardMoves = useOsBoardMoves({ reload: data.reload });
 
   // Abre o formulário quando vindo de outra tela (?newOs=1), com os dados de origem preenchidos
   const [showCreate, setShowCreate] = useState(false);
@@ -247,17 +247,7 @@ export default function WorkOrdersPage() {
               />
             )}
 
-            {visible.length > 0 && isBoard && (groupBy ? (
-              <SwimlaneBoard orders={visible} groupBy={groupBy} columns={OS_COLUMNS} renderCard={(os) => <OsCard key={os.id} os={os} />} />
-            ) : (
-              <KanbanBoard
-                columns={OS_COLUMNS}
-                itemsBy={columns}
-                emptyLabel="Nenhuma OS"
-                minColWidth="min-w-[260px]"
-                renderCard={(os) => <OsCard key={os.id} os={os} />}
-              />
-            ))}
+            {visible.length > 0 && isBoard && <OsBoard orders={visible} columns={columns} groupBy={groupBy} dnd={boardMoves.dnd} />}
 
           </>
         )}
@@ -310,6 +300,7 @@ export default function WorkOrdersPage() {
       )}
 
       {isBoard && <OsBulkBar orders={visible} onReload={data.reload} />}
+      {boardMoves.dialog}
     </div>
     </SelectionScope>
   );

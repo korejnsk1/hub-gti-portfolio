@@ -9,6 +9,7 @@ import SectorRequestCard, { TypeTile } from "../SectorRequestCard";
 import { TransitionModal, iconOf } from "../RequestHeader";
 import { StatusPill, boardColumns, groupByColumn } from "../sectorUtils";
 import { availableEdges, statusByKey } from "./flowRules";
+import { needsConfirm, sectorCanMove, sectorMove } from "../boardMoves";
 import {
   MAX_MOCKS, applyMockApproval, applyMockTransition, buildMockCards, makeMockCard, mockContext, nextMockId, reconcileMocks,
 } from "./previewMocks";
@@ -52,7 +53,7 @@ function AddCardForm({ ctx, statuses, onAdd, close }) {
   );
 }
 
-function SimulationPanel({ card, statuses, statusOf, viewer, onViewer, onAction, onApproval, onRemove, onClose }) {
+function SimulationPanel({ card, statuses, statusOf, viewer, onAction, onApproval, onRemove, onClose }) {
   const status = statusByKey(statuses, card.status);
   const edges = availableEdges(statuses, card, viewer);
   const fromFinal = !!status?.final;
@@ -71,11 +72,6 @@ function SimulationPanel({ card, statuses, statusOf, viewer, onViewer, onAction,
           <div className="mt-1"><StatusPill status={card.status} statusOf={statusOf} /></div>
         </div>
         <button type="button" onClick={onClose} aria-label="Fechar simulação" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-gray-800"><X size={15} /></button>
-      </div>
-
-      <div>
-        <p className="field-label">Ver como</p>
-        <Segmented options={VIEWERS} value={viewer} onChange={onViewer} />
       </div>
 
       {viewer === "requester" && status?.requesterNotice && (
@@ -181,11 +177,24 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
     setSelectedId(null);
   }
   function confirmAction(note) {
-    const { card, edge, approval } = pendingAction;
+    const { card, edge, approval, resolve } = pendingAction;
     if (approval === false) update(card.id, (c) => applyMockApproval(c, false, statuses));
     else update(card.id, (c) => applyMockTransition(c, edge, statuses, { viewer, note }));
     setPendingAction(null);
+    resolve?.(true);
   }
+
+  // Arrastar: mesmas regras do painel real (sectorMove), como quem está em "Simular como"
+  const dnd = {
+    canMove: (card, from, to) => sectorCanMove(statuses, card, from, to, viewer),
+    onMove: (card, from, to) => {
+      const { edge } = sectorMove(statuses, card, from, to, viewer);
+      if (!edge) return Promise.resolve(false);
+      if (needsConfirm(edge)) return new Promise((resolve) => setPendingAction({ card, edge, resolve }));
+      update(card.id, (c) => applyMockTransition(c, edge, statuses, { viewer }));
+      return Promise.resolve(true);
+    },
+  };
 
   const distribution = columns.map((c) => ({ key: c.key, label: c.label || "Sem nome", dotColor: c.color, count: (byColumn[c.key] ?? []).length }));
   const boardCols = columns.map((c) => ({ ...c, label: c.label || "Sem nome" }));
@@ -196,12 +205,18 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
         <Eye size={15} className="mt-0.5 shrink-0 text-slate-400" />
         <span>
           Prévia do painel com <b className="font-medium">dados fictícios</b> e o fluxo {dirty ? <b className="font-medium text-brand-700 dark:text-brand-300">do rascunho (ainda não salvo)</b> : "salvo"}.
-          {" "}Clique num cartão para simular as ações da equipe e de quem pediu. Nada aqui é gravado.
+          {" "}Arraste os cartões entre as colunas ou clique num deles para simular as ações da equipe e de quem pediu. Nada aqui é gravado.
         </span>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-500 dark:text-gray-400">{cards.length} {cards.length === 1 ? "cartão" : "cartões"} de exemplo</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <span className="flex items-center gap-2">
+            <span className="text-xs font-medium text-slate-500 dark:text-gray-400">Simular como</span>
+            <Segmented options={VIEWERS} value={viewer} onChange={setViewer} />
+          </span>
+          <p className="text-xs text-slate-500 dark:text-gray-400">{cards.length} {cards.length === 1 ? "cartão" : "cartões"} de exemplo</p>
+        </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={restore} className="btn-secondary px-3 py-1.5 text-sm" title="Volta aos cartões gerados a partir do fluxo atual"><RotateCcw size={14} /> Restaurar exemplos</button>
           <Popover
@@ -225,7 +240,7 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
             <>
               <DistributionBar items={distribution} noun="solicitação" nounPlural="solicitações" emptyText="Nenhum cartão no quadro" />
               <KanbanBoard
-                columns={boardCols} itemsBy={byColumn} emptyLabel="Nenhuma solicitação" fit={columns.length <= 6} minColWidth="min-w-[230px]"
+                columns={boardCols} itemsBy={byColumn} emptyLabel="Nenhuma solicitação" fit={columns.length <= 6} minColWidth="min-w-[230px]" dnd={dnd}
                 renderCard={(r, col) => (
                   <SectorRequestCard
                     key={r.id} code={config.code} request={r} statusOf={statusOf} final={!!statusByKey(statuses, r.status)?.final}
@@ -234,14 +249,14 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
                 )}
               />
               {!selected && cards.length > 0 && (
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500"><MousePointerClick size={13} /> Clique num cartão para simular as transições.</p>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500"><MousePointerClick size={13} /> Arraste um cartão para outra coluna ou clique nele para ver as ações.</p>
               )}
             </>
           )}
         </div>
         {selected && (
           <SimulationPanel
-            card={selected} statuses={statuses} statusOf={statusOf} viewer={viewer} onViewer={setViewer}
+            card={selected} statuses={statuses} statusOf={statusOf} viewer={viewer}
             onAction={(edge) => setPendingAction({ card: selected, edge })}
             onApproval={(approved) => (approved ? update(selected.id, (c) => applyMockApproval(c, true, statuses)) : setPendingAction({ card: selected, approval: false }))}
             onRemove={() => { commit((list) => list.filter((c) => c.id !== selected.id)); setSelectedId(null); }}
@@ -279,7 +294,7 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
           action={pendingAction.approval === false
             ? { label: "Reprovar (simulação)", requiresNote: true, danger: true }
             : { ...pendingAction.edge, label: `${pendingAction.edge.label} (simulação)` }}
-          onClose={() => setPendingAction(null)}
+          onClose={() => { pendingAction.resolve?.(false); setPendingAction(null); }}
           onConfirm={confirmAction}
         />
       )}
