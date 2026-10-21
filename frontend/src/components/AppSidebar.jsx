@@ -134,48 +134,69 @@ function SidebarNavContent({
     );
   };
 
-  // Equipe lotada num módulo de setor (ex: ASCOM): as telas do próprio módulo e, à parte, os pedidos
-  // que ela mesma fez à GTI e aos outros módulos (nesses só vê as próprias solicitações) — nada da GTI
-  if (user?.role === "SECTOR_STAFF") {
-    const base = sectorPath(user.sector);
-    const name = user.sectorInfo?.name ?? user.sector;
-    const mine = sectors.find((s) => s.code === user.sector);
-    const others = sectors.filter((s) => s.code !== user.sector);
+  const groupLabel = (text, top) => expanded && (
+    <div className={`flex items-center gap-1.5 px-3 pb-1 ${top ? "pt-0.5" : "pt-0"} text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500`}>{text}</div>
+  );
+  const divider = <div className="my-2 border-t border-slate-200 dark:border-white/10" />;
+
+  // Quem é de um módulo (lotado nele ou da equipe) vê as telas dele no topo, como itens próprios, e
+  // à parte os pedidos que fez à GTI e aos outros módulos — nesses, só as próprias solicitações
+  const teamModules = user?.role === "SECTOR_STAFF"
+    ? [sectors.find((s) => s.code === user.sector) ?? { code: user.sector, name: user.sectorInfo?.name ?? user.sector }, ...sectors.filter((s) => s.code !== user.sector && canViewSectorPages(s))]
+    : !isStaff ? sectors.filter(canViewSectorPages) : [];
+  const requestModules = sectors.filter((s) => !teamModules.some((t) => t.code === s.code));
+  const moduleSection = (m, first) => {
+    const base = sectorPath(m.code);
     return (
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3 space-y-0.5">
-        {expanded && <div className="px-3 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">{name}</div>}
-        {sectorPages(mine).map(({ sub, label, icon }) => (
+      <div key={m.code} aria-label={m.name} role="group" className="space-y-0.5">
+        {!first && divider}
+        {groupLabel(<>{m.name}{m.published === false && <DraftTag />}</>, first)}
+        {sectorPages(m).map(({ sub, label, icon }) => (
           <NavItem key={sub} to={`${base}${sub}`} active={sectorPageActive(loc, base, sub)} expanded={expanded} icon={icon} label={label} onNavigate={onNavigate} />
         ))}
-        <div className="my-2 border-t border-slate-200 dark:border-white/10" />
-        {expanded && <div className="px-3 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Minhas solicitações</div>}
-        <NavItem to="/meus-chamados" active={isActive(loc, "/meus-chamados")} expanded={expanded} icon={LifeBuoy} label="Suporte GTI" onNavigate={onNavigate} />
-        {others.map((s) => (
-          <Fragment key={s.code}>
-            <NavItem to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
-              icon={sectorIcon(s.icon)} label={s.name} tag={s.published === false} onNavigate={onNavigate} />
-            {sectorSubLinks(s)}
-          </Fragment>
-        ))}
+      </div>
+    );
+  };
+  const requestLinks = (gtiLabel, gtiIcon) => (
+    <>
+      <NavItem to="/meus-chamados" active={isActive(loc, "/meus-chamados")} expanded={expanded} icon={gtiIcon} label={gtiLabel} onNavigate={onNavigate} />
+      {requestModules.map((s) => (
+        <NavItem key={s.code} to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
+          icon={sectorIcon(s.icon)} label={s.name} tag={s.published === false} onNavigate={onNavigate} />
+      ))}
+    </>
+  );
+
+  // Lotado num módulo (ex: ASCOM): nada da GTI além dos próprios chamados de suporte
+  if (user?.role === "SECTOR_STAFF") {
+    return (
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3 space-y-0.5">
+        {teamModules.map((m, i) => moduleSection(m, i === 0))}
+        {divider}
+        {groupLabel("Minhas solicitações")}
+        {requestLinks("Suporte GTI", LifeBuoy)}
       </nav>
     );
   }
 
   return (
     <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3 space-y-0.5">
-      {/* Usuário comum: "Solicitações", um item por setor, um abaixo do outro, com a GTI sempre primeiro */}
-      {!isStaff && sectors.length > 0 && (
+      {/* Usuário da equipe de um módulo: as telas do módulo no topo e, à parte, as próprias solicitações */}
+      {teamModules.length > 0 && (
         <>
-          {expanded && <div className="px-3 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Solicitações</div>}
-          <NavItem to="/meus-chamados" active={isActive(loc, "/meus-chamados")} expanded={expanded}
-            icon={Ticket} label="GTI" onNavigate={onNavigate} />
-          {sectors.map((s) => (
-            <Fragment key={s.code}>
-              <NavItem to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
-                icon={sectorIcon(s.icon)} label={s.name} tag={s.published === false} onNavigate={onNavigate} />
-              {sectorSubLinks(s)}
-            </Fragment>
-          ))}
+          {teamModules.map((m, i) => moduleSection(m, i === 0))}
+          {divider}
+          {groupLabel("Minhas solicitações")}
+          {requestLinks("GTI", Ticket)}
+          <div className="my-1.5 border-t border-slate-200 dark:border-white/10" />
+        </>
+      )}
+
+      {/* Usuário comum: "Solicitações", um item por setor, um abaixo do outro, com a GTI sempre primeiro */}
+      {!isStaff && teamModules.length === 0 && sectors.length > 0 && (
+        <>
+          {groupLabel("Solicitações", true)}
+          {requestLinks("GTI", Ticket)}
           <div className="my-1.5 border-t border-slate-200 dark:border-white/10" />
         </>
       )}
@@ -190,8 +211,11 @@ function SidebarNavContent({
           icon={LayoutDashboard} label="Painel" onNavigate={onNavigate} />
       )}
 
-      <NavItem to="/painel/calendario" active={isActive(loc, "/painel/calendario")} expanded={expanded}
-        icon={Calendar} label="Calendário" badge={0} onNavigate={onNavigate} />
+      {/* A agenda é da GTI: quem é de um módulo usa o calendário do próprio módulo, lá em cima */}
+      {teamModules.length === 0 && (
+        <NavItem to="/painel/calendario" active={isActive(loc, "/painel/calendario")} expanded={expanded}
+          icon={Calendar} label="Calendário" badge={0} onNavigate={onNavigate} />
+      )}
 
       {isFullStaff && (
         <NavItem to="/painel/relatorios" active={isActive(loc, "/painel/relatorios")} expanded={expanded}
