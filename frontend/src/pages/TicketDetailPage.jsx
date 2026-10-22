@@ -51,7 +51,7 @@ export default function TicketDetailPage() {
   const [ticket, setTicket] = useState(null);
   const [units, setUnits] = useState([]);
   const [techs, setTechs] = useState([]);
-  const [form, setForm] = useState({ assignedTechId: "", internalNote: "", internalNoteImage: null, cause: "", solution: "", completionNote: "" });
+  const [form, setForm] = useState({ assignedTechId: "", moveNucleo: false, internalNote: "", internalNoteImage: null, cause: "", solution: "", completionNote: "" });
   const [internalNoteImageErr, setInternalNoteImageErr] = useState("");
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
@@ -224,6 +224,7 @@ export default function TicketDetailPage() {
     setForm((f) => ({
       ...f,
       assignedTechId: data.technician?.id || (self ? user?.id : ""),
+      moveNucleo: false,
     }));
   }
   loadRef.current = load;
@@ -261,6 +262,7 @@ export default function TicketDetailPage() {
       await api.post(`/tickets/${id}/transition`, {
         toStatus,
         assignedTechId: form.assignedTechId || undefined,
+        moveToTechNucleo: toStatus === "VIEWED" && form.moveNucleo ? true : undefined,
         internalNote: form.internalNote || undefined,
         internalNoteImage: form.internalNoteImage || undefined,
         cause: form.cause || undefined,
@@ -284,17 +286,17 @@ export default function TicketDetailPage() {
     }
   }
 
-  // Assumir direto pelo cabeçalho: técnico = quem clicou; núcleo e unidade continuam os do chamado
-  function doAssume() {
-    return doTransition("VIEWED", { assignedTechId: user.id });
+  // Assumir direto pelo cabeçalho: técnico = quem clicou; o núcleo só muda com "Levar para o meu núcleo"
+  function doAssume(bringNucleo = false) {
+    return doTransition("VIEWED", { assignedTechId: user.id, moveToTechNucleo: bringNucleo || undefined });
   }
 
   // Tomar um chamado que está com outro técnico
-  async function doTakeover() {
+  async function doTakeover(bringNucleo = false) {
     setLoading(true);
     setErr("");
     try {
-      await api.patch(`/tickets/${id}/assign`, { assignedTechId: user.id });
+      await api.patch(`/tickets/${id}/assign`, { assignedTechId: user.id, moveToTechNucleo: bringNucleo });
       addToast({ message: "Chamado assumido", type: "success" });
       dock.pin(ticket, { open: false });
       load();
@@ -968,6 +970,7 @@ export default function TicketDetailPage() {
             form={form}
             setForm={setForm}
             techs={techs}
+            userId={user?.id}
             inventoryRequests={inventoryRequests}
             unitOptions={unitOptions}
             unitSelections={unitSelections}

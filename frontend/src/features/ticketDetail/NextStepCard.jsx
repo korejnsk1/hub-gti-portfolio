@@ -3,6 +3,7 @@ import { AlertTriangle, Ban, CheckCircle2, Clock, ImageIcon, RotateCcw, X } from
 import { Alert, Spinner } from "../../components/ui";
 import { STATUS_LABEL } from "../../lib/statuses";
 import { DONE_STATUSES, NUCLEO_LABEL, PAUSED_STATUSES, TRANSITION_LABEL, TRANSITION_LABEL_REMOTE } from "./constants";
+import NucleoCheck, { nucleoChange } from "../tickets/components/NucleoCheck";
 
 // "Próximo passo": só os campos que o status atual pede. Atribuir técnico ao visualizar,
 // causa/solução/tombos ao concluir; unidade, núcleo e nota interna ficam recolhidos para não
@@ -26,7 +27,7 @@ function Counter({ value, bad }) {
 }
 
 export default function NextStepCard({
-  ticket, canTransition, canPauseOrResume, form, setForm, techs, inventoryRequests,
+  ticket, canTransition, canPauseOrResume, form, setForm, techs, userId, inventoryRequests,
   unitOptions, unitSelections, setUnitSelections, noteImageErr, onNoteImage, err, loading, isDirty,
   primary, onTransition, onReopen, onResume,
 }) {
@@ -69,12 +70,36 @@ export default function NextStepCard({
             <>
               <div>
                 <label className="field-label">Técnico responsável</label>
-                <select className="field-input" value={form.assignedTechId} onChange={(e) => set({ assignedTechId: e.target.value })}>
+                {/* Escolher a si mesmo = assumir (caixa desmarcada por padrão); outra pessoa = transferir (marcada) */}
+                <select
+                  className="field-input"
+                  value={form.assignedTechId}
+                  onChange={(e) => set({ assignedTechId: e.target.value, moveNucleo: !!e.target.value && String(e.target.value) !== String(userId) })}
+                >
                   <option value="">Selecione o técnico…</option>
                   {techs.map((t) => <option key={t.id} value={t.id}>{t.name}{t.unit ? ` (${t.unit.name})` : ""}</option>)}
                 </select>
-                {/* O chamado fica no grupo em que foi criado; para mudar de núcleo, recategorize */}
-                <p className="mt-1 text-[11px] text-slate-400 dark:text-gray-500">O chamado continua {ticket.nucleoResponsavel ? `no ${NUCLEO_LABEL[ticket.nucleoResponsavel]?.split(" – ")[0] ?? ticket.nucleoResponsavel}` : "no grupo em que foi criado"}.</p>
+                {(() => {
+                  const target = techs.find((t) => String(t.id) === String(form.assignedTechId));
+                  const self = String(form.assignedTechId) === String(userId);
+                  const current = ticket.nucleoResponsavel ? NUCLEO_LABEL[ticket.nucleoResponsavel]?.split(" – ")[0] ?? ticket.nucleoResponsavel : null;
+                  if (!target || !nucleoChange(ticket.nucleoResponsavel, target.nucleoResponsavel)) {
+                    return <p className="mt-1 text-[11px] text-slate-400 dark:text-gray-500">O chamado continua {current ? `no ${current}` : "no grupo em que foi criado"}.</p>;
+                  }
+                  return (
+                    <div className="mt-1.5 space-y-0.5">
+                      <NucleoCheck
+                        checked={!!form.moveNucleo}
+                        onChange={(v) => set({ moveNucleo: v })}
+                        label={self ? "Levar para o meu núcleo" : "Transferir para o núcleo do técnico"}
+                        nucleo={target.nucleoResponsavel}
+                      />
+                      <p className="text-[11px] text-slate-400 dark:text-gray-500">
+                        {form.moveNucleo ? `O chamado vai do ${current ?? "GTI"} para o ${target.nucleoResponsavel}.` : `O chamado continua ${current ? `no ${current}` : "no grupo em que foi criado"}.`}
+                      </p>
+                    </div>
+                  );
+                })()}
               </div>
             </>
           )}

@@ -826,7 +826,7 @@ export async function approveTicket(req, res) {
 // ── TRANSITION ────────────────────────────────────────────────────────────────
 export async function transitionTicket(req, res) {
   const id = Number(req.params.id);
-  const { toStatus, unitId, assignedTechId, internalNote, internalNoteImage, cause, solution, completionNote, unitSelections } = req.body || {};
+  const { toStatus, unitId, assignedTechId, internalNote, internalNoteImage, cause, solution, completionNote, unitSelections, moveToTechNucleo } = req.body || {};
 
   const ticket = await prisma.ticket.findUnique({ where: { id } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
@@ -876,6 +876,7 @@ export async function transitionTicket(req, res) {
   }
 
   const updateData = { status: toStatus };
+  let nucleoNote = null;
   const now = new Date();
 
   if (toStatus === STATUS.VIEWED) {
@@ -885,13 +886,18 @@ export async function transitionTicket(req, res) {
     }
     const tech = await prisma.user.findUnique({
       where: { id: Number(assignedTechId) },
-      select: { unitId: true },
+      select: { unitId: true, nucleoResponsavel: true },
     });
     if (!tech) return res.status(400).json({ error: "Técnico inválido" });
-    // O chamado fica no grupo em que foi criado: assumir/atribuir não muda núcleo (só a recategorização
-    // muda, porque é a subcategoria que define o núcleo) nem troca a unidade. A unidade só é preenchida
-    // quando o chamado ainda não tem: a informada, a do núcleo dele ou, por último, a do técnico.
-    if (!ticket.unitId) {
+    // O chamado fica no grupo em que foi criado: assumir/atribuir não muda núcleo nem troca a unidade,
+    // a menos que se peça (`moveToTechNucleo`: "Levar para o meu núcleo" ao assumir, "Transferir para o
+    // núcleo do técnico" ao atribuir a outra pessoa). A unidade só é preenchida quando o chamado ainda
+    // não tem: a informada, a do núcleo dele ou, por último, a do técnico.
+    if (moveToTechNucleo === true && tech.nucleoResponsavel && tech.nucleoResponsavel !== ticket.nucleoResponsavel) {
+      updateData.nucleoResponsavel = tech.nucleoResponsavel;
+      updateData.unitId = tech.unitId ?? (await resolveUnitIdForNucleo(tech.nucleoResponsavel)) ?? ticket.unitId;
+      nucleoNote = `Núcleo: ${ticket.nucleoResponsavel ?? "GTI"} → ${tech.nucleoResponsavel}`;
+    } else if (!ticket.unitId) {
       updateData.unitId = (unitId ? Number(unitId) : null) ?? (await resolveUnitIdForNucleo(ticket.nucleoResponsavel)) ?? tech.unitId ?? null;
     }
     updateData.assignedTechId  = Number(assignedTechId);
@@ -1002,7 +1008,7 @@ export async function transitionTicket(req, res) {
           fromStatus:   ticket.status,
           toStatus,
           actorId:      req.user.id,
-          internalNote: internalNote || null,
+          internalNote: [internalNote, nucleoNote].filter(Boolean).join(" · ") || null,
           internalNoteImage: internalNoteImageFilename,
         },
       },
@@ -1274,7 +1280,8 @@ export async function reopenTicket(req, res) {
 // ── ASSIGN (transferir o responsável sem mudar status) ────────────────────────
 // Por padrão o chamado fica no grupo em que foi criado: transferir (ou tomar para si) só troca quem
 // atende, e quem recebe enxerga e age no chamado por ser o responsável. Com `moveToTechNucleo: true`
-// (caixa "Transferir para o núcleo do técnico", marcada por padrão nas telas de transferência) ele vai
+// (caixa "Transferir para o núcleo do técnico" ao passar para outra pessoa, marcada por padrão; ou "Levar
+// para o meu núcleo" ao tomar para si, desmarcada por padrão) ele vai
 // junto para o núcleo e a unidade de quem recebe — se essa pessoa tiver núcleo.
 export async function assignTicket(req, res) {
   const id = Number(req.params.id);
@@ -1297,7 +1304,7 @@ export async function assignTicket(req, res) {
   if (ticket.assignedTechId === techId) return res.status(400).json({ error: "O chamado já está com esse técnico" });
 
   const patch = { assignedTechId: techId };
-  const moveNucleo = moveToTechNucleo === true && techId !== req.user.id && !!newTech.nucleoResponsavel
+  const moveNucleo = moveToTechNucleo === true && !!newTech.nucleoResponsavel
     && newTech.nucleoResponsavel !== ticket.nucleoResponsavel;
   if (moveNucleo) {
     patch.nucleoResponsavel = newTech.nucleoResponsavel;

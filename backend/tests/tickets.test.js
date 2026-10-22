@@ -312,9 +312,23 @@ describe("O chamado fica no grupo em que foi criado", () => {
     expect([t.assignedTechId, t.nucleoResponsavel, t.unitId]).toEqual([USERS.tech.id, "NSS", nss.id]);
     const last = await prisma.ticketHistory.findFirst({ where: { ticketId: id }, orderBy: { id: "desc" } });
     expect(last.internalNote).toMatch(/Núcleo: NMT → NSS/);
-    // Tomar para si nunca muda o núcleo, mesmo com a opção
+    // Tomar para si com "Levar para o meu núcleo": vai para o núcleo de quem assumiu
     await req().patch(`/api/tickets/${id}/assign`).set(await admin()).send({ assignedTechId: USERS.admin.id, moveToTechNucleo: true });
-    expect((await get(id)).nucleoResponsavel).toBe("NSS");
+    expect((await get(id)).nucleoResponsavel).toBe("NIR");
+  });
+
+  it("assumir com \"Levar para o meu núcleo\" leva o chamado; sem a opção, fica", async () => {
+    const keep = await nmtTicket();
+    await req().post(`/api/tickets/${keep}/transition`).set(await tech()).send({ toStatus: "VIEWED", assignedTechId: USERS.tech.id });
+    expect((await get(keep)).nucleoResponsavel).toBe("NMT");
+
+    const bring = await nmtTicket();
+    const res = await req().post(`/api/tickets/${bring}/transition`).set(await tech()).send({ toStatus: "VIEWED", assignedTechId: USERS.tech.id, moveToTechNucleo: true });
+    expect(res.status).toBe(200);
+    const t = await get(bring);
+    expect([t.nucleoResponsavel, t.unitId, t.assignedTechId]).toEqual(["NSS", nss.id, USERS.tech.id]);
+    const last = await prisma.ticketHistory.findFirst({ where: { ticketId: bring }, orderBy: { id: "desc" } });
+    expect(last.internalNote).toMatch(/Núcleo: NMT → NSS/);
   });
 
   describe("iniciar atendimento (arrastar para Em atendimento)", () => {
