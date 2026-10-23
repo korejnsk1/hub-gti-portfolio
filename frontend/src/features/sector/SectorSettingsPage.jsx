@@ -30,7 +30,7 @@ const tabsFor = (catalogLabel) => [
   { key: "fluxo", label: "Fluxo e status", icon: GitBranch },
   { key: "equipe", label: "Equipe", icon: Users },
   { key: "textos", label: "Textos", icon: Type },
-  { key: "tags", label: "Tags e pendências", icon: Tags },
+  { key: "tags", label: "Tags", icon: Tags },
   { key: "telas", label: "Telas e painel", icon: MonitorCog },
 ];
 const TAB_KEYS = tabsFor("").map((t) => t.key);
@@ -220,7 +220,7 @@ export default function SectorSettingsPage() {
 
   async function save() {
     setSaving(true); setSaveError("");
-    // As pendências prontas são salvas pela aba "Tags e pendências"; daqui iriam desatualizadas
+    // Pendências prontas saíram do sistema: as que ficaram salvas não voltam pela tela
     const { flagPresets: _, ...settings } = draft.settings;
     const body = { name: draft.name, description: draft.description || null, settings };
     if (server.canAdmin) {

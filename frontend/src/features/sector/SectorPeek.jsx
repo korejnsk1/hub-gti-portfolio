@@ -8,7 +8,7 @@ import PeekShell, { PeekSection } from "../peek/PeekShell";
 import useQuickAction from "../peek/useQuickAction";
 import { DeadlineChip, StatusPill, fmtDate, sectorPath, useSectorConfig, useSectorLive } from "./sectorUtils";
 import { requestSummary, semanticField } from "./formUtils";
-import { ApprovalBadge, FlagCount, PriorityBadge, SlaChip, TagList } from "./badges";
+import { ApprovalBadge, PriorityBadge, SlaChip, TagList } from "./badges";
 
 // Resumo da solicitação no painel lateral (mesmo molde do resumo de chamado/OS). Ação rápida: assumir
 // a solicitação; mudar de status continua só na página completa.
@@ -67,7 +67,6 @@ export default function SectorPeek({ code, id }) {
             <ApprovalBadge status={req.approvalStatus} />
             <PriorityBadge priority={req.priority} quiet />
             <SlaChip dueAt={req.dueAt} final={final} />
-            <FlagCount count={req.openFlags} />
             <TagList tags={req.tags} max={4} />
           </div>
 

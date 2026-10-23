@@ -1144,6 +1144,7 @@ model SectorRequestMessage {
   fromRequester Boolean       @default(false)
   content       String        @db.Text
   createdAt     DateTime      @default(now())
+  files         SectorRequestFile[]
 
   @@index([requestId])
 }
@@ -1224,9 +1225,13 @@ model SectorRequestFile {
   size         Int
   uploadedById Int?
   uploadedBy   User?         @relation("SectorRequestFileUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  // Anexo enviado numa mensagem da conversa (kind "CONVERSA")
+  messageId    Int?
+  message      SectorRequestMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
   createdAt    DateTime      @default(now())
 
   @@index([requestId])
+  @@index([messageId])
 }
 
 // Sequência diária por setor (o DailyCounter da GTI continua só da GTI)

@@ -7,7 +7,7 @@ import {
   createCategory, updateCategory, deleteCategory, reorderCategories, getForm, saveForm, getTypeUsage,
   createType, updateType, deleteType, reorderTypes, uploadTypePhoto, deleteTypePhoto, uploadTypePhotoMiddleware,
   createRequest, listRequests, getRequest, transitionRequest, assignRequest,
-  setPriority, setRequestTags, createFlag, updateFlag, deleteFlag, createTag, updateTag, deleteTag,
+  setPriority, setRequestTags, createTag, updateTag, deleteTag,
   decideApproval, pendingApprovals, listMyRequestsAllSectors,
   listMessages, sendMessage, addFiles, downloadFile, removeFile, uploadAttachments,
   sectorCalendar, createSectorReminder, deleteSectorReminder, sectorReports, getFlow, saveFlow, resetFlow,
@@ -87,11 +87,8 @@ router.patch("/:code/requests/:id/assign",             authRequired, assignReque
 router.post("/:code/requests/:id/approval",            authRequired, decideApproval);
 router.patch("/:code/requests/:id/priority",           authRequired, setPriority);
 router.put("/:code/requests/:id/tags",                 authRequired, setRequestTags);
-router.post("/:code/requests/:id/flags",               authRequired, createFlag);
-router.patch("/:code/requests/:id/flags/:flagId",      authRequired, updateFlag);
-router.delete("/:code/requests/:id/flags/:flagId",     authRequired, deleteFlag);
 router.get("/:code/requests/:id/messages",             authRequired, listMessages);
-router.post("/:code/requests/:id/messages",            authRequired, sendMessage);
+router.post("/:code/requests/:id/messages",            authRequired, uploadAttachments, sendMessage);
 router.post("/:code/requests/:id/files",               authRequired, uploadAttachments, addFiles);
 router.get("/:code/requests/:id/files/:fileId",        authRequired, downloadFile);
 router.delete("/:code/requests/:id/files/:fileId",     authRequired, removeFile);

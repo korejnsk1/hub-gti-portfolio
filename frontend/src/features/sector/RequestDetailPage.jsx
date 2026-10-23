@@ -121,7 +121,7 @@ export default function RequestDetailPage() {
   const answered = allFields.filter((f) => req.formData[f.key] !== undefined && !isFileField(f));
   // Pedidos feitos antes de nome e contato virarem campos separados guardam os dois juntos em "responsavel"
   const legacyContact = req.formData.responsavel;
-  const kindLabel = (k) => (k === "ENTREGA" ? "Enviados pela equipe" : k === "COMPLEMENTO" ? "Complementos" : fieldByKey[k]?.label ?? k);
+  const kindLabel = (k) => (k === "ENTREGA" ? "Enviados pela equipe" : k === "COMPLEMENTO" ? "Complementos" : k === "CONVERSA" ? "Enviados na conversa" : fieldByKey[k]?.label ?? k);
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
@@ -174,11 +174,32 @@ export default function RequestDetailPage() {
             />
 
             {config.settings.features?.messages !== false && (
-              <RequestMessages code={code} id={id} canWrite={req.can.message} myId={user.id} statusKey={req.status} />
+              <RequestMessages code={code} id={id} canWrite={req.can.message} myId={user.id} statusKey={req.status} onOpen={setLightbox} onSent={load} />
             )}
           </div>
 
           <aside aria-label="Andamento da solicitação" className="space-y-4">
+            {/* Histórico primeiro: é o que mais se consulta ao abrir a solicitação (o mais recente no topo) */}
+            <SectionCard compact icon={Clock} title="Histórico">
+              <ol className="max-h-[22rem] space-y-4 overflow-y-auto pl-1 pr-1 pt-0.5">
+                {[...req.history].reverse().map((h, i, all) => (
+                  <li key={h.id} className="relative pl-5">
+                    {i < all.length - 1 && <span aria-hidden="true" className="absolute -bottom-4 left-[5px] top-4 w-px bg-slate-200 dark:bg-gray-700" />}
+                    <span aria-hidden="true" className="absolute left-0 top-1 h-[11px] w-[11px] rounded-full ring-4 ring-white dark:ring-gray-900" style={{ backgroundColor: statusOf(h.toStatus).color }} />
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">{statusOf(h.toStatus).label}</span>
+                      {h.fromStatus && <span className="text-[11px] text-slate-400 dark:text-gray-500">de {statusOf(h.fromStatus).label}</span>}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-slate-400 dark:text-gray-500">
+                      {fmtDateTime(h.createdAt)}{h.actor ? ` · ${h.actor.name}` : ""}
+                    </div>
+                    {h.note && (
+                      <div className="mt-1.5 whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600 [overflow-wrap:anywhere] dark:bg-gray-800/60 dark:text-gray-300">{h.note}</div>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </SectionCard>
             <SectionCard compact icon={CalendarClock} title="Prazos">
               {req.deliveryDate && <KV label={semanticField(config, "deliveryDate")?.label ?? "Prazo"}><DeadlineChip date={req.deliveryDate} final={final} prefix="" /></KV>}
               <KV label={semanticField(config, "eventDate")?.label ?? "Data do evento"}>{req.eventDate && fmtDate(req.eventDate)}</KV>
@@ -218,26 +239,6 @@ export default function RequestDetailPage() {
               ) : <p className="text-sm text-slate-400 dark:text-gray-500">Aguardando a equipe assumir.</p>}
             </SectionCard>
 
-            <SectionCard compact icon={Clock} title="Histórico">
-              <ol className="space-y-4">
-                {[...req.history].reverse().map((h, i, all) => (
-                  <li key={h.id} className="relative pl-5">
-                    {i < all.length - 1 && <span aria-hidden="true" className="absolute -bottom-4 left-[5px] top-4 w-px bg-slate-200 dark:bg-gray-700" />}
-                    <span aria-hidden="true" className="absolute left-0 top-1 h-[11px] w-[11px] rounded-full ring-4 ring-white dark:ring-gray-900" style={{ backgroundColor: statusOf(h.toStatus).color }} />
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">{statusOf(h.toStatus).label}</span>
-                      {h.fromStatus && <span className="text-[11px] text-slate-400 dark:text-gray-500">de {statusOf(h.fromStatus).label}</span>}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-slate-400 dark:text-gray-500">
-                      {fmtDateTime(h.createdAt)}{h.actor ? ` · ${h.actor.name}` : ""}
-                    </div>
-                    {h.note && (
-                      <div className="mt-1.5 whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600 [overflow-wrap:anywhere] dark:bg-gray-800/60 dark:text-gray-300">{h.note}</div>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </SectionCard>
           </aside>
         </div>
       </main>

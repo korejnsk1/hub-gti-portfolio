@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { usePeek } from "../peek/PeekContext";
 import { DeadlineChip, StatusPill, fmtDay, sectorPath } from "./sectorUtils";
 import { requestSummary } from "./formUtils";
-import { ApprovalBadge, FlagCount, PriorityBadge, SlaChip, TagList } from "./badges";
+import { ApprovalBadge, PriorityBadge, SlaChip, TagList } from "./badges";
 import { TypeTile } from "./SectorRequestCard";
 
 // Linha da lista (histórico e pendências) — mesmo desenho da linha de chamado: barra de cor do
@@ -28,7 +28,6 @@ export default function SectorRequestRow({ code, request: r, final, statusOf }) 
           <PriorityBadge priority={r.priority} quiet />
           <SlaChip dueAt={r.dueAt} final={final} quiet />
           <DeadlineChip date={r.deliveryDate} final={final} />
-          <FlagCount count={r.openFlags} />
           <TagList tags={r.tags} max={3} />
         </div>
         <div className="mt-0.5 truncate text-sm font-medium text-slate-800 dark:text-gray-100">

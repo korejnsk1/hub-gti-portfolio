@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Building2, CalendarClock, Layers, PieChart as PieIcon, TrendingUp, Users } from "lucide-react";
+import { Building2, CalendarClock, Flame, Layers, PieChart as PieIcon, Search, TrendingUp, UserRound, Users, X } from "lucide-react";
 import { api } from "../../lib/api";
 import { ChartShell, ChartState, KpiCard, RankBars, useChartTheme } from "../analytics/charts";
 import { fmtMonth, localDateStr } from "../analytics/dates";
 import PeriodBar from "../analytics/PeriodBar";
-import { DeadlineTag, FeatureOff, SectorLoading, StatusPill, sectorPath, useSectorConfig } from "./sectorUtils";
+import { DataTable, Heatmap } from "../analytics/widgets";
+import { DeadlineTag, FeatureOff, SectorLoading, StatusPill, fmtDay, sectorPath, useSectorConfig } from "./sectorUtils";
 import { semanticField } from "./formUtils";
 
 // Relatórios do setor — só dados do módulo (solicitações do próprio setor), nunca da GTI.
-// O recorte é pela data de abertura do pedido.
+// O recorte é pela data de abertura do pedido; a busca por nome (quem pediu ou responsável, número ou
+// item) filtra todos os indicadores e lista as solicitações encontradas.
 
 const addDays = (str, n) => localDateStr(new Date(`${str}T12:00:00`).getTime() + n * 86400000);
 
@@ -26,6 +28,8 @@ export default function SectorReportsPage() {
   const theme = useChartTheme();
   const today = localDateStr();
   const [range, setRange] = useState({ from: addDays(today, -30), to: today });
+  const [search, setSearch] = useState("");
+  const [q, setQ] = useState("");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState("");
@@ -33,16 +37,21 @@ export default function SectorReportsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setData((await api.get(`/sectors/${code}/reports`, { params: range })).data);
+      setData((await api.get(`/sectors/${code}/reports`, { params: q ? { ...range, q } : range })).data);
       setFailed("");
     } catch {
       setFailed("Não foi possível carregar os relatórios.");
     } finally {
       setLoading(false);
     }
-  }, [code, range]);
+  }, [code, range, q]);
 
   useEffect(() => { load(); }, [load]);
+  // Busca enquanto digita, sem uma requisição por tecla
+  useEffect(() => {
+    const t = setTimeout(() => setQ(search.trim()), 350);
+    return () => clearTimeout(t);
+  }, [search]);
 
   if (!config) return <SectorLoading error={error} />;
   if (config.settings.features?.reports === false) return <FeatureOff config={config} feature="reports" />;
@@ -62,9 +71,46 @@ export default function SectorReportsPage() {
           <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-500">Indicadores das solicitações do setor, pelo período de abertura.</p>
         </div>
 
-        <PeriodBar range={range} onChange={setRange} exportable={false} />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1"><PeriodBar range={range} onChange={setRange} exportable={false} /></div>
+          <div className="relative w-full sm:w-72">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500" />
+            <input
+              type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar por nome, número ou item" aria-label="Buscar nos relatórios"
+              className="field-input rounded-full py-1.5 pl-8 pr-8 text-sm"
+            />
+            {search && <button type="button" onClick={() => setSearch("")} aria-label="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"><X size={14} /></button>}
+          </div>
+        </div>
+        {q && (
+          <p role="status" className="text-xs text-slate-500 dark:text-gray-400">
+            Indicadores filtrados por <strong className="text-slate-700 dark:text-gray-200">“{q}”</strong> (quem pediu, responsável, número ou item).
+          </p>
+        )}
 
       {failed && <div className="text-sm text-red-600 dark:text-red-400">{failed}</div>}
+
+      {q && (
+        <ChartShell title={`Solicitações encontradas${data?.matches ? ` · ${data.matches.length}` : ""}`} icon={Search}>
+          <ChartState loading={loading && !data?.matches} empty={false}>
+            <DataTable
+              rowKey={(r) => r.id}
+              empty="Nenhuma solicitação com esse nome no período"
+              rows={data?.matches ?? []}
+              columns={[
+                { key: "number", label: "Número", render: (r) => <Link to={sectorPath(code, `/solicitacao/${r.id}`)} className="font-mono text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">{r.number}</Link> },
+                { key: "typeName", label: "Item" },
+                { key: "requesterName", label: "Quem pediu" },
+                { key: "department", label: "Setor" },
+                { key: "assignee", label: "Responsável" },
+                { key: "status", label: "Situação", render: (r) => <StatusPill status={r.status} statusOf={statusOf} /> },
+                { key: "createdAt", label: "Aberto em", align: "right", render: (r) => fmtDay(r.createdAt) },
+              ]}
+            />
+          </ChartState>
+        </ChartShell>
+      )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <KpiCard label="Pedidos no período" value={t?.requested ?? 0} loading={loading && !data} hint={`${t?.active ?? 0} em aberto`} />
@@ -146,6 +192,18 @@ export default function SectorReportsPage() {
         ))}
         <ChartShell title="Pedidos por responsável" icon={Users}>
           <ChartState loading={loading && !data} empty={!data?.byAssignee.length}><RankBars data={data?.byAssignee ?? []} xKey="key" yKey="count" /></ChartState>
+        </ChartShell>
+        <ChartShell title="Por setor de quem pediu" icon={Building2}>
+          <ChartState loading={loading && !data} empty={!data?.byDepartment?.length}><RankBars data={data?.byDepartment ?? []} xKey="key" yKey="count" /></ChartState>
+        </ChartShell>
+        <ChartShell title="Quem mais pediu" icon={UserRound}>
+          <ChartState loading={loading && !data} empty={!data?.byRequester?.length}><RankBars data={data?.byRequester ?? []} xKey="key" yKey="count" /></ChartState>
+        </ChartShell>
+
+        <ChartShell title="Quando os pedidos chegam" icon={Flame} className="md:col-span-2 lg:col-span-3">
+          <ChartState loading={loading && !data} empty={!data?.heatmap?.flat().some(Boolean)} height="h-40">
+            <Heatmap matrix={data?.heatmap ?? []} noun="pedido" />
+          </ChartState>
         </ChartShell>
 
         {deadline && <ChartShell title="Próximos prazos" icon={CalendarClock} className="md:col-span-2">

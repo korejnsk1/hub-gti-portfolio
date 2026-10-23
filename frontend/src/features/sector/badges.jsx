@@ -1,6 +1,6 @@
-import { Flag, ShieldQuestion, ShieldX, Timer } from "lucide-react";
+import { ShieldQuestion, ShieldX, Timer } from "lucide-react";
 
-// Selos das solicitações: prioridade, SLA, tags e pendências abertas (cartões, linhas, resumo e detalhe)
+// Selos das solicitações: prioridade, SLA e tags (cartões, linhas, resumo e detalhe)
 
 export const PRIORITIES = [
   { key: "LOW", label: "Baixa", cls: "bg-slate-100 text-slate-600 dark:bg-gray-700/50 dark:text-gray-300", rank: 3 },
@@ -60,11 +60,6 @@ export function TagList({ tags, max = 2 }) {
       {tags.length > max && <span className={`${pill} bg-slate-100 text-slate-500 dark:bg-gray-700/50 dark:text-gray-400`} title={tags.slice(max).map((t) => t.label).join(", ")}>+{tags.length - max}</span>}
     </>
   );
-}
-
-export function FlagCount({ count }) {
-  if (!count) return null;
-  return <span className={`${pill} bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300`} title={`${count} pendência(s) em aberto`}><Flag size={10} /> {count}</span>;
 }
 
 // Situação da aprovação do chefe: só aparece enquanto espera ou quando reprovou

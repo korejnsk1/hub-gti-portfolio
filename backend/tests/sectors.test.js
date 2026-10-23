@@ -254,6 +254,27 @@ describe("Fluxo de status", () => {
   });
 });
 
+describe("Botões de fase de quem só pediu", () => {
+  it("o solicitante só recebe as transições marcadas para o solicitante (ou ambos)", async () => {
+    const sector = await prisma.sector.findUnique({ where: { code: "ASCOM" } });
+    const created = await submit("user", bannerId, validFields());
+    const id = created.body.id;
+    const asker = await authFor("user");
+    for (const status of sector.statuses.filter((s) => !s.final)) {
+      await prisma.sectorRequest.update({ where: { id }, data: { status: status.key } });
+      const view = (await req().get(`/api/sectors/ASCOM/requests/${id}`).set(asker)).body;
+      const allowed = (status.next ?? []).filter((e) => e.by !== "staff").map((e) => e.to);
+      expect(view.transitions.map((t) => t.to).sort()).toEqual(allowed.sort());
+      // e o servidor recusa as da equipe, mesmo chamando a rota direto
+      const staffOnly = (status.next ?? []).find((e) => e.by === "staff");
+      if (staffOnly) expect((await req().post(`/api/sectors/ASCOM/requests/${id}/transition`).set(asker).send({ to: staffOnly.to, note: "x" })).status).toBeGreaterThanOrEqual(400);
+    }
+    // supervisão (ADMIN fora da equipe) só lê
+    expect((await req().get(`/api/sectors/ASCOM/requests/${id}`).set(await authFor("admin"))).body.transitions).toEqual([]);
+    await prisma.sectorRequest.delete({ where: { id } }); // os próximos testes contam os pedidos da ASCOM
+  });
+});
+
 describe("Mensagens, atribuição e catálogo", () => {
   it("troca de mensagens entre solicitante e equipe", async () => {
     expect((await req().post(`/api/sectors/ASCOM/requests/${reqId}/messages`).set(await authFor("user")).send({ content: "Pode usar o logo novo?" })).status).toBe(201);
@@ -1002,23 +1023,9 @@ describe("SLA, prioridade, responsável padrão, tags e pendências", () => {
     expect((await req().delete(`/api/sectors/JURIDICO/tags/${tag.body.id}`).set(await admin())).body.deactivated).toBe(true);
   });
 
-  it("pendências: a equipe abre e resolve; quem pediu não vê", async () => {
-    expect((await req().post(path("/flags")).set(await authFor("user")).send({ label: "x" })).status).toBe(403);
-    expect((await req().post(path("/flags")).set(await authFor("tech")).send({ label: "" })).status).toBe(400);
-    const flag = await req().post(path("/flags")).set(await authFor("tech")).send({ label: "Aguardando documento" });
-    expect(flag.status).toBe(201);
-
-    let detail = (await req().get(path()).set(await authFor("tech"))).body;
-    expect(detail.openFlags).toBe(1);
-    expect(detail.flags[0].label).toBe("Aguardando documento");
-    expect(detail.can.manage).toBe(true);
-    expect((await req().get(path()).set(await authFor("user"))).body.flags).toEqual([]);
-
-    expect((await req().patch(path(`/flags/${flag.body.id}`)).set(await authFor("tech")).send({ resolved: true })).status).toBe(200);
-    detail = (await req().get(path()).set(await authFor("tech"))).body;
-    expect(detail.openFlags).toBe(0);
-    expect(detail.flags[0].resolvedBy.id).toBe(USERS.tech.id);
-    expect((await req().delete(path(`/flags/${flag.body.id}`)).set(await authFor("tech"))).status).toBe(200);
+  it("pendências não são mais criadas na solicitação", async () => {
+    expect((await req().post(path("/flags")).set(await authFor("tech")).send({ label: "Aguardando documento" })).status).toBe(404);
+    expect(await prisma.sectorRequestFlag.count()).toBe(0);
   });
 
   it("SLA estourado aparece no filtro e nos relatórios", async () => {
@@ -1029,6 +1036,27 @@ describe("SLA, prioridade, responsável padrão, tags e pendências", () => {
     expect(reports.totals.slaBreached).toBe(1);
     expect(reports.byPriority.find((p) => p.key === "URGENT").count).toBe(1);
     expect(reports.byTag[0].key).toBe("Prazo legal");
+  });
+
+  it("relatórios por setor e por solicitante, mapa de calor e busca por nome", async () => {
+    const reports = (await req().get("/api/sectors/JURIDICO/reports").set(await authFor("tech"))).body;
+    const total = reports.totals.requested;
+    expect(reports.byRequester.reduce((n, x) => n + x.count, 0)).toBe(total);
+    expect(reports.byDepartment.reduce((n, x) => n + x.count, 0)).toBe(total);
+    expect(reports.heatmap).toHaveLength(7);
+    expect(reports.heatmap.every((row) => row.length === 24)).toBe(true);
+    expect(reports.heatmap.flat().reduce((a, b) => a + b, 0)).toBe(total);
+    expect(reports.matches).toBeNull();
+
+    const name = reports.byRequester[0].key;
+    // sem acento e em minúsculas também acha
+    const term = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().slice(0, 5);
+    const found = (await req().get("/api/sectors/JURIDICO/reports").query({ q: term }).set(await authFor("tech"))).body;
+    expect(found.totals.requested).toBeGreaterThan(0);
+    expect(found.matches.every((m) => m.requesterName === name || (m.assignee ?? "").toLowerCase().includes(term))).toBe(true);
+    const none = (await req().get("/api/sectors/JURIDICO/reports").query({ q: "zzz-ninguem" }).set(await authFor("tech"))).body;
+    expect(none.totals.requested).toBe(0);
+    expect(none.matches).toEqual([]);
   });
 
   it("a tela de configuração salva de volta o que recebeu (sem chaves internas)", async () => {
@@ -1244,6 +1272,31 @@ describe("Campos de anexo: imagens, documentos e todos os arquivos", () => {
     expect(form.usage.fotos).toBeGreaterThan(0);
     const retyped = form.fields.map((f) => (f.key === "fotos" ? { ...f, type: "files" } : f));
     expect((await req().put("/api/sectors/ANEXOS/form").set(admin).send({ fields: retyped })).body.error).toMatch(/tipo não pode mudar/);
+  });
+
+  it("a conversa aceita imagens e vários documentos numa mensagem", async () => {
+    const created = await open([]);
+    const url = `/api/sectors/ANEXOS/requests/${created.body.id}/messages`;
+    const sent = await req().post(url).set(await authFor("user")).field("content", "Seguem os documentos")
+      .attach("files", PNG, "print.png").attach("files", PDF, "oficio.pdf").attach("files", XLSX, "planilha.xlsx");
+    expect(sent.status).toBe(201);
+    expect(sent.body.files.map((f) => f.originalName)).toEqual(["print.png", "oficio.pdf", "planilha.xlsx"]);
+
+    // só anexo, sem texto
+    const onlyFile = await req().post(url).set(await authFor("user")).attach("files", PDF, "outro.pdf");
+    expect(onlyFile.status).toBe(201);
+    expect(onlyFile.body.content).toBe("");
+    expect((await req().post(url).set(await authFor("user")).send({ content: "" })).status).toBe(400);
+    expect((await req().post(url).set(await authFor("user")).attach("files", Buffer.from("<html></html>"), "foto.png")).status).toBe(400);
+
+    const list = (await req().get(url).set(await authFor("user"))).body;
+    expect(list.map((m) => m.files.length)).toEqual([3, 1]);
+    // o anexo abre pelo mesmo endereço dos arquivos da solicitação, e aparece na lista de arquivos
+    const fileId = list[0].files[1].id;
+    expect((await req().get(`/api/sectors/ANEXOS/requests/${created.body.id}/files/${fileId}`).set(await authFor("user"))).status).toBe(200);
+    expect((await req().get(`/api/sectors/ANEXOS/requests/${created.body.id}/files/${fileId}`).set(await authFor("other"))).status).toBe(404);
+    const detail = (await req().get(`/api/sectors/ANEXOS/requests/${created.body.id}`).set(await authFor("user"))).body;
+    expect(detail.files.filter((f) => f.kind === "CONVERSA")).toHaveLength(4);
   });
 
   it("anexos da conversa continuam aceitando qualquer formato permitido", async () => {

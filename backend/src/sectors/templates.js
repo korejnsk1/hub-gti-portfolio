@@ -29,7 +29,6 @@ export const TEMPLATES = [
     summary: "Para quem produz ou entrega itens: quantidade, data de entrega e retirada.",
     settings: {
       catalogLabel: "Materiais", itemLabel: "material", catalogTitle: "Qual material você precisa?",
-      flagPresets: ["Aguardando fornecedor", "Aguardando estoque"],
     },
     statuses: [
       {
@@ -93,7 +92,6 @@ export const TEMPLATES = [
     summary: "Para atendimentos e serviços: descrição, local, data desejada e anexos.",
     settings: {
       catalogLabel: "Serviços", itemLabel: "serviço", catalogTitle: "Qual serviço você precisa?",
-      flagPresets: ["Aguardando terceiros"],
     },
     statuses: [
       {

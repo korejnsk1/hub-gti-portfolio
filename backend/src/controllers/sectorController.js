@@ -132,13 +132,13 @@ function groupFiles(files, kinds) {
 
 const fileKinds = (fields) => Object.fromEntries(fields.filter(isFileField).map((f) => [f.key, { type: f.type, label: f.label }]));
 
-async function storeFiles(requestId, grouped, uploadedById) {
+async function storeFiles(requestId, grouped, uploadedById, messageId = null) {
   const rows = [];
   try {
     for (const [kind, list] of Object.entries(grouped)) {
       for (const { file, originalName, ext } of list) {
         const filename = await saveRequestFile(requestId, file, originalName, ext);
-        rows.push({ requestId, kind, filename, originalName, mime: serveInfo(filename).mime, size: file.size, uploadedById });
+        rows.push({ requestId, kind, filename, originalName, mime: serveInfo(filename).mime, size: file.size, uploadedById, messageId });
       }
     }
   } catch (err) {
@@ -1299,7 +1299,7 @@ function allowedEdges(sector, request, { staff, owner }) {
   ];
 }
 
-// ── Prioridade, tags e pendências da solicitação (equipe) ───────────────────────
+// ── Prioridade e tags da solicitação (equipe) ───────────────────────────────────
 async function staffRequest(req, res) {
   const sector = await loadSector(req, res);
   if (!sector) return null;
@@ -1332,49 +1332,6 @@ export async function setRequestTags(req, res) {
     prisma.sectorRequestTag.deleteMany({ where: { requestId: found.request.id } }),
     prisma.sectorRequestTag.createMany({ data: ids.map((tagId) => ({ requestId: found.request.id, tagId })) }),
   ]);
-  signal(req, found.sector.code, found.request.id);
-  res.json({ ok: true });
-}
-
-// POST /sectors/:code/requests/:id/flags { label }
-export async function createFlag(req, res) {
-  const found = await staffRequest(req, res);
-  if (!found) return;
-  const label = String(req.body?.label || "").trim();
-  if (!label || label.length > 120) return res.status(400).json({ error: "Descreva a pendência (até 120 caracteres)" });
-  const flag = await prisma.sectorRequestFlag.create({ data: { requestId: found.request.id, label, createdById: req.user.id } });
-  signal(req, found.sector.code, found.request.id);
-  const { request } = found;
-  if (request.assignedToId && request.assignedToId !== req.user.id) {
-    fire(notifyUsers(io(req), [request.assignedToId], {
-      type: "status", title: `Pendência em ${request.number}`, body: label,
-      href: requestHref(found.sector, request.id), tag: `sector-flag-${request.id}`,
-    }));
-  }
-  res.status(201).json({ id: flag.id });
-}
-
-// PATCH /sectors/:code/requests/:id/flags/:flagId { resolved } — resolve ou reabre
-export async function updateFlag(req, res) {
-  const found = await staffRequest(req, res);
-  if (!found) return;
-  const flag = await prisma.sectorRequestFlag.findFirst({ where: { id: Number(req.params.flagId), requestId: found.request.id } });
-  if (!flag) return res.status(404).json({ error: "Pendência não encontrada" });
-  const resolved = req.body?.resolved === true;
-  await prisma.sectorRequestFlag.update({
-    where: { id: flag.id },
-    data: resolved ? { resolvedAt: new Date(), resolvedById: req.user.id } : { resolvedAt: null, resolvedById: null },
-  });
-  signal(req, found.sector.code, found.request.id);
-  res.json({ ok: true });
-}
-
-export async function deleteFlag(req, res) {
-  const found = await staffRequest(req, res);
-  if (!found) return;
-  const flag = await prisma.sectorRequestFlag.findFirst({ where: { id: Number(req.params.flagId), requestId: found.request.id } });
-  if (!flag) return res.status(404).json({ error: "Pendência não encontrada" });
-  await prisma.sectorRequestFlag.delete({ where: { id: flag.id } });
   signal(req, found.sector.code, found.request.id);
   res.json({ ok: true });
 }
@@ -1515,37 +1472,70 @@ export async function listMessages(req, res) {
   const access = await loadRequestFor(req, res, sector);
   if (!access) return;
   const rows = await prisma.sectorRequestMessage.findMany({
-    where: { requestId: access.request.id }, orderBy: { createdAt: "asc" }, include: { author: userBrief },
+    where: { requestId: access.request.id }, orderBy: { createdAt: "asc" },
+    include: { author: userBrief, files: { orderBy: { id: "asc" }, select: MESSAGE_FILE } },
   });
-  res.json(rows.map((m) => ({ id: m.id, content: m.content, fromRequester: m.fromRequester, createdAt: m.createdAt, author: fmtUser(m.author) })));
+  res.json(rows.map(fmtMessage));
 }
 
+// Anexos de uma mensagem: imagens e documentos, vários de uma vez
+const MAX_FILES_PER_MESSAGE = 10;
+const MESSAGE_KIND = "CONVERSA";
+const MESSAGE_FILE = { id: true, originalName: true, mime: true, size: true };
+const fmtMessage = (m) => ({
+  id: m.id, content: m.content, fromRequester: m.fromRequester, createdAt: m.createdAt, author: fmtUser(m.author),
+  files: (m.files ?? []).map((f) => ({ id: f.id, originalName: f.originalName, mime: f.mime, size: f.size })),
+});
+
+// POST /sectors/:code/requests/:id/messages — JSON { content } ou multipart (content + "files")
 export async function sendMessage(req, res) {
   const sector = await loadSector(req, res);
   if (!sector || featureOff(res, sector, "messages", "A conversa")) return;
   const access = await loadRequestFor(req, res, sector, { forWrite: true });
   if (!access) return;
   const content = String(req.body?.content || "").trim();
-  if (!content) return res.status(400).json({ error: "Escreva a mensagem" });
+  const files = (req.files ?? []).map((f) => ({ ...f, fieldname: MESSAGE_KIND }));
+  if (!content && files.length === 0) return res.status(400).json({ error: "Escreva a mensagem ou anexe um arquivo" });
   if (content.length > 4000) return res.status(400).json({ error: "Mensagem muito longa (máx. 4000 caracteres)" });
+  if (files.length > MAX_FILES_PER_MESSAGE) return res.status(400).json({ error: `Envie até ${MAX_FILES_PER_MESSAGE} arquivos por mensagem` });
 
   const { request, staff } = access;
+  let grouped = {};
+  if (files.length) {
+    const checked = groupFiles(files, { [MESSAGE_KIND]: { type: "files", label: "Anexos" } });
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    grouped = checked.grouped;
+    const existing = await prisma.sectorRequestFile.count({ where: { requestId: request.id } });
+    if (existing + files.length > MAX_FILES_PER_REQUEST) return res.status(400).json({ error: "Limite de arquivos da solicitação atingido" });
+  }
+
   const msg = await prisma.sectorRequestMessage.create({
     data: { requestId: request.id, authorId: req.user.id, fromRequester: !staff, content },
-    include: { author: userBrief },
   });
+  if (files.length) {
+    try {
+      await storeFiles(request.id, grouped, req.user.id, msg.id);
+    } catch (err) {
+      await prisma.sectorRequestMessage.delete({ where: { id: msg.id } });
+      throw err;
+    }
+  }
   signal(req, sector.code, request.id);
 
   const href = requestHref(sector, request.id);
   const recipients = staff
     ? (request.requesterId ? [request.requesterId] : [])
     : (request.assignedToId ? [request.assignedToId] : await staffIds(sector.code));
+  const attached = files.length ? `📎 ${files.length} arquivo${files.length === 1 ? "" : "s"}` : "";
   fire(notifyUsers(io(req), recipients.filter((id) => id !== req.user.id), {
-    type: "message", title: `Nova mensagem — ${request.number}`, body: content.slice(0, 200),
+    type: "message", title: `Nova mensagem — ${request.number}`, body: (content || attached).slice(0, 200),
     href, dedupeKey: `sector-msg-${request.id}`, tag: `sector-msg-${request.id}`,
   }));
 
-  res.status(201).json({ id: msg.id, content: msg.content, fromRequester: msg.fromRequester, createdAt: msg.createdAt, author: fmtUser(msg.author) });
+  const full = await prisma.sectorRequestMessage.findUnique({
+    where: { id: msg.id }, include: { author: userBrief, files: { orderBy: { id: "asc" }, select: MESSAGE_FILE } },
+  });
+  res.status(201).json(fmtMessage(full));
 }
 
 // ── Arquivos ────────────────────────────────────────────────────────────────────
@@ -1692,7 +1682,8 @@ const countBy = (rows, keyFn) => {
   return [...map.entries()].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count);
 };
 
-// GET /sectors/:code/reports?from=&to= — recorte pela data de abertura (createdAt)
+// GET /sectors/:code/reports?from=&to=&q= — recorte pela data de abertura (createdAt). `q` filtra por
+// nome (quem pediu ou responsável), número ou item pedido.
 export async function sectorReports(req, res) {
   const sector = await loadSector(req, res);
   if (!sector || featureOff(res, sector, "reports", "Os relatórios")) return;
@@ -1700,15 +1691,21 @@ export async function sectorReports(req, res) {
   const to = DATE_RE.test(req.query.to || "") ? req.query.to : today;
   const from = DATE_RE.test(req.query.from || "") ? req.query.from : ymd(new Date(Date.now() - 89 * 86400000));
 
-  const rows = await prisma.sectorRequest.findMany({
+  const all = await prisma.sectorRequest.findMany({
     where: { sectorCode: sector.code, createdAt: { gte: dayStart(from), lte: dayEnd(to) } },
     select: {
       id: true, number: true, status: true, typeName: true, categoryName: true, formData: true, quantity: true, priority: true, dueAt: true,
       tags: { select: { tag: { select: { label: true } } } },
       deliveryDate: true, eventDate: true, createdAt: true, startedAt: true, completedAt: true,
       assignedTo: { select: { id: true, name: true } },
+      requesterName: true, requester: { select: { name: true, department: { select: { name: true } } } },
     },
   });
+  const q = normalizeSearch(req.query.q);
+  const rows = q
+    ? all.filter((r) => [r.requesterName, r.requester?.name, r.assignedTo?.name, r.number, r.typeName].some((v) => normalizeSearch(v).includes(q)))
+    : all;
+  const deptOf = (r) => r.requester?.department?.name ?? "Sem setor";
 
   const finals = new Set(sector.statuses.filter((s) => s.final).map((s) => s.key));
   const doneKeys = new Set(sector.statuses.filter((s) => s.done).map((s) => s.key));
@@ -1753,9 +1750,31 @@ export async function sectorReports(req, res) {
     // Um gráfico por campo destacado no painel (ex.: ASCOM → Secretaria, Setor)
     byField: highlightFields(sector).map((f) => ({ key: f.key, label: f.label, items: countBy(rows, (r) => answerText(f, r.formData?.[f.key])).slice(0, 10) })),
     byAssignee: countBy(rows, (r) => r.assignedTo?.name ?? "Sem responsável"),
+    byDepartment: countBy(rows, deptOf).slice(0, 12),
+    byRequester: countBy(rows, (r) => r.requester?.name ?? r.requesterName).slice(0, 12),
     byMonth: countBy(rows, (r) => ymd(r.createdAt).slice(0, 7)).sort((a, b) => a.key.localeCompare(b.key)),
+    heatmap: openingHeatmap(rows),
     upcoming,
+    // Com busca: as solicitações encontradas, para abrir direto
+    matches: q ? rows.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 100).map((r) => ({
+      id: r.id, number: r.number, typeName: r.typeName, status: r.status, createdAt: r.createdAt,
+      requesterName: r.requester?.name ?? r.requesterName, department: deptOf(r), assignee: r.assignedTo?.name ?? null,
+    })) : null,
   });
+}
+
+// Busca sem acento e sem diferença de maiúsculas ("joão" acha "Joao")
+const normalizeSearch = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+// Mapa de calor da abertura dos pedidos: dia da semana × hora, no horário de Manaus (igual ao da GTI)
+const MANAUS_OFFSET_MS = 4 * 3600000;
+function openingHeatmap(rows) {
+  const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
+  for (const r of rows) {
+    const d = new Date(r.createdAt.getTime() - MANAUS_OFFSET_MS);
+    grid[d.getUTCDay()][d.getUTCHours()] += 1;
+  }
+  return grid;
 }
 
 // ── Fluxo de status (editável pela equipe do setor) ─────────────────────────────

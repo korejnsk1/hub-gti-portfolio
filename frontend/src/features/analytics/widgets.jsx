@@ -63,14 +63,14 @@ export function Note({ children }) {
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 // Chamados abertos por dia da semana e hora (horário de Manaus); quanto mais escuro, mais chamados
-export function Heatmap({ matrix }) {
+export function Heatmap({ matrix, noun = "chamado" }) {
   const max = Math.max(...matrix.flat(), 0);
   let peak = null;
   matrix.forEach((row, d) => row.forEach((n, h) => { if (n === max && max > 0 && !peak) peak = { d, h, n }; }));
   return (
     <div>
       <div className="overflow-x-auto">
-        <div className="min-w-[640px]" role="table" aria-label="Chamados por dia da semana e hora">
+        <div className="min-w-[640px]" role="table" aria-label={`${noun[0].toUpperCase()}${noun.slice(1)}s por dia da semana e hora`}>
           <div className="grid items-center gap-[3px]" style={{ gridTemplateColumns: "2.25rem repeat(24, minmax(0, 1fr))" }}>
             <span />
             {Array.from({ length: 24 }, (_, h) => (
@@ -83,7 +83,7 @@ export function Heatmap({ matrix }) {
                   <div
                     key={h}
                     role="cell"
-                    title={`${WEEKDAYS[d]}, ${String(h).padStart(2, "0")}h: ${n} chamado${n === 1 ? "" : "s"}`}
+                    title={`${WEEKDAYS[d]}, ${String(h).padStart(2, "0")}h: ${n} ${noun}${n === 1 ? "" : "s"}`}
                     className={`aspect-square rounded-[3px] ${n === 0 ? "bg-slate-100 dark:bg-gray-800" : "bg-brand-600"}`}
                     style={n === 0 ? undefined : { opacity: 0.18 + 0.82 * (n / max) }}
                   />
@@ -95,7 +95,7 @@ export function Heatmap({ matrix }) {
       </div>
       {peak && (
         <p className="mt-3 text-xs text-slate-500 dark:text-gray-400">
-          Pico: <strong className="text-slate-700 dark:text-gray-200">{WEEKDAYS[peak.d]}, {String(peak.h).padStart(2, "0")}h</strong> ({peak.n} chamado{peak.n === 1 ? "" : "s"}).
+          Pico: <strong className="text-slate-700 dark:text-gray-200">{WEEKDAYS[peak.d]}, {String(peak.h).padStart(2, "0")}h</strong> ({peak.n} {noun}{peak.n === 1 ? "" : "s"}).
         </p>
       )}
     </div>
