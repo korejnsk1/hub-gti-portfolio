@@ -21,7 +21,7 @@ export function headline(t) {
   if (t.status === "CANCELADO") return { title: "Chamado cancelado", sub: t.cancelNote ? null : "Este chamado foi encerrado sem atendimento." };
   if (t.approvalStatus === "REJECTED") return { title: "Solicitação reprovada", sub: "O Chefe de Setor não autorizou esta solicitação." };
   if (t.status === "COMPLETED") return { title: "Chamado concluído", sub: t.completedAt ? `Resolvido em ${fmt(t.completedAt)}` : "O problema foi resolvido." };
-  if (t.status === "PAUSADO") return { title: "Chamado pausado", sub: "O atendimento será retomado em breve." };
+  if (t.status === "PAUSADO") return { title: t.pauseFlag ? `Chamado pausado: ${t.pauseFlag.label}` : "Chamado pausado", sub: "O atendimento será retomado em breve." };
   if (t.status === "MANUTENCAO") return { title: "Chamado em manutenção", sub: "Aguardando o reparo do equipamento." };
   if (t.approvalStatus === "PENDING") return { title: "Aguardando aprovação", sub: "A solicitação precisa da autorização do Chefe de Setor antes de seguir para a GTI." };
   if (t.status === "OPEN") return { title: "Recebemos sua solicitação", sub: "Aguardando um técnico assumir o chamado." };

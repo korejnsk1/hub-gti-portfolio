@@ -35,6 +35,13 @@ export default function AdvancedFilters({ options, filters, setters, onClear, ca
             {options.departments.map((d) => <option key={d.id} value={d.name}>{d.name}</option>)}
           </select>
         </Field>
+        <Field label="Flag (pausa)">
+          <select className={sel} value={filters.flagFilter} onChange={(e) => setters.setFlagFilter(e.target.value)} aria-label="Filtrar por flag">
+            <option value="">Todas</option>
+            <option value="any">Qualquer pausa</option>
+            {(options.flags ?? []).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+          </select>
+        </Field>
         <Field label="Núcleo">
           <select className={sel} value={filters.unitFilter} onChange={(e) => setters.setUnitFilter(e.target.value)}>
             <option value="">Todos</option>

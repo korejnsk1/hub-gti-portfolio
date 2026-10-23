@@ -157,7 +157,7 @@ export default function TicketPeek({ id }) {
           {action.error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">{action.error}</p>}
 
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={t.status} />
+            <StatusBadge status={t.status} flag={t.pauseFlag} />
             <span className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-gray-300">
               <PriorityIcon priority={t.priority} /> {PRIORITY_OPTIONS.find((p) => p.value === t.priority)?.label ?? "Média"}
             </span>

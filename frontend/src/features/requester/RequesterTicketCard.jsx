@@ -41,7 +41,7 @@ export default function RequesterTicketCard({ ticket: t }) {
     <Link to={`/acompanhar/${t.ticketNumber}/${t.trackToken}`} className="card group flex flex-col p-4" data-ticket={t.ticketNumber}>
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-xs font-semibold text-slate-500 dark:text-gray-400">#{t.ticketNumber}</span>
-        <StatusBadge status={t.status} />
+        <StatusBadge status={t.status} flag={t.pauseFlag} />
       </div>
 
       <p className="mt-2 truncate text-sm font-semibold text-slate-800 dark:text-gray-100" title={t.category}>{t.category || "—"}</p>

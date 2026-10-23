@@ -26,6 +26,7 @@ import useTicketFilters from "./useTicketFilters";
 import useTicketsData from "./useTicketsData";
 import useTicketBoardMoves from "./useTicketBoardMoves";
 import AdvancedFilters from "./components/AdvancedFilters";
+import { useTicketFlagOptions } from "../ticketFlags/flags";
 import FilterToolbar from "../../components/kit/FilterToolbar";
 import Tabs from "../../components/kit/Tabs";
 import AlertBalloon from "./components/AlertBalloon";
@@ -87,6 +88,7 @@ export default function TicketsPage() {
     history: { ...filters, histRange },
   });
   const boardMoves = useTicketBoardMoves({ reload: data.reload });
+  const flagOptions = useTicketFlagOptions();
 
   const [options, setOptions] = useState({ departments: [], categories: [], units: [], technicians: [] });
   useEffect(() => {
@@ -168,6 +170,11 @@ export default function TicketsPage() {
     filters.unitFilter && { key: "unit", label: `Núcleo: ${nameOf(options.units, filters.unitFilter)}`, onClear: () => f.setUnitFilter("") },
     filters.priorityFilter && filters.priorityFilter !== "URGENT" && {
       key: "prio", label: `Prioridade: ${PRIORITY_OPTIONS.find((p) => p.value === filters.priorityFilter)?.label}`, onClear: () => f.setPriorityFilter(""),
+    },
+    filters.flagFilter && {
+      key: "flag",
+      label: `Flag: ${filters.flagFilter === "any" ? "qualquer pausa" : flagOptions.find((o) => o.key === filters.flagFilter)?.label ?? "removida"}`,
+      onClear: () => f.setFlagFilter(""),
     },
     (filters.dateFrom || filters.dateTo) && {
       key: "date",
@@ -277,7 +284,7 @@ export default function TicketsPage() {
               filtersCount={filtersCount}
               filtersContent={
                 <AdvancedFilters
-                  options={options}
+                  options={{ ...options, flags: flagOptions }}
                   filters={filters}
                   setters={f}
                   onClear={f.clearAll}

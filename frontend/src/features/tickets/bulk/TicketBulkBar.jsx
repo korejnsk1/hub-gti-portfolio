@@ -6,6 +6,8 @@ import { useToast } from "../../../context/ToastContext";
 import { BulkBar, BulkButton, BulkDialog, BulkResult } from "../../selection/BulkUi";
 import { runBulk, summarize } from "../../selection/runBulk";
 import { useSelection } from "../../selection/SelectionContext";
+import PauseFlagDialog from "../../ticketFlags/PauseFlagDialog";
+import { pauseWithFlag } from "../../ticketFlags/flags";
 
 // Ações em lote sobre os chamados selecionados no quadro. Cada chamado passa pelas mesmas chamadas
 // e regras de quando é feito um a um (o servidor valida); o que não se aplica é ignorado com o
@@ -74,9 +76,9 @@ export default function TicketBulkBar({ tickets, onReload }) {
     return null;
   });
 
-  const pause = () => execute("Chamados pausados", async (t) => {
+  const pause = (option, why) => execute(option.key === "maintenance" ? "Chamados em manutenção" : "Chamados pausados", async (t) => {
     if (!RUNNING.includes(t.status)) return { skip: "só chamados em andamento podem ser pausados" };
-    await api.post(`/tickets/${t.id}/pause`, { reason: reason.trim() || undefined });
+    await pauseWithFlag(t.id, option, why);
     return null;
   });
 
@@ -132,12 +134,7 @@ export default function TicketBulkBar({ tickets, onReload }) {
       )}
 
       {dialog === "pause" && (
-        <BulkDialog title="Pausar chamados" subtitle={subtitle} onClose={() => setDialog(null)} onConfirm={pause} confirmLabel="Pausar" busy={busy}>
-          <div>
-            <label className="field-label">Motivo (opcional)</label>
-            <textarea rows={3} className="field-input resize-none" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: aguardando peça" />
-          </div>
-        </BulkDialog>
+        <PauseFlagDialog title="Pausar chamados" subtitle={subtitle} onClose={() => setDialog(null)} onConfirm={pause} busy={busy} />
       )}
 
       {dialog === "cancel" && (

@@ -1,0 +1,177 @@
+import { useCallback, useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, Flag, Lock, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { api } from "../../lib/api";
+import { useToast } from "../../context/ToastContext";
+import { Alert, Spinner } from "../../components/ui";
+import EmptyState from "../../components/kit/EmptyState";
+import { ColorPicker } from "../sector/IdentityPickers";
+import { BUILT_IN_FLAGS, invalidateTicketFlags } from "./flags";
+
+// Flags de chamado (ADMIN): as pausas além de "Pausado" e "Em manutenção". Quem atende escolhe a flag
+// ao pausar; o chamado fica pausado (SLA parado) mostrando o nome e a cor dela até ser retomado.
+
+const EMPTY = { label: "", color: "#0ea5e9", description: "" };
+
+function FlagForm({ initial = EMPTY, submitLabel, busy, onSubmit, onCancel }) {
+  const [form, setForm] = useState({ ...EMPTY, ...initial, description: initial.description ?? "" });
+  return (
+    <form
+      className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-gray-700 dark:bg-gray-800/40"
+      onSubmit={(e) => { e.preventDefault(); onSubmit({ label: form.label.trim(), color: form.color, description: form.description.trim() || null }); }}
+    >
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <div>
+          <label className="field-label" htmlFor="flag-label">Nome *</label>
+          <input id="flag-label" autoFocus className="field-input" maxLength={40} placeholder="Ex.: Aguardando peça" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
+        </div>
+        <div>
+          <label className="field-label" htmlFor="flag-desc">Quando usar</label>
+          <input id="flag-desc" className="field-input" maxLength={200} placeholder="Ex.: peça pedida ao fornecedor, aguardando entrega" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        </div>
+      </div>
+      <div>
+        <span className="field-label">Cor</span>
+        <ColorPicker value={form.color} onChange={(color) => setForm({ ...form, color })} />
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium" style={{ backgroundColor: `${form.color}1f`, color: form.color, boxShadow: `inset 0 0 0 1px ${form.color}55` }}>
+          {form.label.trim() || "Prévia"}
+        </span>
+        <div className="flex gap-2">
+          <button type="button" onClick={onCancel} className="btn-secondary px-3 py-1.5 text-sm">Cancelar</button>
+          <button type="submit" disabled={busy || form.label.trim().length < 2} className="btn-primary px-3 py-1.5 text-sm">{busy ? <Spinner className="h-4 w-4 !text-white" /> : <Save size={14} />} {submitLabel}</button>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function Dot({ color }) {
+  return <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
+}
+
+export default function TicketFlagsPage() {
+  const toast = useToast();
+  const [flags, setFlags] = useState(null);
+  const [err, setErr] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setFlags((await api.get("/ticket-flags", { params: { all: 1 } })).data);
+      setErr("");
+    } catch {
+      setErr("Não foi possível carregar as flags.");
+      setFlags([]);
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  async function run(fn, ok) {
+    setBusy(true);
+    try {
+      const r = await fn();
+      if (ok) toast({ message: typeof ok === "function" ? ok(r) : ok, type: "success" });
+      invalidateTicketFlags();
+      await load();
+      return true;
+    } catch (e) {
+      toast({ message: e.response?.data?.error || "Não foi possível salvar.", type: "error" });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const move = (i, dir) => {
+    const ids = flags.map((f) => f.id);
+    [ids[i], ids[i + dir]] = [ids[i + dir], ids[i]];
+    run(() => api.patch("/ticket-flags/reorder", { ids }));
+  };
+  const remove = (f) => {
+    const used = f.tickets > 0;
+    if (!window.confirm(used ? `"${f.label}" já foi usada em ${f.tickets} chamado(s): ela será desativada (o histórico continua com o nome). Continuar?` : `Excluir a flag "${f.label}"?`)) return;
+    run(() => api.delete(`/ticket-flags/${f.id}`), (r) => (r.data.deactivated ? "Flag desativada" : "Flag excluída"));
+  };
+
+  return (
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
+      <main className="mx-auto max-w-4xl space-y-4 p-4 md:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Flags de chamado</h1>
+            <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">Motivos de pausa que a equipe escolhe ao pausar um chamado. O SLA fica parado até retomar.</p>
+          </div>
+          {!creating && <button type="button" onClick={() => { setCreating(true); setEditing(null); }} className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Nova flag</button>}
+        </div>
+
+        <Alert message={err} />
+
+        {creating && (
+          <FlagForm submitLabel="Criar" busy={busy} onCancel={() => setCreating(false)}
+            onSubmit={async (data) => { if (await run(() => api.post("/ticket-flags", data), "Flag criada")) setCreating(false); }} />
+        )}
+
+        <section aria-label="Flags padrão" className="space-y-1.5">
+          <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">Padrão do sistema</h2>
+          <ul className="card divide-y divide-slate-100 overflow-hidden dark:divide-gray-700/60">
+            {BUILT_IN_FLAGS.map((f) => (
+              <li key={f.key} className="flex items-center gap-3 px-4 py-3">
+                <Dot color={f.color} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-slate-800 dark:text-gray-100">{f.label}</p>
+                  <p className="truncate text-xs text-slate-500 dark:text-gray-400">{f.description}</p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 dark:text-gray-500" title="Faz parte do sistema e não pode ser alterada"><Lock size={11} /> fixa</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-label="Flags personalizadas" className="space-y-1.5">
+          <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">Personalizadas {flags && <span className="font-normal normal-case tracking-normal text-slate-400">{flags.length}</span>}</h2>
+          {!flags ? (
+            <div className="flex justify-center py-10"><Spinner className="h-6 w-6" /></div>
+          ) : flags.length === 0 ? (
+            <EmptyState icon={Flag} title="Nenhuma flag personalizada" description="Crie flags como “Aguardando peça” ou “Aguardando usuário” para a equipe pausar os chamados com o motivo certo." />
+          ) : (
+            <ul className="card motion-fade divide-y divide-slate-100 overflow-hidden dark:divide-gray-700/60">
+              {flags.map((f, i) => (
+                <li key={f.id} data-flag={f.label} className={f.active ? "" : "bg-slate-50/60 dark:bg-gray-800/30"}>
+                  {editing === f.id ? (
+                    <div className="p-3">
+                      <FlagForm initial={f} submitLabel="Salvar" busy={busy} onCancel={() => setEditing(null)}
+                        onSubmit={async (data) => { if (await run(() => api.patch(`/ticket-flags/${f.id}`, data), "Flag salva")) setEditing(null); }} />
+                    </div>
+                  ) : (
+                    <div className={`flex items-center gap-3 px-4 py-3 ${f.active ? "" : "opacity-60"}`}>
+                      <Dot color={f.color} />
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-gray-100">
+                          {f.label}
+                          {!f.active && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-medium text-slate-500 dark:bg-gray-800 dark:text-gray-400">Desativada</span>}
+                        </p>
+                        <p className="truncate text-xs text-slate-500 dark:text-gray-400">
+                          {f.description || "Sem descrição"} · {f.pausedNow > 0 ? `${f.pausedNow} pausado(s) agora · ` : ""}{f.tickets} uso(s)
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center">
+                        <button type="button" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={`Subir ${f.label}`} title="Subir" className="rounded p-1.5 text-slate-400 transition hover:text-slate-700 disabled:opacity-30"><ArrowUp size={14} /></button>
+                        <button type="button" disabled={busy || i === flags.length - 1} onClick={() => move(i, 1)} aria-label={`Descer ${f.label}`} title="Descer" className="rounded p-1.5 text-slate-400 transition hover:text-slate-700 disabled:opacity-30"><ArrowDown size={14} /></button>
+                        <button type="button" disabled={busy} onClick={() => { setEditing(f.id); setCreating(false); }} aria-label={`Editar ${f.label}`} title="Editar" className="rounded p-1.5 text-slate-400 transition hover:text-slate-700"><Pencil size={14} /></button>
+                        <button type="button" disabled={busy} onClick={() => run(() => api.patch(`/ticket-flags/${f.id}`, { active: !f.active }), f.active ? "Flag desativada" : "Flag reativada")} aria-label={f.active ? `Desativar ${f.label}` : `Ativar ${f.label}`} title={f.active ? "Desativar (some da escolha ao pausar)" : "Ativar"} className="rounded p-1.5 text-slate-400 transition hover:text-slate-700">{f.active ? <Eye size={14} /> : <EyeOff size={14} />}</button>
+                        <button type="button" disabled={busy} onClick={() => remove(f)} aria-label={`Excluir ${f.label}`} title={f.tickets ? "Já usada: será desativada" : "Excluir"} className="rounded p-1.5 text-slate-400 transition hover:text-red-600"><Trash2 size={14} /></button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}

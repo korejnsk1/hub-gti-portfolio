@@ -75,7 +75,7 @@ function Tickets({ dept }) {
             <Link to={`/painel/chamado/${t.id}`} onClick={(e) => peek.handleClick(e, "ticket", t.id)} className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-xs transition hover:bg-slate-50 dark:hover:bg-gray-800/60">
               <span className="shrink-0 font-mono text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
               <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-gray-300">{t.requesterName}</span>
-              <StatusBadge status={t.status} />
+              <StatusBadge status={t.status} flag={t.pauseFlag} />
             </Link>
           </li>
         ))}

@@ -16,6 +16,7 @@ export default function useTicketFilters() {
   const [deptFilter, setDeptFilter] = useState(saved.deptFilter || "");
   const [categoryFilter, setCategoryFilter] = useState(saved.categoryFilter || "");
   const [priorityFilter, setPriorityFilter] = useState(saved.priorityFilter || "");
+  const [flagFilter, setFlagFilter] = useState(saved.flagFilter || "");
   const [unitFilter, setUnitFilter] = useState(saved.unitFilter || "");
   const [techFilter, setTechFilter] = useState(saved.techFilter || "");
   const [dateFrom, setDateFrom] = useState(saved.dateFrom || "");
@@ -24,20 +25,20 @@ export default function useTicketFilters() {
 
   useEffect(() => {
     localStorage.setItem(FILTERS_KEY, JSON.stringify({
-      deptFilter, categoryFilter, priorityFilter, unitFilter, techFilter, dateFrom, dateTo,
+      deptFilter, categoryFilter, priorityFilter, flagFilter, unitFilter, techFilter, dateFrom, dateTo,
     }));
-  }, [deptFilter, categoryFilter, priorityFilter, unitFilter, techFilter, dateFrom, dateTo]);
+  }, [deptFilter, categoryFilter, priorityFilter, flagFilter, unitFilter, techFilter, dateFrom, dateTo]);
 
   const clearAll = useCallback(() => {
-    setDeptFilter(""); setCategoryFilter(""); setPriorityFilter(""); setUnitFilter("");
+    setDeptFilter(""); setCategoryFilter(""); setPriorityFilter(""); setFlagFilter(""); setUnitFilter("");
     setTechFilter(""); setDateFrom(""); setDateTo(""); setSearchQuery("");
   }, []);
 
-  const hasFilters = !!(deptFilter || categoryFilter || priorityFilter || unitFilter || techFilter || dateFrom || dateTo);
+  const hasFilters = !!(deptFilter || categoryFilter || priorityFilter || flagFilter || unitFilter || techFilter || dateFrom || dateTo);
 
   return {
-    filters: { deptFilter, categoryFilter, priorityFilter, unitFilter, techFilter, dateFrom, dateTo },
-    setDeptFilter, setCategoryFilter, setPriorityFilter, setUnitFilter, setTechFilter, setDateFrom, setDateTo,
+    filters: { deptFilter, categoryFilter, priorityFilter, flagFilter, unitFilter, techFilter, dateFrom, dateTo },
+    setDeptFilter, setCategoryFilter, setPriorityFilter, setFlagFilter, setUnitFilter, setTechFilter, setDateFrom, setDateTo,
     searchQuery, setSearchQuery,
     clearAll,
     hasFilters,

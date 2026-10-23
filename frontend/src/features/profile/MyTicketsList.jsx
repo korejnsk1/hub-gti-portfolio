@@ -112,7 +112,7 @@ export default function MyTicketsList({ tickets, onRated }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-xs font-semibold text-slate-600 dark:text-gray-300">{t.ticketNumber}</span>
-                        <StatusBadge status={t.status} />
+                        <StatusBadge status={t.status} flag={t.pauseFlag} />
                       </div>
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-400">{t.category}{t.unit ? ` · ${t.unit}` : ""}</p>
                     </div>

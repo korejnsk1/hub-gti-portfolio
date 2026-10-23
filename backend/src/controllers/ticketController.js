@@ -362,6 +362,7 @@ export async function getTicketPublic(req, res) {
       subcategory:  { include: { linkedOsType: { select: { name: true, fields: true } } } },
       unit:         true,
       assignedTech: { select: { name: true, id: true, photo: true } },
+      pauseFlag:    { select: { label: true, color: true } },
       feedback:     true,
       approvals: {
         where:  { status: "REJECTED" },
@@ -418,6 +419,7 @@ export async function getTicketPublic(req, res) {
     cancelNote:          ticket.cancelNotePublic ? (ticket.cancelNote || null) : null,
     previousStatus:      ticket.previousStatus || null,
     pauseNote:           ticket.pauseNote || null,
+    pauseFlag:           ticket.status === "PAUSADO" && ticket.pauseFlag ? { label: ticket.pauseFlag.label, color: ticket.pauseFlag.color } : null,
     pausedAt:            ticket.pausedAt || null,
     totalPausedMs:       Number(ticket.totalPausedMs ?? 0),
     unit:                ticket.unit?.name || null,
@@ -609,6 +611,7 @@ export async function listTickets(req, res) {
       reopenedAt:            true,
       pausedAt:              true,
       totalPausedMs:         true,
+      pauseFlag: { select: { id: true, label: true, color: true } },
       category:    { select: { id: true, name: true, code: true, icon: true, color: true } },
       subcategory: { select: { id: true, name: true, code: true } },
       unit:        { select: { id: true, name: true } },
@@ -656,6 +659,7 @@ export async function getTicket(req, res) {
       unit:        true,
       assignedTech: { select: { id: true, name: true } },
       openedBy:     { select: { id: true, photo: true } },
+      pauseFlag: { select: { id: true, label: true, color: true } },
       history: {
         include: { actor: { select: { id: true, name: true } } },
         orderBy: { createdAt: "asc" },
@@ -1072,6 +1076,7 @@ export async function startTicketService(req, res) {
     Object.assign(data, {
       previousStatus: null,
       pauseNote: null,
+      pauseFlagId: null,
       pausedAt: null,
       totalPausedMs: ticket.totalPausedMs + BigInt(pausedMs),
       slaDeadline: ticket.slaDeadline ? new Date(ticket.slaDeadline.getTime() + pausedMs) : null,
@@ -1519,6 +1524,8 @@ function formatTicket(t) {
     completionNote: t.completionNote || null,
     previousStatus: t.previousStatus || null,
     pauseNote:      t.pauseNote      || null,
+    // Só vale enquanto o chamado está pausado (a flag antiga pode ter ficado de uma pausa anterior)
+    pauseFlag:      t.status === "PAUSADO" && t.pauseFlag ? { id: t.pauseFlag.id, label: t.pauseFlag.label, color: t.pauseFlag.color } : null,
     pausedAt:       t.pausedAt       || null,
     totalPausedMs:  Number(t.totalPausedMs ?? 0),
     slaDeadline:   t.slaDeadline,
@@ -1739,7 +1746,15 @@ export async function sendMessagePublic(req, res) {
 // ── PAUSAR / MANUTENÇÃO / RETOMAR ──────────────────────────────────────────────
 export async function pauseTicket(req, res) {
   const id = Number(req.params.id);
-  const { reason } = req.body || {};
+  const { reason, flagId } = req.body || {};
+
+  // Flag personalizada (opcional): precisa existir e estar ativa
+  let flag = null;
+  if (flagId != null && flagId !== "") {
+    flag = await prisma.ticketFlag.findUnique({ where: { id: Number(flagId) } });
+    if (!flag || !flag.active) return res.status(400).json({ error: "Flag de pausa inválida ou desativada" });
+  }
+  const note = reason?.trim() || null;
 
   const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, status: true, openedById: true, ticketNumber: true } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
@@ -1752,14 +1767,16 @@ export async function pauseTicket(req, res) {
     data: {
       status:         "PAUSADO",
       previousStatus: ticket.status,
-      pauseNote:      reason?.trim() || null,
+      pauseNote:      note,
+      pauseFlagId:    flag?.id ?? null,
       pausedAt:       new Date(),
       history: {
         create: {
           fromStatus:   ticket.status,
           toStatus:     "PAUSADO",
           actorId:      req.user?.id ?? null,
-          internalNote: reason?.trim() || null,
+          // O histórico guarda o nome da flag: continua legível mesmo se ela for renomeada depois
+          internalNote: flag ? `${flag.label}${note ? ` — ${note}` : ""}` : note,
         },
       },
     },
@@ -1786,6 +1803,7 @@ export async function setTicketMaintenance(req, res) {
       status:         "MANUTENCAO",
       previousStatus: ticket.status,
       pauseNote:      reason?.trim() || null,
+      pauseFlagId:    null,
       pausedAt:       new Date(),
       history: {
         create: {
@@ -1823,6 +1841,7 @@ export async function resumeTicket(req, res) {
       status:         target,
       previousStatus: null,
       pauseNote:      null,
+      pauseFlagId:    null,
       pausedAt:       null,
       // totalPausedMs é BigInt no banco (INT estourava com pausas > ~24,8 dias — P2020) —
       // pausedMs é number normal, precisa converter antes de somar com o BigInt existente

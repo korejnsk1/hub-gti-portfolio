@@ -390,3 +390,89 @@ describe("O chamado fica no grupo em que foi criado", () => {
     });
   });
 });
+
+// ── Flags de pausa personalizadas ─────────────────────────────────────────────
+describe("Flags de pausa personalizadas", () => {
+  const admin = () => authFor("admin");
+  const running = async () => {
+    const { ticketNumber } = (await createTicket("user")).body;
+    const { id } = await prisma.ticket.findUnique({ where: { ticketNumber } });
+    await req().post(`/api/tickets/${id}/transition`).set(await admin()).send({ toStatus: "VIEWED", assignedTechId: USERS.admin.id });
+    return id;
+  };
+
+  it("só o ADMIN cria; nome repetido ou igual às pausas padrão é recusado", async () => {
+    expect((await req().post("/api/ticket-flags").set(await authFor("tech")).send({ label: "Aguardando peça", color: "#0ea5e9" })).status).toBe(403);
+    expect((await req().post("/api/ticket-flags").set(await admin()).send({ label: "x", color: "#0ea5e9" })).status).toBe(400);
+    expect((await req().post("/api/ticket-flags").set(await admin()).send({ label: "Ok", color: "azul" })).status).toBe(400);
+    expect((await req().post("/api/ticket-flags").set(await admin()).send({ label: "Em manutenção", color: "#0ea5e9" })).status).toBe(409);
+    const ok = await req().post("/api/ticket-flags").set(await admin()).send({ label: "Aguardando peça", color: "#0ea5e9", description: "Peça pedida ao fornecedor" });
+    expect(ok.status).toBe(201);
+    expect((await req().post("/api/ticket-flags").set(await admin()).send({ label: "Aguardando peça", color: "#16a34a" })).status).toBe(409);
+    // técnico lista as ativas; usuário comum não
+    expect((await req().get("/api/ticket-flags").set(await authFor("tech"))).body.map((f) => f.label)).toContain("Aguardando peça");
+    expect((await req().get("/api/ticket-flags").set(await authFor("user"))).status).toBe(403);
+  });
+
+  it("pausar com a flag: status PAUSADO com o nome e a cor da flag; retomar limpa", async () => {
+    const flag = (await req().post("/api/ticket-flags").set(await admin()).send({ label: "Aguardando usuário", color: "#8b5cf6" })).body;
+    const id = await running();
+    const res = await req().post(`/api/tickets/${id}/pause`).set(await admin()).send({ reason: "sem resposta", flagId: flag.id });
+    expect(res.status).toBe(200);
+
+    const detail = (await req().get(`/api/tickets/${id}`).set(await admin())).body;
+    expect(detail.status).toBe("PAUSADO");
+    expect(detail.pauseFlag).toEqual({ id: flag.id, label: "Aguardando usuário", color: "#8b5cf6" });
+    expect(detail.pauseNote).toBe("sem resposta");
+    const listed = (await req().get("/api/tickets").set(await admin())).body.tickets.find((t) => t.id === id);
+    expect(listed.pauseFlag.label).toBe("Aguardando usuário");
+    const hist = await prisma.ticketHistory.findFirst({ where: { ticketId: id, toStatus: "PAUSADO" } });
+    expect(hist.internalNote).toBe("Aguardando usuário — sem resposta");
+
+    // acompanhamento público também mostra a flag
+    const t = await prisma.ticket.findUnique({ where: { id } });
+    const pub = (await req().get(`/api/tickets/track/${t.ticketNumber}/${t.trackToken}`)).body;
+    expect(pub.pauseFlag).toEqual({ label: "Aguardando usuário", color: "#8b5cf6" });
+
+    expect((await req().post(`/api/tickets/${id}/resume`).set(await admin())).body.status).toBe("VIEWED");
+    const after = (await req().get(`/api/tickets/${id}`).set(await admin())).body;
+    expect(after.pauseFlag).toBeNull();
+    expect((await prisma.ticket.findUnique({ where: { id } })).pauseFlagId).toBeNull();
+  });
+
+  it("pausa sem flag continua 'Pausado'; flag desativada não pode ser usada", async () => {
+    const id = await running();
+    await req().post(`/api/tickets/${id}/pause`).set(await admin()).send({ reason: "x" });
+    expect((await req().get(`/api/tickets/${id}`).set(await admin())).body.pauseFlag).toBeNull();
+    await req().post(`/api/tickets/${id}/resume`).set(await admin());
+
+    const flag = (await req().post("/api/ticket-flags").set(await admin()).send({ label: "Fora do horário", color: "#6b7280" })).body;
+    await req().patch(`/api/ticket-flags/${flag.id}`).set(await admin()).send({ active: false });
+    expect((await req().post(`/api/tickets/${id}/pause`).set(await admin()).send({ flagId: flag.id })).status).toBe(400);
+    expect((await req().get("/api/ticket-flags").set(await authFor("tech"))).body.map((f) => f.id)).not.toContain(flag.id);
+    const all = (await req().get("/api/ticket-flags?all=1").set(await admin())).body;
+    expect(all.find((f) => f.id === flag.id).active).toBe(false);
+  });
+
+  it("excluir: sem uso apaga; usada só desativa (o chamado continua mostrando o nome)", async () => {
+    const unused = (await req().post("/api/ticket-flags").set(await admin()).send({ label: "Teste", color: "#6b7280" })).body;
+    expect((await req().delete(`/api/ticket-flags/${unused.id}`).set(await admin())).body.deleted).toBe(true);
+
+    const used = (await req().post("/api/ticket-flags").set(await admin()).send({ label: "Aguardando fornecedor", color: "#f59e0b" })).body;
+    const id = await running();
+    await req().post(`/api/tickets/${id}/pause`).set(await admin()).send({ flagId: used.id });
+    const del = (await req().delete(`/api/ticket-flags/${used.id}`).set(await admin())).body;
+    expect(del).toMatchObject({ deactivated: true, tickets: 1 });
+    expect((await req().get(`/api/tickets/${id}`).set(await admin())).body.pauseFlag.label).toBe("Aguardando fornecedor");
+    const all = (await req().get("/api/ticket-flags?all=1").set(await admin())).body.find((f) => f.id === used.id);
+    expect(all).toMatchObject({ tickets: 1, pausedNow: 1, active: false });
+  });
+
+  it("reordenar", async () => {
+    const a = (await req().post("/api/ticket-flags").set(await admin()).send({ label: "Primeira", color: "#6b7280" })).body;
+    const b = (await req().post("/api/ticket-flags").set(await admin()).send({ label: "Segunda", color: "#6b7280" })).body;
+    expect((await req().patch("/api/ticket-flags/reorder").set(await admin()).send({ ids: [b.id, a.id] })).status).toBe(200);
+    const labels = (await req().get("/api/ticket-flags").set(await authFor("tech"))).body.map((f) => f.label);
+    expect(labels.indexOf("Segunda")).toBeLessThan(labels.indexOf("Primeira"));
+  });
+});

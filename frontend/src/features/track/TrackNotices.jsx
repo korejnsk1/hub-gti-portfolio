@@ -46,7 +46,7 @@ export default function TrackNotices({ ticket: t }) {
       {t.status === "CANCELADO" && t.cancelNote && <Notice icon={Ban} tone="danger" title="Motivo do cancelamento">{t.cancelNote}</Notice>}
 
       {paused && (
-        <Notice icon={Clock} title={t.status === "PAUSADO" ? "Chamado pausado" : "Chamado em manutenção"}>{t.pauseNote}</Notice>
+        <Notice icon={Clock} title={t.status === "PAUSADO" ? (t.pauseFlag ? `Chamado pausado: ${t.pauseFlag.label}` : "Chamado pausado") : "Chamado em manutenção"}>{t.pauseNote}</Notice>
       )}
 
       {t.isRemote && !["COMPLETED", "CANCELADO"].includes(t.status) && (

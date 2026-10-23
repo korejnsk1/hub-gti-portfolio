@@ -98,6 +98,7 @@ import {
   createUnit, updateUnit, deleteUnit, listMovements as listInventoryMovements,
 } from "../controllers/inventoryController.js";
 import { authRequired, optionalAuth, requireRole } from "../middleware/auth.js";
+import { listTicketFlags, createTicketFlag, updateTicketFlag, deleteTicketFlag, reorderTicketFlags } from "../controllers/ticketFlagController.js";
 import sectorRoutes from "./sectors.js";
 
 const isTest = () => process.env.NODE_ENV === "test";
@@ -244,6 +245,12 @@ router.post("/tickets/:id/start",      authRequired, requireRole("TECHNICIAN", "
 router.post("/tickets/:id/approve",    authRequired, approveTicket);
 router.post("/tickets/:id/reopen",     authRequired, reopenTicket);
 router.post("/tickets/:id/cancel",     authRequired, requireRole("TECHNICIAN", "ADMIN"), cancelTicket);
+// Flags de pausa personalizadas (além de "Pausado" e "Em manutenção")
+router.get("/ticket-flags",            authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), listTicketFlags);
+router.post("/ticket-flags",           authRequired, requireRole("ADMIN"), createTicketFlag);
+router.patch("/ticket-flags/reorder",  authRequired, requireRole("ADMIN"), reorderTicketFlags);
+router.patch("/ticket-flags/:id",      authRequired, requireRole("ADMIN"), updateTicketFlag);
+router.delete("/ticket-flags/:id",     authRequired, requireRole("ADMIN"), deleteTicketFlag);
 router.post("/tickets/:id/pause",       authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), pauseTicket);
 router.post("/tickets/:id/maintenance", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), setTicketMaintenance);
 router.post("/tickets/:id/resume",      authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), resumeTicket);

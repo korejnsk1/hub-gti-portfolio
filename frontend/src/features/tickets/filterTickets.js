@@ -1,12 +1,12 @@
 import { PRIORITY_WEIGHT } from "./constants";
 
 // Filtros do quadro/lista aplicados no cliente. Funções puras, sem estado.
-// `filters` = { categoryFilter, deptFilter, unitFilter, techFilter, priorityFilter, dateFrom, dateTo }
+// `filters` = { categoryFilter, deptFilter, unitFilter, techFilter, priorityFilter, flagFilter, dateFrom, dateTo }
 
 // No histórico, categoria/setor/núcleo/técnico já foram filtrados no servidor
 // (ver loadHistory) — repetir aqui só descartaria linhas sem necessidade.
 export function applyFilters(list, filters, { serverFiltered = false } = {}) {
-  const { categoryFilter, deptFilter, unitFilter, techFilter, priorityFilter, dateFrom, dateTo } = filters;
+  const { categoryFilter, deptFilter, unitFilter, techFilter, priorityFilter, flagFilter, dateFrom, dateTo } = filters;
   let result = list;
   if (!serverFiltered) {
     if (categoryFilter) result = result.filter((t) => String(t.category?.id) === categoryFilter);
@@ -23,7 +23,17 @@ export function applyFilters(list, filters, { serverFiltered = false } = {}) {
     result = result.filter((t) => new Date(t.openedAt) <= to);
   }
   if (priorityFilter) result = result.filter((t) => t.priority === priorityFilter);
+  if (flagFilter) result = result.filter((t) => matchesFlag(t, flagFilter));
   return result;
+}
+
+// Flag de pausa: "any" (qualquer pausa), "pause" (Pausado sem flag), "maintenance" ou "flag:<id>"
+export function matchesFlag(ticket, flagFilter) {
+  if (flagFilter === "any") return ticket.status === "PAUSADO" || ticket.status === "MANUTENCAO";
+  if (flagFilter === "maintenance") return ticket.status === "MANUTENCAO";
+  if (flagFilter === "pause") return ticket.status === "PAUSADO" && !ticket.pauseFlag;
+  if (flagFilter.startsWith("flag:")) return ticket.status === "PAUSADO" && String(ticket.pauseFlag?.id) === flagFilter.slice(5);
+  return true;
 }
 
 export function matchesNucleo(ticket, nucleo) {

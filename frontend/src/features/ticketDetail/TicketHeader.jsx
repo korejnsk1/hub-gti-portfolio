@@ -128,7 +128,7 @@ export default function TicketHeader({
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-lg font-semibold leading-tight text-slate-900 dark:text-gray-100">{t.subcategory?.name ?? t.category?.name ?? "Chamado"}</h1>
-          <StatusBadge status={t.status} />
+          <StatusBadge status={t.status} flag={t.pauseFlag} />
           <ActiveOsTag activeWorkOrder={t.activeWorkOrder} />
         </div>
 

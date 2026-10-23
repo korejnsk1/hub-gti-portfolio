@@ -23,8 +23,10 @@ import TicketHeader from "../features/ticketDetail/TicketHeader";
 import useCannedReplies from "../features/ticketDetail/useCannedReplies";
 import { CHAT_TAB_KEY, PRE_SERVICE_STATUSES, primaryTransition } from "../features/ticketDetail/constants";
 import { readImage } from "../features/ticketDetail/utils";
-import { AlertTriangle, ArrowLeft, Ban, Check as CheckIcon, Clock, Copy, MonitorSmartphone, RotateCcw, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, Users2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Ban, Check as CheckIcon, Copy, MonitorSmartphone, RotateCcw, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, Users2, X } from "lucide-react";
 import backdropClose from "../lib/backdropClose";
+import PauseFlagDialog from "../features/ticketFlags/PauseFlagDialog";
+import { pauseWithFlag, pausedToast } from "../features/ticketFlags/flags";
 
 // Detalhe do chamado (equipe). A tela só guarda o estado e as chamadas à API; cada bloco visual
 // está em features/ticketDetail: cabeçalho fixo com o próximo passo, dados, próximo passo (form),
@@ -87,11 +89,7 @@ export default function TicketDetailPage() {
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
   const [pendingTarget,    setPendingTarget]    = useState(null); // para onde ir ao confirmar a saída (null = voltar)
   const [showPauseModal,       setShowPauseModal]       = useState(false);
-  const [pauseReason,          setPauseReason]          = useState("");
-  const [pauseErr,             setPauseErr]             = useState("");
   const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
-  const [maintenanceReason,    setMaintenanceReason]    = useState("");
-  const [maintenanceErr,       setMaintenanceErr]       = useState("");
 
   const [userCardId, setUserCardId] = useState(null);
   const [confirmDeleteNote, setConfirmDeleteNote] = useState(null);
@@ -349,31 +347,16 @@ export default function TicketDetailPage() {
     }
   }
 
-  async function confirmPause() {
+  async function confirmPause(option, reason) {
     setLoading(true);
-    setPauseErr("");
     try {
-      await api.post(`/tickets/${id}/pause`, { reason: pauseReason.trim() || undefined });
+      await pauseWithFlag(id, option, reason);
       setShowPauseModal(false);
-      addToast({ message: "Chamado pausado", type: "success" });
-      load();
-    } catch (e) {
-      setPauseErr(e.response?.data?.error || "Erro ao pausar chamado");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function confirmMaintenance() {
-    setLoading(true);
-    setMaintenanceErr("");
-    try {
-      await api.post(`/tickets/${id}/maintenance`, { reason: maintenanceReason.trim() || undefined });
       setShowMaintenanceModal(false);
-      addToast({ message: "Chamado colocado em manutenção", type: "success" });
+      addToast({ message: pausedToast(option), type: "success" });
       load();
     } catch (e) {
-      setMaintenanceErr(e.response?.data?.error || "Erro ao colocar chamado em manutenção");
+      addToast({ message: e.response?.data?.error || "Erro ao pausar chamado", type: "error" });
     } finally {
       setLoading(false);
     }
@@ -747,96 +730,15 @@ export default function TicketDetailPage() {
         </div>
       )}
 
-      {/* Modal pausar chamado */}
-      {showPauseModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          {...backdropClose(() => setShowPauseModal(false))}
-        >
-          <div className="card w-full max-w-sm p-6 space-y-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-300">
-                <Clock size={20} />
-              </span>
-              <div>
-                <h3 className="font-semibold text-slate-900 dark:text-gray-100">Pausar chamado</h3>
-                <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Informe o motivo (opcional) — visível para o solicitante</p>
-              </div>
-            </div>
-            <textarea
-              autoFocus
-              rows={3}
-              className="field-input resize-none w-full"
-              placeholder="Ex: Aguardando retorno do solicitante..."
-              value={pauseReason}
-              onChange={(e) => setPauseReason(e.target.value)}
-            />
-            {pauseErr && (
-              <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl px-3 py-2">
-                {pauseErr}
-              </p>
-            )}
-            <div className="flex gap-2 justify-end">
-              <button onClick={() => setShowPauseModal(false)} className="btn-secondary text-sm py-2 px-4">
-                Voltar
-              </button>
-              <button
-                onClick={confirmPause}
-                disabled={loading}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-600 hover:bg-zinc-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-50"
-              >
-                {loading ? <Spinner className="h-4 w-4" /> : <Clock size={14} />}
-                Pausar chamado
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal colocar em manutenção */}
-      {showMaintenanceModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          {...backdropClose(() => setShowMaintenanceModal(false), { keep: true })}
-        >
-          <div className="card w-full max-w-sm p-6 space-y-4">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-400">
-                <Clock size={20} />
-              </span>
-              <div>
-                <h3 className="font-semibold text-slate-900 dark:text-gray-100">Colocar em manutenção</h3>
-                <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Informe o motivo (opcional) — visível para o solicitante</p>
-              </div>
-            </div>
-            <textarea
-              autoFocus
-              rows={3}
-              className="field-input resize-none w-full"
-              placeholder="Ex: Equipamento enviado para manutenção externa..."
-              value={maintenanceReason}
-              onChange={(e) => setMaintenanceReason(e.target.value)}
-            />
-            {maintenanceErr && (
-              <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl px-3 py-2">
-                {maintenanceErr}
-              </p>
-            )}
-            <div className="flex gap-2 justify-end">
-              <button onClick={() => setShowMaintenanceModal(false)} className="btn-secondary text-sm py-2 px-4">
-                Voltar
-              </button>
-              <button
-                onClick={confirmMaintenance}
-                disabled={loading}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-50"
-              >
-                {loading ? <Spinner className="h-4 w-4" /> : <Clock size={14} />}
-                Colocar em manutenção
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* Pausar (Pausado, Em manutenção ou uma flag personalizada) */}
+      {(showPauseModal || showMaintenanceModal) && (
+        <PauseFlagDialog
+          subtitle={ticket?.ticketNumber}
+          initial={showMaintenanceModal ? "maintenance" : "pause"}
+          busy={loading}
+          onClose={() => { setShowPauseModal(false); setShowMaintenanceModal(false); }}
+          onConfirm={confirmPause}
+        />
       )}
 
       {/* Card do usuário — dados de quem abriu o chamado */}
@@ -934,8 +836,8 @@ export default function TicketDetailPage() {
         onGoToCompletion={goToCompletion}
         onResume={doResume}
         onReopen={doReopen}
-        onPause={() => { setPauseReason(""); setPauseErr(""); setShowPauseModal(true); }}
-        onMaintenance={() => { setMaintenanceReason(""); setMaintenanceErr(""); setShowMaintenanceModal(true); }}
+        onPause={() => setShowPauseModal(true)}
+        onMaintenance={() => setShowMaintenanceModal(true)}
         onCancel={() => { setCancelReason(""); setCancelShowUser(false); setCancelErr(""); setShowCancelModal(true); }}
         onDelete={() => { setShowDeleteModal(true); setDeleteErr(""); }}
         onTransfer={openTransfer}

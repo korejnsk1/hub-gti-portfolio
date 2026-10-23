@@ -324,6 +324,9 @@ model Ticket {
   cancelNotePublic    Boolean      @default(false)
   previousStatus      TicketStatus?
   pauseNote           String?      @db.Text
+  // Flag personalizada com que o chamado foi pausado (status PAUSADO); nula = "Pausado" padrão
+  pauseFlagId         Int?
+  pauseFlag           TicketFlag?  @relation(fields: [pauseFlagId], references: [id], onDelete: SetNull)
   pausedAt            DateTime?
   totalPausedMs       BigInt       @default(0)
   slaDeadline         DateTime?
@@ -1241,4 +1244,18 @@ model SectorCounter {
   count      Int      @default(0)
 
   @@id([sectorCode, date])
+}
+
+// Flags de pausa criadas pelo ADMIN, além de "Pausado" e "Em manutenção" (que continuam como status
+// próprios). Pausar com uma flag deixa o chamado em PAUSADO apontando para ela: o SLA congela e
+// "Retomar" devolve ao status anterior, como na pausa comum.
+model TicketFlag {
+  id          Int      @id @default(autoincrement())
+  label       String   @unique @db.VarChar(40)
+  color       String   @db.VarChar(7)
+  description String?  @db.VarChar(200)
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  tickets     Ticket[]
 }

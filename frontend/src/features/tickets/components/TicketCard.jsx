@@ -66,12 +66,13 @@ export default function TicketCard({ ticket: t, unreadMsgCount = 0, onClearUnrea
 
       <div className="flex flex-wrap items-center gap-1.5">
         <AgeChip ticket={t} />
-        {showStatus && (t.status === "VIEWED" ? (
+        {/* Na coluna "Pausado" o selo diz o motivo: pausa comum, manutenção ou a flag escolhida */}
+        {(showStatus || t.status === "PAUSADO" || t.status === "MANUTENCAO") && (t.status === "VIEWED" ? (
           <span title="Visualizado" aria-label="Visualizado" className="inline-flex text-slate-500 dark:text-gray-400">
             <Eye size={14} />
           </span>
         ) : (
-          <StatusBadge status={t.status} />
+          <StatusBadge status={t.status} flag={t.pauseFlag} />
         ))}
       </div>
       <OsLine activeWorkOrder={t.activeWorkOrder} />

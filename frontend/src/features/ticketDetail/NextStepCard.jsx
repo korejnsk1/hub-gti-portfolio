@@ -54,7 +54,7 @@ export default function NextStepCard({
 
       {canPauseOrResume && PAUSED_STATUSES.includes(status) && (
         <>
-          <Banner icon={Clock}>{status === "PAUSADO" ? "Chamado pausado" : "Chamado em manutenção"}</Banner>
+          <Banner icon={Clock}>{status === "PAUSADO" ? (ticket.pauseFlag ? `Chamado pausado: ${ticket.pauseFlag.label}` : "Chamado pausado") : "Chamado em manutenção"}</Banner>
           {ticket.pauseNote && <p className="px-1 text-xs text-slate-500 dark:text-gray-400">{ticket.pauseNote}</p>}
           <button type="button" onClick={onResume} disabled={loading} className="btn-secondary w-full justify-center py-2 text-sm"><RotateCcw size={14} /> Retomar chamado</button>
         </>

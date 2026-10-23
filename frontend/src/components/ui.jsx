@@ -59,7 +59,19 @@ export const STATUS_LABEL = {
   MANUTENCAO: "Em manutenção",
 };
 
-export function StatusBadge({ status }) {
+// `flag` (chamado pausado com uma flag personalizada): mostra o nome e a cor dela no lugar de "Pausado"
+export function StatusBadge({ status, flag }) {
+  if (status === "PAUSADO" && flag) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium"
+        style={{ backgroundColor: `${flag.color}1f`, color: flag.color, boxShadow: `inset 0 0 0 1px ${flag.color}55` }}
+        title={`Pausado · ${flag.label}`}
+      >
+        {flag.label}
+      </span>
+    );
+  }
   return (
     <span
       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${BADGE_STYLES[status] || "bg-slate-200 text-slate-700"}`}

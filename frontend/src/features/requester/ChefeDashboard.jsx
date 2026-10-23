@@ -38,7 +38,7 @@ function SectorRow({ t }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
-            <StatusBadge status={t.status} />
+            <StatusBadge status={t.status} flag={t.pauseFlag} />
             {own && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700 dark:bg-brand-900/30 dark:text-brand-400">Aberto por você</span>}
           </div>
           <p className="mt-0.5 truncate text-sm font-medium text-slate-800 dark:text-gray-100">{t.category?.name}{t.subcategory ? ` · ${t.subcategory.name}` : ""}</p>

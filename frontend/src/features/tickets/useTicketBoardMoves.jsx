@@ -7,29 +7,12 @@ import useDeferred from "../../components/kit/useDeferred";
 import { BulkDialog } from "../selection/BulkUi";
 import { useDock } from "../dock/DockContext";
 import { hasInventoryRequests, ticketCanMove, ticketMove } from "./boardMoves";
+import PauseFlagDialog from "../ticketFlags/PauseFlagDialog";
+import { pauseWithFlag, pausedToast } from "../ticketFlags/flags";
 
 // Arrastar chamados no quadro: cada movimento vira a mesma chamada que a tela do chamado e as ações em
 // lote já fazem. O que precisa de informação (motivo, causa e solução) abre um diálogo antes; o
 // cartão só fica na coluna nova se a chamada der certo.
-
-function PauseDialog({ ticket, onDone }) {
-  const [kind, setKind] = useState("pause");
-  const [reason, setReason] = useState("");
-  return (
-    <BulkDialog title="Pausar chamado" subtitle={ticket.ticketNumber} onClose={() => onDone(null)} onConfirm={() => onDone({ kind, reason: reason.trim() })} confirmLabel={kind === "pause" ? "Pausar" : "Colocar em manutenção"}>
-      <div className="space-y-3">
-        <div className="flex gap-4 text-sm text-slate-700 dark:text-gray-200">
-          <label className="flex items-center gap-2"><input type="radio" name="pause-kind" checked={kind === "pause"} onChange={() => setKind("pause")} /> Pausado</label>
-          <label className="flex items-center gap-2"><input type="radio" name="pause-kind" checked={kind === "maintenance"} onChange={() => setKind("maintenance")} /> Em manutenção</label>
-        </div>
-        <div>
-          <label className="field-label" htmlFor="pause-reason">Motivo (opcional)</label>
-          <textarea id="pause-reason" rows={3} autoFocus className="field-input resize-none" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: aguardando peça" />
-        </div>
-      </div>
-    </BulkDialog>
-  );
-}
 
 function CancelDialog({ ticket, onDone }) {
   const [reason, setReason] = useState("");
@@ -117,8 +100,8 @@ export default function useTicketBoardMoves({ reload, enabled = true }) {
       case "pause": {
         const v = await prompt.ask({ kind: "pause", ticket: t });
         if (!v) return null;
-        await api.post(`/tickets/${t.id}/${v.kind === "maintenance" ? "maintenance" : "pause"}`, { reason: v.reason || undefined });
-        return v.kind === "maintenance" ? "Chamado em manutenção" : "Chamado pausado";
+        await pauseWithFlag(t.id, v.option, v.reason);
+        return pausedToast(v.option);
       }
       case "cancel": {
         const v = await prompt.ask({ kind: "cancel", ticket: t });
@@ -171,7 +154,7 @@ export default function useTicketBoardMoves({ reload, enabled = true }) {
 
   const c = prompt.current;
   const dialog = !c ? null
-    : c.kind === "pause" ? <PauseDialog ticket={c.ticket} onDone={prompt.settle} />
+    : c.kind === "pause" ? <PauseFlagDialog subtitle={c.ticket.ticketNumber} onClose={() => prompt.settle(null)} onConfirm={(option, reason) => prompt.settle({ option, reason })} />
       : c.kind === "cancel" ? <CancelDialog ticket={c.ticket} onDone={prompt.settle} />
         : c.kind === "reopen" ? <ReopenDialog ticket={c.ticket} onDone={prompt.settle} />
           : c.kind === "complete" ? <CompleteDialog ticket={c.ticket} requiresCauseSolution={c.requiresCauseSolution} onDone={prompt.settle} />

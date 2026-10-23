@@ -25,7 +25,7 @@ export default function TicketRow({ ticket: t, unreadMsgCount = 0, onClearUnread
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs font-mono text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
-          <StatusBadge status={t.status} />
+          <StatusBadge status={t.status} flag={t.pauseFlag} />
           <ActiveOsTag activeWorkOrder={t.activeWorkOrder} />
           <PriorityBadge priority={t.priority} />
           <ApprovalBadge approvalStatus={t.approvalStatus} />
