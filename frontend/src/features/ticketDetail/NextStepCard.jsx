@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Ban, CheckCircle2, Clock, ImageIcon, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, Clock, Flag, ImageIcon, RotateCcw, X } from "lucide-react";
 import { Alert, Spinner } from "../../components/ui";
 import { STATUS_LABEL } from "../../lib/statuses";
 import { DONE_STATUSES, NUCLEO_LABEL, PAUSED_STATUSES, TRANSITION_LABEL, TRANSITION_LABEL_REMOTE } from "./constants";
@@ -29,7 +29,7 @@ function Counter({ value, bad }) {
 export default function NextStepCard({
   ticket, canTransition, canPauseOrResume, form, setForm, techs, userId, inventoryRequests,
   unitOptions, unitSelections, setUnitSelections, noteImageErr, onNoteImage, err, loading, isDirty,
-  primary, onTransition, onReopen, onResume,
+  primary, onTransition, onReopen, onResume, onChangeFlag,
 }) {
   const [showNote, setShowNote] = useState(false);
   const allowed = ticket.allowedNext ?? [];
@@ -56,7 +56,10 @@ export default function NextStepCard({
         <>
           <Banner icon={Clock}>{status === "PAUSADO" ? (ticket.pauseFlag ? `Chamado pausado: ${ticket.pauseFlag.label}` : "Chamado pausado") : "Chamado em manutenção"}</Banner>
           {ticket.pauseNote && <p className="px-1 text-xs text-slate-500 dark:text-gray-400">{ticket.pauseNote}</p>}
-          <button type="button" onClick={onResume} disabled={loading} className="btn-secondary w-full justify-center py-2 text-sm"><RotateCcw size={14} /> Retomar chamado</button>
+          <div className="flex gap-2">
+            <button type="button" onClick={onResume} disabled={loading} className="btn-secondary flex-1 justify-center py-2 text-sm"><RotateCcw size={14} /> Retomar chamado</button>
+            {onChangeFlag && <button type="button" onClick={onChangeFlag} disabled={loading} className="btn-secondary justify-center px-3 py-2 text-sm"><Flag size={14} /> Trocar flag</button>}
+          </div>
         </>
       )}
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Ban, CheckCircle2, ChevronDown, ChevronUp, Clock, Link2, MoreHorizontal, Pin, PinOff, RotateCcw, Trash2, UserCheck, Users2, Wrench } from "lucide-react";
+import { ArrowLeft, Ban, CheckCircle2, ChevronDown, ChevronUp, Clock, Flag, Link2, MoreHorizontal, Pin, PinOff, RotateCcw, Trash2, UserCheck, Users2, Wrench } from "lucide-react";
 import { ActiveOsTag, Spinner, StatusBadge } from "../../components/ui";
 import Avatar from "../../components/kit/Avatar";
 import Popover from "../../components/kit/Popover";
@@ -33,7 +33,7 @@ function Meta({ children }) {
 }
 
 export default function TicketHeader({
-  ticket, user, canTransition, canPauseOrResume, isAdmin, primary, loading, dock, neighbors,
+  ticket, user, canTransition, canPauseOrResume, isAdmin, primary, loading, dock, neighbors, onChangeFlag,
   onBack, onAssume, onTakeover, onAdvance, onGoToCompletion, onResume, onReopen,
   onPause, onMaintenance, onCancel, onDelete, onTransfer,
 }) {
@@ -113,10 +113,11 @@ export default function TicketHeader({
                     <MenuItem icon={Link2} close={close} onClick={() => copyText(window.location.href)}>Copiar link</MenuItem>
                     {canPauseOrResume && RUNNING_STATUSES.includes(t.status) && (
                       <>
-                        <MenuItem icon={Clock} close={close} onClick={onPause}>Pausar</MenuItem>
+                        <MenuItem icon={Flag} close={close} onClick={onPause}>Pausar com flag…</MenuItem>
                         <MenuItem icon={Wrench} close={close} onClick={onMaintenance}>Colocar em manutenção</MenuItem>
                       </>
                     )}
+                    {canPauseOrResume && paused && onChangeFlag && <MenuItem icon={Flag} close={close} onClick={onChangeFlag}>Trocar flag…</MenuItem>}
                     {canTransition && !done && <MenuItem icon={Ban} close={close} onClick={onCancel}>Cancelar chamado</MenuItem>}
                     {isAdmin && <MenuItem icon={Trash2} danger close={close} onClick={onDelete}>Excluir chamado</MenuItem>}
                   </div>

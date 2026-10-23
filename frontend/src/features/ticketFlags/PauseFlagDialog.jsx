@@ -27,14 +27,20 @@ export function FlagPicker({ options, value, onChange }) {
   );
 }
 
-export default function PauseFlagDialog({ title = "Pausar chamado", subtitle, initial = "pause", busy, onClose, onConfirm }) {
+// `change`: o chamado já está pausado e só troca a flag (vem com a atual e o motivo atual preenchidos)
+export default function PauseFlagDialog({ title, subtitle, initial = "pause", initialReason = "", change = false, busy, onClose, onConfirm }) {
   const { user } = useAuth();
   const options = useTicketFlagOptions();
   const [key, setKey] = useState(initial);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(initialReason ?? "");
   const option = options.find((o) => o.key === key) ?? options[0];
   return (
-    <BulkDialog title={title} subtitle={subtitle} onClose={onClose} onConfirm={() => onConfirm(option, reason.trim())} confirmLabel={option.key === "maintenance" ? "Colocar em manutenção" : "Pausar"} busy={busy}>
+    <BulkDialog
+      title={title ?? (change ? "Trocar flag" : "Pausar chamado")} subtitle={subtitle} onClose={onClose} onConfirm={() => onConfirm(option, reason.trim())} busy={busy}
+      confirmLabel={change ? "Trocar flag" : option.key === "maintenance" ? "Colocar em manutenção" : "Pausar"}
+      confirmDisabled={change && option.key === initial && reason.trim() === (initialReason ?? "").trim()}
+    >
+      {change && <p className="-mt-1 mb-3 text-xs text-slate-500 dark:text-gray-400">O chamado continua pausado: o tempo de pausa segue contando e “Retomar” volta para onde estava.</p>}
       <div className="space-y-3">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">

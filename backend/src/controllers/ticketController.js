@@ -1787,6 +1787,57 @@ export async function pauseTicket(req, res) {
   res.json({ ok: true });
 }
 
+// PATCH /tickets/:id/pause-flag { kind: "pause" | "maintenance" | "flag", flagId?, reason? } — troca a flag
+// de um chamado já pausado sem retomá-lo: a pausa continua contando desde o início (pausedAt) e
+// "Retomar" volta para o mesmo status de antes (previousStatus). Só mudam a flag, o status entre
+// PAUSADO e MANUTENCAO e o motivo.
+const flagName = (status, flag) => (status === "MANUTENCAO" ? "Em manutenção" : flag?.label ?? "Pausado");
+
+export async function changePauseFlag(req, res) {
+  const id = Number(req.params.id);
+  const { kind, flagId, reason } = req.body || {};
+  if (!["pause", "maintenance", "flag"].includes(kind)) return res.status(400).json({ error: "Escolha a flag" });
+
+  let flag = null;
+  if (kind === "flag") {
+    flag = flagId != null ? await prisma.ticketFlag.findUnique({ where: { id: Number(flagId) } }) : null;
+    if (!flag || !flag.active) return res.status(400).json({ error: "Flag de pausa inválida ou desativada" });
+  }
+  const ticket = await prisma.ticket.findUnique({
+    where: { id },
+    select: { id: true, status: true, openedById: true, ticketNumber: true, pauseNote: true, pauseFlag: true },
+  });
+  if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+  if (!canResume(ticket.status)) return res.status(400).json({ error: "Só dá para trocar a flag de um chamado pausado ou em manutenção" });
+
+  const status = kind === "maintenance" ? "MANUTENCAO" : "PAUSADO";
+  const note = reason === undefined ? ticket.pauseNote : (String(reason).trim() || null);
+  const before = flagName(ticket.status, ticket.status === "PAUSADO" ? ticket.pauseFlag : null);
+  const after = flagName(status, flag);
+  if (before === after && note === ticket.pauseNote) return res.json({ ok: true, unchanged: true });
+
+  await prisma.ticket.update({
+    where: { id },
+    data: {
+      status,
+      pauseFlagId: flag?.id ?? null,
+      pauseNote: note,
+      history: {
+        create: {
+          fromStatus: ticket.status,
+          toStatus: status,
+          actorId: req.user?.id ?? null,
+          internalNote: `${before === after ? `Motivo da pausa alterado (${after})` : `Flag trocada: ${before} → ${after}`}${note ? ` — ${note}` : ""}`,
+        },
+      },
+    },
+  });
+
+  req.app.get("io")?.emit("ticket:updated", { id });
+  if (status !== ticket.status) notifyRequesterStatus(req.app.get("io"), ticket, status);
+  res.json({ ok: true, status });
+}
+
 export async function setTicketMaintenance(req, res) {
   const id = Number(req.params.id);
   const { reason } = req.body || {};

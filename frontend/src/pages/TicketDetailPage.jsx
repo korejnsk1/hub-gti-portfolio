@@ -26,7 +26,7 @@ import { readImage } from "../features/ticketDetail/utils";
 import { AlertTriangle, ArrowLeft, Ban, Check as CheckIcon, Copy, MonitorSmartphone, RotateCcw, ShieldCheck, ThumbsDown, ThumbsUp, Trash2, Users2, X } from "lucide-react";
 import backdropClose from "../lib/backdropClose";
 import PauseFlagDialog from "../features/ticketFlags/PauseFlagDialog";
-import { pauseWithFlag, pausedToast } from "../features/ticketFlags/flags";
+import { changePauseFlag, currentFlagKey, pauseWithFlag, pausedToast } from "../features/ticketFlags/flags";
 
 // Detalhe do chamado (equipe). A tela só guarda o estado e as chamadas à API; cada bloco visual
 // está em features/ticketDetail: cabeçalho fixo com o próximo passo, dados, próximo passo (form),
@@ -90,6 +90,7 @@ export default function TicketDetailPage() {
   const [pendingTarget,    setPendingTarget]    = useState(null); // para onde ir ao confirmar a saída (null = voltar)
   const [showPauseModal,       setShowPauseModal]       = useState(false);
   const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+  const [showChangeFlag,       setShowChangeFlag]       = useState(false);
 
   const [userCardId, setUserCardId] = useState(null);
   const [confirmDeleteNote, setConfirmDeleteNote] = useState(null);
@@ -357,6 +358,20 @@ export default function TicketDetailPage() {
       load();
     } catch (e) {
       addToast({ message: e.response?.data?.error || "Erro ao pausar chamado", type: "error" });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function confirmChangeFlag(option, reason) {
+    setLoading(true);
+    try {
+      await changePauseFlag(id, option, reason);
+      setShowChangeFlag(false);
+      addToast({ message: `Flag trocada para ${option.label}`, type: "success" });
+      load();
+    } catch (e) {
+      addToast({ message: e.response?.data?.error || "Erro ao trocar a flag", type: "error" });
     } finally {
       setLoading(false);
     }
@@ -730,6 +745,19 @@ export default function TicketDetailPage() {
         </div>
       )}
 
+      {/* Trocar a flag de um chamado já pausado (sem retomar) */}
+      {showChangeFlag && ticket && (
+        <PauseFlagDialog
+          change
+          subtitle={ticket.ticketNumber}
+          initial={currentFlagKey(ticket)}
+          initialReason={ticket.pauseNote ?? ""}
+          busy={loading}
+          onClose={() => setShowChangeFlag(false)}
+          onConfirm={confirmChangeFlag}
+        />
+      )}
+
       {/* Pausar (Pausado, Em manutenção ou uma flag personalizada) */}
       {(showPauseModal || showMaintenanceModal) && (
         <PauseFlagDialog
@@ -838,6 +866,7 @@ export default function TicketDetailPage() {
         onReopen={doReopen}
         onPause={() => setShowPauseModal(true)}
         onMaintenance={() => setShowMaintenanceModal(true)}
+        onChangeFlag={() => setShowChangeFlag(true)}
         onCancel={() => { setCancelReason(""); setCancelShowUser(false); setCancelErr(""); setShowCancelModal(true); }}
         onDelete={() => { setShowDeleteModal(true); setDeleteErr(""); }}
         onTransfer={openTransfer}
@@ -867,6 +896,7 @@ export default function TicketDetailPage() {
 
           <NextStepCard
             ticket={ticket}
+            onChangeFlag={() => setShowChangeFlag(true)}
             canTransition={canTransition}
             canPauseOrResume={canPauseOrResume}
             form={form}

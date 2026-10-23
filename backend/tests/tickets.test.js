@@ -468,6 +468,42 @@ describe("Flags de pausa personalizadas", () => {
     expect(all).toMatchObject({ tickets: 1, pausedNow: 1, active: false });
   });
 
+  it("trocar a flag de um chamado pausado mantém a pausa e o status de volta", async () => {
+    const flag = (await req().post("/api/ticket-flags").set(await admin()).send({ label: "Aguardando terceiros", color: "#14b8a6" })).body;
+    const id = await running();
+    const change = (body, who = admin) => who().then((h) => req().patch(`/api/tickets/${id}/pause-flag`).set(h).send(body));
+    expect((await change({ kind: "maintenance" })).status).toBe(400); // ainda não está pausado
+
+    await req().post(`/api/tickets/${id}/pause`).set(await admin()).send({ reason: "sem peça" });
+    await prisma.ticket.update({ where: { id }, data: { pausedAt: new Date(Date.now() - 120000) } });
+    const startedAt = (await prisma.ticket.findUnique({ where: { id } })).pausedAt;
+
+    expect((await change({ kind: "flag", flagId: flag.id })).body.status).toBe("PAUSADO");
+    let t = await prisma.ticket.findUnique({ where: { id } });
+    expect([t.status, t.pauseFlagId, t.pauseNote, t.previousStatus]).toEqual(["PAUSADO", flag.id, "sem peça", "VIEWED"]);
+    expect(t.pausedAt.getTime()).toBe(startedAt.getTime());
+    let last = await prisma.ticketHistory.findFirst({ where: { ticketId: id }, orderBy: { id: "desc" } });
+    expect(last.internalNote).toBe("Flag trocada: Pausado → Aguardando terceiros — sem peça");
+
+    // para manutenção, com motivo novo
+    expect((await change({ kind: "maintenance", reason: "enviado à assistência" })).body.status).toBe("MANUTENCAO");
+    t = await prisma.ticket.findUnique({ where: { id } });
+    expect([t.status, t.pauseFlagId, t.pauseNote]).toEqual(["MANUTENCAO", null, "enviado à assistência"]);
+    expect((await req().get(`/api/tickets/${id}`).set(await admin())).body.pauseFlag).toBeNull();
+
+    // nada muda → não registra de novo
+    const count = await prisma.ticketHistory.count({ where: { ticketId: id } });
+    expect((await change({ kind: "maintenance", reason: "enviado à assistência" })).body.unchanged).toBe(true);
+    expect(await prisma.ticketHistory.count({ where: { ticketId: id } })).toBe(count);
+
+    expect((await change({ kind: "flag", flagId: 99999 })).status).toBe(400);
+    expect((await change({ kind: "pause" }, () => authFor("user"))).status).toBe(403);
+
+    // retomar volta ao status de antes da primeira pausa, somando o tempo desde o início
+    expect((await req().post(`/api/tickets/${id}/resume`).set(await admin())).body.status).toBe("VIEWED");
+    expect(Number((await prisma.ticket.findUnique({ where: { id } })).totalPausedMs)).toBeGreaterThanOrEqual(120000);
+  });
+
   it("reordenar", async () => {
     const a = (await req().post("/api/ticket-flags").set(await admin()).send({ label: "Primeira", color: "#6b7280" })).body;
     const b = (await req().post("/api/ticket-flags").set(await admin()).send({ label: "Segunda", color: "#6b7280" })).body;

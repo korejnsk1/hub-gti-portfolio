@@ -18,7 +18,7 @@ import {
   reopenTicket, assignTicket, recategorizeTicket, listComments, addComment, submitFeedbackAuth, similarOpenTickets,
   listMessages, sendMessage, deleteMessage, listMessagesPublic, sendMessagePublic,
   getMessageImage, getMessageImagePublic, cancelTicket,
-  pauseTicket, setTicketMaintenance, resumeTicket,
+  pauseTicket, setTicketMaintenance, resumeTicket, changePauseFlag,
   getHistoryImage, deleteHistoryNote,
 } from "../controllers/ticketController.js";
 import {
@@ -253,6 +253,7 @@ router.patch("/ticket-flags/:id",      authRequired, requireRole("ADMIN"), updat
 router.delete("/ticket-flags/:id",     authRequired, requireRole("ADMIN"), deleteTicketFlag);
 router.post("/tickets/:id/pause",       authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), pauseTicket);
 router.post("/tickets/:id/maintenance", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), setTicketMaintenance);
+router.patch("/tickets/:id/pause-flag", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), changePauseFlag);
 router.post("/tickets/:id/resume",      authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), resumeTicket);
 router.patch("/tickets/:id/assign",       authRequired, requireRole("TECHNICIAN", "ADMIN"), assignTicket);
 router.patch("/tickets/:id/recategorize", authRequired, requireRole("TECHNICIAN", "ADMIN"), recategorizeTicket);
