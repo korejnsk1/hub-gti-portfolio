@@ -51,7 +51,7 @@ export default function TicketDetailPage() {
   const [ticket, setTicket] = useState(null);
   const [units, setUnits] = useState([]);
   const [techs, setTechs] = useState([]);
-  const [form, setForm] = useState({ assignedTechId: "", internalNote: "", internalNoteImage: null, cause: "", solution: "", completionNote: "" });
+  const [form, setForm] = useState({ assignedTechId: "", moveNucleo: false, internalNote: "", internalNoteImage: null, cause: "", solution: "", completionNote: "" });
   const [internalNoteImageErr, setInternalNoteImageErr] = useState("");
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
@@ -63,7 +63,7 @@ export default function TicketDetailPage() {
   const [showOsLink, setShowOsLink] = useState(false);
   const [showCreateOs, setShowCreateOs] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
-  const [transferForm, setTransferForm] = useState({ unitId: "", assignedTechId: "" });
+  const [transferForm, setTransferForm] = useState({ unitId: "", assignedTechId: "", moveNucleo: true });
   const [transferErr, setTransferErr] = useState("");
   const [comments, setComments] = useState([]);
   const [messages, setMessages] = useState([]);
@@ -224,6 +224,7 @@ export default function TicketDetailPage() {
     setForm((f) => ({
       ...f,
       assignedTechId: data.technician?.id || (self ? user?.id : ""),
+      moveNucleo: false,
     }));
   }
   loadRef.current = load;
@@ -261,6 +262,7 @@ export default function TicketDetailPage() {
       await api.post(`/tickets/${id}/transition`, {
         toStatus,
         assignedTechId: form.assignedTechId || undefined,
+        moveToTechNucleo: toStatus === "VIEWED" && form.moveNucleo ? true : undefined,
         internalNote: form.internalNote || undefined,
         internalNoteImage: form.internalNoteImage || undefined,
         cause: form.cause || undefined,
@@ -284,17 +286,17 @@ export default function TicketDetailPage() {
     }
   }
 
-  // Assumir direto pelo cabeçalho: técnico = quem clicou; núcleo e unidade continuam os do chamado
-  function doAssume() {
-    return doTransition("VIEWED", { assignedTechId: user.id });
+  // Assumir direto pelo cabeçalho: técnico = quem clicou; o núcleo só muda com "Levar para o meu núcleo"
+  function doAssume(bringNucleo = false) {
+    return doTransition("VIEWED", { assignedTechId: user.id, moveToTechNucleo: bringNucleo || undefined });
   }
 
   // Tomar um chamado que está com outro técnico
-  async function doTakeover() {
+  async function doTakeover(bringNucleo = false) {
     setLoading(true);
     setErr("");
     try {
-      await api.patch(`/tickets/${id}/assign`, { assignedTechId: user.id });
+      await api.patch(`/tickets/${id}/assign`, { assignedTechId: user.id, moveToTechNucleo: bringNucleo });
       addToast({ message: "Chamado assumido", type: "success" });
       dock.pin(ticket, { open: false });
       load();
@@ -396,7 +398,7 @@ export default function TicketDetailPage() {
     setTransferErr("");
     try {
       // Só o responsável muda: o chamado continua no núcleo e na unidade em que está
-      await api.patch(`/tickets/${id}/assign`, { assignedTechId: Number(transferForm.assignedTechId) });
+      await api.patch(`/tickets/${id}/assign`, { assignedTechId: Number(transferForm.assignedTechId), moveToTechNucleo: !!transferForm.moveNucleo });
       addToast({ message: "Chamado transferido com sucesso", type: "success" });
       setShowTransfer(false);
       load();
@@ -408,7 +410,7 @@ export default function TicketDetailPage() {
   }
 
   function openTransfer() {
-    setTransferForm({ unitId: "", assignedTechId: "" });
+    setTransferForm({ unitId: "", assignedTechId: "", moveNucleo: true });
     setTransferErr("");
     setShowTransfer(true);
   }
@@ -968,6 +970,7 @@ export default function TicketDetailPage() {
             form={form}
             setForm={setForm}
             techs={techs}
+            userId={user?.id}
             inventoryRequests={inventoryRequests}
             unitOptions={unitOptions}
             unitSelections={unitSelections}
@@ -1094,9 +1097,23 @@ function TransferModal({ units, techs, nucleo, form, setForm, onClose, onConfirm
               {filtered.map((t) => <option key={t.id} value={t.id}>{t.name}{t.unit ? ` (${t.unit.name})` : ""}</option>)}
             </select>
           </div>
-          <p className="text-xs text-slate-500 dark:text-gray-400">
-            O chamado continua {nucleo ? <>no núcleo <b className="font-medium">{nucleo}</b></> : "no grupo em que foi criado"}; só o responsável muda.
-          </p>
+          {(() => {
+            const target = techs.find((t) => String(t.id) === String(form.assignedTechId))?.nucleoResponsavel;
+            const moves = form.moveNucleo && !!target && target !== nucleo;
+            return (
+              <>
+                <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200">
+                  <input type="checkbox" checked={!!form.moveNucleo} onChange={(e) => setForm({ ...form, moveNucleo: e.target.checked })} />
+                  Transferir para o núcleo do técnico{target ? ` (${target})` : ""}
+                </label>
+                <p className="text-xs text-slate-500 dark:text-gray-400">
+                  {moves
+                    ? <>O chamado vai do {nucleo ?? "GTI"} para o núcleo <b className="font-medium">{target}</b>, junto com o técnico.</>
+                    : <>O chamado continua {nucleo ? <>no núcleo <b className="font-medium">{nucleo}</b></> : "no grupo em que foi criado"}{form.moveNucleo && form.assignedTechId && !target ? " (o técnico escolhido não tem núcleo)" : ""}; só o responsável muda.</>}
+                </p>
+              </>
+            );
+          })()}
         </div>
         {error && (
           <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{error}</p>

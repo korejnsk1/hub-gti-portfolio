@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { ArrowLeft, Ban, CheckCircle2, ChevronDown, ChevronUp, Clock, Link2, MoreHorizontal, Pin, PinOff, RotateCcw, Trash2, UserCheck, Users2, Wrench } from "lucide-react";
 import { ActiveOsTag, Spinner, StatusBadge } from "../../components/ui";
 import Avatar from "../../components/kit/Avatar";
 import Popover from "../../components/kit/Popover";
 import PriorityIcon from "../tickets/components/PriorityIcon";
+import NucleoCheck, { nucleoChange } from "../tickets/components/NucleoCheck";
 import { PRIORITY_OPTIONS } from "../tickets/constants";
 import { copyText } from "../../lib/clipboard";
 import { formatTicketOpenElapsed } from "../../lib/statuses";
@@ -45,12 +47,15 @@ export default function TicketHeader({
   const canPin = mine && !done;
   const canTransfer = canTransition && t.status !== "OPEN" && !done;
   const pinned = dock.isPinned(t.id);
+  // "Levar para o meu núcleo" ao lado do Assumir: desmarcada por padrão (assumir mantém o núcleo do chamado)
+  const [bringNucleo, setBringNucleo] = useState(false);
+  const showBring = (canAssume || canTakeover) && nucleoChange(t.nucleoResponsavel, user?.nucleoResponsavel);
 
   // O botão principal: um só, conforme a situação do chamado
   let main = null;
   if (canPauseOrResume && paused) main = { label: "Retomar chamado", icon: RotateCcw, run: onResume };
   else if (canTransition && done) main = { label: "Reabrir chamado", icon: RotateCcw, run: onReopen };
-  else if (canAssume) main = { label: "Assumir", icon: UserCheck, run: onAssume };
+  else if (canAssume) main = { label: "Assumir", icon: UserCheck, run: () => onAssume(showBring && bringNucleo) };
   else if (canTransition && primary === "COMPLETED") main = { label: labels.COMPLETED, icon: CheckCircle2, run: onGoToCompletion };
   else if (canTransition && primary) main = { label: labels[primary], icon: CheckCircle2, run: () => onAdvance(primary) };
 
@@ -82,8 +87,11 @@ export default function TicketHeader({
                 <Users2 size={14} /> <span className="hidden sm:inline">Transferir</span>
               </button>
             )}
+            {showBring && (
+              <NucleoCheck checked={bringNucleo} onChange={setBringNucleo} label="Levar para o meu núcleo" nucleo={user.nucleoResponsavel} />
+            )}
             {canTakeover && (
-              <button type="button" onClick={onTakeover} disabled={loading} title={`Tirar o chamado de ${t.technician.name} e assumir`} className="btn-secondary px-3 py-1.5 text-xs">
+              <button type="button" onClick={() => onTakeover(showBring && bringNucleo)} disabled={loading} title={`Tirar o chamado de ${t.technician.name} e assumir`} className="btn-secondary px-3 py-1.5 text-xs">
                 <UserCheck size={14} /> Assumir
               </button>
             )}

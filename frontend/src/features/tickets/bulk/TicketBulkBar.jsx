@@ -27,6 +27,7 @@ export default function TicketBulkBar({ tickets, onReload }) {
   const [techId, setTechId] = useState("");
   const [reason, setReason] = useState("");
   const [showToUser, setShowToUser] = useState(false);
+  const [moveNucleo, setMoveNucleo] = useState(true);
 
   const chosen = tickets.filter((t) => sel.has(t.id));
 
@@ -37,6 +38,7 @@ export default function TicketBulkBar({ tickets, onReload }) {
     setDialog(null);
     setReason("");
     setTechId("");
+    setMoveNucleo(true);
     setShowToUser(false);
     const { ok, failed } = summarize(results);
     // Só o que falhou continua selecionado, para tentar de novo
@@ -68,7 +70,7 @@ export default function TicketBulkBar({ tickets, onReload }) {
   const transfer = () => execute("Chamados transferidos", async (t) => {
     if (!IN_PROGRESS.includes(t.status)) return { skip: "só chamados em andamento podem ser transferidos" };
     if (t.technician?.id === Number(techId)) return { skip: "já está com esse técnico" };
-    await api.patch(`/tickets/${t.id}/assign`, { assignedTechId: Number(techId) });
+    await api.patch(`/tickets/${t.id}/assign`, { assignedTechId: Number(techId), moveToTechNucleo: moveNucleo });
     return null;
   });
 
@@ -99,6 +101,7 @@ export default function TicketBulkBar({ tickets, onReload }) {
   }
 
   const n = chosen.length;
+  const techNucleo = (technicians ?? []).find((x) => String(x.id) === String(techId))?.nucleoResponsavel ?? null;
   const subtitle = `${n} chamado${n !== 1 ? "s" : ""} selecionado${n !== 1 ? "s" : ""}`;
 
   return (
@@ -119,7 +122,11 @@ export default function TicketBulkBar({ tickets, onReload }) {
               <option value="">{technicians ? "Selecione o técnico…" : "Carregando…"}</option>
               {(technicians ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}{t.unit ? ` (${t.unit.name})` : ""}</option>)}
             </select>
-            <p className="mt-1.5 text-[11px] text-slate-400 dark:text-gray-500">Os chamados continuam no núcleo em que foram criados; só o responsável muda. Só chamados em andamento são transferidos.</p>
+            <label className="mt-2.5 flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200">
+              <input type="checkbox" checked={moveNucleo} onChange={(e) => setMoveNucleo(e.target.checked)} />
+              Transferir para o núcleo do técnico{techNucleo ? ` (${techNucleo})` : ""}
+            </label>
+            <p className="mt-1.5 text-[11px] text-slate-400 dark:text-gray-500">{moveNucleo && techNucleo ? `Os chamados vão para o núcleo ${techNucleo}, junto com o técnico.` : "Os chamados continuam no núcleo em que estão; só o responsável muda."} Só chamados em andamento são transferidos.</p>
           </div>
         </BulkDialog>
       )}

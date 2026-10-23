@@ -10,15 +10,17 @@ import Tag from "../../components/kit/Tag";
 import { PRIORITY_OPTIONS } from "../tickets/constants";
 import OsLine from "../tickets/components/OsLine";
 import PriorityIcon from "../tickets/components/PriorityIcon";
+import NucleoCheck, { nucleoChange } from "../tickets/components/NucleoCheck";
 import { useDock } from "../dock/DockContext";
 import PeekShell, { PeekSection } from "./PeekShell";
 import useQuickAction from "./useQuickAction";
 
 // Resumo do chamado no painel lateral. As ações rápidas reaproveitam as chamadas e as regras
 // que já existem no servidor (mudar de status continua só na tela completa):
-//  - Assumir: Aberto → Visualizado com o técnico escolhido; o chamado passa para o núcleo de
-//    quem assume. O servidor recusa se houver aprovação pendente ou se já tiver técnico.
-//  - Transferir: troca o técnico de um chamado já em andamento.
+//  - Assumir: Aberto → Visualizado com quem clicou; o chamado fica no núcleo dele, a menos que
+//    "Levar para o meu núcleo" esteja marcada. O servidor recusa se houver aprovação pendente.
+//  - Transferir: troca o técnico de um chamado já em andamento ("Transferir para o núcleo do
+//    técnico", marcada por padrão, leva o chamado junto).
 
 const IN_PROGRESS = ["VIEWED", "EN_ROUTE", "IN_SERVICE", "PAUSADO", "MANUTENCAO"];
 const when = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -49,6 +51,8 @@ export default function TicketPeek({ id }) {
   const [error, setError] = useState("");
   const [technicians, setTechnicians] = useState(null);
   const [transferTo, setTransferTo] = useState("");
+  const [moveNucleo, setMoveNucleo] = useState(true);
+  const [bringNucleo, setBringNucleo] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -61,7 +65,7 @@ export default function TicketPeek({ id }) {
     }
   }, [id]);
 
-  useEffect(() => { setT(null); setError(""); setTransferTo(""); load(); }, [load]);
+  useEffect(() => { setT(null); setError(""); setTransferTo(""); setMoveNucleo(true); setBringNucleo(false); load(); }, [load]);
 
   // Mantém o resumo em dia quando o chamado muda (inclusive por ações feitas aqui mesmo)
   useEffect(() => {
@@ -82,17 +86,19 @@ export default function TicketPeek({ id }) {
   const canTransfer = !!t && IN_PROGRESS.includes(t.status) && (mine || user?.role === "ADMIN");
   const canPin = !!t && mine && !["COMPLETED", "CANCELADO"].includes(t.status);
   const pinned = dock.isPinned(id);
+  const showBring = canAssume && nucleoChange(t?.nucleoResponsavel, user?.nucleoResponsavel);
 
   function assume() {
-    // Assumir não muda o chamado de núcleo nem de unidade (o servidor mantém os do chamado)
+    // Assumir mantém o núcleo e a unidade do chamado, a menos que "Levar para o meu núcleo" esteja marcada
+    const bring = showBring && bringNucleo;
     if (takeover) {
       return action.run(async () => {
-        await api.patch(`/tickets/${id}/assign`, { assignedTechId: user.id });
+        await api.patch(`/tickets/${id}/assign`, { assignedTechId: user.id, moveToTechNucleo: bring });
         dock.pin(t, { open: false });
       }, "Chamado assumido");
     }
     return action.run(async () => {
-      await api.post(`/tickets/${id}/transition`, { toStatus: "VIEWED", assignedTechId: user.id });
+      await api.post(`/tickets/${id}/transition`, { toStatus: "VIEWED", assignedTechId: user.id, moveToTechNucleo: bring || undefined });
       dock.pin(t, { open: false }); // chamado assumido já vai para a barra de fixados
     }, "Chamado assumido");
   }
@@ -104,7 +110,7 @@ export default function TicketPeek({ id }) {
 
   function transfer() {
     return action.run(async () => {
-      await api.patch(`/tickets/${id}/assign`, { assignedTechId: Number(transferTo) });
+      await api.patch(`/tickets/${id}/assign`, { assignedTechId: Number(transferTo), moveToTechNucleo: moveNucleo });
       setTransferTo("");
     }, "Chamado transferido");
   }
@@ -119,6 +125,9 @@ export default function TicketPeek({ id }) {
         <button type="button" disabled={action.busy} onClick={assume} className="btn-primary px-3 py-1.5 text-xs">
           <UserCheck size={14} /> Assumir
         </button>
+      )}
+      {showBring && (
+        <NucleoCheck checked={bringNucleo} onChange={setBringNucleo} label="Levar para o meu núcleo" nucleo={user.nucleoResponsavel} />
       )}
       {canPin && (
         <button
@@ -215,6 +224,15 @@ export default function TicketPeek({ id }) {
                 </select>
                 <button type="button" disabled={!transferTo || action.busy} onClick={transfer} className="btn-secondary px-3 py-1.5 text-xs">Transferir</button>
               </div>
+              {(() => {
+                const target = (technicians ?? []).find((x) => String(x.id) === String(transferTo))?.nucleoResponsavel;
+                return (
+                  <label className="mt-2 flex items-center gap-2 text-xs text-slate-600 dark:text-gray-300">
+                    <input type="checkbox" checked={moveNucleo} onChange={(e) => setMoveNucleo(e.target.checked)} />
+                    Transferir para o núcleo do técnico{target ? ` (${target})` : ""}
+                  </label>
+                );
+              })()}
             </PeekSection>
           )}
         </>
