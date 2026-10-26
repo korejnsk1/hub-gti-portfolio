@@ -12,6 +12,7 @@ import { osBlockers } from "../workorders/blockers";
 import { fmtDate, osCardMeta, osHeading } from "../workorders/utils";
 import PeekShell, { PeekSection } from "./PeekShell";
 import useQuickAction from "./useQuickAction";
+import OsFlagChips from "../ticketFlags/OsFlagChips";
 
 // Resumo da OS no painel lateral. Ações rápidas: assumir a OS (entrar na equipe), sair dela e
 // adicionar outro técnico — mudar de status continua só na tela completa.
@@ -99,6 +100,7 @@ export default function OsPeek({ id }) {
               <span className={`h-2 w-2 rounded-full ${DOT[os.status] ?? "bg-slate-400"}`} /> {OS_STATUS_LABEL[os.status] ?? os.status}
             </span>
             {os.unit && <Tag>{os.unit.name}</Tag>}
+            <OsFlagChips flags={os.flags} max={6} size="md" />
           </div>
 
           {blockers.length > 0 && (

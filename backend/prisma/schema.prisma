@@ -629,6 +629,9 @@ model WorkOrderFlag {
   id           Int       @id @default(autoincrement())
   workOrderId  Int
   workOrder    WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  // Flag do catálogo (cor e nome); o nome fica copiado em `label` para o histórico sobreviver a renomear
+  typeId       Int?
+  type         WorkOrderFlagType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
   label        String
   createdAt    DateTime  @default(now())
   createdById  Int?
@@ -638,6 +641,18 @@ model WorkOrderFlag {
   resolvedBy   User?     @relation("WorkOrderFlagResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
 
   @@index([workOrderId])
+}
+
+// Catálogo das flags de OS (ADMIN): separam as OS no painel, coloridas ao lado do título
+model WorkOrderFlagType {
+  id          Int             @id @default(autoincrement())
+  label       String          @unique @db.VarChar(40)
+  color       String          @db.VarChar(7)
+  description String?         @db.VarChar(200)
+  active      Boolean         @default(true)
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
+  flags       WorkOrderFlag[]
 }
 
 model WorkOrderAsset {

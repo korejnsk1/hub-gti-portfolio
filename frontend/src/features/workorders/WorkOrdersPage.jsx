@@ -23,6 +23,7 @@ import useWorkOrdersData from "./useWorkOrdersData";
 import { fmtDate, osCardMeta } from "./utils";
 import CreateOsModal from "./CreateOsModal";
 import OsAdvancedFilters from "./components/OsAdvancedFilters";
+import { useOsFlagTypes } from "../ticketFlags/flags";
 import OsPendingView from "./components/OsPendingView";
 import OsRow from "./components/OsRow";
 import OsBoard from "./components/OsBoard";
@@ -58,6 +59,7 @@ export default function WorkOrdersPage() {
   const f = useWorkOrderFilters();
   const { filters } = f;
   const data = useWorkOrdersData({ ...filters, historyActive: isHistory, histRange });
+  const flagTypes = useOsFlagTypes();
   const boardMoves = useOsBoardMoves({ reload: data.reload });
 
   // Abre o formulário quando vindo de outra tela (?newOs=1), com os dados de origem preenchidos
@@ -149,6 +151,11 @@ export default function WorkOrdersPage() {
     filters.tipoFilter && !topTypes.some((t) => String(t.id) === filters.tipoFilter) && { key: "tipo", label: `Tipo: ${nameOf(data.types, filters.tipoFilter)}`, onClear: () => f.setTipoFilter("") },
     filters.unitFilter && { key: "unit", label: `Núcleo: ${nameOf(data.units, filters.unitFilter)}`, onClear: () => f.setUnitFilter("") },
     filters.dateFilter && { key: "date", label: `Criada em ${fmtDate(`${filters.dateFilter}T00:00:00`)}`, onClear: () => f.setDateFilter("") },
+    filters.flagFilter && {
+      key: "flag",
+      label: `Flag: ${filters.flagFilter === "any" ? "alguma" : filters.flagFilter === "none" ? "sem flag" : flagTypes.find((t) => String(t.id) === filters.flagFilter)?.label ?? "removida"}`,
+      onClear: () => f.setFlagFilter(""),
+    },
   ].filter(Boolean);
 
   const toolbarRight = (
@@ -218,7 +225,7 @@ export default function WorkOrdersPage() {
           quickChips={quickChips}
           filtersCount={activeSummary.length}
           filtersContent={
-            <OsAdvancedFilters options={data} filters={filters} setters={f} onClear={f.clearAll} canClear={f.hasFilters} />
+            <OsAdvancedFilters options={{ ...data, flagTypes }} filters={filters} setters={f} onClear={f.clearAll} canClear={f.hasFilters} />
           }
           activeSummary={activeSummary}
           right={toolbarRight}

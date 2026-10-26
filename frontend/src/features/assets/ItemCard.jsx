@@ -54,7 +54,7 @@ export default function ItemCard({ asset, showCatalog }) {
       {asset.flags?.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {asset.flags.map((f) => (
-            <span key={f.id} className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+            <span key={f.id} className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium" style={{ backgroundColor: `${f.color ?? "#f59e0b"}1f`, color: f.color ?? "#f59e0b", boxShadow: `inset 0 0 0 1px ${f.color ?? "#f59e0b"}55` }}>
               <Flag size={9} className="shrink-0" /> {f.label}
             </span>
           ))}

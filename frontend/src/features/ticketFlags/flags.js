@@ -3,41 +3,52 @@ import { api } from "../../lib/api";
 
 // Flags de pausa do chamado: as duas padrão ("Pausado" e "Em manutenção", status próprios) e as
 // criadas pelo ADMIN em Configurações › Flags de chamado, que pausam o chamado em PAUSADO com o nome
-// e a cor delas. Cada tela que abre a escolha busca a lista de novo (flag criada em outra aba aparece);
-// enquanto isso mostra a que já tinha.
+// e a cor delas. Também o catálogo das flags de OS (etiquetas que separam as OS no painel).
 
 export const BUILT_IN_FLAGS = [
   { key: "pause", label: "Pausado", color: "#71717a", description: "Pausa comum: o SLA para até retomar." },
   { key: "maintenance", label: "Em manutenção", color: "#f97316", description: "Equipamento em manutenção (interna ou externa)." },
 ];
 
-let cache = null;
-const listeners = new Set();
-
-function load() {
-  cache ??= api.get("/ticket-flags").then((r) => r.data).catch(() => { cache = null; return []; });
-  return cache;
+// Catálogo de flags vindo de um endpoint (chamados: /ticket-flags; OS: /os-flag-types). Cada tela que
+// usa a lista busca de novo ao abrir — mostra a anterior enquanto a nova chega — e a tela de
+// administração avisa quando algo muda.
+function createCatalog(url) {
+  let cache = null;
+  const listeners = new Set();
+  const load = () => (cache ??= api.get(url).then((r) => r.data).catch(() => { cache = null; return []; }));
+  function invalidate() {
+    cache = null;
+    listeners.forEach((fn) => fn());
+  }
+  function useList() {
+    const [list, setList] = useState([]);
+    useEffect(() => {
+      let alive = true;
+      let fresh = false;
+      const refresh = () => load().then((l) => { fresh = true; if (alive) setList(l); });
+      const previous = cache;
+      cache = null;
+      refresh();
+      previous?.then((l) => { if (alive && !fresh) setList(l); });
+      listeners.add(refresh);
+      return () => { alive = false; listeners.delete(refresh); };
+    }, []);
+    return list;
+  }
+  return { useList, invalidate };
 }
 
-export function invalidateTicketFlags() {
-  cache = null;
-  listeners.forEach((fn) => fn());
-}
+const ticketCatalog = createCatalog("/ticket-flags");
+const osCatalog = createCatalog("/os-flag-types");
+export const invalidateTicketFlags = ticketCatalog.invalidate;
+export const invalidateOsFlagTypes = osCatalog.invalidate;
+// Flags de OS ativas do catálogo, na ordem
+export const useOsFlagTypes = osCatalog.useList;
 
 // Opções para escolher ao pausar: as padrão primeiro, depois as personalizadas ativas, na ordem
 export function useTicketFlagOptions() {
-  const [custom, setCustom] = useState([]);
-  useEffect(() => {
-    let alive = true;
-    let fresh = false;
-    const refresh = () => load().then((list) => { fresh = true; if (alive) setCustom(list); });
-    const previous = cache;
-    cache = null;
-    refresh();
-    previous?.then((list) => { if (alive && !fresh) setCustom(list); });
-    listeners.add(refresh);
-    return () => { alive = false; listeners.delete(refresh); };
-  }, []);
+  const custom = ticketCatalog.useList();
   return [...BUILT_IN_FLAGS, ...custom.map((f) => ({ key: `flag:${f.id}`, id: f.id, label: f.label, color: f.color, description: f.description }))];
 }
 

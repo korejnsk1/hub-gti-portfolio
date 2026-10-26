@@ -300,7 +300,7 @@ function SidebarNavContent({
                 <Settings2 size={14} /> Tipos de OS
               </Link>
               <Link to="/painel/flags" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/flags"))}>
-                <Flag size={14} /> Flags de chamado
+                <Flag size={14} /> Flags
               </Link>
               <Link to="/painel/admin/catalogo-ativos" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/admin/catalogo-ativos"))}>
                 <Store size={14} /> Catálogo de Ativos

@@ -8,13 +8,22 @@ import { osCardMeta } from "./utils";
 // Dia (AAAA-MM-DD) em que a OS foi criada, no fuso do navegador
 const dayOf = (iso) => new Date(iso).toLocaleDateString("sv-SE");
 
-export function filterOrders(orders, { techFilter, searchQuery, onlyOverdue, tipoFilter, unitFilter, dateFilter }) {
+// flagFilter: "any" (alguma flag), "none" (sem flag) ou o id de uma flag do catálogo
+export function matchesOsFlag(o, flagFilter) {
+  const flags = o.flags ?? [];
+  if (flagFilter === "any") return flags.length > 0;
+  if (flagFilter === "none") return flags.length === 0;
+  return flags.some((f) => String(f.typeId) === String(flagFilter));
+}
+
+export function filterOrders(orders, { techFilter, searchQuery, onlyOverdue, tipoFilter, unitFilter, dateFilter, flagFilter }) {
   const q = searchQuery.trim().toLowerCase();
   return orders.filter((o) => {
     if (tipoFilter && String(o.tipo?.id) !== String(tipoFilter)) return false;
     if (unitFilter && String(o.unit?.id) !== String(unitFilter)) return false;
     if (dateFilter && dayOf(o.createdAt) !== dateFilter) return false;
     if (techFilter && !o.tecnicos.some((t) => t.id === Number(techFilter))) return false;
+    if (flagFilter && !matchesOsFlag(o, flagFilter)) return false;
     if (onlyOverdue && !osCardMeta(o).overdue) return false;
     if (q) {
       const local = (o.formData?.local || o.formData?.nomeEvento || "").toLowerCase();

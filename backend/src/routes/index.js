@@ -98,7 +98,10 @@ import {
   createUnit, updateUnit, deleteUnit, listMovements as listInventoryMovements,
 } from "../controllers/inventoryController.js";
 import { authRequired, optionalAuth, requireRole } from "../middleware/auth.js";
-import { listTicketFlags, createTicketFlag, updateTicketFlag, deleteTicketFlag, reorderTicketFlags } from "../controllers/ticketFlagController.js";
+import {
+  listTicketFlags, createTicketFlag, updateTicketFlag, deleteTicketFlag, reorderTicketFlags,
+  listOsFlagTypes, createOsFlagType, updateOsFlagType, deleteOsFlagType, reorderOsFlagTypes,
+} from "../controllers/ticketFlagController.js";
 import sectorRoutes from "./sectors.js";
 
 const isTest = () => process.env.NODE_ENV === "test";
@@ -303,6 +306,12 @@ router.post("/work-orders/:id/recipient",           ...staffAccess, setWorkOrder
 router.post("/work-orders/:id/delivery-term/guest", ...staffAccess, confirmGuestDelivery);
 router.post("/work-orders/:id/tecnicos",            ...staffAccess, addTecnico);
 router.delete("/work-orders/:id/tecnicos/:userId",  ...staffAccess, removeTecnico);
+// Catálogo das flags de OS (o ADMIN cria; a equipe aplica nas OS)
+router.get("/os-flag-types",           ...staffAccess, listOsFlagTypes);
+router.post("/os-flag-types",          authRequired, requireRole("ADMIN"), createOsFlagType);
+router.patch("/os-flag-types/reorder", authRequired, requireRole("ADMIN"), reorderOsFlagTypes);
+router.patch("/os-flag-types/:id",     authRequired, requireRole("ADMIN"), updateOsFlagType);
+router.delete("/os-flag-types/:id",    authRequired, requireRole("ADMIN"), deleteOsFlagType);
 router.post("/work-orders/:id/flags",                ...staffAccess, addWorkOrderFlag);
 router.patch("/work-orders/:id/flags/:flagId/resolve", ...staffAccess, resolveWorkOrderFlag);
 router.delete("/work-orders/:id/flags/:flagId",       ...staffAccess, deleteWorkOrderFlag);

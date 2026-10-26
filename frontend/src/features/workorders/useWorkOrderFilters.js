@@ -12,6 +12,7 @@ export default function useWorkOrderFilters() {
   const [tipoFilter, setTipoFilter] = useState(saved.tipoFilter ?? "");
   const [unitFilter, setUnitFilter] = useState(saved.unitFilter ?? "");
   const [techFilter, setTechFilter] = useState(saved.techFilter ?? "");
+  const [flagFilter, setFlagFilter] = useState(saved.flagFilter ?? "");
   const [dateFilter, setDateFilter] = useState(saved.dateFilter ?? "");
   const [searchQuery, setSearchQuery] = useState(saved.searchQuery ?? "");
   const [onlyOverdue, setOnlyOverdue] = useState(saved.onlyOverdue ?? false);
@@ -20,20 +21,20 @@ export default function useWorkOrderFilters() {
 
   useEffect(() => {
     localStorage.setItem(OS_FILTERS_KEY, JSON.stringify({
-      statusFilter, tipoFilter, unitFilter, techFilter, dateFilter, searchQuery, onlyOverdue, sortField, sortDir,
+      statusFilter, tipoFilter, unitFilter, techFilter, flagFilter, dateFilter, searchQuery, onlyOverdue, sortField, sortDir,
     }));
-  }, [statusFilter, tipoFilter, unitFilter, techFilter, dateFilter, searchQuery, onlyOverdue, sortField, sortDir]);
+  }, [statusFilter, tipoFilter, unitFilter, techFilter, flagFilter, dateFilter, searchQuery, onlyOverdue, sortField, sortDir]);
 
   const clearAll = useCallback(() => {
-    setStatusFilter(""); setTipoFilter(""); setUnitFilter(""); setTechFilter(""); setDateFilter("");
+    setStatusFilter(""); setTipoFilter(""); setUnitFilter(""); setTechFilter(""); setFlagFilter(""); setDateFilter("");
     setSearchQuery(""); setOnlyOverdue(false);
   }, []);
 
-  const hasFilters = !!(tipoFilter || unitFilter || dateFilter || techFilter || onlyOverdue || searchQuery.trim());
+  const hasFilters = !!(tipoFilter || unitFilter || dateFilter || techFilter || flagFilter || onlyOverdue || searchQuery.trim());
 
   return {
-    filters: { statusFilter, tipoFilter, unitFilter, techFilter, dateFilter, searchQuery, onlyOverdue, sortField, sortDir },
-    setStatusFilter, setTipoFilter, setUnitFilter, setTechFilter, setDateFilter, setSearchQuery,
+    filters: { statusFilter, tipoFilter, unitFilter, techFilter, flagFilter, dateFilter, searchQuery, onlyOverdue, sortField, sortDir },
+    setStatusFilter, setTipoFilter, setUnitFilter, setTechFilter, setFlagFilter, setDateFilter, setSearchQuery,
     setOnlyOverdue, setSortField, setSortDir,
     clearAll, hasFilters,
   };

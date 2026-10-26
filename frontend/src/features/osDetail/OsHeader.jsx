@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Edit2, ExternalLink, MoreHorizontal, Package, PackageCheck, Plus, RotateCcw, Trash2, Webhook, Wrench } from "lucide-react";
 import Popover from "../../components/kit/Popover";
 import { STATUS_LABEL, STATUS_STYLE, TRANSITION_CONFIG } from "./constants";
+import OsFlagChips from "../ticketFlags/OsFlagChips";
 
 // Cabeçalho da OS, fixo ao rolar: número, tipo e situação à esquerda; à direita as ações do momento
 // (iniciar/concluir em destaque) e um menu "⋯" com o que é menos frequente (cancelar, disparos, excluir).
@@ -47,6 +48,7 @@ export default function OsHeader({ os, types, canEdit, editing, isAdmin, webhook
         <span className="font-mono text-base font-semibold text-slate-900 dark:text-gray-100">{os.osNumber}</span>
         {os.tipo && <span className="rounded px-1.5 py-0.5 text-xs font-medium" style={{ backgroundColor: `${os.tipo.color}22`, color: os.tipo.color }}>{os.tipo.name}</span>}
         <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[os.status] || ""}`}>{STATUS_LABEL[os.status] || os.status}</span>
+        <OsFlagChips flags={os.flags} max={6} size="md" />
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {transitions.map((next) => {

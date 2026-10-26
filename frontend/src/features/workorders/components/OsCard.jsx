@@ -10,6 +10,7 @@ import { osAge } from "../age";
 import { osBlockers } from "../blockers";
 import { fmtDate, osCardMeta, osHeading, tipoTint } from "../utils";
 import ChainDots from "./ChainDots";
+import OsFlagChips from "../../ticketFlags/OsFlagChips";
 
 // Cartão do quadro de OS (estilo Jira). Disposição:
 //   ┌ ícone  Categoria (título)                    [avatar do técnico] ┐
@@ -65,6 +66,7 @@ export default function OsCard({ os }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className={titleCls}>{heading.title}</p>
+          <OsFlagChips flags={os.flags} className="mt-1" />
           {heading.name && <p className={titleCls}>{heading.name}</p>}
           {heading.secondary && <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-gray-500">{heading.secondary}</p>}
         </div>

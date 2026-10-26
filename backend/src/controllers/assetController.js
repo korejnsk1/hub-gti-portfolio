@@ -48,7 +48,7 @@ const include = {
       workOrder: {
         include: {
           tipo:  { select: { id: true, name: true, color: true } },
-          flags: { where: { resolvedAt: null }, orderBy: { createdAt: "asc" } },
+          flags: { where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, include: { type: { select: { color: true } } } },
         },
       },
     },
@@ -113,7 +113,7 @@ function fmt(a) {
       status:    link.workOrder.status,
       tipo:      link.workOrder.tipo ? { id: link.workOrder.tipo.id, name: link.workOrder.tipo.name, color: link.workOrder.tipo.color } : null,
       createdAt: link.workOrder.createdAt,
-      flags:     (link.workOrder.flags ?? []).map((f) => ({ id: f.id, label: f.label, createdAt: f.createdAt })),
+      flags:     (link.workOrder.flags ?? []).map((f) => ({ id: f.id, label: f.label, color: f.type?.color ?? "#f59e0b", createdAt: f.createdAt })),
     })),
     // Flags ativas — só das OS's ainda em andamento (ABERTA/EM_ANDAMENTO), para o item
     // no Parqueamento mostrar apenas o que está de fato pendente agora, não histórico.
@@ -122,6 +122,7 @@ function fmt(a) {
       .flatMap((link) => (link.workOrder.flags ?? []).map((f) => ({
         id:        f.id,
         label:     f.label,
+        color:     f.type?.color ?? "#f59e0b",
         createdAt: f.createdAt,
         osNumber:  link.workOrder.osNumber,
         workOrderId: link.workOrder.id,
@@ -236,7 +237,7 @@ export async function listAssets(req, res) {
             workOrder: {
               select: {
                 id: true, osNumber: true, status: true,
-                flags: { where: { resolvedAt: null }, select: { id: true, label: true, createdAt: true } },
+                flags: { where: { resolvedAt: null }, select: { id: true, label: true, createdAt: true, type: { select: { color: true } } } },
               },
             },
           },

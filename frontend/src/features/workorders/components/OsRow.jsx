@@ -5,6 +5,7 @@ import { usePeek } from "../../peek/PeekContext";
 import { OS_STATUS_LABEL } from "../../../lib/osConstants";
 import { OS_COLUMNS } from "../constants";
 import { fmtDate, osCardMeta, osHeading, tipoTint } from "../utils";
+import OsFlagChips from "../../ticketFlags/OsFlagChips";
 
 // Linha da visão em lista: mesma informação do cartão (categoria como título; em evento, o
 // nome do evento logo abaixo, mais local e início), com o status ao lado (ponto + nome) já que
@@ -35,6 +36,7 @@ export default function OsRow({ os, extra = null }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
           <span className={titleCls}>{heading.title}</span>
+          <OsFlagChips flags={os.flags} max={4} />
           <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400">
             <span className={`h-2 w-2 rounded-full ${DOT[os.status] ?? "bg-slate-400"}`} />
             {OS_STATUS_LABEL[os.status] ?? os.status}

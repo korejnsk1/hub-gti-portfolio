@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { SORT_FIELDS } from "../constants";
 
-// Conteúdo do painel "Filtros" da página de OS: tipo, núcleo, data de criação, técnico e ordenação.
+// Conteúdo do painel "Filtros" da página de OS: tipo, flag, núcleo, data de criação, técnico e ordenação.
 
 function Field({ label, children }) {
   return (
@@ -22,6 +22,16 @@ export default function OsAdvancedFilters({ options, filters, setters, onClear, 
             <select className={sel} value={filters.tipoFilter} onChange={(e) => setters.setTipoFilter(e.target.value)}>
               <option value="">Todos</option>
               {options.types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </Field>
+        </div>
+        <div className="col-span-2">
+          <Field label="Flag">
+            <select className={sel} value={filters.flagFilter ?? ""} onChange={(e) => setters.setFlagFilter(e.target.value)} aria-label="Filtrar por flag">
+              <option value="">Todas</option>
+              <option value="any">Com alguma flag</option>
+              <option value="none">Sem flag</option>
+              {(options.flagTypes ?? []).map((t) => <option key={t.id} value={String(t.id)}>{t.label}</option>)}
             </select>
           </Field>
         </div>

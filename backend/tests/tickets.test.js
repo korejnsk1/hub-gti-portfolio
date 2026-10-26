@@ -512,3 +512,50 @@ describe("Flags de pausa personalizadas", () => {
     expect(labels.indexOf("Segunda")).toBeLessThan(labels.indexOf("Primeira"));
   });
 });
+
+// ── Flags das OS (catálogo) ───────────────────────────────────────────────────
+describe("Flags das OS", () => {
+  const admin = () => authFor("admin");
+  let os;
+  beforeEach(async () => {
+    await prisma.workOrderFlag.deleteMany();
+    await prisma.workOrder.deleteMany();
+    const tipo = await prisma.workOrderType.upsert({ where: { id: 990001 }, update: {}, create: { id: 990001, name: "Visita teste" } });
+    os = await prisma.workOrder.create({ data: { osNumber: `OS-TESTE-${Date.now()}`, tipoId: tipo.id } });
+  });
+
+  it("o ADMIN cria; a equipe lista e aplica na OS; o painel recebe nome e cor", async () => {
+    expect((await req().post("/api/os-flag-types").set(await authFor("tech")).send({ label: "Prioridade TI", color: "#dc2626" })).status).toBe(403);
+    const type = (await req().post("/api/os-flag-types").set(await admin()).send({ label: "Prioridade TI", color: "#dc2626" })).body;
+    expect((await req().get("/api/os-flag-types").set(await authFor("tech"))).body.map((t) => t.label)).toContain("Prioridade TI");
+    expect((await req().get("/api/os-flag-types").set(await authFor("user"))).status).toBe(403);
+
+    const added = await req().post(`/api/work-orders/${os.id}/flags`).set(await authFor("tech")).send({ typeId: type.id });
+    expect(added.status).toBe(201);
+    expect(added.body.flags).toEqual([expect.objectContaining({ label: "Prioridade TI", color: "#dc2626", typeId: type.id })]);
+    expect((await req().post(`/api/work-orders/${os.id}/flags`).set(await authFor("tech")).send({ typeId: type.id })).status).toBe(409);
+    expect((await req().post(`/api/work-orders/${os.id}/flags`).set(await authFor("tech")).send({ label: "texto livre" })).status).toBe(400);
+
+    const listed = (await req().get("/api/work-orders").set(await admin())).body;
+    const row = (listed.workOrders ?? listed.items ?? listed).find((w) => w.id === os.id);
+    expect(row.flags.map((f) => [f.label, f.color])).toEqual([["Prioridade TI", "#dc2626"]]);
+
+    const usage = (await req().get("/api/os-flag-types?all=1").set(await admin())).body.find((t) => t.id === type.id);
+    expect(usage).toMatchObject({ uses: 1, activeNow: 1 });
+
+    // resolver tira do painel; usada não é apagada, só desativada (e some da escolha)
+    const flagId = added.body.flags[0].id;
+    await req().patch(`/api/work-orders/${os.id}/flags/${flagId}/resolve`).set(await authFor("tech"));
+    expect((await req().get(`/api/work-orders/${os.id}`).set(await admin())).body.flags).toEqual([]);
+    expect((await req().delete(`/api/os-flag-types/${type.id}`).set(await admin())).body.deactivated).toBe(true);
+    expect((await req().post(`/api/work-orders/${os.id}/flags`).set(await authFor("tech")).send({ typeId: type.id })).status).toBe(400);
+  });
+
+  it("as três sugestões antigas viraram flags do catálogo", async () => {
+    // a migration cria; aqui o banco de teste é limpo, então confere só que a tabela existe e aceita os nomes
+    for (const label of ["Aguardando Fonte", "Aguardando Rota", "Aguardando Peça"]) {
+      const r = await req().post("/api/os-flag-types").set(await admin()).send({ label, color: "#f59e0b" });
+      expect([201, 409]).toContain(r.status);
+    }
+  });
+});

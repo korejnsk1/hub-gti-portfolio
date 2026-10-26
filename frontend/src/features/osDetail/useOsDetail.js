@@ -110,11 +110,7 @@ export default function useOsDetail(id) {
   const linkTicket = (ticketId) => act(() => api.post(`/work-orders/${id}/tickets`, { ticketId }), "Erro ao vincular chamado");
   const unlinkTicket = (ticketId) => act(() => api.delete(`/work-orders/${id}/tickets/${ticketId}`), "Erro ao desvincular chamado");
   const resolveFlag = (flagId) => act(() => api.patch(`/work-orders/${id}/flags/${flagId}/resolve`), "Erro ao resolver flag");
-  const addFlag = (label) => {
-    const trimmed = label.trim();
-    if (!trimmed) return null;
-    return act(() => api.post(`/work-orders/${id}/flags`, { label: trimmed }), "Erro ao adicionar flag");
-  };
+  const addFlag = (typeId) => act(() => api.post(`/work-orders/${id}/flags`, { typeId }), "Erro ao adicionar flag");
   const setAuthorizer = (authorizerId) => act(() => api.post(`/work-orders/${id}/authorizer`, { authorizerId }), "Erro ao definir autorizador");
   const setRecipient = (recipientId) => act(() => api.post(`/work-orders/${id}/recipient`, { recipientId }), "Erro ao definir destinatário");
 

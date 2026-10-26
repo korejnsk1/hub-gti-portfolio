@@ -5,50 +5,59 @@ import { Spinner, StatusBadge } from "../../components/ui";
 import { ASSET_STATUS_LABEL, ASSET_STATUS_STYLE, STATUS_LABEL, STATUS_STYLE } from "./constants";
 import { InfoRow, fmtFieldValue } from "./format";
 import SectionCard, { LinkAction } from "../../components/kit/SectionCard";
+import { useAuth } from "../../context/AuthContext";
+import { useOsFlagTypes } from "../ticketFlags/flags";
+import { FlagChip } from "../ticketFlags/OsFlagChips";
 
-// Cartões da coluna principal da OS (depois das informações): pendências (flags), ativos, OS
+// Cartões da coluna principal da OS (depois das informações): flags, ativos, OS
 // pré-requisito, imagens e chamados vinculados.
 
-const SUGGESTED_FLAGS = ["Aguardando Fonte", "Aguardando Rota", "Aguardando Peça"];
-
-// Pendências rápidas (ex.: aguardando peça). Aparecem no item do Parqueamento vinculado enquanto a OS
-// está ativa.
+// Flags da OS, do catálogo criado pelo ADMIN (Configurações › Flags › OS): aparecem coloridas ao lado
+// do título no painel e servem de filtro. Também aparecem no item do Parqueamento vinculado enquanto a
+// OS está ativa. Tirar a flag = resolvê-la (fica no histórico da OS).
 export function FlagsCard({ os, onAdd, onResolve }) {
-  const [input, setInput] = useState("");
-  const [saving, setSaving] = useState(false);
+  const { user } = useAuth();
+  const types = useOsFlagTypes();
+  const [saving, setSaving] = useState(null);
   if (["CONCLUIDA", "CANCELADA"].includes(os.status)) return null;
 
-  async function add(label) {
-    setSaving(true);
-    const ok = await onAdd(label);
-    setSaving(false);
-    if (ok) setInput("");
+  async function add(type) {
+    setSaving(type.id);
+    await onAdd(type.id);
+    setSaving(null);
   }
-  const free = SUGGESTED_FLAGS.filter((s) => !os.flags?.some((f) => f.label.toLowerCase() === s.toLowerCase()));
+  const applied = new Set((os.flags ?? []).map((f) => f.typeId).filter(Boolean));
+  const free = types.filter((t) => !applied.has(t.id));
 
   return (
-    <SectionCard icon={Flag} title="Flags" label="Flags">
-      {os.flags?.length > 0 && (
+    <SectionCard
+      icon={Flag} title="Flags" label="Flags"
+      action={user?.role === "ADMIN" && <Link to="/painel/flags?tipo=os" className="text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">Gerenciar</Link>}
+    >
+      {os.flags?.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {os.flags.map((f) => (
-            <span key={f.id} className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 py-1 pl-3 pr-1.5 text-xs font-medium text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-              {f.label}
-              <button type="button" onClick={() => onResolve(f.id)} title="Resolver flag" aria-label={`Resolver flag ${f.label}`} className="rounded-full p-0.5 transition hover:bg-amber-200 dark:hover:bg-amber-800/50"><X size={12} /></button>
-            </span>
+            <FlagChip key={f.id} flag={f} size="md">
+              <button type="button" onClick={() => onResolve(f.id)} title="Tirar a flag" aria-label={`Tirar a flag ${f.label}`} className="-mr-1 rounded-full p-0.5 transition hover:bg-black/10 dark:hover:bg-white/10"><X size={12} /></button>
+            </FlagChip>
           ))}
         </div>
+      ) : (
+        <p className="text-xs text-slate-400 dark:text-gray-500">Sem flags. Elas aparecem ao lado do título da OS no painel.</p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <input type="text" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(input); }} placeholder="Ex: Aguardando Fonte" aria-label="Nova flag" className="field-input min-w-[160px] flex-1 text-sm" />
-        <button type="button" onClick={() => add(input)} disabled={!input.trim() || saving} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50">{saving ? "..." : "Adicionar"}</button>
-      </div>
       {free.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {free.map((s) => (
-            <button key={s} type="button" onClick={() => add(s)} disabled={saving} className="rounded-full border border-slate-200 px-2.5 py-1 text-[11px] text-slate-500 transition hover:border-brand-400 hover:text-brand-600 disabled:opacity-50 dark:border-gray-700 dark:text-gray-400 dark:hover:text-brand-400">+ {s}</button>
+        <div role="group" aria-label="Adicionar flag" className="flex flex-wrap gap-1.5">
+          {free.map((t) => (
+            <button
+              key={t.id} type="button" onClick={() => add(t)} disabled={saving != null} title={t.description || undefined}
+              className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[11px] text-slate-600 transition hover:border-solid disabled:opacity-50 dark:border-gray-600 dark:text-gray-300"
+            >
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: t.color }} /> {saving === t.id ? "..." : `+ ${t.label}`}
+            </button>
           ))}
         </div>
       )}
+      {types.length === 0 && <p className="text-[11px] text-slate-400 dark:text-gray-500">Nenhuma flag de OS cadastrada{user?.role === "ADMIN" ? "." : " — peça a um administrador."}</p>}
     </SectionCard>
   );
 }

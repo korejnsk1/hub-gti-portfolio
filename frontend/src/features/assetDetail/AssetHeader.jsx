@@ -58,7 +58,7 @@ export default function AssetHeader({ asset, canCreateOs, editing, isAdmin, on }
         {asset.flags?.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {asset.flags.map((f) => (
-              <Link key={f.id} to={`/painel/os/${f.workOrderId}`} title={`Flag da OS ${f.osNumber}`} className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 transition hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300 dark:hover:bg-amber-900/40">
+              <Link key={f.id} to={`/painel/os/${f.workOrderId}`} title={`Flag da OS ${f.osNumber}`} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition hover:brightness-95" style={{ backgroundColor: `${f.color ?? "#f59e0b"}1f`, color: f.color ?? "#f59e0b", boxShadow: `inset 0 0 0 1px ${f.color ?? "#f59e0b"}55` }}>
                 <Flag size={10} className="shrink-0" /> {f.label}
               </Link>
             ))}

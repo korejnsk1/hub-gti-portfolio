@@ -181,6 +181,9 @@ export function formatOs(os) {
     flags: (os.flags ?? []).map((f) => ({
       id:         f.id,
       label:      f.label,
+      typeId:     f.typeId ?? null,
+      // Flag antiga de texto livre (sem catálogo) fica âmbar, como era
+      color:      f.type?.color ?? "#f59e0b",
       createdAt:  f.createdAt,
       createdBy:  f.createdBy ? { id: f.createdBy.id, name: f.createdBy.name } : null,
       resolvedAt: f.resolvedAt ?? null,
@@ -237,6 +240,8 @@ const osListInclude = {
   tecnicos:  { include: { user: { select: { id: true, name: true, unitId: true } } } },
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
   assets:    { include: { asset: { select: { id: true, tombo: true, hostname: true } } } },
+  // Flags abertas aparecem ao lado do título da OS no painel
+  flags:     { where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, select: { id: true, label: true, typeId: true, createdAt: true, type: { select: { color: true } } } },
 };
 
 export const osInclude = {
@@ -248,7 +253,7 @@ export const osInclude = {
   tecnicos:  { include: { user: { select: { id: true, name: true, unitId: true, cpf: true } } } },
   tickets:   { include: { ticket: { select: { id: true, ticketNumber: true, requesterName: true, department: true, status: true } } } },
   assets:    { include: { asset: { select: assetSelect } } },
-  flags:     { where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, include: { createdBy: { select: { id: true, name: true } } } },
+  flags:     { where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, include: { createdBy: { select: { id: true, name: true } }, type: { select: { color: true } } } },
   images:    { select: { id: true, workOrderId: true, filename: true, originalName: true, size: true, createdAt: true, createdBy: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
   requestedItems: {
     orderBy: { createdAt: "asc" },
@@ -1300,19 +1305,21 @@ export async function removeTecnico(req, res) {
   }
 }
 
-const flagSchema = z.object({ label: z.string().trim().min(1).max(100) });
-
+// POST /work-orders/:id/flags { typeId } — aplica uma flag do catálogo (Configurações › Flags › OS)
 export async function addWorkOrderFlag(req, res) {
   try {
     const id = Number(req.params.id);
-    const parsed = flagSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: "Descrição da flag é obrigatória" });
+    const typeId = Number(req.body?.typeId);
+    const type = Number.isInteger(typeId) ? await prisma.workOrderFlagType.findUnique({ where: { id: typeId } }) : null;
+    if (!type || !type.active) return res.status(400).json({ error: "Escolha uma flag ativa do catálogo" });
 
     const os = await prisma.workOrder.findUnique({ where: { id } });
     if (!os) return res.status(404).json({ error: "OS não encontrada" });
+    const already = await prisma.workOrderFlag.findFirst({ where: { workOrderId: id, typeId, resolvedAt: null } });
+    if (already) return res.status(409).json({ error: "A OS já está com essa flag" });
 
     await prisma.workOrderFlag.create({
-      data: { workOrderId: id, label: parsed.data.label, createdById: req.user.id },
+      data: { workOrderId: id, typeId, label: type.label, createdById: req.user.id },
     });
 
     const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
