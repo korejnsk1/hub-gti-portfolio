@@ -6,7 +6,8 @@ import { api } from "../../lib/api";
 // e a cor delas. Também o catálogo das flags de OS (etiquetas que separam as OS no painel).
 
 export const BUILT_IN_FLAGS = [
-  { key: "pause", label: "Pausado", color: "#71717a", description: "Pausa comum: o SLA para até retomar." },
+  // Pausa comum, sem etiqueta: é a opção marcada ao pausar (o status e a coluna já dizem "Pausado")
+  { key: "pause", label: "Nenhuma flag", filterLabel: "Pausado sem flag", color: "#71717a", none: true, description: "Só pausa, sem etiqueta: o SLA para até retomar." },
   { key: "maintenance", label: "Em manutenção", color: "#f97316", description: "Equipamento em manutenção (interna ou externa)." },
 ];
 

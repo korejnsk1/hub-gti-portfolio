@@ -75,7 +75,7 @@ export default function TicketCard({ ticket: t, unreadMsgCount = 0, onClearUnrea
           <StatusBadge status={t.status} flag={t.pauseFlag} />
         ))}
       </div>
-      <OsLine activeWorkOrder={t.activeWorkOrder} />
+      <OsLine activeWorkOrder={t.activeWorkOrder} osSteps={t.osSteps} />
 
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">

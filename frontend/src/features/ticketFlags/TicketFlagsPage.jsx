@@ -70,8 +70,10 @@ function FlagForm({ initial = EMPTY, submitLabel, busy, placeholder, hint, onSub
   );
 }
 
-function Dot({ color }) {
-  return <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
+function Dot({ color, hollow = false }) {
+  return hollow
+    ? <span className="h-3 w-3 shrink-0 rounded-full border-2" style={{ borderColor: color }} />
+    : <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
 }
 
 export default function TicketFlagsPage() {
@@ -152,7 +154,7 @@ export default function TicketFlagsPage() {
             <ul className="card divide-y divide-slate-100 overflow-hidden dark:divide-gray-700/60">
               {BUILT_IN_FLAGS.map((f) => (
                 <li key={f.key} className="flex items-center gap-3 px-4 py-3">
-                  <Dot color={f.color} />
+                  <Dot color={f.color} hollow={f.none} />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-slate-800 dark:text-gray-100">{f.label}</p>
                     <p className="truncate text-xs text-slate-500 dark:text-gray-400">{f.description}</p>
@@ -181,7 +183,7 @@ export default function TicketFlagsPage() {
                     </div>
                   ) : (
                     <div className={`flex items-center gap-3 px-4 py-3 ${f.active ? "" : "opacity-60"}`}>
-                      <Dot color={f.color} />
+                      <Dot color={f.color} hollow={f.none} />
                       <div className="min-w-0 flex-1">
                         <p className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-gray-100">
                           {f.label}

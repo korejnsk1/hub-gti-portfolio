@@ -5,8 +5,8 @@ import { useAuth } from "../../context/AuthContext";
 import { BulkDialog } from "../selection/BulkUi";
 import { useTicketFlagOptions } from "./flags";
 
-// Pausar um ou vários chamados escolhendo a flag (Pausado, Em manutenção ou uma personalizada) e o
-// motivo, que o solicitante vê. Usado na tela do chamado, no quadro (arrastar para "Pausado") e no lote.
+// Pausar um ou vários chamados escolhendo a flag (Nenhuma flag — a pausa comum, marcada por padrão —,
+// Em manutenção ou uma personalizada) e o motivo, que o solicitante vê. Usado na tela do chamado, no quadro (arrastar para "Pausado") e no lote.
 
 export function FlagPicker({ options, value, onChange }) {
   return (
@@ -19,7 +19,9 @@ export function FlagPicker({ options, value, onChange }) {
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition ${active ? "" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-gray-700"}`}
             style={active ? { backgroundColor: `${o.color}1f`, color: o.color, boxShadow: `inset 0 0 0 1.5px ${o.color}` } : undefined}
           >
-            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: o.color }} /> {o.label}
+            {o.none
+              ? <span className="h-2 w-2 shrink-0 rounded-full border-[1.5px]" style={{ borderColor: o.color }} />
+              : <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: o.color }} />} {o.label}
           </button>
         );
       })}

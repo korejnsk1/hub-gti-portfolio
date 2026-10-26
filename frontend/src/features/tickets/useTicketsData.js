@@ -148,14 +148,16 @@ export default function useTicketsData({ categoryFilter, historyActive, history:
 
     s.on("ticket:created", onCreated);
     s.on("ticket:updated", onUpdated);
-    // OS mudando de status também muda a tag exibida no chamado, mesmo quando isso não
+    // OS criada ou mudando de status muda a tag e a barra de etapas do chamado, mesmo quando isso não
     // dispara ticket:updated (só Manutenção/Entrega disparam)
+    s.on("workorder:created", onUpdated);
     s.on("workorder:updated", onUpdated);
     s.on("ticket:deleted", onDeleted);
     s.on("ticket:message", onMessage);
     return () => {
       s.off("ticket:created", onCreated);
       s.off("ticket:updated", onUpdated);
+      s.off("workorder:created", onUpdated);
       s.off("workorder:updated", onUpdated);
       s.off("ticket:deleted", onDeleted);
       s.off("ticket:message", onMessage);

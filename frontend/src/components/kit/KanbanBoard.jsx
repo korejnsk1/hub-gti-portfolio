@@ -70,6 +70,32 @@ function Column({ col, items, renderCard, emptyLabel, minColWidth, maxHeight, fi
   );
 }
 
+// Coluna escondida quando vazia (ex.: Cancelado) que aceita o cartão: durante o arrasto ela aparece como uma
+// faixa fixa no pé da tela em vez de entrar no quadro — se entrasse, as colunas encolheriam e a que estava
+// debaixo do cursor mudaria de lugar no meio do arrasto
+function FloatingDropZone({ col, zones }) {
+  const { setNodeRef, isOver } = useDroppable({ id: col.key, data: { label: col.label } });
+  const ref = useCallback((node) => {
+    setNodeRef(node);
+    if (node) zones.current.set(col.key, node); else zones.current.delete(col.key);
+  }, [setNodeRef, zones, col.key]);
+  return (
+    <div
+      ref={ref}
+      role="region"
+      aria-label={`Soltar em ${col.label}`}
+      className={`fixed bottom-4 left-1/2 z-50 flex h-14 w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm font-semibold shadow-card-md transition-colors duration-150 ${
+        isOver
+          ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/60 dark:text-brand-200"
+          : "border-slate-300 bg-white/95 text-slate-600 dark:border-gray-600 dark:bg-gray-900/95 dark:text-gray-300"
+      }`}
+    >
+      <span className={`h-2 w-2 rounded-full ${col.dot ?? ""}`} style={col.dotColor ? { backgroundColor: col.dotColor } : undefined} />
+      Solte aqui: {col.label}
+    </div>
+  );
+}
+
 function DraggableCard({ id, fromKey, pending, disabled, children }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id, data: { fromKey }, disabled: disabled || pending });
   return (
@@ -179,13 +205,46 @@ function DndBoard({ columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHe
     if (ok) setTimeout(() => setPending((p) => { if (!p[id]?.settled) return p; const { [id]: _drop, ...rest } = p; return rest; }), 6000);
   }
 
-  // Colunas que só aparecem com itens (ex.: Cancelada) aparecem durante o arrasto se aceitarem o cartão
-  const shown = columns.filter((c) => !(c.hideWhenEmpty && (placed[c.key] ?? []).length === 0) || drag?.verdicts?.[c.key] === true);
+  const hiddenEmpty = (c) => c.hideWhenEmpty && (placed[c.key] ?? []).length === 0;
+  const shown = columns.filter((c) => !hiddenEmpty(c));
+  const floating = drag ? columns.filter((c) => hiddenEmpty(c) && drag.verdicts[c.key] === true) : [];
+  const floatingZones = useRef(new Map());
+  const pointer = useRef(null);
+  const dragging = !!drag;
+
+  useEffect(() => {
+    if (!dragging) return undefined;
+    const track = (e) => {
+      const p = e.touches?.[0] ?? e;
+      pointer.current = { x: p.clientX, y: p.clientY };
+    };
+    window.addEventListener("mousemove", track, true);
+    window.addEventListener("touchmove", track, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener("mousemove", track, true);
+      window.removeEventListener("touchmove", track, { capture: true });
+      pointer.current = null;
+    };
+  }, [dragging]);
+
+  // A faixa é `fixed` e nasce depois do começo do arrasto: o retângulo que o dnd-kit mede para ela não acompanha
+  // a rolagem da página. Por isso ela é testada contra a posição real do ponteiro na tela, e vale por cima
+  // do pé de uma coluna que estiver embaixo dela.
+  const collisionDetection = useCallback((args) => {
+    const p = pointer.current;
+    if (p) {
+      for (const [key, node] of floatingZones.current) {
+        const r = node.getBoundingClientRect();
+        if (p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom) return [{ id: key }];
+      }
+    }
+    return pointerWithin(args).filter((h) => !floatingZones.current.has(h.id));
+  }, []);
 
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={pointerWithin}
+      collisionDetection={collisionDetection}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onDragCancel={() => finish(false)}
@@ -210,6 +269,7 @@ function DndBoard({ columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHe
           />
         ))}
       </div>
+      {floating.map((col) => <FloatingDropZone key={col.key} col={col} zones={floatingZones} />)}
       <DragOverlay dropAnimation={dropAccepted ? null : undefined}>
         {drag && (
           <div className="pointer-events-none rotate-[1.5deg] scale-[1.02] cursor-grabbing rounded-lg shadow-card-md ring-1 ring-brand-300 dark:ring-brand-700">

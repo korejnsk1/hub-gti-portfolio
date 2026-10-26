@@ -675,7 +675,10 @@ export async function getTicket(req, res) {
           chefUser: { select: { name: true } },
         },
       },
-      workOrders: { include: { workOrder: { select: { id: true, osNumber: true, status: true, tipo: { select: { name: true, color: true } } } } } },
+      workOrders: { include: { workOrder: { select: {
+        id: true, osNumber: true, status: true, tipo: { select: { name: true, color: true } },
+        flags: { where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, select: { id: true, label: true, type: { select: { color: true } } } },
+      } } } },
     },
   });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
@@ -684,8 +687,14 @@ export async function getTicket(req, res) {
     return res.status(403).json({ error: "Este chamado não está no seu escopo de atendimento" });
   }
 
+  const formatted = formatTicket(ticket);
+  // Flags de OS são anotações internas da equipe: quem pediu (ou o chefe) não as recebe
+  if (!["TECHNICIAN", "ADMIN"].includes(req.user.role) && formatted.osSteps) {
+    formatted.osSteps = formatted.osSteps.map(({ flags, ...s }) => s);
+  }
+
   res.json({
-    ...formatTicket(ticket),
+    ...formatted,
     anyDeskCode:  ticket.anyDeskCode || null,
     isRemote:     !!(ticket.anyDeskCode),
     cause:        ticket.cause,
@@ -1484,6 +1493,32 @@ export function computeActiveWorkOrder(workOrders) {
   return { id: os.id, osNumber: os.osNumber, status: os.status, tipo: os.tipo ? { name: os.tipo.name, color: os.tipo.color } : null };
 }
 
+// Etapas de OS do equipamento no chamado (barra de progresso no cartão): Recolhimento → Manutenção →
+// Entrega, cada uma com a OS mais recente daquele tipo vinculada (pelo começo do nome do tipo, sem
+// acento: "Manutenção de Rede" conta como manutenção). null quando o chamado não tem nenhuma delas.
+const OS_STEP_KINDS = [
+  { key: "recolhimento", label: "Recolhimento", match: /^recolhimento/ },
+  { key: "manutencao", label: "Manutenção", match: /^manutencao/ },
+  { key: "entrega", label: "Entrega", match: /^entrega/ },
+];
+const plainName = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
+
+export function computeOsSteps(workOrders) {
+  const list = (workOrders ?? []).map((tw) => tw.workOrder).filter(Boolean);
+  const steps = OS_STEP_KINDS.map((k) => {
+    const os = list.filter((w) => k.match.test(plainName(w.tipo?.name))).sort((a, b) => b.id - a.id)[0];
+    return os
+      ? {
+          key: k.key, label: k.label, id: os.id, osNumber: os.osNumber, status: os.status,
+          tipo: os.tipo ? { name: os.tipo.name, color: os.tipo.color } : null,
+          // Só o detalhe do chamado busca as flags; sem catálogo, âmbar como as flags antigas
+          ...(os.flags ? { flags: os.flags.map((f) => ({ id: f.id, label: f.label, color: f.type?.color ?? "#f59e0b" })) } : {}),
+        }
+      : { key: k.key, label: k.label, id: null, osNumber: null, status: null, tipo: null };
+  });
+  return steps.some((s) => s.id) ? steps : null;
+}
+
 function formatTicket(t) {
   return {
     id:                  t.id,
@@ -1536,6 +1571,7 @@ function formatTicket(t) {
     completedAt:   t.completedAt,
     reopenedAt:    t.reopenedAt || null,
     activeWorkOrder: computeActiveWorkOrder(t.workOrders),
+    osSteps:         computeOsSteps(t.workOrders),
   };
 }
 
