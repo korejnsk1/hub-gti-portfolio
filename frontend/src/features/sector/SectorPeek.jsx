@@ -1,17 +1,27 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, Paperclip, PartyPopper, UserCheck } from "lucide-react";
+import { Paperclip, UserCheck } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import Avatar from "../../components/kit/Avatar";
 import Tag from "../../components/kit/Tag";
 import PeekShell, { PeekSection } from "../peek/PeekShell";
 import useQuickAction from "../peek/useQuickAction";
-import { DeadlineChip, StatusPill, fmtDate, sectorPath, useSectorConfig, useSectorLive } from "./sectorUtils";
+import { DeadlineChip, StatusPill, fmtDate, fmtDateTime, sectorPath, useSectorConfig, useSectorLive } from "./sectorUtils";
 import { requestSummary, semanticField } from "./formUtils";
 import { ApprovalBadge, PriorityBadge, SlaChip, TagList } from "./badges";
 
-// Resumo da solicitação no painel lateral (mesmo molde do resumo de chamado/OS). Ação rápida: assumir
-// a solicitação; mudar de status continua só na página completa.
+// Resumo da solicitação no painel lateral, no mesmo molde do resumo de chamado da GTI (linhas
+// rótulo → valor), mas com menos dados de quem pediu: só nome, setor e telefone. Ação rápida:
+// assumir a solicitação; mudar de status continua só na página completa.
+
+function Row({ label, children }) {
+  return (
+    <div className="flex gap-2 text-sm">
+      <span className="w-24 shrink-0 text-xs text-slate-400 dark:text-gray-500">{label}</span>
+      <span className="min-w-0 flex-1 text-slate-700 dark:text-gray-200">{children}</span>
+    </div>
+  );
+}
 
 export default function SectorPeek({ code, id }) {
   const { user } = useAuth();
@@ -46,6 +56,7 @@ export default function SectorPeek({ code, id }) {
   const content = longField ? req.formData[longField.key] : null;
   const deadlineLabel = semanticField(config, "deliveryDate")?.label ?? "Prazo";
   const eventLabel = semanticField(config, "eventDate")?.label ?? "Data do evento";
+  const history = req ? [...(req.history ?? [])].reverse().slice(0, 5) : [];
 
   return (
     <PeekShell
@@ -70,24 +81,21 @@ export default function SectorPeek({ code, id }) {
             <TagList tags={req.tags} max={4} />
           </div>
 
-          {(req.deliveryDate || req.eventDate) && (
-            <PeekSection title="Prazos">
-              {req.deliveryDate && <p className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200"><CalendarClock size={13} className="shrink-0 text-slate-400" /> {deadlineLabel} <DeadlineChip date={req.deliveryDate} final={final} prefix="" /></p>}
-              {req.eventDate && <p className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200"><PartyPopper size={13} className="shrink-0 text-slate-400" /> {eventLabel} {fmtDate(req.eventDate)}</p>}
-            </PeekSection>
-          )}
-
           <PeekSection title="Solicitante">
-            <p className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200">
-              <Avatar name={req.requester?.name ?? req.requesterName} userId={req.requester?.id} src={req.requester?.photoUrl} size="md" /> {req.requester?.name ?? req.requesterName}
-            </p>
-            {req.requester?.telefone && <p className="text-xs text-slate-500 dark:text-gray-400">{req.requester.telefone}</p>}
+            <Row label="Nome">{req.requester?.name ?? req.requesterName}</Row>
+            <Row label="Setor">{req.requester?.department ?? req.requesterDept ?? <span className="text-slate-400 dark:text-gray-500">—</span>}</Row>
+            <Row label="Telefone">{req.requester?.telefone ?? <span className="text-slate-400 dark:text-gray-500">—</span>}</Row>
           </PeekSection>
 
-          <PeekSection title="Responsável">
-            {req.assignedTo
-              ? <p className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200"><Avatar name={req.assignedTo.name} userId={req.assignedTo.id} src={req.assignedTo.photoUrl} size="md" /> {req.assignedTo.name}</p>
-              : <p className="text-sm text-slate-400 dark:text-gray-500">Ninguém assumiu ainda</p>}
+          <PeekSection title="Atendimento">
+            <Row label="Responsável">
+              {req.assignedTo
+                ? <span className="inline-flex items-center gap-2"><Avatar name={req.assignedTo.name} userId={req.assignedTo.id} src={req.assignedTo.photoUrl} size="md" /> {req.assignedTo.name}</span>
+                : <span className="text-slate-400 dark:text-gray-500">Ninguém assumiu ainda</span>}
+            </Row>
+            <Row label="Aberto em">{fmtDateTime(req.createdAt)}</Row>
+            {req.deliveryDate && <Row label={deadlineLabel}><DeadlineChip date={req.deliveryDate} final={final} prefix="" /></Row>}
+            {req.eventDate && <Row label={eventLabel}>{fmtDate(req.eventDate)}</Row>}
           </PeekSection>
 
           {content && (
@@ -99,6 +107,20 @@ export default function SectorPeek({ code, id }) {
           {req.files.length > 0 && (
             <PeekSection title="Anexos">
               <p className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-gray-200"><Paperclip size={13} className="text-slate-400" /> {req.files.length} arquivo{req.files.length !== 1 ? "s" : ""}</p>
+            </PeekSection>
+          )}
+
+          {history.length > 0 && (
+            <PeekSection title="Histórico recente">
+              <ul className="space-y-1.5">
+                {history.map((h) => (
+                  <li key={h.id} className="text-xs text-slate-600 dark:text-gray-300">
+                    <span className="font-medium">{statusOf(h.toStatus).label}</span>
+                    <span className="text-slate-400 dark:text-gray-500"> · {h.actor?.name ?? "Sistema"} · {fmtDateTime(h.createdAt)}</span>
+                    {h.note && <p className="line-clamp-2 text-slate-500 dark:text-gray-400">{h.note}</p>}
+                  </li>
+                ))}
+              </ul>
             </PeekSection>
           )}
         </>

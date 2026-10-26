@@ -6,14 +6,15 @@ import backdropClose from "../../../lib/backdropClose";
 // Seção de aprovações pendentes: lista de cartões + modal de reprovação (motivo opcional).
 // `queue` vem de useApprovalQueue.
 
-export default function ApprovalSection({ title, queue, rejectTitle }) {
+export default function ApprovalSection({ title, queue, rejectTitle, hint, tone = "brand" }) {
   if (!queue.enabled || queue.items.length === 0) return null;
   return (
     <section className="space-y-3">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-gray-100">
-        <ShieldCheck size={15} className="text-brand-500" />
+        <ShieldCheck size={15} className={tone === "amber" ? "text-amber-500" : "text-brand-500"} />
         {title} ({queue.items.length})
       </h2>
+      {hint && <p className="-mt-1 text-xs text-slate-500 dark:text-gray-400">{hint}</p>}
 
       {queue.rejectId !== null && (
         <div

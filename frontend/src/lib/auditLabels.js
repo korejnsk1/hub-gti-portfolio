@@ -60,6 +60,7 @@ export const ACTION_LABELS = {
   SECTOR_TYPE_DELETE:     "Módulo: item do catálogo removido",
   SECTOR_TAG_CREATE:      "Módulo: tag criada",
   SECTOR_TAG_DELETE:      "Módulo: tag removida",
+  SECTOR_REQUEST_DELETE:  "Módulo: solicitação excluída",
   SECTOR_APPROVAL:        "Módulo: aprovação decidida",
   // Webhooks de OS
   OS_WEBHOOK_CREATE:      "Webhook criado",

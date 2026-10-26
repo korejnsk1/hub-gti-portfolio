@@ -6,10 +6,10 @@ import {
   listTemplates, checkAvailability, newModuleCandidates, reorderSectors, publishSector, unpublishSector, deleteSector,
   createCategory, updateCategory, deleteCategory, reorderCategories, getForm, saveForm, getTypeUsage,
   createType, updateType, deleteType, reorderTypes, uploadTypePhoto, deleteTypePhoto, uploadTypePhotoMiddleware,
-  createRequest, listRequests, getRequest, transitionRequest, assignRequest,
+  createRequest, listRequests, getRequest, deleteRequest, transitionRequest, assignRequest,
   setPriority, setRequestTags, createTag, updateTag, deleteTag,
   decideApproval, pendingApprovals, listMyRequestsAllSectors,
-  listMessages, sendMessage, addFiles, downloadFile, removeFile, uploadAttachments,
+  listMessages, sendMessage, listComments, addComment, addFiles, downloadFile, removeFile, uploadAttachments,
   sectorCalendar, createSectorReminder, deleteSectorReminder, sectorReports, getFlow, saveFlow, resetFlow,
 } from "../controllers/sectorController.js";
 
@@ -89,9 +89,12 @@ router.patch("/:code/requests/:id/priority",           authRequired, setPriority
 router.put("/:code/requests/:id/tags",                 authRequired, setRequestTags);
 router.get("/:code/requests/:id/messages",             authRequired, listMessages);
 router.post("/:code/requests/:id/messages",            authRequired, uploadAttachments, sendMessage);
+router.get("/:code/requests/:id/comments",             authRequired, listComments);
+router.post("/:code/requests/:id/comments",            authRequired, uploadAttachments, addComment);
 router.post("/:code/requests/:id/files",               authRequired, uploadAttachments, addFiles);
 router.get("/:code/requests/:id/files/:fileId",        authRequired, downloadFile);
 router.delete("/:code/requests/:id/files/:fileId",     authRequired, removeFile);
+router.delete("/:code/requests/:id",                   ...manage, deleteRequest);
 
 // Fluxo de status (o gestor edita; equipe e supervisão leem)
 router.get("/:code/flow",         ...read,   getFlow);

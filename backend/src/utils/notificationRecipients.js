@@ -39,6 +39,34 @@ export async function approverRecipients(departmentId, isGtiApproval = false) {
   return users.map((u) => u.id);
 }
 
+// Quem pode aprovar pelo setor (as mesmas regras do listTickets/approveTicket do chefe): chefes de
+// setor ativos lotados nele ou com ele entre os setores sob chefia. `declared` = quem se declarou chefe
+// no cadastro mas ainda não foi validado em Usuários — não vê nem aprova nada até ser validado.
+// Devolve { [deptId]: { approvers: [{id,name}], declared: [{id,name}] } }.
+export async function approversByDept(deptIds) {
+  const ids = [...new Set(deptIds.filter(Boolean))];
+  const out = Object.fromEntries(ids.map((id) => [id, { approvers: [], declared: [] }]));
+  if (ids.length === 0) return out;
+  const [chiefs, declared] = await Promise.all([
+    prisma.user.findMany({
+      where: { role: "CHEFE_SETOR", active: true, OR: [{ departmentId: { in: ids } }, { chiefDepartments: { some: { departmentId: { in: ids } } } }] },
+      select: { id: true, name: true, departmentId: true, chiefDepartments: { select: { departmentId: true } } },
+      orderBy: { name: "asc" },
+    }),
+    prisma.user.findMany({
+      where: { isChefe: true, role: { not: "CHEFE_SETOR" }, active: true, departmentId: { in: ids } },
+      select: { id: true, name: true, departmentId: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+  for (const u of chiefs) {
+    const depts = new Set([u.departmentId, ...u.chiefDepartments.map((c) => c.departmentId)]);
+    for (const id of ids) if (depts.has(id)) out[id].approvers.push({ id: u.id, name: u.name });
+  }
+  for (const u of declared) out[u.departmentId]?.declared.push({ id: u.id, name: u.name });
+  return out;
+}
+
 export async function adminRecipients() {
   const users = await prisma.user.findMany({ where: { role: "ADMIN", active: true }, select: { id: true } });
   return users.map((u) => u.id);

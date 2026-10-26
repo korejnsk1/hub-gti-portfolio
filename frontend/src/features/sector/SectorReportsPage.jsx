@@ -11,7 +11,7 @@ import { DeadlineTag, FeatureOff, SectorLoading, StatusPill, fmtDay, sectorPath,
 import { semanticField } from "./formUtils";
 
 // Relatórios do setor — só dados do módulo (solicitações do próprio setor), nunca da GTI.
-// O recorte é pela data de abertura do pedido; a busca por nome (quem pediu ou responsável, número ou
+// O recorte é pela data de abertura do pedido; a busca (quem pediu, setor dele, responsável, número ou
 // item) filtra todos os indicadores e lista as solicitações encontradas.
 
 const addDays = (str, n) => localDateStr(new Date(`${str}T12:00:00`).getTime() + n * 86400000);
@@ -77,7 +77,7 @@ export default function SectorReportsPage() {
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500" />
             <input
               type="search" value={search} onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por nome, número ou item" aria-label="Buscar nos relatórios"
+              placeholder="Buscar por nome, setor, número ou item" aria-label="Buscar nos relatórios"
               className="field-input rounded-full py-1.5 pl-8 pr-8 text-sm"
             />
             {search && <button type="button" onClick={() => setSearch("")} aria-label="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"><X size={14} /></button>}
@@ -85,7 +85,7 @@ export default function SectorReportsPage() {
         </div>
         {q && (
           <p role="status" className="text-xs text-slate-500 dark:text-gray-400">
-            Indicadores filtrados por <strong className="text-slate-700 dark:text-gray-200">“{q}”</strong> (quem pediu, responsável, número ou item).
+            Indicadores filtrados por <strong className="text-slate-700 dark:text-gray-200">“{q}”</strong> (quem pediu, setor, responsável, número ou item).
           </p>
         )}
 
@@ -96,7 +96,7 @@ export default function SectorReportsPage() {
           <ChartState loading={loading && !data?.matches} empty={false}>
             <DataTable
               rowKey={(r) => r.id}
-              empty="Nenhuma solicitação com esse nome no período"
+              empty="Nenhuma solicitação encontrada no período"
               rows={data?.matches ?? []}
               columns={[
                 { key: "number", label: "Número", render: (r) => <Link to={sectorPath(code, `/solicitacao/${r.id}`)} className="font-mono text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">{r.number}</Link> },

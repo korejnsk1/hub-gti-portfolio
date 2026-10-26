@@ -132,13 +132,13 @@ function groupFiles(files, kinds) {
 
 const fileKinds = (fields) => Object.fromEntries(fields.filter(isFileField).map((f) => [f.key, { type: f.type, label: f.label }]));
 
-async function storeFiles(requestId, grouped, uploadedById, messageId = null) {
+async function storeFiles(requestId, grouped, uploadedById, messageId = null, commentId = null) {
   const rows = [];
   try {
     for (const [kind, list] of Object.entries(grouped)) {
       for (const { file, originalName, ext } of list) {
         const filename = await saveRequestFile(requestId, file, originalName, ext);
-        rows.push({ requestId, kind, filename, originalName, mime: serveInfo(filename).mime, size: file.size, uploadedById, messageId });
+        rows.push({ requestId, kind, filename, originalName, mime: serveInfo(filename).mime, size: file.size, uploadedById, messageId, commentId });
       }
     }
   } catch (err) {
@@ -160,6 +160,7 @@ const highlightFields = (sector) => (sector.formFields ?? []).filter((f) => f.hi
 const listInclude = {
   assignedTo: userBrief, type: { select: { photo: true } },
   tags: { include: { tag: true } }, flags: { where: { resolvedAt: null }, select: { id: true } },
+  requester: { select: { department: { select: { name: true } } } },
 };
 const fmtTag = (t) => ({ id: t.id, label: t.label, color: t.color });
 
@@ -169,6 +170,8 @@ function fmtRequest(r, highlights = []) {
     categoryId: r.categoryId, categoryName: r.categoryName,
     typePhoto: r.type?.photo ?? null,
     status: r.status, requesterId: r.requesterId, requesterName: r.requesterName,
+    // Setor do cadastro de quem pediu
+    requesterDept: r.requester?.department?.name ?? null,
     assignedTo: fmtUser(r.assignedTo),
     priority: r.priority, dueAt: r.dueAt, approvalStatus: r.approvalStatus,
     tags: (r.tags ?? []).map((x) => fmtTag(x.tag)),
@@ -1072,6 +1075,7 @@ export async function listRequests(req, res) {
     const term = String(q).trim();
     where.OR = [
       { number: { contains: term } }, { requesterName: { contains: term } }, { typeName: { contains: term } },
+      { requester: { department: { name: { contains: term } } } },
     ];
   }
 
@@ -1110,7 +1114,7 @@ async function loadRequestFor(req, res, sector, { forWrite = false } = {}) {
   const request = await prisma.sectorRequest.findFirst({ where: { id, sectorCode: sector.code } });
   if (!request) { res.status(404).json({ error: "Solicitação não encontrada" }); return null; }
 
-  const { member: staff, canSeeAll } = await sectorAccess(req.user, sector);
+  const { member: staff, canSeeAll, manager } = await sectorAccess(req.user, sector);
   const owner = request.requesterId === req.user.id;
   // Chefe que aprova (ou aprovou) também abre a solicitação, só para ler e decidir
   let approver = false;
@@ -1124,7 +1128,7 @@ async function loadRequestFor(req, res, sector, { forWrite = false } = {}) {
     res.status(404).json({ error: "Solicitação não encontrada" });
     return null;
   }
-  return { request, staff, owner, canSeeAll };
+  return { request, staff, owner, canSeeAll, manager };
 }
 
 // GET /sectors/:code/requests/:id
@@ -1133,7 +1137,7 @@ export async function getRequest(req, res) {
   if (!sector) return;
   const access = await loadRequestFor(req, res, sector);
   if (!access) return;
-  const { staff, owner, canSeeAll } = access;
+  const { staff, owner, canSeeAll, manager } = access;
 
   const request = await prisma.sectorRequest.findUnique({
     where: { id: access.request.id },
@@ -1172,7 +1176,7 @@ export async function getRequest(req, res) {
     history: request.history.map((h) => ({
       id: h.id, fromStatus: h.fromStatus, toStatus: h.toStatus, note: h.note, createdAt: h.createdAt, actor: fmtUser(h.actor),
     })),
-    files: request.files.map((f) => ({
+    files: request.files.filter((f) => canSeeAll || f.kind !== COMMENT_KIND).map((f) => ({
       id: f.id, kind: f.kind, originalName: f.originalName, mime: f.mime, size: f.size, createdAt: f.createdAt,
       inline: serveInfo(f.filename).inline,
     })),
@@ -1184,6 +1188,10 @@ export async function getRequest(req, res) {
       assign: staff,
       upload: (staff && hasFeature(sector, "deliveryFiles")) || (owner && !staff && !isFinalStatus(sector.statuses, request.status)),
       message: (staff || owner) && hasFeature(sector, "messages"), viewerRole,
+      // Comentários internos: a equipe escreve; a supervisão só lê; quem pediu não vê
+      comments: canSeeAll, comment: staff,
+      // Excluir de vez: ADMIN e gestor do módulo
+      delete: manager,
       // Prioridade, tags e pendências: só a equipe
       manage: staff,
       approve: await canDecide(req.user, sector, pendingApproval),
@@ -1297,6 +1305,24 @@ function allowedEdges(sector, request, { staff, owner }) {
     ...(staff && !pending ? availableTransitions(sector.statuses, request.status, "staff") : []),
     ...(owner ? availableTransitions(sector.statuses, request.status, "requester").filter((e) => !pending || closesWithoutDelivery(e)) : []),
   ];
+}
+
+// DELETE /sectors/:code/requests/:id { reason? } — gestor do módulo e ADMIN (rota `manage`). Apaga a
+// solicitação de vez, com histórico, conversa, comentários, aprovações e anexos (inclusive do disco);
+// fica registrada na auditoria com o número, o item, quem pediu e o motivo.
+export async function deleteRequest(req, res) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: "ID inválido" });
+  const request = await prisma.sectorRequest.findFirst({ where: { id, sectorCode: req.sectorCode } });
+  if (!request) return res.status(404).json({ error: "Solicitação não encontrada" });
+  const reason = String(req.body?.reason || "").trim().slice(0, 500);
+
+  await prisma.sectorRequest.delete({ where: { id } });
+  await deleteRequestFiles(id).catch((err) => console.error("Falha ao apagar anexos da solicitação excluída:", err));
+  await audit(req, "SECTOR_REQUEST_DELETE", "SectorRequest", id,
+    `${req.sectorCode}: solicitação ${request.number} (${request.typeName}, de ${request.requesterName}) excluída${reason ? ` — ${reason}` : ""}`);
+  signal(req, req.sectorCode, id);
+  res.json({ ok: true });
 }
 
 // ── Prioridade e tags da solicitação (equipe) ───────────────────────────────────
@@ -1538,6 +1564,75 @@ export async function sendMessage(req, res) {
   res.status(201).json(fmtMessage(full));
 }
 
+// ── Comentários internos (equipe) ───────────────────────────────────────────────
+// Igual aos comentários do chamado da GTI: anotações da equipe que quem pediu não vê, agora com
+// imagens e documentos (vários de uma vez). Os anexos entram na lista de arquivos só para a equipe.
+const COMMENT_KIND = "COMENTARIO";
+const fmtComment = (c) => ({
+  id: c.id, content: c.content, createdAt: c.createdAt, author: fmtUser(c.author),
+  files: (c.files ?? []).map((f) => ({ id: f.id, originalName: f.originalName, mime: f.mime, size: f.size })),
+});
+
+async function commentAccess(req, res, { forWrite = false } = {}) {
+  const sector = await loadSector(req, res);
+  if (!sector) return null;
+  const access = await loadRequestFor(req, res, sector);
+  if (!access) return null;
+  if (!access.canSeeAll || (forWrite && !access.staff)) {
+    res.status(forWrite && access.canSeeAll ? 403 : 404).json({ error: forWrite && access.canSeeAll ? "Só a equipe do módulo comenta" : "Solicitação não encontrada" });
+    return null;
+  }
+  return { sector, ...access };
+}
+
+// GET /sectors/:code/requests/:id/comments
+export async function listComments(req, res) {
+  const found = await commentAccess(req, res);
+  if (!found) return;
+  const rows = await prisma.sectorRequestComment.findMany({
+    where: { requestId: found.request.id }, orderBy: { createdAt: "asc" },
+    include: { author: userBrief, files: { orderBy: { id: "asc" }, select: MESSAGE_FILE } },
+  });
+  res.json(rows.map(fmtComment));
+}
+
+// POST /sectors/:code/requests/:id/comments — JSON { content } ou multipart (content + "files")
+export async function addComment(req, res) {
+  const found = await commentAccess(req, res, { forWrite: true });
+  if (!found) return;
+  const { sector, request } = found;
+  const content = String(req.body?.content || "").trim();
+  const files = (req.files ?? []).map((f) => ({ ...f, fieldname: COMMENT_KIND }));
+  if (!content && files.length === 0) return res.status(400).json({ error: "Escreva o comentário ou anexe um arquivo" });
+  if (content.length > 4000) return res.status(400).json({ error: "Comentário muito longo (máx. 4000 caracteres)" });
+  if (files.length > MAX_FILES_PER_MESSAGE) return res.status(400).json({ error: `Envie até ${MAX_FILES_PER_MESSAGE} arquivos por comentário` });
+
+  let grouped = {};
+  if (files.length) {
+    const checked = groupFiles(files, { [COMMENT_KIND]: { type: "files", label: "Anexos" } });
+    if (checked.error) return res.status(400).json({ error: checked.error });
+    grouped = checked.grouped;
+    const existing = await prisma.sectorRequestFile.count({ where: { requestId: request.id } });
+    if (existing + files.length > MAX_FILES_PER_REQUEST) return res.status(400).json({ error: "Limite de arquivos da solicitação atingido" });
+  }
+
+  const comment = await prisma.sectorRequestComment.create({ data: { requestId: request.id, authorId: req.user.id, content } });
+  if (files.length) {
+    try {
+      await storeFiles(request.id, grouped, req.user.id, null, comment.id);
+    } catch (err) {
+      await prisma.sectorRequestComment.delete({ where: { id: comment.id } });
+      throw err;
+    }
+  }
+  signal(req, sector.code, request.id);
+
+  const full = await prisma.sectorRequestComment.findUnique({
+    where: { id: comment.id }, include: { author: userBrief, files: { orderBy: { id: "asc" }, select: MESSAGE_FILE } },
+  });
+  res.status(201).json(fmtComment(full));
+}
+
 // ── Arquivos ────────────────────────────────────────────────────────────────────
 
 // POST /sectors/:code/requests/:id/files — multipart, campo "files" (equipe: arte final = ENTREGA;
@@ -1577,7 +1672,7 @@ async function loadFile(req, res, sector) {
   const access = await loadRequestFor(req, res, sector);
   if (!access) return null;
   const file = await prisma.sectorRequestFile.findFirst({ where: { id: Number(req.params.fileId), requestId: access.request.id } });
-  if (!file) { res.status(404).json({ error: "Arquivo não encontrado" }); return null; }
+  if (!file || (file.kind === COMMENT_KIND && !access.canSeeAll)) { res.status(404).json({ error: "Arquivo não encontrado" }); return null; }
   return { ...access, file };
 }
 
@@ -1702,9 +1797,11 @@ export async function sectorReports(req, res) {
     },
   });
   const q = normalizeSearch(req.query.q);
-  const rows = q
-    ? all.filter((r) => [r.requesterName, r.requester?.name, r.assignedTo?.name, r.number, r.typeName].some((v) => normalizeSearch(v).includes(q)))
-    : all;
+  const searchable = (r) => [
+    r.requesterName, r.requester?.name, r.requester?.department?.name, r.assignedTo?.name, r.number, r.typeName,
+    ...highlightFields(sector).map((f) => answerText(f, r.formData?.[f.key])),
+  ];
+  const rows = q ? all.filter((r) => searchable(r).some((v) => normalizeSearch(v).includes(q))) : all;
   const deptOf = (r) => r.requester?.department?.name ?? "Sem setor";
 
   const finals = new Set(sector.statuses.filter((s) => s.final).map((s) => s.key));

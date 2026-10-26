@@ -103,7 +103,9 @@ export default function TicketsPage() {
   const adminDeptId = isAdmin ? (user?.department?.id ?? null) : null;
   const deptQueue = useApprovalQueue(adminDeptId ? { pendingForDept: adminDeptId } : null);
   const gtiQueue = useApprovalQueue(user?.isGtiChief ? { pendingGti: "true" } : null);
-  const pendingCount = data.reopenedTickets.length + deptQueue.items.length + gtiQueue.items.length;
+  // Aprovações que nenhum chefe consegue ver (setor sem chefe validado): só o ADMIN decide
+  const orphanQueue = useApprovalQueue(isAdmin ? { pendingOrphan: "true" } : null);
+  const pendingCount = data.reopenedTickets.length + deptQueue.items.length + gtiQueue.items.length + orphanQueue.items.length;
 
   // ── Listas derivadas ──
   const visible = useMemo(() => {
@@ -269,6 +271,7 @@ export default function TicketsPage() {
             onClearUnread={data.clearUnread}
             gtiQueue={gtiQueue}
             deptQueue={deptQueue}
+            orphanQueue={isAdmin ? orphanQueue : null}
             showEvents={isTechnician || isAdmin}
           />
         ) : (

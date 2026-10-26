@@ -35,12 +35,12 @@ function exportCsv(rows, config) {
   const deadline = semanticField(config, "deliveryDate");
   const event = semanticField(config, "eventDate");
   const head = [
-    "Número", "Categoria", capitalize(config.settings.itemLabel), "Solicitante", ...highlights.map((f) => f.label), "Situação",
+    "Número", "Categoria", capitalize(config.settings.itemLabel), "Solicitante", "Setor do solicitante", ...highlights.map((f) => f.label), "Situação",
     ...(deadline ? [deadline.label] : []), ...(event ? [event.label] : []), "Responsável", "Aberto em",
   ];
   const label = (k) => config.statuses.find((s) => s.key === k)?.label ?? k;
   const body = rows.map((r) => [
-    r.number, r.categoryName, r.typeName, r.requesterName, ...highlights.map((f) => r.highlights?.find((h) => h.key === f.key)?.value), label(r.status),
+    r.number, r.categoryName, r.typeName, r.requesterName, r.requesterDept, ...highlights.map((f) => r.highlights?.find((h) => h.key === f.key)?.value), label(r.status),
     ...(deadline ? [fmtDate(r.deliveryDate)] : []), ...(event ? [fmtDate(r.eventDate)] : []), r.assignedTo?.name, new Date(r.createdAt).toLocaleDateString("pt-BR"),
   ]);
   const esc = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
@@ -195,7 +195,7 @@ export default function SectorPanelPage() {
       if (filters.mine && r.assignedTo?.id !== meId) return false;
       if (filters.overdue && !(!finals.has(r.status) && r.deliveryDate && daysUntil(r.deliveryDate) < 0)) return false;
       if (filters.week && !(!finals.has(r.status) && r.deliveryDate && daysUntil(r.deliveryDate) >= 0 && daysUntil(r.deliveryDate) <= 7)) return false;
-      return !term || [r.number, r.typeName, r.requesterName, requestSummary(r)].some((v) => v?.toLowerCase().includes(term));
+      return !term || [r.number, r.typeName, r.requesterName, r.requesterDept, requestSummary(r)].some((v) => v?.toLowerCase().includes(term));
     });
   }, [scoped, search, filters, meId, finals]);
 

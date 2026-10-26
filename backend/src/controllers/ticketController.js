@@ -9,7 +9,7 @@ import { STATUS, canTransition, allowedNext, canReopen, canPause, canResume } fr
 import { IMG_PREFIX, saveImageFromDataUrl, resolveImagePath, mimeForFilename, deleteTicketImages, deleteSingleImage } from "../utils/messageImages.js";
 import { buildStatusPush } from "./pushController.js";
 import { notifyUser, notifyUsers } from "../utils/notifications.js";
-import { staffRecipients, ticketStaffRecipients, approverRecipients } from "../utils/notificationRecipients.js";
+import { staffRecipients, ticketStaffRecipients, approverRecipients, approversByDept } from "../utils/notificationRecipients.js";
 import { extractInventoryRequests } from "../utils/inventoryRequests.js";
 import { effectiveRole, SECTOR_STAFF_ROLE } from "../utils/sector.js";
 
@@ -92,9 +92,9 @@ function notifyNewTicket(io, ticket, category, sub, actorId) {
   })());
 }
 
-function notifyApprovalNeeded(io, ticket, category, sub, gti = false) {
+function notifyApprovalNeeded(io, ticket, category, sub, gti = false, approvalDeptId = ticket.departmentId) {
   fire((async () => {
-    await notifyUsers(io, await approverRecipients(ticket.departmentId, gti), {
+    await notifyUsers(io, await approverRecipients(approvalDeptId, gti), {
       type: "approval",
       title: `${gti ? "Aprovação GTI necessária" : "Aprovação necessária"} — ${ticket.ticketNumber}`,
       body: brief(ticket, category, sub),
@@ -324,7 +324,7 @@ export async function createTicket(req, res) {
     io?.emit("ticket:approval-needed", {
       ticketNumber: ticket.ticketNumber,
       department:   ticket.department,
-      departmentId: ticket.departmentId,
+      departmentId: isEvento ? deptId : approvalDeptId,
       category:     category.name,
       subcategory:  selectedSub?.name ?? null,
     });
@@ -340,7 +340,7 @@ export async function createTicket(req, res) {
 
   notifyNewTicket(io, ticket, category.name, selectedSub?.name ?? null, req.user?.id ?? null);
   if (requiresApproval && !selfApproval) {
-    notifyApprovalNeeded(io, ticket, category.name, selectedSub?.name ?? null);
+    notifyApprovalNeeded(io, ticket, category.name, selectedSub?.name ?? null, false, isEvento ? deptId : approvalDeptId);
     if (isEvento) notifyApprovalNeeded(io, ticket, category.name, selectedSub?.name ?? null, true);
   }
 
@@ -539,8 +539,17 @@ export async function listTickets(req, res) {
       };
     }
   } else if (req.user.role === "ADMIN") {
-    // Filtro especial: admin visualizando aprovações pendentes do seu setor
-    if (pendingForDept) {
+    // Aprovações paradas: o setor que aprova não tem nenhum chefe validado e ativo — só o ADMIN decide
+    if (req.query.pendingOrphan === "true") {
+      const pending = await prisma.ticket.findMany({
+        where: { approvalStatus: "PENDING", approvals: { some: { isGtiApproval: false, status: "PENDING" } } },
+        select: { id: true, approvals: { where: { isGtiApproval: false, status: "PENDING" }, select: { chefDeptId: true } } },
+        take: 500,
+      });
+      const byDept = await approversByDept(pending.flatMap((t) => t.approvals.map((a) => a.chefDeptId)));
+      const orphanIds = pending.filter((t) => t.approvals.some((a) => !a.chefDeptId || !byDept[a.chefDeptId]?.approvers.length)).map((t) => t.id);
+      where.id = { in: orphanIds };
+    } else if (pendingForDept) {
       where.approvalStatus = "PENDING";
       where.approvals = { some: { chefDeptId: Number(pendingForDept), status: "PENDING" } };
     }
@@ -684,8 +693,20 @@ export async function getTicket(req, res) {
     return res.status(403).json({ error: "Este chamado não está no seu escopo de atendimento" });
   }
 
+  // Etapas do chefe de setor ainda pendentes: quem pode aprovar (ou o aviso de que ninguém pode)
+  const pendingDeptIds = ticket.approvalStatus === "PENDING"
+    ? ticket.approvals.filter((a) => a.status === "PENDING" && !a.isGtiApproval && a.chefDeptId).map((a) => a.chefDeptId)
+    : [];
+  const waiting = pendingDeptIds.length ? await approversByDept(pendingDeptIds) : {};
+
   res.json({
     ...formatTicket(ticket),
+    approvalWaitingOn: pendingDeptIds.map((id) => ({
+      departmentId: id,
+      department: ticket.approvals.find((a) => a.chefDeptId === id)?.chefDept?.name ?? null,
+      approvers: waiting[id].approvers.map((u) => u.name),
+      declared: waiting[id].declared.map((u) => u.name),
+    })),
     anyDeskCode:  ticket.anyDeskCode || null,
     isRemote:     !!(ticket.anyDeskCode),
     cause:        ticket.cause,

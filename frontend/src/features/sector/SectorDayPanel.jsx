@@ -3,7 +3,7 @@ import { Bell, CalendarClock, CalendarDays, PartyPopper, Plus } from "lucide-rea
 import EmptyState from "../../components/kit/EmptyState";
 import { parseDay } from "../calendar/dates";
 import { StatusPill, sectorPath } from "./sectorUtils";
-import { requestSummary } from "./formUtils";
+import { requestSummary, requesterLine } from "./formUtils";
 
 // Painel do dia selecionado (mesmo desenho do painel do calendário da GTI): entregas de arte,
 // eventos e lembretes do dia, com atalho para criar um lembrete naquela data.
@@ -21,7 +21,7 @@ function EventRow({ ev, code, statusOf, onOpenReminder }) {
           {ev.request ? (
             <>
               <span className="font-mono">{ev.request.number}</span>
-              <span className="truncate">{[ev.request.requesterName, requestSummary(ev.request)].filter(Boolean).join(" · ")}</span>
+              <span className="truncate">{[requesterLine(ev.request), requestSummary(ev.request)].filter(Boolean).join(" · ")}</span>
             </>
           ) : (
             <span className="inline-flex items-center gap-1"><Bell size={10} /> Lembrete</span>

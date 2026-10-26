@@ -7,8 +7,8 @@ import TicketRow from "./TicketRow";
 // Aba "Pendências": tudo o que pede uma ação do usuário e antes ficava empilhado acima do
 // quadro — chamados reabertos, aprovações (GTI e do setor) e os eventos que ele atende.
 
-export default function PendingView({ reopened, unreadMsgs, onClearUnread, gtiQueue, deptQueue, showEvents }) {
-  const total = reopened.length + gtiQueue.items.length + deptQueue.items.length;
+export default function PendingView({ reopened, unreadMsgs, onClearUnread, gtiQueue, deptQueue, orphanQueue, showEvents }) {
+  const total = reopened.length + gtiQueue.items.length + deptQueue.items.length + (orphanQueue?.items.length ?? 0);
 
   return (
     <div className="space-y-6">
@@ -32,6 +32,12 @@ export default function PendingView({ reopened, unreadMsgs, onClearUnread, gtiQu
 
       <ApprovalSection title="Aprovações de eventos — GTI" queue={gtiQueue} rejectTitle="Reprovar solicitação de evento" />
       <ApprovalSection title="Aprovações pendentes do seu setor" queue={deptQueue} rejectTitle="Reprovar solicitação" />
+      {orphanQueue && (
+        <ApprovalSection
+          title="Aprovações paradas — setor sem chefe validado" queue={orphanQueue} rejectTitle="Reprovar solicitação" tone="amber"
+          hint="Nenhum chefe ativo e validado responde por esses setores, então ninguém além dos administradores vê estes pedidos. Aprove ou reprove aqui, ou valide o chefe em Usuários (função Chefe de Setor)."
+        />
+      )}
 
       {showEvents && <MyEventsCard />}
     </div>

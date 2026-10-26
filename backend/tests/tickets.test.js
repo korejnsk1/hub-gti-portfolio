@@ -559,3 +559,51 @@ describe("Flags das OS", () => {
     }
   });
 });
+
+// ── Aprovação do chefe: quem pode aprovar e aprovações paradas ────────────────
+describe("Aprovação do chefe de setor — visibilidade", () => {
+  const admin = () => authFor("admin");
+  const openApproval = async () => {
+    const { ticketNumber } = (await createApprovalTicket()).body;
+    return (await prisma.ticket.findUnique({ where: { ticketNumber } })).id;
+  };
+
+  it("a tela do chamado diz quem pode aprovar; o chefe do setor vê na fila dele", async () => {
+    const id = await openApproval();
+    const detail = (await req().get(`/api/tickets/${id}`).set(await admin())).body;
+    expect(detail.approvalStatus).toBe("PENDING");
+    expect(detail.approvalWaitingOn).toEqual([expect.objectContaining({ departmentId: dept.id, approvers: ["Chefe Teste"] })]);
+    const queue = (await req().get("/api/tickets").set(await authFor("chefe"))).body.tickets.map((t) => t.id);
+    expect(queue).toContain(id);
+    // com chefe validado, não está entre as paradas
+    expect((await req().get("/api/tickets?pendingOrphan=true").set(await admin())).body.tickets.map((t) => t.id)).not.toContain(id);
+  });
+
+  it("chefe só declarado no cadastro não vê; a aprovação aparece como parada para o ADMIN", async () => {
+    const id = await openApproval();
+    // o único chefe do setor deixa de ser validado (vira usuário que só se declarou chefe)
+    await prisma.departmentChief.deleteMany({ where: { userId: USERS.chefe.id } });
+    await prisma.user.update({ where: { id: USERS.chefe.id }, data: { role: "USER", isChefe: true } });
+    try {
+      const detail = (await req().get(`/api/tickets/${id}`).set(await admin())).body;
+      expect(detail.approvalWaitingOn[0]).toMatchObject({ approvers: [], declared: ["Chefe Teste"] });
+      expect((await req().get("/api/tickets?pendingOrphan=true").set(await admin())).body.tickets.map((t) => t.id)).toContain(id);
+      // técnico não usa o filtro de admin
+      expect((await req().get("/api/tickets?pendingOrphan=true").set(await authFor("tech"))).body.tickets.map((t) => t.id)).not.toContain(id);
+      // o ADMIN decide
+      expect((await req().post(`/api/tickets/${id}/approve`).set(await admin()).send({ status: "APPROVED" })).status).toBe(200);
+    } finally {
+      await prisma.user.update({ where: { id: USERS.chefe.id }, data: { role: "CHEFE_SETOR", isChefe: true } });
+      await prisma.departmentChief.upsert({ where: { userId_departmentId: { userId: USERS.chefe.id, departmentId: dept.id } }, update: {}, create: { userId: USERS.chefe.id, departmentId: dept.id } }).catch(() => {});
+    }
+  });
+
+  it("o aviso de aprovação vai para o chefe do setor que aprova", async () => {
+    await prisma.notification.deleteMany();
+    const id = await openApproval();
+    await new Promise((r) => setTimeout(r, 300)); // os avisos saem em segundo plano
+    const n = await prisma.notification.findMany({ where: { type: "approval" } });
+    expect(n.map((x) => x.userId)).toContain(USERS.chefe.id);
+    expect(id).toBeTruthy();
+  });
+});

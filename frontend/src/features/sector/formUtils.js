@@ -96,6 +96,14 @@ export const semanticLabel = (config, key, fallback) => semanticField(config, ke
 // Resumo de uma solicitação nas listas: as respostas dos campos destacados no painel
 export const requestSummary = (r) => (r.highlights ?? []).map((h) => h.value).filter(Boolean).join(" · ");
 
+// Quem pediu e o setor do cadastro dele (ex.: "Rui · Jurídico"). Se um campo destacado já traz o
+// mesmo setor (ASCOM → "Setor / Departamento"), não repete.
+export function requesterLine(r) {
+  const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  const dept = r.requesterDept && !(r.highlights ?? []).some((h) => h.value && same(h.value, r.requesterDept)) ? r.requesterDept : null;
+  return [r.requesterName, dept].filter(Boolean).join(" · ");
+}
+
 // Identificador de um campo novo, a partir do nome ("Número do contrato" → numeroDoContrato)
 export function fieldKey(label, taken) {
   const words = String(label || "campo").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()

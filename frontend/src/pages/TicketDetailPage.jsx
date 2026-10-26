@@ -876,7 +876,7 @@ export default function TicketDetailPage() {
         {/* ── Esquerda: o chamado e o que fazer com ele ── */}
         <div className="space-y-4">
           {ticket.approvalStatus && ticket.approvalStatus !== "NOT_REQUIRED" && (
-            <ApprovalPanel approvalStatus={ticket.approvalStatus} approvals={ticket.approvals || []} />
+            <ApprovalPanel approvalStatus={ticket.approvalStatus} approvals={ticket.approvals || []} waitingOn={ticket.approvalWaitingOn || []} isAdmin={isAdmin} />
           )}
 
           {/* AnyDesk — visível para técnico/monitor quando é remoto */}
@@ -1089,7 +1089,7 @@ function LinkedCreateOsModal({ ticketId, onClose, onCreate }) {
 }
 
 // ── Painel de aprovação ───────────────────────────────────────────────────────
-function ApprovalPanel({ approvalStatus, approvals }) {
+function ApprovalPanel({ approvalStatus, approvals, waitingOn, isAdmin }) {
   const hasGtiApproval = approvals.some((a) => a.isGtiApproval);
 
   const colors = {
@@ -1131,6 +1131,21 @@ function ApprovalPanel({ approvalStatus, approvals }) {
           ))}
         </div>
       )}
+
+      {/* Quem recebe a aprovação pendente: sem chefe validado, ninguém além do ADMIN a vê */}
+      {approvalStatus === "PENDING" && waitingOn.map((w) => (
+        w.approvers.length > 0 ? (
+          <p key={w.departmentId} className="mb-2 text-xs text-amber-800/80 dark:text-amber-300/80">
+            Quem pode aprovar ({w.department}): <strong>{w.approvers.join(", ")}</strong>
+          </p>
+        ) : (
+          <div key={w.departmentId} role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+            <strong>O setor {w.department} não tem chefe validado</strong> — nenhum chefe vê esta aprovação.
+            {w.declared.length > 0 && <> Declarou-se chefe no cadastro: {w.declared.join(", ")} (falta validar em Usuários com a função Chefe de Setor).</>}
+            {isAdmin && " Como administrador, você pode aprovar ou reprovar pela aba Pendências do painel."}
+          </div>
+        )
+      ))}
 
       {approvals.length > 0 && (
         <div className="space-y-1.5">
