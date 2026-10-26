@@ -21,6 +21,29 @@ export const canViewSector = (user, code) => isSectorStaff(user, code) || canMan
 
 export const sectorPath = (code, sub = "") => `/setor/${String(code).toLowerCase()}${sub}`;
 
+// Página principal de cada pessoa (depois de entrar, no logo e em "/"): quem é de um módulo — lotado
+// nele ou da equipe — cai sempre no painel do módulo; a equipe da GTI (ADMIN e técnico) e o chefe de
+// setor no painel da GTI; os demais, nos próprios chamados. O ADMIN e o técnico da GTI que também
+// atendem um módulo continuam no painel da GTI (o módulo fica no menu).
+const GTI_PANEL_ROLES = ["TECHNICIAN", "ADMIN", "CHEFE_SETOR"];
+export function moduleHome(user) {
+  if (!user) return null;
+  if (user.role === SECTOR_STAFF_ROLE && user.sector) return user.sector;
+  if (["ADMIN", "TECHNICIAN"].includes(user.role)) return null;
+  return user.sectorMemberships?.[0]?.code ?? null;
+}
+export function homePath(user) {
+  const mod = moduleHome(user);
+  if (mod) return sectorPath(mod);
+  return GTI_PANEL_ROLES.includes(user?.role) ? "/painel" : "/meus-chamados";
+}
+// Destino depois de entrar: o endereço pedido em ?next= quando a pessoa pode abri-lo, senão a página principal
+export function landingPath(user, next) {
+  if (next?.startsWith("/setor/")) return next;
+  if (next?.startsWith("/painel") && GTI_PANEL_ROLES.includes(user?.role)) return next;
+  return homePath(user);
+}
+
 // Evento de janela: a configuração de algum módulo mudou (menu e telas recarregam a lista)
 export const SECTORS_CHANGED = "hd:sectors-changed";
 export const notifySectorsChanged = () => window.dispatchEvent(new Event(SECTORS_CHANGED));
