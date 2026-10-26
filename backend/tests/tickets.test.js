@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import supertest from "supertest";
 import { prisma } from "../src/config/prisma.js";
 import { getApp, authFor } from "./helpers.js";
+import { computeOsSteps } from "../src/controllers/ticketController.js";
 import { USERS, dept, unit, category, subcategory, subcategoryApproval } from "./setup.js";
 
 const req = () => supertest(getApp());
@@ -605,5 +606,50 @@ describe("Aprovação do chefe de setor — visibilidade", () => {
     const n = await prisma.notification.findMany({ where: { type: "approval" } });
     expect(n.map((x) => x.userId)).toContain(USERS.chefe.id);
     expect(id).toBeTruthy();
+  });
+});
+
+describe("Etapas de OS do chamado (barra no cartão)", () => {
+  const tw = (id, tipo, status) => ({ workOrder: { id, osNumber: `OS-20261026-000${id}`, status, tipo: { name: tipo, color: "#000000" } } });
+
+  it("uma etapa por tipo, com a OS mais recente; nome do tipo pelo começo, sem acento", () => {
+    const steps = computeOsSteps([
+      tw(1, "Recolhimento de Equipamento", "CONCLUIDA"),
+      tw(2, "Manutenção de Rede", "CANCELADA"),
+      tw(3, "Manutenção", "EM_ANDAMENTO"),
+    ]);
+    expect(steps.map((s) => [s.key, s.id, s.status])).toEqual([
+      ["recolhimento", 1, "CONCLUIDA"], ["manutencao", 3, "EM_ANDAMENTO"], ["entrega", null, null],
+    ]);
+  });
+
+  it("no detalhe, a etapa traz as flags abertas da OS só para a equipe (o chefe não recebe)", async () => {
+    await prisma.workOrderFlag.deleteMany();
+    await prisma.workOrder.deleteMany();
+    const { ticketNumber } = (await createTicket("user")).body;
+    const ticket = await prisma.ticket.findUnique({ where: { ticketNumber } });
+    const tipo = await prisma.workOrderType.upsert({ where: { id: 990002 }, update: {}, create: { id: 990002, name: "Entrega teste" } });
+    const flagType = await prisma.workOrderFlagType.create({ data: { label: `Aguardando peça ${Date.now()}`, color: "#2563eb" } });
+    const os = await prisma.workOrder.create({ data: { osNumber: `OS-TESTE-${Date.now()}`, tipoId: tipo.id, tickets: { create: { ticketId: ticket.id } } } });
+    await prisma.workOrderFlag.createMany({ data: [
+      { workOrderId: os.id, typeId: flagType.id, label: flagType.label },
+      { workOrderId: os.id, label: "Resolvida", resolvedAt: new Date() },
+    ] });
+
+    const entrega = (body) => body.osSteps.find((s) => s.key === "entrega");
+    const staff = (await req().get(`/api/tickets/${ticket.id}`).set(await authFor("admin"))).body;
+    expect(entrega(staff).flags).toEqual([{ id: expect.any(Number), label: flagType.label, color: "#2563eb" }]);
+
+    const chefe = (await req().get(`/api/tickets/${ticket.id}`).set(await authFor("chefe"))).body;
+    expect(entrega(chefe).id).toBe(os.id);
+    expect(entrega(chefe).flags).toBeUndefined();
+
+    await prisma.workOrderFlagType.delete({ where: { id: flagType.id } }).catch(() => {});
+  });
+
+  it("sem OS de recolhimento, manutenção ou entrega: sem barra", () => {
+    expect(computeOsSteps([tw(1, "Visita Técnica", "ABERTA")])).toBeNull();
+    expect(computeOsSteps([])).toBeNull();
+    expect(computeOsSteps(undefined)).toBeNull();
   });
 });

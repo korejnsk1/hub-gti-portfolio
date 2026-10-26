@@ -10,7 +10,7 @@ import { useDock } from "../features/dock/DockContext";
 import { usePeek } from "../features/peek/PeekContext";
 import { Spinner } from "../components/ui";
 import UserInfoModal from "../components/UserInfoModal";
-import CreateOsModal from "../features/workorders/CreateOsModal";
+import LinkedCreateOsModal from "../features/workorders/LinkedCreateOsModal";
 import { useServerTick } from "../lib/serverTime";
 import ActivityTab from "../features/ticketDetail/ActivityTab";
 import CommentsTab from "../features/ticketDetail/CommentsTab";
@@ -1063,29 +1063,6 @@ function TransferModal({ units, techs, nucleo, form, setForm, onClose, onConfirm
       </div>
     </div>
   );
-}
-
-// ── Criar e vincular OS ──────────────────────────────────────────────────────
-// Reaproveita o formulário completo da tela de OS (ativos, itens do estoque, unidade…);
-// preTicketId faz a OS já nascer vinculada a este chamado.
-function LinkedCreateOsModal({ ticketId, onClose, onCreate }) {
-  const [types, setTypes] = useState(null);
-  const [units, setUnits] = useState([]);
-
-  useEffect(() => {
-    Promise.all([api.get("/work-order-types"), api.get("/units")])
-      .then(([t, u]) => { setTypes(t.data); setUnits(u.data); })
-      .catch(() => setTypes([]));
-  }, []);
-
-  if (!types || types.length === 0) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={onClose}>
-        {types ? <div className="card p-6 text-sm text-slate-600 dark:text-gray-300">Nenhum tipo de OS disponível.</div> : <Spinner className="h-6 w-6" />}
-      </div>
-    );
-  }
-  return <CreateOsModal types={types} units={units} preTicketId={ticketId} onClose={onClose} onCreate={onCreate} />;
 }
 
 // ── Painel de aprovação ───────────────────────────────────────────────────────

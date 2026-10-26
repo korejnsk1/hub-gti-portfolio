@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { Pin, PinOff, UserCheck } from "lucide-react";
+import { Pin, PinOff, Plus, UserCheck } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import { useSocket } from "../../context/SocketContext";
@@ -8,11 +9,17 @@ import { Linkify, StatusBadge } from "../../components/ui";
 import Avatar from "../../components/kit/Avatar";
 import Tag from "../../components/kit/Tag";
 import { PRIORITY_OPTIONS } from "../tickets/constants";
-import OsLine from "../tickets/components/OsLine";
+import OsLine, { shownOs } from "../tickets/components/OsLine";
+import OsProgress, { stepTone } from "../tickets/components/OsProgress";
+import LinkedCreateOsModal from "../workorders/LinkedCreateOsModal";
+import OsFlagChips from "../ticketFlags/OsFlagChips";
+import { useToast } from "../../context/ToastContext";
+import { shortOsNumber } from "../../lib/osConstants";
 import PriorityIcon from "../tickets/components/PriorityIcon";
 import NucleoCheck, { nucleoChange } from "../tickets/components/NucleoCheck";
 import { useDock } from "../dock/DockContext";
 import PeekShell, { PeekSection } from "./PeekShell";
+import { usePeek } from "./PeekContext";
 import useQuickAction from "./useQuickAction";
 
 // Resumo do chamado no painel lateral. As ações rápidas reaproveitam as chamadas e as regras
@@ -43,6 +50,35 @@ function Row({ label, children }) {
   );
 }
 
+// Etapa da barra de OS escolhida na visualização rápida: tipo, situação, número e atalho para a OS
+function OsStepInfo({ step, onCreate }) {
+  const tone = stepTone(step);
+  return (
+    <div className="mt-2 space-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-gray-700 dark:bg-gray-800/60">
+      <p className="flex items-center justify-between gap-2">
+        <span className="font-semibold text-slate-800 dark:text-gray-100">{step.label}</span>
+        <span className={`font-medium ${tone.text}`}>{tone.label}</span>
+      </p>
+      {step.id ? (
+        <>
+          <p className="text-slate-600 dark:text-gray-300">{step.tipo?.name} · <span className="font-mono">{step.osNumber}</span> <span className="text-slate-400">({shortOsNumber(step.osNumber)})</span></p>
+          {step.flags?.length > 0 && <div><OsFlagChips flags={step.flags} max={6} /></div>}
+          <Link to={`/painel/os/${step.id}`} className="inline-block font-medium text-brand-600 hover:underline dark:text-brand-400">Abrir OS</Link>
+        </>
+      ) : (
+        <>
+          <p className="text-slate-500 dark:text-gray-400">Ainda não há OS de {step.label.toLowerCase()} neste chamado.</p>
+          {onCreate && (
+            <button type="button" onClick={onCreate} className="btn-primary mt-1 px-3 py-1.5 text-xs">
+              <Plus size={13} /> Criar OS de {step.label.toLowerCase()}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function TicketPeek({ id }) {
   const { user } = useAuth();
   const socket = useSocket();
@@ -53,28 +89,65 @@ export default function TicketPeek({ id }) {
   const [transferTo, setTransferTo] = useState("");
   const [moveNucleo, setMoveNucleo] = useState(true);
   const [bringNucleo, setBringNucleo] = useState(false);
+  const [osStep, setOsStep] = useState(null);
+  const [createStep, setCreateStep] = useState(null);
+  const addToast = useToast();
+  const peek = usePeek();
+
+  const hadAccess = useRef(false);
+  const transferred = useRef(false);
+  // Em ref: `peek` muda a cada atualização da lista do quadro e o `load` não pode mudar junto (zeraria o painel)
+  const leave = useRef(null);
+  leave.current = (notify) => {
+    if (notify) addToast({ message: "Você não tem mais acesso a este chamado", type: "info" });
+    peek.close();
+  };
 
   const load = useCallback(async () => {
     try {
       const { data } = await api.get(`/tickets/${id}`);
       setT(data);
       setError("");
+      hadAccess.current = true;
+      transferred.current = false;
     } catch (e) {
+      // Chamado que estava aberto aqui e saiu do escopo (transferido por mim ou por outra pessoa para outro
+      // núcleo): fecha o painel em vez de trocar o resumo por um erro
+      if (e.response?.status === 403 && hadAccess.current) {
+        leave.current(!transferred.current);
+        return;
+      }
       setT(null);
       setError(e.response?.data?.error || "Não foi possível carregar o chamado");
     }
   }, [id]);
 
-  useEffect(() => { setT(null); setError(""); setTransferTo(""); setMoveNucleo(true); setBringNucleo(false); load(); }, [load]);
+  useEffect(() => {
+    hadAccess.current = false;
+    transferred.current = false;
+    setT(null); setError(""); setTransferTo(""); setMoveNucleo(true); setBringNucleo(false); setOsStep(null); load();
+  }, [load]);
 
-  // Mantém o resumo em dia quando o chamado muda (inclusive por ações feitas aqui mesmo)
+  const osIdsRef = useRef(new Set());
+  osIdsRef.current = new Set([...(t?.osSteps ?? []).map((s) => s.id), t?.activeWorkOrder?.id].filter(Boolean));
+
+  // Mantém o resumo em dia quando o chamado muda (inclusive por ações feitas aqui mesmo) e quando uma
+  // OS dele muda de status ou de flags — isso nem sempre dispara ticket:updated
   useEffect(() => {
     const s = socket?.current;
     if (!s) return undefined;
     let timer;
     const refresh = () => { clearTimeout(timer); timer = setTimeout(load, 400); };
+    const onOsUpdated = ({ id: osId } = {}) => { if (osIdsRef.current.has(Number(osId))) refresh(); };
     s.on("ticket:updated", refresh);
-    return () => { clearTimeout(timer); s.off("ticket:updated", refresh); };
+    s.on("workorder:updated", onOsUpdated);
+    s.on("workorder:created", refresh);
+    return () => {
+      clearTimeout(timer);
+      s.off("ticket:updated", refresh);
+      s.off("workorder:updated", onOsUpdated);
+      s.off("workorder:created", refresh);
+    };
   }, [socket, load]);
 
   const action = useQuickAction(load);
@@ -84,6 +157,8 @@ export default function TicketPeek({ id }) {
   const takeover = !!t && !!t.technician && !mine && IN_PROGRESS.includes(t.status);
   const canAssume = approvalOk && ((t.status === "OPEN" && !t.technician) || takeover);
   const canTransfer = !!t && IN_PROGRESS.includes(t.status) && (mine || user?.role === "ADMIN");
+  // Criar OS (etapa sem OS na barra): só técnicos e administradores, como na tela de OS
+  const canCreateOs = ["TECHNICIAN", "ADMIN"].includes(user?.role);
   const canPin = !!t && mine && !["COMPLETED", "CANCELADO"].includes(t.status);
   const pinned = dock.isPinned(id);
   const showBring = canAssume && nucleoChange(t?.nucleoResponsavel, user?.nucleoResponsavel);
@@ -111,6 +186,7 @@ export default function TicketPeek({ id }) {
   function transfer() {
     return action.run(async () => {
       await api.patch(`/tickets/${id}/assign`, { assignedTechId: Number(transferTo), moveToTechNucleo: moveNucleo });
+      transferred.current = true;
       setTransferTo("");
     }, "Chamado transferido");
   }
@@ -189,9 +265,19 @@ export default function TicketPeek({ id }) {
             </PeekSection>
           )}
 
-          {t.activeWorkOrder && (
+          {(t.activeWorkOrder || t.osSteps) && (
             <PeekSection title="Ordem de serviço">
-              <Link to={`/painel/os/${t.activeWorkOrder.id}`} className="block hover:underline"><OsLine activeWorkOrder={t.activeWorkOrder} /></Link>
+              <OsLine
+                activeWorkOrder={t.activeWorkOrder} osSteps={t.osSteps}
+                progress={t.osSteps ? <OsProgress steps={t.osSteps} selectedKey={osStep} onSelect={setOsStep} className="mt-0.5" /> : null}
+              />
+              {t.osSteps && !osStep && <p className="mt-1.5 text-[11px] text-slate-400 dark:text-gray-500">Clique numa etapa da barra para ver a OS dela.</p>}
+              {(() => {
+                const step = t.osSteps?.find((s) => s.key === osStep);
+                if (step) return <OsStepInfo step={step} onCreate={canCreateOs ? () => setCreateStep(step.key) : null} />;
+                const os = shownOs(t.activeWorkOrder, t.osSteps);
+                return os && !t.osSteps ? <Link to={`/painel/os/${os.id}`} className="mt-1.5 inline-block text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">Abrir OS</Link> : null;
+              })()}
             </PeekSection>
           )}
 
@@ -236,6 +322,20 @@ export default function TicketPeek({ id }) {
             </PeekSection>
           )}
         </>
+      )}
+      {/* No body: o painel lateral tem transform (animação de entrada), que prenderia o modal dentro dele */}
+      {createStep && t && createPortal(
+        <LinkedCreateOsModal
+          ticketId={t.id} stepKey={createStep}
+          onClose={() => setCreateStep(null)}
+          onCreate={() => {
+            const step = createStep;
+            setCreateStep(null);
+            addToast({ message: "OS criada e vinculada ao chamado", type: "success" });
+            load().then(() => setOsStep(step)).catch(() => {});
+          }}
+        />,
+        document.body,
       )}
     </PeekShell>
   );

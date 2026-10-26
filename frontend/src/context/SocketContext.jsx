@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { useAuth } from "./AuthContext";
 import { setCustomSoundAvailable } from "../lib/sounds";
@@ -13,9 +13,13 @@ const ConnectedCtx  = createContext(false);
 
 export function SocketProvider({ children }) {
   const { user, refreshUser } = useAuth();
-  const socketRef = useRef(null);
+  const [socket, setSocket] = useState(null);
   const userRef   = useRef(user);       // evita closure stale no handler do socket
   const [connected, setConnected] = useState(false);
+  // Quem consome lê `socket.current` dentro de efeitos com [socket] nas dependências. O objeto muda quando o
+  // socket nasce: os efeitos das telas rodam antes deste (filhos primeiro) e, ao recarregar a página já logado,
+  // encontrariam `current` vazio e nunca se inscreveriam nos eventos
+  const value = useMemo(() => ({ current: socket }), [socket]);
 
   // Mantém userRef sempre atualizado sem recriar o socket
   useEffect(() => { userRef.current = user; }, [user]);
@@ -39,35 +43,34 @@ export function SocketProvider({ children }) {
   // Conexão WebSocket
   useEffect(() => {
     if (!user) {
-      socketRef.current?.disconnect();
-      socketRef.current = null;
+      setSocket(null);
       setConnected(false);
       return undefined;
     }
 
-    const socket = io({
+    const s = io({
       path: "/socket.io",
       transports: ["websocket", "polling"],
       withCredentials: true,
     });
-    socketRef.current = socket;
+    setSocket(s);
 
-    socket.on("connect",    () => setConnected(true));
-    socket.on("disconnect", () => setConnected(false));
+    s.on("connect",    () => setConnected(true));
+    s.on("disconnect", () => setConnected(false));
 
-    socket.on("user:updated", (data) => {
+    s.on("user:updated", (data) => {
       if (data.id === userRef.current?.id) refreshUser();
     });
 
     return () => {
-      socket.disconnect();
-      socketRef.current = null;
+      s.disconnect();
+      setSocket(null);
       setConnected(false);
     };
   }, [user?.id]);
 
   return (
-    <SocketContext.Provider value={socketRef}>
+    <SocketContext.Provider value={value}>
       <ConnectedCtx.Provider value={connected}>
         {children}
       </ConnectedCtx.Provider>

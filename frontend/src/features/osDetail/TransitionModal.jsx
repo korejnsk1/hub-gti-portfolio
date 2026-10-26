@@ -143,7 +143,7 @@ export default function TransitionModal({ toStatus, onConfirm, onClose, initialP
             className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${cfg?.cls}`}
           >
             {saving ? <Spinner className="h-4 w-4" /> : Icon && <Icon size={14} />}
-            {cfg?.label}
+            {cfg?.label === "Cancelar" ? "Cancelar OS" : cfg?.label}
           </button>
         </div>
       </div>

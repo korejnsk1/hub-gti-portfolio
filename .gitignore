@@ -15,3 +15,6 @@ backend/prisma/*.db-journal
 
 # Uploads de imagens das mensagens (dev local sem volume Docker)
 backend/uploads/
+
+# Dumps do banco (dados de produção)
+backup*.sql*
