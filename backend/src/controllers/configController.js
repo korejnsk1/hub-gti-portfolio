@@ -1,6 +1,8 @@
 import { prisma } from "../config/prisma.js";
+import { closeWork } from "../utils/osWork.js";
+import { OS_REQUIRE_TEAM_FLAG, OS_WORK_TIME_FLAG } from "../utils/osRules.js";
 
-const ALLOWED_FLAGS = ["HOME_ALERT_MESSAGE", "FEEDBACK_ENABLED", "EMERGENCY_CONTACT", "MANUAL_TIPS"];
+const ALLOWED_FLAGS = ["HOME_ALERT_MESSAGE", "FEEDBACK_ENABLED", "EMERGENCY_CONTACT", "MANUAL_TIPS", OS_WORK_TIME_FLAG, OS_REQUIRE_TEAM_FLAG];
 
 export async function getAdminFlags(req, res) {
   try {
@@ -11,6 +13,8 @@ export async function getAdminFlags(req, res) {
       FEEDBACK_ENABLED:   db.FEEDBACK_ENABLED   ?? (process.env.FEEDBACK_ENABLED === "true" ? "true" : "false"),
       EMERGENCY_CONTACT:  db.EMERGENCY_CONTACT  ?? "",
       MANUAL_TIPS:        db.MANUAL_TIPS        ?? "",
+      [OS_WORK_TIME_FLAG]:   db[OS_WORK_TIME_FLAG]   ?? "false",
+      [OS_REQUIRE_TEAM_FLAG]: db[OS_REQUIRE_TEAM_FLAG] ?? "false",
     });
   } catch (err) {
     console.error("[configController] getAdminFlags:", err.message);
@@ -38,6 +42,13 @@ export async function setAdminFlags(req, res) {
 
   try {
     await prisma.$transaction(ops);
+    // Desligar o controle de tempo encerra as contagens abertas: ninguém fica preso "trabalhando" numa OS sem o
+    // bloco para pausar, e o tempo para de correr. As horas registradas continuam lá para quando religar.
+    if (String(body[OS_WORK_TIME_FLAG]) === "false") {
+      const osIds = await closeWork(prisma, {}, { reason: "RECURSO", endedById: req.user.id });
+      const io = req.app.get("io");
+      osIds.forEach((id) => io?.emit("workorder:updated", { id }));
+    }
     res.json({ ok: true });
   } catch (err) {
     console.error("[configController] setAdminFlags:", err.message);

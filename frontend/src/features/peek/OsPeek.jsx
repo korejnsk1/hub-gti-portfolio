@@ -9,6 +9,7 @@ import Tag from "../../components/kit/Tag";
 import { OS_STATUS_LABEL } from "../../lib/osConstants";
 import { OS_COLUMNS } from "../workorders/constants";
 import { osBlockers } from "../workorders/blockers";
+import { useOsRules } from "../workorders/osRules";
 import { fmtDate, osCardMeta, osHeading } from "../workorders/utils";
 import PeekShell, { PeekSection } from "./PeekShell";
 import useQuickAction from "./useQuickAction";
@@ -54,10 +55,11 @@ export default function OsPeek({ id }) {
   const iAmIn = !!os?.tecnicos?.some((t) => t.id === user?.id);
 
   // A listagem traz a contagem pronta; no detalhe ela sai das linhas de itens ainda sem devolução
+  const osRules = useOsRules();
   const blockers = useMemo(() => (os ? osBlockers({
     ...os,
     pendingItemReturns: (os.requestedItems ?? []).filter((r) => !r.removedAt && !r.returnedAt).length,
-  }) : []), [os]);
+  }, osRules) : []), [os, osRules]);
 
   const heading = os ? osHeading(os) : null;
   const { prazo, overdue } = os ? osCardMeta(os) : {};

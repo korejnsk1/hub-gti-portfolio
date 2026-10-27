@@ -4,6 +4,7 @@ import useDeferred from "../../components/kit/useDeferred";
 import TransitionModal from "../osDetail/TransitionModal";
 import ReopenOsModal from "../osDetail/ReopenOsModal";
 import { osCanMove, osMove } from "./boardMoves";
+import { useOsRules } from "./osRules";
 
 // Arrastar OS no quadro: iniciar é direto; concluir, cancelar e reabrir abrem os mesmos diálogos da
 // tela da OS. O diálogo só fecha quando o servidor aceita — se recusar (ex.: falta a foto da entrega),
@@ -12,6 +13,7 @@ import { osCanMove, osMove } from "./boardMoves";
 export default function useOsBoardMoves({ reload }) {
   const addToast = useToast();
   const prompt = useDeferred();
+  const rules = useOsRules();
   const fail = (e, fallback) => addToast({ message: e.response?.data?.error || fallback, type: "error" });
 
   async function run(os, action) {
@@ -34,9 +36,9 @@ export default function useOsBoardMoves({ reload }) {
   }
 
   const dnd = {
-    canMove: osCanMove,
+    canMove: (os, from, to) => osCanMove(os, from, to, rules),
     onMove: async (os, from, to) => {
-      const { action } = osMove(os, from, to);
+      const { action } = osMove(os, from, to, rules);
       if (!action) return false;
       try {
         const message = await run(os, action);

@@ -6,6 +6,7 @@ import { useSocket } from "../../context/SocketContext";
 import { shortOsNumber } from "../../lib/osConstants";
 import { serverNow, useServerTick } from "../../lib/serverTime";
 import { formatClock } from "../osDetail/workTime";
+import { useOsRules } from "./osRules";
 
 // Atalho "Em trabalho: OS …" na barra de filtros dos quadros: a OS de manutenção que eu assumi, com o tempo
 // da sessão correndo. Some quando não há trabalho aberto; assumir/pausar em qualquer tela chega pelo socket.
@@ -32,7 +33,8 @@ function Running({ work }) {
 export default function MyWorkChip() {
   const { user } = useAuth();
   const socket = useSocket();
-  const staff = ["TECHNICIAN", "ADMIN"].includes(user?.role);
+  const { workTime } = useOsRules();
+  const staff = workTime && ["TECHNICIAN", "ADMIN"].includes(user?.role);
   const [work, setWork] = useState(null);
 
   const load = useCallback(() => {

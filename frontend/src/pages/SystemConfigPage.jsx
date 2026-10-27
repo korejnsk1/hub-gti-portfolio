@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { Spinner } from "../components/ui";
 import OsWebhooksSettings from "../components/OsWebhooksSettings";
 import WhatsappSettings from "../components/WhatsappSettings";
+import { loadOsRules } from "../features/workorders/osRules";
 import { Save, RotateCcw, SlidersHorizontal, Settings2, Webhook, MessageCircle } from "lucide-react";
 
 const TABS = [
@@ -17,7 +18,41 @@ const DEFAULTS = {
   FEEDBACK_ENABLED:  "false",
   EMERGENCY_CONTACT: "",
   MANUAL_TIPS:       "",
+  OS_WORK_TIME_ENABLED: "false",
+  OS_REQUIRE_TEAM:      "false",
 };
+
+function SwitchRow({ title, description, checked, onChange, warning }) {
+  return (
+    <div className="space-y-2">
+      <label className="flex items-center justify-between gap-4 cursor-pointer">
+        <div>
+          <p className="text-sm font-medium text-slate-700 dark:text-gray-200">{title}</p>
+          <p className="text-xs text-slate-400 dark:text-gray-500 mt-0.5">{description}</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={checked}
+          aria-label={title}
+          onClick={() => onChange(!checked)}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+            checked ? "bg-brand-600" : "bg-slate-200 dark:bg-gray-700"
+          }`}
+        >
+          <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+            checked ? "translate-x-6" : "translate-x-1"
+          }`} />
+        </button>
+      </label>
+      {warning && (
+        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-300">
+          {warning}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export default function SystemConfigPage() {
   // Aba na URL (?tab=webhooks), mesmo padrão da tela de usuários: sobrevive ao F5 e permite link direto
@@ -52,6 +87,7 @@ export default function SystemConfigPage() {
     setSaving(true);
     try {
       await api.put("/admin/config-flags", draft);
+      loadOsRules({ force: true });
       setFlags({ ...draft });
       setSaved(true);
     } catch (ex) {
@@ -175,29 +211,34 @@ export default function SystemConfigPage() {
           <div className="card p-5 space-y-4">
             <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-200 uppercase tracking-wide">Módulos</h2>
 
-            <label className="flex items-center justify-between gap-4 cursor-pointer">
-              <div>
-                <p className="text-sm font-medium text-slate-700 dark:text-gray-200">Avaliação de atendimento (feedback)</p>
-                <p className="text-xs text-slate-400 dark:text-gray-500 mt-0.5">
-                  Permite que o solicitante avalie o atendimento após a conclusão do chamado.
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={draft.FEEDBACK_ENABLED === "true"}
-                onClick={() => set("FEEDBACK_ENABLED", draft.FEEDBACK_ENABLED === "true" ? "false" : "true")}
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                  draft.FEEDBACK_ENABLED === "true"
-                    ? "bg-brand-600"
-                    : "bg-slate-200 dark:bg-gray-700"
-                }`}
-              >
-                <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                  draft.FEEDBACK_ENABLED === "true" ? "translate-x-6" : "translate-x-1"
-                }`} />
-              </button>
-            </label>
+            <SwitchRow
+              title="Avaliação de atendimento (feedback)"
+              description="Permite que o solicitante avalie o atendimento após a conclusão do chamado."
+              checked={draft.FEEDBACK_ENABLED === "true"}
+              onChange={(on) => set("FEEDBACK_ENABLED", String(on))}
+            />
+          </div>
+
+          {/* Ordens de Serviço */}
+          <div className="card p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-200 uppercase tracking-wide">Ordens de Serviço</h2>
+
+            <SwitchRow
+              title="Tempo de trabalho em OS de manutenção"
+              description="O técnico assume a OS, pausa com motivo e o tempo de cada um é somado. Uma pessoa por OS e uma OS por pessoa."
+              checked={draft.OS_WORK_TIME_ENABLED === "true"}
+              onChange={(on) => set("OS_WORK_TIME_ENABLED", String(on))}
+              warning={flags.OS_WORK_TIME_ENABLED === "true" && draft.OS_WORK_TIME_ENABLED !== "true"
+                ? "Ao salvar, quem estiver trabalhando agora tem a contagem encerrada. As horas já registradas ficam guardadas e voltam a aparecer se o recurso for religado."
+                : null}
+            />
+
+            <SwitchRow
+              title="Exigir técnico na equipe para concluir OS"
+              description="Nenhuma OS é concluída sem pelo menos um técnico na equipe. Cancelar continua liberado."
+              checked={draft.OS_REQUIRE_TEAM === "true"}
+              onChange={(on) => set("OS_REQUIRE_TEAM", String(on))}
+            />
           </div>
 
           {/* Erro */}

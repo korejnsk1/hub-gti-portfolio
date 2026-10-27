@@ -11,11 +11,13 @@ describe("arrastar OS", () => {
     expect(osMove(os("ABERTA", { authorizationStatus: "APPROVED" }), "ABERTA", "EM_ANDAMENTO")).toEqual({ action: "start" });
   });
 
-  it("concluir só em andamento, com alguém na equipe e com o termo resolvido", () => {
+  it("concluir só em andamento, com alguém na equipe (regra ligada) e com o termo resolvido", () => {
     const team = { tecnicos: [{ id: 7, name: "Ana" }] };
-    expect(osMove(os("EM_ANDAMENTO", team), "EM_ANDAMENTO", "CONCLUIDA")).toEqual({ action: "conclude" });
-    expect(osMove(os("EM_ANDAMENTO"), "EM_ANDAMENTO", "CONCLUIDA").reason).toMatch(/equipe/);
-    expect(osMove(os("EM_ANDAMENTO", { tecnicos: [] }), "EM_ANDAMENTO", "CONCLUIDA").reason).toMatch(/equipe/);
+    const rules = { requireTeam: true };
+    expect(osMove(os("EM_ANDAMENTO", team), "EM_ANDAMENTO", "CONCLUIDA", rules)).toEqual({ action: "conclude" });
+    expect(osMove(os("EM_ANDAMENTO"), "EM_ANDAMENTO", "CONCLUIDA", rules).reason).toMatch(/equipe/);
+    expect(osMove(os("EM_ANDAMENTO", { tecnicos: [] }), "EM_ANDAMENTO", "CONCLUIDA", rules).reason).toMatch(/equipe/);
+    expect(osMove(os("EM_ANDAMENTO"), "EM_ANDAMENTO", "CONCLUIDA")).toEqual({ action: "conclude" });
     expect(osMove(os("EM_ANDAMENTO", { ...team, deliveryTermStatus: "PENDING" }), "EM_ANDAMENTO", "CONCLUIDA").reason).toMatch(/termo/);
     expect(osMove(os("ABERTA"), "ABERTA", "CONCLUIDA").reason).toMatch(/Inicie/);
   });

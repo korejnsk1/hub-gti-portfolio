@@ -6,7 +6,8 @@ const plain = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").tr
 // "Manutenção", "Manutenção de Rede", "Manutenção de Câmera"… — mesmo critério da barra de etapas do chamado
 export const isMaintenanceType = (tipo) => plain(tipo?.name).startsWith("manutencao");
 
-export const WORK_END_REASONS = ["PAUSA", "ADMIN", "CONCLUIDA", "CANCELADA", "REMOVIDO", "TIPO", "DESATIVADO"];
+// RECURSO = o ADMIN desligou o controle de tempo em Configurações › Sistema
+export const WORK_END_REASONS = ["PAUSA", "ADMIN", "CONCLUIDA", "CANCELADA", "REMOVIDO", "TIPO", "DESATIVADO", "RECURSO"];
 
 // Por que o trabalho parou (obrigatório ao pausar e ao parar alguém). Espelhado em osDetail/workTime.js.
 export const WORK_PAUSE_REASONS = {

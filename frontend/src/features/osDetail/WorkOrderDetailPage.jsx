@@ -100,7 +100,7 @@ export default function WorkOrderDetailPage() {
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="min-w-0 space-y-4">
-            {os.work && (
+            {os.work && d.osRules.workTime && (
               <WorkTimeCard os={os} user={d.user} myWork={d.myWork} issue={d.workIssue} onStart={d.startWork} onStop={d.stopWork} />
             )}
             <InfoCard os={os} units={d.units} edit={d.edit} err={d.err} onOpenImage={setLightbox} />

@@ -691,7 +691,7 @@ model OsWorkSession {
   startedAt    DateTime  @default(now())
   endedAt      DateTime?
   // PAUSA (a própria pessoa parou) | ADMIN (parado à força) | CONCLUIDA | CANCELADA | REMOVIDO (saiu da
-  // equipe) | TIPO (a OS deixou de ser de manutenção) | DESATIVADO (usuário desativado)
+  // equipe) | TIPO (a OS deixou de ser de manutenção) | DESATIVADO (usuário desativado) | RECURSO (controle desligado)
   endReason    String?
   // Motivo escolhido ao pausar ou ao ser parado pelo ADMIN (WORK_PAUSE_REASONS em utils/osWork.js)
   pauseReason  String?   @db.VarChar(40)

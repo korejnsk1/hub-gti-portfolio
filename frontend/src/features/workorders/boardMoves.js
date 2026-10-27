@@ -5,8 +5,8 @@
 const OPEN = ["ABERTA", "EM_ANDAMENTO"];
 const CLOSED = ["CONCLUIDA", "CANCELADA"];
 
-// → { action: "start" | "conclude" | "cancel" | "reopen" } ou { reason }
-export function osMove(os, fromKey, toKey) {
+// → { action: "start" | "conclude" | "cancel" | "reopen" } ou { reason }. `rules` = useOsRules()
+export function osMove(os, fromKey, toKey, rules = {}) {
   if (fromKey === toKey) return { reason: null };
   const s = os.status;
 
@@ -21,7 +21,7 @@ export function osMove(os, fromKey, toKey) {
 
   if (toKey === "CONCLUIDA") {
     if (s === "EM_ANDAMENTO") {
-      if (!os.tecnicos?.length) return { reason: "Adicione um técnico à equipe antes de concluir" };
+      if (rules.requireTeam && !os.tecnicos?.length) return { reason: "Adicione um técnico à equipe antes de concluir" };
       if (os.deliveryTermStatus === "PENDING") return { reason: "Aguardando aceite do termo" };
       return { action: "conclude" };
     }
@@ -42,7 +42,7 @@ export function osMove(os, fromKey, toKey) {
   return { reason: "Movimento não permitido" };
 }
 
-export const osCanMove = (os, fromKey, toKey) => {
-  const r = osMove(os, fromKey, toKey);
+export const osCanMove = (os, fromKey, toKey, rules) => {
+  const r = osMove(os, fromKey, toKey, rules);
   return r.action ? true : (r.reason ?? false);
 };

@@ -6,6 +6,7 @@ import { useToast } from "../../context/ToastContext";
 import { useSocket } from "../../context/SocketContext";
 import { generateDeliveryTermPdf } from "../../lib/guestReceiptPdf";
 import { openWebhookPage } from "./FireWebhookModal";
+import { useOsRules } from "../workorders/osRules";
 
 // Dados e ações da página da OS: carregar, editar, transições, equipe, chamados vinculados, imagens,
 // flags, autorizador, destinatário do termo, webhooks e exclusão. A página só desenha o que sai daqui.
@@ -17,6 +18,7 @@ export default function useOsDetail(id) {
   const { user } = useAuth();
   const addToast = useToast();
   const socket = useSocket();
+  const osRules = useOsRules();
 
   const [os, setOs] = useState(null);
   const [loadErr, setLoadErr] = useState(false);
@@ -253,14 +255,14 @@ export default function useOsDetail(id) {
     if (next === "EM_ANDAMENTO" && ["PENDING", "REJECTED"].includes(os.authorizationStatus)) {
       return os.authorizationStatus === "REJECTED" ? `${authLabel} recusada. Resolva a pendência antes de iniciar.` : `Aguardando: ${authLabel}`;
     }
-    if (next === "CONCLUIDA" && !os.tecnicos?.length) return "Adicione pelo menos um técnico à equipe antes de concluir";
+    if (next === "CONCLUIDA" && osRules.requireTeam && !os.tecnicos?.length) return "Adicione pelo menos um técnico à equipe antes de concluir";
     if (next === "CONCLUIDA" && os.deliveryTermStatus === "PENDING") return "Aguardando aceite do termo de recebimento pelo destinatário";
     if (next === "CONCLUIDA" && isEvento && pendingReturnItems.length > 0) return "Registre a devolução dos itens do estoque antes de concluir";
     return null;
   }
 
   return {
-    user, os, setOs, loadErr, load, units, types, techs, webhooks, err, setErr,
+    user, os, setOs, loadErr, load, units, types, techs, webhooks, err, setErr, osRules,
     canEdit, isAdmin, isEvento, pendingReturnItems, blockerFor, edit,
     doTransition, addTecnico, removeTecnico, linkTicket, unlinkTicket, resolveFlag, addFlag,
     setAuthorizer, setRecipient, doReopen, deleteOs,

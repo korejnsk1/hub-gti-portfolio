@@ -14,6 +14,7 @@ import { OS_CHAIN_TYPES, buildChain } from "../utils/osChain.js";
 import { notifyUser } from "../utils/notifications.js";
 import { effectiveRole, SECTOR_STAFF_ROLE } from "../utils/sector.js";
 import { closeWork, formatWorkSession, isMaintenanceType, pauseReasonError, workConflict, workSessionsInclude } from "../utils/osWork.js";
+import { OS_REQUIRE_TEAM_FLAG, OS_WORK_TIME_FLAG, osRuleOn } from "../utils/osRules.js";
 
 const __dirname  = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_OS = path.join(__dirname, "../../uploads/os");
@@ -832,8 +833,8 @@ async function transitionBlocker(os, toStatus) {
       : "Esta OS aguarda autorização do responsável antes de poder ser iniciada.";
   }
 
-  // Toda OS concluída diz quem fez o serviço. Cancelar continua livre (OS aberta por engano não tem equipe).
-  if (toStatus === "CONCLUIDA" && !os.tecnicos?.length) {
+  // Toda OS concluída diz quem fez o serviço (com a regra ligada em Sistema). Cancelar continua livre.
+  if (toStatus === "CONCLUIDA" && !os.tecnicos?.length && await osRuleOn(OS_REQUIRE_TEAM_FLAG)) {
     return "Adicione pelo menos um técnico à equipe antes de concluir esta OS.";
   }
 
@@ -1012,6 +1013,9 @@ export async function startWork(req, res) {
     const id = Number(req.params.id);
     if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
     const userId = req.user.id;
+    if (!(await osRuleOn(OS_WORK_TIME_FLAG))) {
+      return res.status(400).json({ error: "O controle de tempo de trabalho está desligado em Configurações › Sistema." });
+    }
 
     const os = await prisma.workOrder.findUnique({ where: { id }, include: transitionOsInclude });
     if (!os) return res.status(404).json({ error: "OS não encontrada" });
@@ -1094,6 +1098,7 @@ export async function stopWork(req, res) {
 // GET /work-orders/my-work — a OS de manutenção em que quem chama está trabalhando agora (ou null)
 export async function myWork(req, res) {
   try {
+    if (!(await osRuleOn(OS_WORK_TIME_FLAG))) return res.json({ active: null });
     const s = await prisma.osWorkSession.findUnique({
       where: { activeUserId: req.user.id },
       include: { os: { select: { id: true, osNumber: true } } },

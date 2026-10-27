@@ -5,6 +5,7 @@ import { getApp, authFor } from "./helpers.js";
 import { USERS } from "./setup.js";
 
 const req = () => supertest(getApp());
+const setRule = (value) => prisma.configFlag.upsert({ where: { key: "OS_REQUIRE_TEAM" }, update: { value }, create: { key: "OS_REQUIRE_TEAM", value } });
 const transition = async (osId, toStatus) => req().post(`/api/work-orders/${osId}/transition`).set(await authFor("admin")).send({ toStatus });
 
 let tipo, seq = 0;
@@ -21,6 +22,7 @@ beforeEach(async () => {
   await prisma.osTecnico.deleteMany();
   await prisma.osHistory.deleteMany();
   await prisma.workOrder.deleteMany();
+  await setRule("true");
 });
 
 describe("Equipe obrigatória para concluir OS", () => {
@@ -42,5 +44,11 @@ describe("Equipe obrigatória para concluir OS", () => {
   it("cancelar continua possível sem equipe", async () => {
     const os = await newOs();
     expect((await transition(os.id, "CANCELADA")).status).toBe(200);
+  });
+
+  it("com a regra desligada em Sistema, conclui sem equipe", async () => {
+    await setRule("false");
+    const os = await newOs();
+    expect((await transition(os.id, "CONCLUIDA")).status).toBe(200);
   });
 });

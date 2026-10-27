@@ -39,6 +39,7 @@ beforeEach(async () => {
   await prisma.dailyCounter.deleteMany();
   await prisma.workOrder.deleteMany();
   await prisma.user.update({ where: { id: tech2.id }, data: { active: true } });
+  await prisma.configFlag.upsert({ where: { key: "OS_WORK_TIME_ENABLED" }, update: { value: "true" }, create: { key: "OS_WORK_TIME_ENABLED", value: "true" } });
 });
 
 describe("Tempo de trabalho em OS de manutenção", () => {
@@ -176,5 +177,26 @@ describe("Tempo de trabalho em OS de manutenção", () => {
     const res = await req().delete(`/api/users/${tech2.id}`).set(await authFor("admin"));
     expect(res.status).toBe(409);
     expect(res.body.error).toMatch(/Desative/);
+  });
+
+  it("desligado em Sistema: não assume, não aparece em my-work e desligar encerra as contagens abertas", async () => {
+    const os = await newOs();
+    await start(os.id, authFor("tech"));
+    const off = await req().put("/api/admin/config-flags").set(await authFor("admin")).send({ OS_WORK_TIME_ENABLED: "false" });
+    expect(off.status).toBe(200);
+    const closed = await prisma.osWorkSession.findFirst({ where: { osId: os.id } });
+    expect(closed).toMatchObject({ endReason: "RECURSO", endedById: USERS.admin.id, activeUserId: null });
+    expect(closed.endedAt).not.toBeNull();
+
+    expect((await start(os.id, authFor("tech"))).status).toBe(400);
+    expect((await req().get("/api/work-orders/my-work").set(await authFor("tech"))).body.active).toBeNull();
+    expect((await req().get("/api/config")).body.osWorkTimeEnabled).toBe(false);
+
+    // Religado, as horas antigas continuam na OS
+    await req().put("/api/admin/config-flags").set(await authFor("admin")).send({ OS_WORK_TIME_ENABLED: "true" });
+    expect((await req().get("/api/config")).body.osWorkTimeEnabled).toBe(true);
+    const res = await start(os.id, authFor("tech"));
+    expect(res.status).toBe(200);
+    expect(res.body.work.sessions).toHaveLength(2);
   });
 });

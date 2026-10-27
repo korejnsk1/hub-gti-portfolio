@@ -63,4 +63,5 @@ export const END_REASON_LABEL = {
   REMOVIDO: "Saiu da equipe da OS",
   TIPO: "A OS deixou de ser de manutenção",
   DESATIVADO: "Usuário desativado",
+  RECURSO: "Controle de tempo desligado",
 };

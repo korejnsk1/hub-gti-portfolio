@@ -13,6 +13,7 @@ import {
   OS_COLUMNS,
 } from "./constants";
 import { osBlockers } from "./blockers";
+import { useOsRules } from "./osRules";
 import { filterOrders, sortOrders } from "./filterOrders";
 import { usePeekList } from "../peek/PeekContext";
 import SelectModeButton from "../selection/SelectModeButton";
@@ -90,11 +91,12 @@ export default function WorkOrdersPage() {
   // O histórico já vem do servidor na ordem certa (fechadas mais recentemente primeiro)
   const historyVisible = useMemo(() => filterOrders(data.history, { ...filters, onlyOverdue: false }), [data.history, filters]);
 
+  const osRules = useOsRules();
   // OS travadas esperando alguém, das mais antigas para as mais novas
   const pendingItems = useMemo(() => preFiltered
-    .map((os) => ({ os, blockers: osBlockers(os) }))
+    .map((os) => ({ os, blockers: osBlockers(os, osRules) }))
     .filter((x) => x.blockers.length > 0)
-    .sort((a, b) => new Date(a.os.createdAt) - new Date(b.os.createdAt)), [preFiltered]);
+    .sort((a, b) => new Date(a.os.createdAt) - new Date(b.os.createdAt)), [preFiltered, osRules]);
 
   // Técnicos com OS em aberto, do que mais atende ao que menos
   const avatars = useMemo(() => {
