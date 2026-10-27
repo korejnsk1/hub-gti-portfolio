@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors,
 } from "@dnd-kit/core";
+import { ArrowDownWideNarrow, ArrowUpDown, ArrowUpNarrowWide, Search, X } from "lucide-react";
+import { applyColumnView, nextSort } from "./columnView";
 
 // Quadro por colunas no estilo do Jira: cada coluna é um painel em tom mais fundo que a
 // página, com ponto de cor, nome e contagem no cabeçalho.
@@ -16,6 +18,10 @@ import {
 //   getId(item)                   → id estável (padrão: item.id)
 // O cartão vai para a coluna nova assim que é solto e fica lá enquanto `onMove` decide. Mouse: arrastar
 // a partir de 6px (clique continua sendo clique). Toque: segurar 250ms (deslizar continua rolando).
+//
+// Ordenar e buscar dentro de cada coluna (opcional) — `columnTools` (regras em columnView.js):
+//   { sortLabel: "abertura", date(item) → data, text(item) → textos onde a lupa procura }
+// `columnViews` + `onColumnViewsChange(updater)` deixam o estado com quem chama (ex.: raias que dividem as colunas).
 
 const ANNOUNCEMENTS = {
   onDragStart: () => "Cartão pego. Leve até a coluna de destino.",
@@ -30,7 +36,51 @@ function DroppableColumn(props) {
   return <Column {...props} nodeRef={setNodeRef} isOver={isOver} />;
 }
 
-function Column({ col, items, renderCard, emptyLabel, minColWidth, maxHeight, fit, drag = null, nodeRef, isOver = false }) {
+const EMPTY_VIEW = { dir: null, query: "" };
+
+const SORT_UI = {
+  null: { Icon: ArrowUpDown, title: (l) => `Ordenar por data de ${l}` },
+  desc: { Icon: ArrowDownWideNarrow, title: (l) => `Mais recentes primeiro (data de ${l}). Clique para os mais antigos primeiro` },
+  asc: { Icon: ArrowUpNarrowWide, title: (l) => `Mais antigos primeiro (data de ${l}). Clique para voltar à ordem padrão` },
+};
+
+const toolBtn = (active) => `rounded-md p-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+  active
+    ? "bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300"
+    : "text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+}`;
+
+// `focus`: aberto agora pela lupa desta coluna. O campo também aparece (sem roubar o foco) quando a busca já tem
+// texto — por exemplo nas outras raias do quadro de OS, que dividem a mesma busca por coluna.
+function ColumnSearch({ col, view, onView, focus, onClose, searchBtn }) {
+  const close = () => { onView({ query: "" }); onClose(); searchBtn.current?.focus(); };
+  return (
+    <div className="mb-2 flex items-center gap-1 rounded-lg bg-white px-2 ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-brand-500 dark:bg-gray-800 dark:ring-gray-700">
+      <Search size={13} className="shrink-0 text-slate-400" aria-hidden="true" />
+      <input
+        autoFocus={focus}
+        value={view.query}
+        onChange={(e) => onView({ query: e.target.value })}
+        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}
+        onBlur={() => { if (!view.query.trim()) { onView({ query: "" }); onClose(); } }}
+        placeholder="Buscar nesta coluna"
+        aria-label={`Buscar na coluna ${col.label}`}
+        className="min-w-0 flex-1 bg-transparent py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none dark:text-gray-100"
+      />
+      {view.query && (
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={close} aria-label="Limpar busca da coluna" className="shrink-0 rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-gray-200">
+          <X size={13} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Column({ col, items, total = items.length, renderCard, emptyLabel, minColWidth, maxHeight, fit, drag = null, nodeRef, isOver = false, tools = null, view = EMPTY_VIEW, onView }) {
+  const searchBtn = useRef(null);
+  const [open, setOpen] = useState(false);
+  const searching = !!view.query.trim();
+  const sortUi = SORT_UI[view.dir ?? "null"];
   const verdict = drag?.verdicts?.[col.key];
   const allowed = verdict === true;
   const isSource = drag && drag.fromKey === col.key;
@@ -49,19 +99,49 @@ function Column({ col, items, renderCard, emptyLabel, minColWidth, maxHeight, fi
       aria-label={col.label}
       className={`flex ${minColWidth} flex-1 flex-col rounded-xl p-2 transition-[box-shadow,background-color,opacity] duration-150 ${fit ? "md:min-w-0" : ""} ${tone}`}
     >
-      <header className={`flex items-center justify-between px-1 pb-2 pt-1 ${dim}`}>
-        <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-gray-400">
-          <span className={`h-2 w-2 rounded-full ${col.dot ?? ""}`} style={col.dotColor ? { backgroundColor: col.dotColor } : undefined} />
-          {col.label}
+      <header className={`flex items-center justify-between gap-2 px-1 pb-2 pt-1 ${dim}`}>
+        <h2 className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-gray-400">
+          <span className={`h-2 w-2 shrink-0 rounded-full ${col.dot ?? ""}`} style={col.dotColor ? { backgroundColor: col.dotColor } : undefined} />
+          <span className="truncate" title={col.label}>{col.label}</span>
         </h2>
-        <span className="text-[11px] font-medium text-slate-500 dark:text-gray-500">{items.length}</span>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <span className="mr-0.5 text-[11px] font-medium text-slate-500 dark:text-gray-500" title={searching ? `${items.length} de ${total}` : undefined}>
+            {searching ? `${items.length}/${total}` : total}
+          </span>
+          {tools && (
+            <>
+              <button
+                type="button" onClick={() => onView({ dir: nextSort(view.dir) })}
+                title={sortUi.title(tools.sortLabel)} aria-label={sortUi.title(tools.sortLabel)}
+                className={toolBtn(!!view.dir)}
+              >
+                <sortUi.Icon size={13} />
+              </button>
+              <button
+                ref={searchBtn} type="button"
+                // Sem isso o campo perde o foco antes do clique, fecha sozinho e o clique o reabriria
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { if (open || searching) { setOpen(false); onView({ query: "" }); } else setOpen(true); }}
+                title={open || searching ? "Fechar a busca da coluna" : "Buscar nesta coluna"}
+                aria-label={open || searching ? `Fechar a busca da coluna ${col.label}` : `Buscar na coluna ${col.label}`}
+                aria-expanded={open || searching}
+                className={toolBtn(open || searching)}
+              >
+                <Search size={13} />
+              </button>
+            </>
+          )}
+        </div>
       </header>
+      {tools && (open || searching) && (
+        <ColumnSearch col={col} view={view} onView={onView} focus={open} onClose={() => setOpen(false)} searchBtn={searchBtn} />
+      )}
       {drag && !isSource && !allowed && isOver && typeof verdict === "string" && (
         <p role="status" className="mb-2 rounded-lg bg-amber-50 px-2 py-1.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{verdict}</p>
       )}
       <div className={`${maxHeight} motion-stagger min-h-[60px] flex-1 space-y-2 overflow-y-auto ${dim}`}>
         {items.length === 0 ? (
-          <p className="py-6 text-center text-xs text-slate-500 dark:text-gray-500">{emptyLabel}</p>
+          <p className="py-6 text-center text-xs text-slate-500 dark:text-gray-500">{total > 0 && searching ? "Nenhum cartão com essa busca" : emptyLabel}</p>
         ) : (
           items.map((item) => renderCard(item, col))
         )}
@@ -114,18 +194,22 @@ function DraggableCard({ id, fromKey, pending, disabled, children }) {
   );
 }
 
-function StaticBoard({ columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHeight, fit }) {
+function StaticBoard({ columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHeight, fit, tools, views, setView }) {
   const shown = columns.filter((c) => !(c.hideWhenEmpty && itemsBy[c.key].length === 0));
   return (
     <div className="motion-stagger flex gap-3 overflow-x-auto pb-2">
       {shown.map((col) => (
-        <Column key={col.key} col={col} items={itemsBy[col.key]} renderCard={renderCard} emptyLabel={emptyLabel} minColWidth={minColWidth} maxHeight={maxHeight} fit={fit} />
+        <Column
+          key={col.key} col={col} items={applyColumnView(itemsBy[col.key], views[col.key], tools)} total={itemsBy[col.key].length}
+          renderCard={renderCard} emptyLabel={emptyLabel} minColWidth={minColWidth} maxHeight={maxHeight} fit={fit}
+          tools={tools} view={views[col.key]} onView={(patch) => setView(col.key, patch)}
+        />
       ))}
     </div>
   );
 }
 
-function DndBoard({ columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHeight, fit, dnd }) {
+function DndBoard({ columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHeight, fit, dnd, tools, views, setView }) {
   const getId = dnd.getId ?? ((item) => item.id);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -256,7 +340,11 @@ function DndBoard({ columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHe
       >
         {shown.map((col) => (
           <DroppableColumn
-            key={col.key} col={col} items={placed[col.key] ?? []} emptyLabel={emptyLabel} minColWidth={minColWidth} maxHeight={maxHeight} fit={fit} drag={drag}
+            key={col.key} col={col} emptyLabel={emptyLabel} minColWidth={minColWidth} maxHeight={maxHeight} fit={fit} drag={drag}
+            // Cartão recém-solto aparece mesmo fora da busca da coluna, senão ele "some" ao cair nela
+            items={applyColumnView(placed[col.key] ?? [], views[col.key], tools, (i) => !!pending[String(getId(i))])}
+            total={(placed[col.key] ?? []).length}
+            tools={tools} view={views[col.key]} onView={(patch) => setView(col.key, patch)}
             renderCard={(item, c) => {
               const id = String(getId(item));
               const blocked = !columns.some((other) => other.key !== c.key && dnd.canMove(item, c.key, other.key) === true);
@@ -281,7 +369,21 @@ function DndBoard({ columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHe
   );
 }
 
-export default function KanbanBoard({ columns, itemsBy, renderCard, emptyLabel = "Nenhum item", minColWidth = "min-w-[220px]", maxHeight = "max-h-[68vh]", fit = true, dnd = null }) {
-  const props = { columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHeight, fit };
+export default function KanbanBoard({
+  columns, itemsBy, renderCard, emptyLabel = "Nenhum item", minColWidth = "min-w-[220px]", maxHeight = "max-h-[68vh]", fit = true, dnd = null,
+  columnTools = null, columnViews, onColumnViewsChange,
+}) {
+  // Fica aqui (e não no quadro com/sem arrastar) para a busca e a ordem sobreviverem ao liga/desliga do modo de seleção
+  const [ownViews, setOwnViews] = useState({});
+  const views = columnViews ?? ownViews;
+  const setViews = onColumnViewsChange ?? setOwnViews;
+  const setView = useCallback((key, patch) => {
+    setViews((prev) => ({ ...prev, [key]: { ...EMPTY_VIEW, ...prev[key], ...patch } }));
+  }, [setViews]);
+  const withDefaults = useMemo(
+    () => Object.fromEntries(columns.map((c) => [c.key, { ...EMPTY_VIEW, ...views[c.key] }])),
+    [columns, views],
+  );
+  const props = { columns, itemsBy, renderCard, emptyLabel, minColWidth, maxHeight, fit, tools: columnTools, views: withDefaults, setView };
   return dnd && !dnd.disabled ? <DndBoard {...props} dnd={dnd} /> : <StaticBoard {...props} />;
 }

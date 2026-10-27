@@ -3,6 +3,7 @@ import { Archive, Eye, History, LayoutGrid, MousePointerClick, Plus, RotateCcw, 
 import DistributionBar from "../../../components/kit/DistributionBar";
 import EmptyState from "../../../components/kit/EmptyState";
 import KanbanBoard from "../../../components/kit/KanbanBoard";
+import { SECTOR_COLUMN_TOOLS } from "../columnTools";
 import Popover from "../../../components/kit/Popover";
 import Segmented from "../../../components/kit/Segmented";
 import SectorRequestCard, { TypeTile } from "../SectorRequestCard";
@@ -241,6 +242,7 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
               <DistributionBar items={distribution} noun="solicitação" nounPlural="solicitações" emptyText="Nenhum cartão no quadro" />
               <KanbanBoard
                 columns={boardCols} itemsBy={byColumn} emptyLabel="Nenhuma solicitação" fit={columns.length <= 6} minColWidth="min-w-[230px]" dnd={dnd}
+                columnTools={SECTOR_COLUMN_TOOLS}
                 renderCard={(r, col) => (
                   <SectorRequestCard
                     key={r.id} code={config.code} request={r} statusOf={statusOf} final={!!statusByKey(statuses, r.status)?.final}

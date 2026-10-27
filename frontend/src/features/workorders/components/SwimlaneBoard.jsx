@@ -17,8 +17,10 @@ function laneOf(os, groupBy) {
   return first ? { key: `u${first.id}`, label: first.name, person: first.name, personId: first.id } : { key: "none", label: "Sem técnico", person: null, last: true };
 }
 
-export default function SwimlaneBoard({ orders, groupBy, columns, renderCard, dnd = null }) {
+export default function SwimlaneBoard({ orders, groupBy, columns, renderCard, dnd = null, columnTools = null }) {
   const [collapsed, setCollapsed] = useState(() => new Set());
+  // Uma busca/ordem por coluna, a mesma em todas as raias (os cabeçalhos se repetem em cada uma)
+  const [columnViews, setColumnViews] = useState({});
 
   const lanes = useMemo(() => {
     const map = new Map();
@@ -69,6 +71,9 @@ export default function SwimlaneBoard({ orders, groupBy, columns, renderCard, dn
                 itemsBy={itemsBy}
                 renderCard={renderCard}
                 dnd={dnd}
+                columnTools={columnTools}
+                columnViews={columnViews}
+                onColumnViewsChange={setColumnViews}
                 emptyLabel="—"
                 minColWidth="min-w-[260px]"
                 maxHeight="max-h-[46vh]"
