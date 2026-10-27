@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { usePeek } from "../peek/PeekContext";
 import { DeadlineChip, StatusPill, fmtDay, sectorPath } from "./sectorUtils";
-import { requestSummary } from "./formUtils";
+import { requestSummary, requesterLine } from "./formUtils";
 import { ApprovalBadge, PriorityBadge, SlaChip, TagList } from "./badges";
 import { TypeTile } from "./SectorRequestCard";
 
@@ -32,7 +32,7 @@ export default function SectorRequestRow({ code, request: r, final, statusOf }) 
         </div>
         <div className="mt-0.5 truncate text-sm font-medium text-slate-800 dark:text-gray-100">
           {r.typeName}
-          <span className="font-normal text-slate-400 dark:text-gray-500"> · {r.requesterName}</span>
+          <span className="font-normal text-slate-400 dark:text-gray-500"> · {requesterLine(r)}</span>
         </div>
         <div className="mt-0.5 truncate text-xs text-slate-400 dark:text-gray-500">{requestSummary(r) || r.categoryName || "—"}</div>
       </div>

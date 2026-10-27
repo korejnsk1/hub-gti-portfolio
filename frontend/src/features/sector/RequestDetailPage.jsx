@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, CalendarClock, Clock, FileText, Info, User, Users } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
@@ -12,8 +12,8 @@ import { InfoRow } from "../osDetail/format";
 import { Lightbox } from "../osDetail/ImageDialogs";
 import { usePeek } from "../peek/PeekContext";
 import RequestFiles from "./RequestFiles";
-import RequestHeader, { TransitionModal } from "./RequestHeader";
-import RequestMessages from "./RequestMessages";
+import RequestHeader, { DeleteRequestModal, TransitionModal } from "./RequestHeader";
+import RequestTalk from "./RequestTalk";
 import { DeadlineChip, canViewSector, fmtDate, fmtDateTime, sectorPath, useSectorConfig, useSectorLive } from "./sectorUtils";
 import RequestTriage from "./RequestTriage";
 import ApprovalPanel from "./ApprovalPanel";
@@ -35,6 +35,9 @@ export default function RequestDetailPage() {
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState(false);
   const [lightbox, setLightbox] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const navigate = useNavigate();
 
   useReadWhileViewing(`/setor/${String(code).toLowerCase()}/solicitacao/${id}`);
 
@@ -87,6 +90,18 @@ export default function RequestDetailPage() {
     }
   }
 
+  async function removeRequest(reason) {
+    setDeleting(true);
+    try {
+      await api.delete(`/sectors/${code}/requests/${id}`, { data: reason ? { reason } : {} });
+      toast({ message: `${req.number} excluída`, type: "success" });
+      navigate(backTo, { replace: true });
+    } catch (err) {
+      toast({ message: err.response?.data?.error || "Não foi possível excluir a solicitação.", type: "error" });
+      setDeleting(false);
+    }
+  }
+
   async function assign(value) {
     try {
       await api.patch(`/sectors/${code}/requests/${id}/assign`, { assignedToId: value || null });
@@ -121,12 +136,12 @@ export default function RequestDetailPage() {
   const answered = allFields.filter((f) => req.formData[f.key] !== undefined && !isFileField(f));
   // Pedidos feitos antes de nome e contato virarem campos separados guardam os dois juntos em "responsavel"
   const legacyContact = req.formData.responsavel;
-  const kindLabel = (k) => (k === "ENTREGA" ? "Enviados pela equipe" : k === "COMPLEMENTO" ? "Complementos" : k === "CONVERSA" ? "Enviados na conversa" : fieldByKey[k]?.label ?? k);
+  const kindLabel = (k) => (k === "ENTREGA" ? "Enviados pela equipe" : k === "COMPLEMENTO" ? "Complementos" : k === "CONVERSA" ? "Enviados na conversa" : k === "COMENTARIO" ? "Nos comentários (só a equipe)" : fieldByKey[k]?.label ?? k);
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <RequestHeader
-        req={req} statusOf={statusOf} onAction={setPending}
+        req={req} statusOf={statusOf} onAction={setPending} onDelete={() => setConfirmDelete(true)}
         backTo={backTo} backLabel={backTo.startsWith("/setor") && backTo.endsWith("/minhas") ? "Meus pedidos" : config.name}
       />
 
@@ -173,9 +188,10 @@ export default function RequestDetailPage() {
               canRemove={staff} onUpload={sendFiles} onRemove={removeFile}
             />
 
-            {config.settings.features?.messages !== false && (
-              <RequestMessages code={code} id={id} canWrite={req.can.message} myId={user.id} statusKey={req.status} onOpen={setLightbox} onSent={load} />
-            )}
+            <RequestTalk
+              code={code} id={id} req={req} myId={user.id} onOpen={setLightbox} onSent={load}
+              showMessages={config.settings.features?.messages !== false}
+            />
           </div>
 
           <aside aria-label="Andamento da solicitação" className="space-y-4">
@@ -245,6 +261,7 @@ export default function RequestDetailPage() {
 
       {pending && <TransitionModal action={pending} busy={busy} onClose={() => setPending(null)} onConfirm={runTransition} />}
       {lightbox && <Lightbox image={lightbox} onClose={() => setLightbox(null)} />}
+      {confirmDelete && <DeleteRequestModal req={req} busy={deleting} onClose={() => setConfirmDelete(false)} onConfirm={removeRequest} />}
     </div>
   );
 }

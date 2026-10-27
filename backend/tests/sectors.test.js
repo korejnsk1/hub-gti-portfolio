@@ -7,6 +7,9 @@ import { USERS, dept } from "./setup.js";
 import { validateFlow } from "../src/utils/sectorFlow.js";
 import { validateFormFields } from "../src/utils/sectorForm.js";
 import { TEMPLATES } from "../src/sectors/templates.js";
+import fs from "node:fs";
+import path from "node:path";
+import { REQUEST_FILES_DIR } from "../src/utils/sectorFiles.js";
 
 const req = () => supertest(getApp());
 const firstCategory = async (code) => (await prisma.sectorCategory.findFirst({ where: { sectorCode: code }, orderBy: { sortOrder: "asc" } })).id;
@@ -1297,6 +1300,88 @@ describe("Campos de anexo: imagens, documentos e todos os arquivos", () => {
     expect((await req().get(`/api/sectors/ANEXOS/requests/${created.body.id}/files/${fileId}`).set(await authFor("other"))).status).toBe(404);
     const detail = (await req().get(`/api/sectors/ANEXOS/requests/${created.body.id}`).set(await authFor("user"))).body;
     expect(detail.files.filter((f) => f.kind === "CONVERSA")).toHaveLength(4);
+  });
+
+  it("comentários internos: a equipe comenta com imagens e documentos; quem pediu não vê nem baixa", async () => {
+    const created = await open([]);
+    const base = `/api/sectors/ANEXOS/requests/${created.body.id}`;
+    const tech = await authFor("tech");
+    const sent = await req().post(`${base}/comments`).set(tech).field("content", "Conferir com o jurídico")
+      .attach("files", PNG, "print.png").attach("files", PDF, "parecer.pdf");
+    expect(sent.status).toBe(201);
+    expect(sent.body.files.map((f) => f.originalName)).toEqual(["print.png", "parecer.pdf"]);
+    expect((await req().post(`${base}/comments`).set(tech).send({ content: "Só texto" })).status).toBe(201);
+    expect((await req().post(`${base}/comments`).set(tech).send({ content: "" })).status).toBe(400);
+
+    const list = (await req().get(`${base}/comments`).set(tech)).body;
+    expect(list.map((c) => c.content)).toEqual(["Conferir com o jurídico", "Só texto"]);
+    expect(list[0].author.id).toBe(USERS.tech.id);
+
+    // quem pediu: não lista, não comenta, não vê os anexos nem pelo endereço do arquivo
+    const user = await authFor("user");
+    expect((await req().get(`${base}/comments`).set(user)).status).toBe(404);
+    expect((await req().post(`${base}/comments`).set(user).send({ content: "oi" })).status).toBe(404);
+    const fileId = list[0].files[1].id;
+    expect((await req().get(`${base}/files/${fileId}`).set(user)).status).toBe(404);
+    expect((await req().get(`${base}/files/${fileId}`).set(tech)).status).toBe(200);
+    const asUser = (await req().get(base).set(user)).body;
+    expect(asUser.files.some((f) => f.kind === "COMENTARIO")).toBe(false);
+    expect(asUser.can.comments).toBe(false);
+    const asTech = (await req().get(base).set(tech)).body;
+    expect(asTech.files.filter((f) => f.kind === "COMENTARIO")).toHaveLength(2);
+    expect(asTech.can).toMatchObject({ comments: true, comment: true });
+
+    // supervisão (ADMIN fora da equipe) lê, mas não comenta
+    const admin = await authFor("admin");
+    expect((await req().get(`${base}/comments`).set(admin)).status).toBe(200);
+    expect((await req().post(`${base}/comments`).set(admin).send({ content: "x" })).status).toBe(403);
+  });
+
+  it("cartões e relatórios trazem o setor de quem pediu (e a busca acha por ele)", async () => {
+    const created = await open([]);
+    const tech = await authFor("tech");
+    const row = (await req().get("/api/sectors/ANEXOS/requests").set(tech)).body.find((r) => r.id === created.body.id);
+    expect(row.requesterDept).toBe(dept.name);
+    const detail = (await req().get(`/api/sectors/ANEXOS/requests/${created.body.id}`).set(tech)).body;
+    expect(detail.requester).toMatchObject({ department: dept.name });
+    expect(detail.requester).toHaveProperty("telefone");
+
+    const term = dept.name.toLowerCase();
+    const found = (await req().get("/api/sectors/ANEXOS/reports").query({ q: term }).set(tech)).body;
+    expect(found.matches.map((m) => m.id)).toContain(created.body.id);
+    expect(found.matches.every((m) => m.department === dept.name)).toBe(true);
+    const panel = (await req().get("/api/sectors/ANEXOS/requests").query({ q: dept.name }).set(tech)).body;
+    expect(panel.map((r) => r.id)).toContain(created.body.id);
+  });
+
+  it("excluir solicitação: ADMIN e gestor apagam de vez (com anexos e auditoria); equipe e quem pediu não", async () => {
+    const created = await open([["fotos", PNG, "foto.png"]]);
+    const id = created.body.id;
+    const base = `/api/sectors/ANEXOS/requests/${id}`;
+    expect((await req().post(`${base}/comments`).set(await authFor("tech")).send({ content: "nota" })).status).toBe(201);
+    const number = (await prisma.sectorRequest.findUnique({ where: { id } })).number;
+
+    // com o módulo ligado a um departamento, a equipe deixa de ser gestora
+    await prisma.sector.update({ where: { code: "ANEXOS" }, data: { departmentId: dept.id } });
+    try {
+      expect((await req().get(base).set(await authFor("tech"))).body.can.delete).toBe(false);
+      expect((await req().delete(base).set(await authFor("tech"))).status).toBe(403);
+      expect((await req().delete(base).set(await authFor("user"))).status).toBe(403);
+      expect((await req().get(base).set(await authFor("admin"))).body.can.delete).toBe(true);
+
+      const del = await req().delete(base).set(await authFor("admin")).send({ reason: "Pedido duplicado" });
+      expect(del.status).toBe(200);
+    } finally {
+      await prisma.sector.update({ where: { code: "ANEXOS" }, data: { departmentId: null } });
+    }
+    expect(await prisma.sectorRequest.findUnique({ where: { id } })).toBeNull();
+    expect(await prisma.sectorRequestFile.count({ where: { requestId: id } })).toBe(0);
+    expect(await prisma.sectorRequestComment.count({ where: { requestId: id } })).toBe(0);
+    expect(fs.existsSync(path.join(REQUEST_FILES_DIR, String(id)))).toBe(false);
+    const log = await prisma.auditLog.findFirst({ where: { action: "SECTOR_REQUEST_DELETE", targetId: String(id) } });
+    expect(log?.details).toMatch(new RegExp(`${number}.*Pedido duplicado`));
+    expect((await req().get(base).set(await authFor("admin"))).status).toBe(404);
+    expect((await req().delete(base).set(await authFor("admin"))).status).toBe(404);
   });
 
   it("anexos da conversa continuam aceitando qualquer formato permitido", async () => {

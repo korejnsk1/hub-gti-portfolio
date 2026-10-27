@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { CalendarClock, ImageOff, PartyPopper } from "lucide-react";
 import Avatar from "../../components/kit/Avatar";
 import { DeadlineTag, StatusPill, fmtDate, sectorPath } from "./sectorUtils";
-import { requestSummary } from "./formUtils";
+import { requestSummary, requesterLine } from "./formUtils";
 
 // Lista de solicitações (painel da equipe e "meus pedidos"): uma linha por pedido, que vira
 // cartão empilhado no celular. `showRequester` esconde/mostra quem pediu (só faz sentido para a equipe).
@@ -26,7 +26,7 @@ export default function RequestList({ code, items, config, statusOf, showRequest
                 <span className="font-mono text-[11px] text-slate-400">{r.number}</span>
               </div>
               <div className="truncate text-xs text-slate-500 dark:text-gray-400">
-                {[showRequester ? r.requesterName : null, requestSummary(r)].filter(Boolean).join(" · ") || "—"}
+                {[showRequester ? requesterLine(r) : null, requestSummary(r)].filter(Boolean).join(" · ") || "—"}
               </div>
             </div>
           </div>

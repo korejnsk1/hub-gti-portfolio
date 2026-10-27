@@ -58,7 +58,8 @@ export default function ChangePasswordPage() {
     try {
       await api.post("/auth/change-password", { currentPassword: forced ? undefined : current, newPassword: next });
       await refreshUser();
-      nav(forced ? (isStaff ? "/painel" : "/") : (isStaff ? "/perfil" : "/"));
+      // Troca obrigatória: "/" leva à página principal de cada um (painel do módulo, da GTI ou os chamados)
+      nav(forced ? "/" : (isStaff ? "/perfil" : "/"));
     } catch (ex) {
       setErr(ex.response?.data?.error || "Erro ao alterar senha");
     } finally {

@@ -13,7 +13,7 @@ import {
   Settings2, Search, X, Calendar, Menu, Store, Lock, Megaphone, Palette, LifeBuoy, GitBranch, Flag,
 } from "lucide-react";
 import QuickSearch from "./QuickSearch";
-import { SECTORS_CHANGED, sectorPath } from "../features/sector/sectorUtils";
+import { SECTORS_CHANGED, homePath, sectorPath } from "../features/sector/sectorUtils";
 import { sectorIcon } from "../features/sector/sectorIcons";
 
 // (movido de AppHeader.jsx, inalterado)
@@ -460,7 +460,7 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
   // vezes um clique "extra" chega no meio da resolução de um redirect antigo (ex: da
   // rota pública "/" pra "/painel" logo após o login) e acaba levando pra rota errada.
   // Vira no-op se já estamos no destino, eliminando essa janela de corrida.
-  const logoTarget = user?.role === "SECTOR_STAFF" ? sectorPath(user.sector) : isStaff ? "/painel" : "/";
+  const logoTarget = user ? homePath(user) : "/";
   function handleLogoClick(e) {
     if (loc.pathname === logoTarget) e.preventDefault();
   }

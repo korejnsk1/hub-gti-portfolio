@@ -203,6 +203,7 @@ model User {
   sectorRequestsAssigned SectorRequest[]        @relation("SectorRequestAssignee")
   sectorRequestHistory   SectorRequestHistory[] @relation("SectorRequestHistoryActor")
   sectorRequestMessages  SectorRequestMessage[] @relation("SectorRequestMessageAuthor")
+  sectorRequestComments  SectorRequestComment[] @relation("SectorRequestCommentAuthor")
   sectorRequestFiles     SectorRequestFile[]    @relation("SectorRequestFileUploader")
   sectorMemberships      SectorMember[]
   sectorDefaultTypes     SectorRequestType[]    @relation("SectorTypeDefaultAssignee")
@@ -1122,6 +1123,7 @@ model SectorRequest {
   dueAt         DateTime?
   history       SectorRequestHistory[]
   messages      SectorRequestMessage[]
+  comments      SectorRequestComment[]
   files         SectorRequestFile[]
   tags          SectorRequestTag[]
   flags         SectorRequestFlag[]
@@ -1246,10 +1248,29 @@ model SectorRequestFile {
   // Anexo enviado numa mensagem da conversa (kind "CONVERSA")
   messageId    Int?
   message      SectorRequestMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  // Anexo de um comentário interno da equipe (kind "COMENTARIO") — quem pediu não vê
+  commentId    Int?
+  comment      SectorRequestComment? @relation(fields: [commentId], references: [id], onDelete: SetNull)
   createdAt    DateTime      @default(now())
 
   @@index([requestId])
   @@index([messageId])
+  @@index([commentId])
+}
+
+// Comentários internos da solicitação (aba Comentários, igual à do chamado da GTI): só a equipe
+// e a supervisão leem; quem pediu e o chefe que aprova não veem. Aceitam imagens e documentos.
+model SectorRequestComment {
+  id        Int           @id @default(autoincrement())
+  requestId Int
+  request   SectorRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  authorId  Int?
+  author    User?         @relation("SectorRequestCommentAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  content   String        @db.Text
+  createdAt DateTime      @default(now())
+  files     SectorRequestFile[]
+
+  @@index([requestId])
 }
 
 // Sequência diária por setor (o DailyCounter da GTI continua só da GTI)

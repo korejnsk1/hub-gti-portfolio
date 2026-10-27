@@ -14,7 +14,7 @@ import useDepartments, { FILTERS } from "./useDepartments";
 
 const GROUPS = [
   { key: "comChefe", title: "Com chefe", hint: "aprovam os chamados do setor" },
-  { key: "semChefe", title: "Sem chefe", hint: "chamados com aprovação seguem sem a etapa do chefe" },
+  { key: "semChefe", title: "Sem chefe", hint: "chamados que exigem aprovação ficam parados até um chefe ser validado" },
   { key: "inativos", title: "Inativos" },
 ];
 const groupOf = (d) => (!d.active ? "inativos" : d.chiefs.length ? "comChefe" : "semChefe");
