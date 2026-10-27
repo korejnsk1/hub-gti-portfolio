@@ -13,6 +13,7 @@ import { canPause } from "../utils/ticketStateMachine.js";
 import { OS_CHAIN_TYPES, buildChain } from "../utils/osChain.js";
 import { notifyUser } from "../utils/notifications.js";
 import { effectiveRole, SECTOR_STAFF_ROLE } from "../utils/sector.js";
+import { closeWork, formatWorkSession, isMaintenanceType, pauseReasonError, workConflict, workSessionsInclude } from "../utils/osWork.js";
 
 const __dirname  = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_OS = path.join(__dirname, "../../uploads/os");
@@ -203,6 +204,8 @@ export function formatOs(os) {
     concludedAt: os.concludedAt,
     cancelledAt: os.cancelledAt,
     allowedNext: allowedOsNext(os.status),
+    // Só na OS de manutenção carregada com osInclude (detalhe e respostas das ações); a listagem não traz
+    work: os.workSessions && isMaintenanceType(os.tipo) ? { sessions: os.workSessions.map(formatWorkSession) } : null,
   };
 }
 
@@ -255,6 +258,7 @@ export const osInclude = {
   assets:    { include: { asset: { select: assetSelect } } },
   flags:     { where: { resolvedAt: null }, orderBy: { createdAt: "asc" }, include: { createdBy: { select: { id: true, name: true } }, type: { select: { color: true } } } },
   images:    { select: { id: true, workOrderId: true, filename: true, originalName: true, size: true, createdAt: true, createdBy: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } },
+  workSessions: workSessionsInclude,
   requestedItems: {
     orderBy: { createdAt: "asc" },
     include: {
@@ -762,7 +766,12 @@ export async function updateWorkOrder(req, res) {
       if (found !== new Set(data.assetIds).size) return res.status(400).json({ error: "Um ou mais ativos selecionados não foram encontrados" });
     }
 
+    // OS que deixa de ser de manutenção não tem mais controle de tempo: encerra quem estiver trabalhando
+    const leavesMaintenance = data.tipoId !== undefined && data.tipoId !== os.tipoId
+      && !isMaintenanceType(await prisma.workOrderType.findUnique({ where: { id: data.tipoId }, select: { name: true } }));
+
     const updated = await prisma.$transaction(async (tx) => {
+      if (leavesMaintenance) await closeWork(tx, { activeOsId: id }, { reason: "TIPO", endedById: req.user.id });
       const result = await tx.workOrder.update({
         where: { id },
         data: {
@@ -802,57 +811,171 @@ export async function updateWorkOrder(req, res) {
   }
 }
 
+// Includes que transitionBlocker/applyTransition precisam da OS carregada
+const transitionOsInclude = { assets: true, tipo: true, tickets: { include: { ticket: true } }, tecnicos: { select: { userId: true } } };
+
+// O que impede a OS de ir para `toStatus` (null = pode). Mesmas travas para o botão de status e para
+// "Assumir" uma OS de manutenção ainda aberta.
+async function transitionBlocker(os, toStatus) {
+  if (!canOsTransition(os.status, toStatus)) return `Transição inválida: ${os.status} → ${toStatus}`;
+
+  // Any OS with a pre-requisite must wait for it to be concluded
+  if (toStatus === "EM_ANDAMENTO" && os.preVisitaId) {
+    const preVisita = await prisma.workOrder.findUnique({ where: { id: os.preVisitaId }, select: { status: true } });
+    if (preVisita && preVisita.status !== "CONCLUIDA") return "A OS pré-requisito precisa ser concluída antes de iniciar esta OS";
+  }
+
+  // OS que exige autorização do destinatário só pode iniciar após aprovação
+  if (toStatus === "EM_ANDAMENTO" && ["PENDING", "REJECTED"].includes(os.authorizationStatus)) {
+    return os.authorizationStatus === "REJECTED"
+      ? "A autorização desta OS foi recusada. Resolva a pendência antes de iniciar o atendimento."
+      : "Esta OS aguarda autorização do responsável antes de poder ser iniciada.";
+  }
+
+  // Toda OS concluída diz quem fez o serviço. Cancelar continua livre (OS aberta por engano não tem equipe).
+  if (toStatus === "CONCLUIDA" && !os.tecnicos?.length) {
+    return "Adicione pelo menos um técnico à equipe antes de concluir esta OS.";
+  }
+
+  // OS que exige termo de recebimento só pode ser concluída após o aceite do destinatário
+  if (toStatus === "CONCLUIDA" && os.deliveryTermStatus === "PENDING") {
+    return "Esta OS aguarda o aceite do termo de recebimento pelo destinatário antes de poder ser concluída.";
+  }
+
+  // OS de Evento só pode ser concluída depois que todo item do estoque vinculado passar
+  // pelo passo de devolução (devolvido ou marcado como não devolvido, com justificativa —
+  // ver submitItemReturn). Contagem dinâmica: se um item for adicionado depois de uma
+  // devolução já registrada, essa trava reativa sozinha, sem precisar de um campo "resetável".
+  if (toStatus === "CONCLUIDA" && os.tipo?.name === "Evento") {
+    const pendingReturn = await prisma.workOrderInventoryItem.count({
+      where: { workOrderId: os.id, removedAt: null, returnedAt: null },
+    });
+    if (pendingReturn > 0) return "Registre a devolução dos itens do estoque antes de concluir esta OS de Evento.";
+  }
+  return null;
+}
+
+// Grava a mudança de status e os efeitos dela dentro de `tx`. Devolve a OS atualizada e os chamados que
+// mudaram junto (para avisar as telas depois do commit).
+async function applyTransition(tx, os, toStatus, { actorId, now = new Date(), note, relatorio, problema, solucao, deliveryPhotoFilename }) {
+  const id = os.id;
+  const timeFields = {};
+  if (toStatus === "EM_ANDAMENTO") timeFields.startedAt   = now;
+  if (toStatus === "CONCLUIDA")    timeFields.concludedAt = now;
+  if (toStatus === "CANCELADA")    timeFields.cancelledAt = now;
+
+  // Ticket(s) vinculado(s) mudam de status automaticamente conforme a OS avança —
+  // ver contexto no plano: Manutenção EM_ANDAMENTO leva o chamado pra "Em manutenção"
+  // (mesmo mecanismo de setTicketMaintenance, replicado aqui pra rodar na mesma
+  // transação); Entrega CONCLUIDA retoma o chamado pro status anterior (mesmo
+  // mecanismo de resumeTicket).
+  const ticketsToNotify = [];
+
+  // OS finalizada não tem mais ninguém trabalhando nela. Antes do update, para a resposta já vir sem a sessão aberta.
+  if (toStatus === "CONCLUIDA" || toStatus === "CANCELADA") {
+    await closeWork(tx, { activeOsId: id }, { reason: toStatus, endedById: actorId, now });
+  }
+
+  const result = await tx.workOrder.update({
+    where: { id },
+    data: {
+      status: toStatus,
+      ...timeFields,
+      ...(relatorio !== undefined ? { relatorio }           : {}),
+      ...(problema  !== undefined ? { problema: problema }  : {}),
+      ...(solucao   !== undefined ? { solucao:  solucao  }  : {}),
+      ...(deliveryPhotoFilename ? { deliveryPhoto: deliveryPhotoFilename } : {}),
+      history: { create: { fromStatus: os.status, toStatus, actorId, note: note || null } },
+    },
+    include: osInclude,
+  });
+
+  // Ajusta o status dos ativos vinculados conforme configurado no tipo da OS
+  // (assetStatusOnConclude). null = não mexe — ex: uma visita técnica que só referencia
+  // o ativo não deve alterar seu status. Substituiu um comportamento antigo que forçava
+  // ATIVO em qualquer conclusão, inclusive em OS de recolhimento (onde deveria virar
+  // RECOLHIDO).
+  const newAssetStatus = os.tipo?.assetStatusOnConclude;
+  if (os.assets.length > 0 && newAssetStatus && (toStatus === "CONCLUIDA" || toStatus === "CANCELADA")) {
+    const noteText = toStatus === "CONCLUIDA"
+      ? `Concluído — ${os.osNumber}`
+      : `Cancelado — ${os.osNumber}`;
+    for (const { assetId } of os.assets) {
+      await tx.assetAllocation.updateMany({ where: { assetId, endedAt: null }, data: { endedAt: now } });
+      await tx.assetAllocation.create({
+        data: { assetId, workOrderId: id, notes: noteText, createdById: actorId },
+      });
+      await tx.asset.update({ where: { id: assetId }, data: { status: newAssetStatus } });
+    }
+  }
+
+  if (toStatus === "EM_ANDAMENTO" && os.tipo?.name === "Manutenção") {
+    for (const { ticket } of os.tickets) {
+      if (!canPause(ticket.status)) continue;
+      await tx.ticket.update({
+        where: { id: ticket.id },
+        data: {
+          status:         "MANUTENCAO",
+          previousStatus: ticket.status,
+          pausedAt:       now,
+          history: {
+            create: {
+              fromStatus:   ticket.status,
+              toStatus:     "MANUTENCAO",
+              actorId,
+              internalNote: `Iniciado automaticamente pela OS de manutenção ${os.osNumber}`,
+            },
+          },
+        },
+      });
+      ticketsToNotify.push(ticket.id);
+    }
+  }
+
+  if (toStatus === "CONCLUIDA" && os.tipo?.name === "Entrega") {
+    for (const { ticket } of os.tickets) {
+      if (ticket.status !== "MANUTENCAO") continue;
+      const target    = ticket.previousStatus || "OPEN";
+      const pausedMs  = ticket.pausedAt ? now.getTime() - ticket.pausedAt.getTime() : 0;
+      const newSlaDeadline = ticket.slaDeadline ? new Date(ticket.slaDeadline.getTime() + pausedMs) : null;
+      await tx.ticket.update({
+        where: { id: ticket.id },
+        data: {
+          status:         target,
+          previousStatus: null,
+          pauseNote:      null,
+          pausedAt:       null,
+          // totalPausedMs é BigInt no banco — mesma correção do resumeTicket (P2020 com pausas longas)
+          totalPausedMs:  ticket.totalPausedMs + BigInt(pausedMs),
+          slaDeadline:    newSlaDeadline,
+          history: {
+            create: {
+              fromStatus:   ticket.status,
+              toStatus:     target,
+              actorId,
+              internalNote: `Retomado automaticamente pela conclusão da OS de entrega ${os.osNumber}`,
+            },
+          },
+        },
+      });
+      ticketsToNotify.push(ticket.id);
+    }
+  }
+
+  return { result, ticketsToNotify };
+}
+
 export async function transitionWorkOrder(req, res) {
   try {
     const id = Number(req.params.id);
     if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
     const { toStatus, relatorio, note, problema, solucao, deliveryPhoto } = req.body || {};
 
-    const os = await prisma.workOrder.findUnique({ where: { id }, include: { assets: true, tipo: true, tickets: { include: { ticket: true } } } });
+    const os = await prisma.workOrder.findUnique({ where: { id }, include: transitionOsInclude });
     if (!os) return res.status(404).json({ error: "OS não encontrada" });
 
-    if (!canOsTransition(os.status, toStatus)) {
-      return res.status(400).json({ error: `Transição inválida: ${os.status} → ${toStatus}` });
-    }
-
-    // Any OS with a pre-requisite must wait for it to be concluded
-    if (toStatus === "EM_ANDAMENTO" && os.preVisitaId) {
-      const preVisita = await prisma.workOrder.findUnique({ where: { id: os.preVisitaId }, select: { status: true } });
-      if (preVisita && preVisita.status !== "CONCLUIDA") {
-        return res.status(400).json({ error: "A OS pré-requisito precisa ser concluída antes de iniciar esta OS" });
-      }
-    }
-
-    // OS que exige autorização do destinatário só pode iniciar após aprovação
-    if (toStatus === "EM_ANDAMENTO" && ["PENDING", "REJECTED"].includes(os.authorizationStatus)) {
-      return res.status(400).json({
-        error: os.authorizationStatus === "REJECTED"
-          ? "A autorização desta OS foi recusada. Resolva a pendência antes de iniciar o atendimento."
-          : "Esta OS aguarda autorização do responsável antes de poder ser iniciada.",
-      });
-    }
-
-    // OS que exige termo de recebimento só pode ser concluída após o aceite do destinatário
-    if (toStatus === "CONCLUIDA" && os.deliveryTermStatus === "PENDING") {
-      return res.status(400).json({
-        error: "Esta OS aguarda o aceite do termo de recebimento pelo destinatário antes de poder ser concluída.",
-      });
-    }
-
-    // OS de Evento só pode ser concluída depois que todo item do estoque vinculado passar
-    // pelo passo de devolução (devolvido ou marcado como não devolvido, com justificativa —
-    // ver submitItemReturn). Contagem dinâmica: se um item for adicionado depois de uma
-    // devolução já registrada, essa trava reativa sozinha, sem precisar de um campo "resetável".
-    if (toStatus === "CONCLUIDA" && os.tipo?.name === "Evento") {
-      const pendingReturn = await prisma.workOrderInventoryItem.count({
-        where: { workOrderId: id, removedAt: null, returnedAt: null },
-      });
-      if (pendingReturn > 0) {
-        return res.status(400).json({
-          error: "Registre a devolução dos itens do estoque antes de concluir esta OS de Evento.",
-        });
-      }
-    }
+    const blocker = await transitionBlocker(os, toStatus);
+    if (blocker) return res.status(400).json({ error: blocker });
 
     // Ao concluir uma OS com termo de recebimento, o técnico deve anexar a foto de
     // comprovação da entrega do equipamento (o destinatário só aceita o termo, sem foto)
@@ -867,108 +990,9 @@ export async function transitionWorkOrder(req, res) {
       }
     }
 
-    const now = new Date();
-    const timeFields = {};
-    if (toStatus === "EM_ANDAMENTO") timeFields.startedAt   = now;
-    if (toStatus === "CONCLUIDA")    timeFields.concludedAt = now;
-    if (toStatus === "CANCELADA")    timeFields.cancelledAt = now;
-
-    // Ticket(s) vinculado(s) mudam de status automaticamente conforme a OS avança —
-    // ver contexto no plano: Manutenção EM_ANDAMENTO leva o chamado pra "Em manutenção"
-    // (mesmo mecanismo de setTicketMaintenance, replicado aqui pra rodar na mesma
-    // transação); Entrega CONCLUIDA retoma o chamado pro status anterior (mesmo
-    // mecanismo de resumeTicket).
-    const ticketsToNotify = [];
-
-    const updated = await prisma.$transaction(async (tx) => {
-      const result = await tx.workOrder.update({
-        where: { id },
-        data: {
-          status: toStatus,
-          ...timeFields,
-          ...(relatorio !== undefined ? { relatorio }           : {}),
-          ...(problema  !== undefined ? { problema: problema }  : {}),
-          ...(solucao   !== undefined ? { solucao:  solucao  }  : {}),
-          ...(deliveryPhotoFilename ? { deliveryPhoto: deliveryPhotoFilename } : {}),
-          history: { create: { fromStatus: os.status, toStatus, actorId: req.user.id, note: note || null } },
-        },
-        include: osInclude,
-      });
-
-      // Ajusta o status dos ativos vinculados conforme configurado no tipo da OS
-      // (assetStatusOnConclude). null = não mexe — ex: uma visita técnica que só referencia
-      // o ativo não deve alterar seu status. Substituiu um comportamento antigo que forçava
-      // ATIVO em qualquer conclusão, inclusive em OS de recolhimento (onde deveria virar
-      // RECOLHIDO).
-      const newAssetStatus = os.tipo?.assetStatusOnConclude;
-      if (os.assets.length > 0 && newAssetStatus && (toStatus === "CONCLUIDA" || toStatus === "CANCELADA")) {
-        const noteText = toStatus === "CONCLUIDA"
-          ? `Concluído — ${os.osNumber}`
-          : `Cancelado — ${os.osNumber}`;
-        for (const { assetId } of os.assets) {
-          await tx.assetAllocation.updateMany({ where: { assetId, endedAt: null }, data: { endedAt: now } });
-          await tx.assetAllocation.create({
-            data: { assetId, workOrderId: id, notes: noteText, createdById: req.user.id },
-          });
-          await tx.asset.update({ where: { id: assetId }, data: { status: newAssetStatus } });
-        }
-      }
-
-      if (toStatus === "EM_ANDAMENTO" && os.tipo?.name === "Manutenção") {
-        for (const { ticket } of os.tickets) {
-          if (!canPause(ticket.status)) continue;
-          await tx.ticket.update({
-            where: { id: ticket.id },
-            data: {
-              status:         "MANUTENCAO",
-              previousStatus: ticket.status,
-              pausedAt:       now,
-              history: {
-                create: {
-                  fromStatus:   ticket.status,
-                  toStatus:     "MANUTENCAO",
-                  actorId:      req.user.id,
-                  internalNote: `Iniciado automaticamente pela OS de manutenção ${os.osNumber}`,
-                },
-              },
-            },
-          });
-          ticketsToNotify.push(ticket.id);
-        }
-      }
-
-      if (toStatus === "CONCLUIDA" && os.tipo?.name === "Entrega") {
-        for (const { ticket } of os.tickets) {
-          if (ticket.status !== "MANUTENCAO") continue;
-          const target    = ticket.previousStatus || "OPEN";
-          const pausedMs  = ticket.pausedAt ? now.getTime() - ticket.pausedAt.getTime() : 0;
-          const newSlaDeadline = ticket.slaDeadline ? new Date(ticket.slaDeadline.getTime() + pausedMs) : null;
-          await tx.ticket.update({
-            where: { id: ticket.id },
-            data: {
-              status:         target,
-              previousStatus: null,
-              pauseNote:      null,
-              pausedAt:       null,
-              // totalPausedMs é BigInt no banco — mesma correção do resumeTicket (P2020 com pausas longas)
-              totalPausedMs:  ticket.totalPausedMs + BigInt(pausedMs),
-              slaDeadline:    newSlaDeadline,
-              history: {
-                create: {
-                  fromStatus:   ticket.status,
-                  toStatus:     target,
-                  actorId:      req.user.id,
-                  internalNote: `Retomado automaticamente pela conclusão da OS de entrega ${os.osNumber}`,
-                },
-              },
-            },
-          });
-          ticketsToNotify.push(ticket.id);
-        }
-      }
-
-      return result;
-    });
+    const { result: updated, ticketsToNotify } = await prisma.$transaction((tx) => applyTransition(tx, os, toStatus, {
+      actorId: req.user.id, note, relatorio, problema, solucao, deliveryPhotoFilename,
+    }));
 
     req.app.get("io")?.emit("workorder:updated", { id });
     for (const ticketId of ticketsToNotify) req.app.get("io")?.emit("ticket:updated", { id: ticketId });
@@ -976,6 +1000,108 @@ export async function transitionWorkOrder(req, res) {
   } catch (e) {
     console.error("transitionWorkOrder:", e);
     res.status(500).json({ error: "Erro ao alterar status da OS" });
+  }
+}
+
+// ── Tempo de trabalho (OS de manutenção) ─────────────────────────────────────
+
+// POST /work-orders/:id/work/start — quem chama passa a trabalhar na OS. OS ainda aberta vai para "Em andamento"
+// com as mesmas travas e efeitos do botão de status, na mesma transação da sessão.
+export async function startWork(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+    const userId = req.user.id;
+
+    const os = await prisma.workOrder.findUnique({ where: { id }, include: transitionOsInclude });
+    if (!os) return res.status(404).json({ error: "OS não encontrada" });
+    if (!isMaintenanceType(os.tipo)) return res.status(400).json({ error: "Só OS de manutenção têm controle de tempo de trabalho" });
+    if (os.status === "CONCLUIDA" || os.status === "CANCELADA") {
+      return res.status(400).json({ error: "Esta OS já foi finalizada. Reabra a OS para voltar a trabalhar nela." });
+    }
+
+    const conflict = await workConflict(prisma, id, userId);
+    if (conflict) return res.status(409).json(conflict);
+
+    if (os.status === "ABERTA") {
+      const blocker = await transitionBlocker(os, "EM_ANDAMENTO");
+      if (blocker) return res.status(400).json({ error: blocker });
+    }
+
+    const now = new Date();
+    let ticketsToNotify = [];
+    try {
+      await prisma.$transaction(async (tx) => {
+        // Releitura dentro da transação: a OS pode ter sido finalizada entre a checagem e aqui
+        const current = await tx.workOrder.findUnique({ where: { id }, select: { status: true } });
+        if (!current || current.status === "CONCLUIDA" || current.status === "CANCELADA") throw Object.assign(new Error("finalizada"), { code: "OS_FINISHED" });
+        if (current.status === "ABERTA") {
+          ({ ticketsToNotify } = await applyTransition(tx, os, "EM_ANDAMENTO", { actorId: userId, now, note: "Iniciada ao assumir o trabalho" }));
+        }
+        await tx.osTecnico.upsert({ where: { osId_userId: { osId: id, userId } }, create: { osId: id, userId }, update: {} });
+        await tx.osWorkSession.create({ data: { osId: id, userId, startedAt: now, activeOsId: id, activeUserId: userId } });
+      });
+    } catch (e) {
+      if (e.code === "OS_FINISHED") return res.status(409).json({ error: "Esta OS acabou de ser finalizada." });
+      // Dois cliques ao mesmo tempo: o índice único barrou o segundo; a mensagem sai do estado atual
+      if (e.code === "P2002") return res.status(409).json((await workConflict(prisma, id, userId)) ?? { error: "Não foi possível assumir agora. Tente de novo." });
+      throw e;
+    }
+
+    const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
+    req.app.get("io")?.emit("workorder:updated", { id });
+    for (const ticketId of ticketsToNotify) req.app.get("io")?.emit("ticket:updated", { id: ticketId });
+    res.json(formatOs(updated));
+  } catch (e) {
+    console.error("startWork:", e);
+    res.status(500).json({ error: "Erro ao assumir o trabalho" });
+  }
+}
+
+// POST /work-orders/:id/work/stop { pauseReason, note? } — quem está trabalhando pausa; o ADMIN pode parar o
+// trabalho de outra pessoa. O motivo é obrigatório nos dois casos.
+export async function stopWork(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+
+    const session = await prisma.osWorkSession.findUnique({ where: { activeOsId: id } });
+    if (!session) return res.status(409).json({ error: "Ninguém está trabalhando nesta OS agora." });
+    const mine = session.userId === req.user.id;
+    if (!mine && req.user.role !== "ADMIN") {
+      return res.status(403).json({ error: "Só quem está trabalhando ou um administrador pode parar este trabalho." });
+    }
+    const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 500) || null : null;
+    const pauseReason = req.body?.pauseReason;
+    const invalid = pauseReasonError(pauseReason, note);
+    if (invalid) return res.status(400).json({ error: invalid });
+
+    const n = await prisma.osWorkSession.updateMany({
+      where: { id: session.id, endedAt: null },
+      data: { endedAt: new Date(), activeOsId: null, activeUserId: null, endReason: mine ? "PAUSA" : "ADMIN", pauseReason, endedById: req.user.id, endNote: note },
+    });
+    if (!n.count) return res.status(409).json({ error: "Esse trabalho já tinha sido parado." });
+
+    const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
+    req.app.get("io")?.emit("workorder:updated", { id });
+    res.json(formatOs(updated));
+  } catch (e) {
+    console.error("stopWork:", e);
+    res.status(500).json({ error: "Erro ao parar o trabalho" });
+  }
+}
+
+// GET /work-orders/my-work — a OS de manutenção em que quem chama está trabalhando agora (ou null)
+export async function myWork(req, res) {
+  try {
+    const s = await prisma.osWorkSession.findUnique({
+      where: { activeUserId: req.user.id },
+      include: { os: { select: { id: true, osNumber: true } } },
+    });
+    res.json({ active: s ? { osId: s.os.id, osNumber: s.os.osNumber, startedAt: s.startedAt } : null });
+  } catch (e) {
+    console.error("myWork:", e);
+    res.status(500).json({ error: "Erro ao buscar seu trabalho em andamento" });
   }
 }
 
@@ -1295,7 +1421,11 @@ export async function removeTecnico(req, res) {
     const os = await prisma.workOrder.findUnique({ where: { id } });
     if (!os) return res.status(404).json({ error: "OS não encontrada" });
 
-    await prisma.osTecnico.deleteMany({ where: { osId: id, userId } });
+    await prisma.$transaction(async (tx) => {
+      // Quem sai da equipe para de trabalhar nesta OS (o tempo já feito continua contando para ela)
+      await closeWork(tx, { activeOsId: id, userId }, { reason: "REMOVIDO", endedById: req.user.id });
+      await tx.osTecnico.deleteMany({ where: { osId: id, userId } });
+    });
     const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
     req.app.get("io")?.emit("workorder:updated", { id });
     res.json(formatOs(updated));

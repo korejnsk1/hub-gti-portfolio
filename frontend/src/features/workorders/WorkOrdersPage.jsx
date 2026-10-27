@@ -28,6 +28,7 @@ import OsPendingView from "./components/OsPendingView";
 import OsRow from "./components/OsRow";
 import OsBoard from "./components/OsBoard";
 import useOsBoardMoves from "./useOsBoardMoves";
+import MyWorkChip from "./MyWorkChip";
 
 // Página de Ordens de Serviço: quadro (opcionalmente em raias), lista, histórico e pendências.
 // Fica só com a "cola" — estado de navegação, derivação das listas e composição dos
@@ -228,6 +229,7 @@ export default function WorkOrdersPage() {
             <OsAdvancedFilters options={{ ...data, flagTypes }} filters={filters} setters={f} onClear={f.clearAll} canClear={f.hasFilters} />
           }
           activeSummary={activeSummary}
+          afterFilters={<MyWorkChip />}
           right={toolbarRight}
         />
 

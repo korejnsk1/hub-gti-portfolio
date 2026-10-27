@@ -58,7 +58,7 @@ import { departmentCompare, departmentCompareTickets, departmentCompareOptions }
 import { problemAssets } from "../controllers/problemAssetsController.js";
 import {
   createWorkOrder, listWorkOrders, countWorkOrders, listCalendarWorkOrders, getWorkOrder, updateWorkOrder,
-  transitionWorkOrder, reopenWorkOrder, addTecnico, removeTecnico, linkTicket, unlinkTicket,
+  transitionWorkOrder, startWork, stopWork, myWork, reopenWorkOrder, addTecnico, removeTecnico, linkTicket, unlinkTicket,
   addWorkOrderFlag, resolveWorkOrderFlag, deleteWorkOrderFlag,
   deleteWorkOrder, uploadMiddleware, uploadImages, deleteImage, authorizeWorkOrder,
   setWorkOrderAuthorizer, confirmDeliveryTerm, setWorkOrderRecipient,
@@ -294,11 +294,14 @@ router.get("/work-orders",                          ...staffAccess, listWorkOrde
 router.post("/work-orders",                         ...staffAccess, createWorkOrder);
 router.get("/work-orders/calendar",                 ...staffAccess, listCalendarWorkOrders);
 router.get("/work-orders/count",                    ...staffAccess, countWorkOrders);
+router.get("/work-orders/my-work",                  ...staffAccess, myWork);
 router.get("/work-orders/:id",                      ...staffAccess, getWorkOrder);
 router.patch("/work-orders/:id",                    ...staffAccess, updateWorkOrder);
 router.delete("/work-orders/:id",                   ...adminOnly,   deleteWorkOrder);
 router.post("/work-orders/:id/transition",          ...staffAccess, transitionWorkOrder);
 router.post("/work-orders/:id/reopen",              ...staffAccess, reopenWorkOrder);
+router.post("/work-orders/:id/work/start",          ...staffAccess, startWork);
+router.post("/work-orders/:id/work/stop",           ...staffAccess, stopWork);
 router.post("/work-orders/:id/authorize",            authRequired,  authorizeWorkOrder);
 router.post("/work-orders/:id/authorizer",          ...staffAccess, setWorkOrderAuthorizer);
 router.post("/work-orders/:id/delivery-term",         authRequired,  confirmDeliveryTerm);

@@ -17,6 +17,7 @@ import {
   deleteNotificationSoundFile, mimeForSoundFilename, MAX_AUDIO_B64,
 } from "../utils/notificationSound.js";
 import { effectiveRole, GTI_SECTOR } from "../utils/sector.js";
+import { closeWork } from "../utils/osWork.js";
 import { saveAvatarPhoto, deleteAvatarPhoto, avatarUrl } from "../utils/avatarPhoto.js";
 
 const VALID_PREFIXOS = ["GOVERNO", "TERCEIRIZADO", "ESTAGIARIO"];
@@ -273,6 +274,14 @@ export async function updateUser(req, res) {
     return { ...u, chiefDepartments: chiefDepartments.map((cd) => cd.department) };
   });
 
+  // Quem não pode mais atuar em OS (desativado, deixou de ser técnico/ADMIN ou foi lotado num módulo) para
+  // de trabalhar na OS de manutenção em que estava — senão o tempo ficaria correndo sem ninguém para parar
+  const effective = effectiveRole(updated);
+  if (!updated.active || !["TECHNICIAN", "ADMIN"].includes(effective)) {
+    const osIds = await closeWork(prisma, { activeUserId: id }, { reason: "DESATIVADO", endedById: req.user.id });
+    for (const osId of osIds) req.app.get("io")?.emit("workorder:updated", { id: osId });
+  }
+
   // Notifica via Socket.io para que a sessão do usuário afetado atualize imediatamente
   if (data.role !== undefined || data.active !== undefined || data.nucleoResponsavel !== undefined || data.isGtiChief !== undefined || data.sector !== undefined) {
     const io = req.app.get("io");
@@ -323,7 +332,15 @@ export async function deleteUser(req, res) {
   if (user.role === "ADMIN") {
     return res.status(403).json({ error: "Não é possível excluir um administrador" });
   }
-  await prisma.user.delete({ where: { id } });
+  try {
+    await prisma.user.delete({ where: { id } });
+  } catch (e) {
+    // Chave estrangeira: o usuário tem histórico (equipe/horas de OS, chamados…) que não pode sumir junto
+    if (e.code === "P2003") {
+      return res.status(409).json({ error: "Este usuário tem histórico no sistema (OS, chamados ou horas de trabalho) e não pode ser excluído. Desative o cadastro em vez de excluir." });
+    }
+    throw e;
+  }
   await createAuditLog(prisma, {
     actorId: req.user.id, actorName: req.user.name,
     action: "DELETE_USER", targetType: "User", targetId: id,

@@ -21,6 +21,7 @@ export function osMove(os, fromKey, toKey) {
 
   if (toKey === "CONCLUIDA") {
     if (s === "EM_ANDAMENTO") {
+      if (!os.tecnicos?.length) return { reason: "Adicione um técnico à equipe antes de concluir" };
       if (os.deliveryTermStatus === "PENDING") return { reason: "Aguardando aceite do termo" };
       return { action: "conclude" };
     }
