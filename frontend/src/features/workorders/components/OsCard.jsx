@@ -8,6 +8,7 @@ import SelectCheck from "../../selection/SelectCheck";
 import { useSelection } from "../../selection/SelectionContext";
 import { osAge } from "../age";
 import { osBlockers } from "../blockers";
+import { useOsRules } from "../osRules";
 import { fmtDate, osCardMeta, osHeading, tipoTint } from "../utils";
 import ChainDots from "./ChainDots";
 import OsFlagChips from "../../ticketFlags/OsFlagChips";
@@ -42,6 +43,7 @@ function TechAvatar({ techs }) {
 export default function OsCard({ os }) {
   const peek = usePeek();
   const sel = useSelection();
+  const osRules = useOsRules();
   const picked = sel.has(os.id);
   const selected = peek.current?.kind === "os" && peek.current.id === os.id;
   const { prazo, overdue } = osCardMeta(os);
@@ -49,7 +51,7 @@ export default function OsCard({ os }) {
   const recipient = os.recipient?.name || os.guestRecipientName;
   const techs = os.tecnicos ?? [];
   const age = osAge(os, serverNow());
-  const blockers = osBlockers(os);
+  const blockers = osBlockers(os, osRules);
   const titleCls = "line-clamp-2 text-sm leading-snug text-slate-800 dark:text-gray-100";
 
   return (

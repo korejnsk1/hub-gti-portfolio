@@ -14,6 +14,7 @@ export default function FilterToolbar({
   filtersContent,        // conteúdo do painel "Filtros" (ReactNode ou função com { close })
   filtersCount,          // quantos filtros do painel estão ligados
   activeSummary,         // [{ key, label, onClear }]
+  afterFilters,          // ReactNode logo depois de "Filtros" (ex.: atalho "Em trabalho")
   right,                 // ReactNode: núcleo, atualizar, exportar…
 }) {
   return (
@@ -50,6 +51,8 @@ export default function FilterToolbar({
         >
           {filtersContent}
         </Popover>
+
+        {afterFilters}
 
         {/* Filtros ligados ficam na mesma linha, logo após "Filtros": não empurram a página para baixo */}
         {activeSummary.map((a) => (

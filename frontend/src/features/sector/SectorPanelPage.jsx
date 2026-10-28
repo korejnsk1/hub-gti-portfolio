@@ -17,6 +17,7 @@ import {
   SectorLoading, boardColumns, byArrival, daysUntil, fmtDate, groupByColumn, isSectorStaff, useSectorConfig, useSectorLive,
 } from "./sectorUtils";
 import { requestSummary, semanticField } from "./formUtils";
+import { SECTOR_COLUMN_TOOLS } from "./columnTools";
 import { PRIORITIES } from "./badges";
 
 // Painel do setor — mesmo desenho do painel de chamados da GTI: abas Quadro · Histórico · Pendências,
@@ -326,6 +327,7 @@ export default function SectorPanelPage() {
             {boardView && visible.length > 0 && (
               <KanbanBoard
                 columns={columns} itemsBy={byColumn} emptyLabel="Nenhuma solicitação" fit={columns.length <= 6} minColWidth="min-w-[230px]" dnd={boardMoves.dnd}
+                columnTools={SECTOR_COLUMN_TOOLS}
                 renderCard={(r, col) => (
                   <SectorRequestCard key={r.id} code={code} request={r} statusOf={statusOf} final={finals.has(r.status)} showStatus={r.status !== col.primaryStatus} />
                 )}

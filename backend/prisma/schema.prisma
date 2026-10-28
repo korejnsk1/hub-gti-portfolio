@@ -173,6 +173,8 @@ model User {
   deliveryRecipientFor WorkOrder[]    @relation("OsRecipient")
   osTecnico          OsTecnico[]
   osHistory          OsHistory[]
+  osWorkSessions     OsWorkSession[] @relation("OsWorkUser")
+  osWorkSessionsEnded OsWorkSession[] @relation("OsWorkEndedBy")
   ticketApprovals    TicketApproval[] @relation("ApprovalChef")
   inventoryItems     InventoryItem[]  @relation("InventoryCreator")
   inventoryUnits     InventoryUnit[]  @relation("InventoryUnitCreator")
@@ -604,6 +606,7 @@ model WorkOrder {
   inventoryMovements InventoryMovement[]
   images        WorkOrderImage[]
   flags         WorkOrderFlag[]
+  workSessions  OsWorkSession[]
 
   // Itens do estoque vinculados a uma OS de Evento (empréstimo temporário, com devolução)
   requestedItems        WorkOrderInventoryItem[]
@@ -675,6 +678,33 @@ model OsTecnico {
   user    User      @relation(fields: [userId], references: [id])
 
   @@id([osId, userId])
+}
+
+// Tempo de trabalho em OS de manutenção: cada vez que alguém assume e para é uma sessão; o total de
+// cada técnico é a soma das sessões dele (regras em utils/osWork.js)
+model OsWorkSession {
+  id           Int       @id @default(autoincrement())
+  osId         Int
+  os           WorkOrder @relation(fields: [osId], references: [id], onDelete: Cascade)
+  userId       Int
+  user         User      @relation("OsWorkUser", fields: [userId], references: [id])
+  startedAt    DateTime  @default(now())
+  endedAt      DateTime?
+  // PAUSA (a própria pessoa parou) | ADMIN (parado à força) | CONCLUIDA | CANCELADA | REMOVIDO (saiu da
+  // equipe) | TIPO (a OS deixou de ser de manutenção) | DESATIVADO (usuário desativado) | RECURSO (controle desligado)
+  endReason    String?
+  // Motivo escolhido ao pausar ou ao ser parado pelo ADMIN (WORK_PAUSE_REASONS em utils/osWork.js)
+  pauseReason  String?   @db.VarChar(40)
+  endNote      String?   @db.Text
+  endedById    Int?
+  endedBy      User?     @relation("OsWorkEndedBy", fields: [endedById], references: [id], onDelete: SetNull)
+  // Preenchidos só enquanto a sessão está aberta. Os índices únicos garantem no banco (inclusive com dois
+  // cliques ao mesmo tempo) uma pessoa trabalhando por OS e uma OS por pessoa; NULL não conflita no MySQL.
+  activeOsId   Int?      @unique
+  activeUserId Int?      @unique
+
+  @@index([osId])
+  @@index([userId])
 }
 
 model TicketWorkOrder {

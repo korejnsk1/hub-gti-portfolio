@@ -1,6 +1,7 @@
 import { avatarUrl } from "../utils/avatarPhoto.js";
 import { prisma } from "../config/prisma.js";
 import { GTI_STAFF_WHERE } from "../utils/sector.js";
+import { OS_REQUIRE_TEAM_FLAG, OS_WORK_TIME_FLAG } from "../utils/osRules.js";
 
 export async function listCategories(req, res) {
   const categories = await prisma.category.findMany({
@@ -26,7 +27,7 @@ export async function listTechnicians(req, res) {
 }
 
 export async function getPublicConfig(req, res) {
-  const keys = ["FEEDBACK_ENABLED", "HOME_ALERT_MESSAGE", "EMERGENCY_CONTACT", "MANUAL_TIPS", "WAHA_ENABLED", "WAHA_URL", "WAHA_API_KEY"];
+  const keys = ["FEEDBACK_ENABLED", "HOME_ALERT_MESSAGE", "EMERGENCY_CONTACT", "MANUAL_TIPS", "WAHA_ENABLED", "WAHA_URL", "WAHA_API_KEY", OS_WORK_TIME_FLAG, OS_REQUIRE_TEAM_FLAG];
   const flags = await prisma.configFlag.findMany({ where: { key: { in: keys } } });
   const map = Object.fromEntries(flags.map((f) => [f.key, f.value]));
 
@@ -38,6 +39,8 @@ export async function getPublicConfig(req, res) {
     emergencyContact: map.EMERGENCY_CONTACT  || "",
     manualTips:       map.MANUAL_TIPS        || "",
     whatsappEnabled:  map.WAHA_ENABLED === "true" && !!map.WAHA_URL && !!map.WAHA_API_KEY,
+    osWorkTimeEnabled: map[OS_WORK_TIME_FLAG] === "true",
+    osRequireTeam:     map[OS_REQUIRE_TEAM_FLAG] === "true",
   });
 }
 

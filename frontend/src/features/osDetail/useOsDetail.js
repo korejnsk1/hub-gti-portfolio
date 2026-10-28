@@ -3,8 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
+import { useSocket } from "../../context/SocketContext";
 import { generateDeliveryTermPdf } from "../../lib/guestReceiptPdf";
 import { openWebhookPage } from "./FireWebhookModal";
+import { useOsRules } from "../workorders/osRules";
 
 // Dados e ações da página da OS: carregar, editar, transições, equipe, chamados vinculados, imagens,
 // flags, autorizador, destinatário do termo, webhooks e exclusão. A página só desenha o que sai daqui.
@@ -15,6 +17,8 @@ export default function useOsDetail(id) {
   const nav = useNavigate();
   const { user } = useAuth();
   const addToast = useToast();
+  const socket = useSocket();
+  const osRules = useOsRules();
 
   const [os, setOs] = useState(null);
   const [loadErr, setLoadErr] = useState(false);
@@ -114,6 +118,66 @@ export default function useOsDetail(id) {
   const setAuthorizer = (authorizerId) => act(() => api.post(`/work-orders/${id}/authorizer`, { authorizerId }), "Erro ao definir autorizador");
   const setRecipient = (recipientId) => act(() => api.post(`/work-orders/${id}/recipient`, { recipientId }), "Erro ao definir destinatário");
 
+  // ── Tempo de trabalho (OS de manutenção) ──
+  // A OS de manutenção em que eu estou trabalhando agora (pode ser outra): trava o "Assumir" desta com o link para ela
+  const [myWork, setMyWork] = useState(null);
+  const [workIssue, setWorkIssue] = useState(null);
+  const loadMyWork = useCallback(() => {
+    api.get("/work-orders/my-work").then((r) => setMyWork(r.data.active)).catch(() => {});
+  }, []);
+  useEffect(() => { loadMyWork(); }, [loadMyWork]);
+
+  async function startWork() {
+    setErr("");
+    setWorkIssue(null);
+    try {
+      const res = await api.post(`/work-orders/${id}/work/start`);
+      setOs(res.data);
+      loadMyWork();
+      return true;
+    } catch (e) {
+      const data = e.response?.data ?? {};
+      // Conflito (outra pessoa nesta OS ou eu em outra): aparece no próprio bloco, com o link quando houver
+      if (e.response?.status === 409) { setWorkIssue(data); reloadSilently(); loadMyWork(); } else setErr(data.error || "Erro ao assumir o trabalho");
+      return false;
+    }
+  }
+  // Devolve a mensagem de erro (ou null): o diálogo de pausa a mostra sem fechar, já que cobre o aviso da página
+  async function stopWork({ pauseReason, note }) {
+    setErr("");
+    setWorkIssue(null);
+    try {
+      const res = await api.post(`/work-orders/${id}/work/stop`, { pauseReason, note: note || undefined });
+      setOs(res.data);
+      return null;
+    } catch (e) {
+      if (e.response?.status === 409) reloadSilently();
+      return e.response?.data?.error || "Erro ao pausar o trabalho";
+    } finally {
+      loadMyWork();
+    }
+  }
+
+  // Sem spinner nem tela de erro: só troca os dados quando chegam (aviso do socket, conflito ao assumir)
+  const reloadSilently = useCallback(() => {
+    api.get(`/work-orders/${id}`).then((r) => setOs(r.data)).catch(() => {});
+  }, [id]);
+
+  // Outra pessoa assumindo, parando ou mexendo nesta OS aparece aqui sem recarregar a página
+  useEffect(() => {
+    const s = socket?.current;
+    if (!s) return undefined;
+    let timer;
+    const onUpdated = ({ id: osId } = {}) => {
+      loadMyWork();
+      if (Number(osId) !== Number(id)) return;
+      clearTimeout(timer);
+      timer = setTimeout(reloadSilently, 300);
+    };
+    s.on("workorder:updated", onUpdated);
+    return () => { clearTimeout(timer); s.off("workorder:updated", onUpdated); };
+  }, [socket, id, reloadSilently, loadMyWork]);
+
   async function doReopen(note) {
     const res = await api.post(`/work-orders/${id}/reopen`, { note: note || undefined });
     setOs(res.data);
@@ -191,16 +255,18 @@ export default function useOsDetail(id) {
     if (next === "EM_ANDAMENTO" && ["PENDING", "REJECTED"].includes(os.authorizationStatus)) {
       return os.authorizationStatus === "REJECTED" ? `${authLabel} recusada. Resolva a pendência antes de iniciar.` : `Aguardando: ${authLabel}`;
     }
+    if (next === "CONCLUIDA" && osRules.requireTeam && !os.tecnicos?.length) return "Adicione pelo menos um técnico à equipe antes de concluir";
     if (next === "CONCLUIDA" && os.deliveryTermStatus === "PENDING") return "Aguardando aceite do termo de recebimento pelo destinatário";
     if (next === "CONCLUIDA" && isEvento && pendingReturnItems.length > 0) return "Registre a devolução dos itens do estoque antes de concluir";
     return null;
   }
 
   return {
-    user, os, setOs, loadErr, load, units, types, techs, webhooks, err, setErr,
+    user, os, setOs, loadErr, load, units, types, techs, webhooks, err, setErr, osRules,
     canEdit, isAdmin, isEvento, pendingReturnItems, blockerFor, edit,
     doTransition, addTecnico, removeTecnico, linkTicket, unlinkTicket, resolveFlag, addFlag,
     setAuthorizer, setRecipient, doReopen, deleteOs,
+    myWork, workIssue, clearWorkIssue: () => setWorkIssue(null), startWork, stopWork,
     uploading, uploadImages, deleteImage, fireWebhook, generatingTerm, generateDeliveryTerm,
   };
 }

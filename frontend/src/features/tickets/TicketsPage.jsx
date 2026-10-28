@@ -28,6 +28,7 @@ import useTicketBoardMoves from "./useTicketBoardMoves";
 import AdvancedFilters from "./components/AdvancedFilters";
 import { useTicketFlagOptions } from "../ticketFlags/flags";
 import FilterToolbar from "../../components/kit/FilterToolbar";
+import MyWorkChip from "../workorders/MyWorkChip";
 import Tabs from "../../components/kit/Tabs";
 import AlertBalloon from "./components/AlertBalloon";
 import PendingView from "./components/PendingView";
@@ -295,6 +296,7 @@ export default function TicketsPage() {
                 />
               }
               activeSummary={activeSummary}
+              afterFilters={<MyWorkChip />}
               right={toolbarRight}
             />
 

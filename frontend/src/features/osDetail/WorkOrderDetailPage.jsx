@@ -17,6 +17,7 @@ import ReturnItemsModal from "./ReturnItemsModal";
 import { AuthorizationCard, DatesCard, DeliveryTermCard, HistoryCard, TeamCard } from "./SideCards";
 import TransitionModal from "./TransitionModal";
 import useOsDetail from "./useOsDetail";
+import WorkTimeCard from "./WorkTimeCard";
 
 // Detalhe da OS: cabeçalho fixo com as ações do momento, os dados e pendências à esquerda e, à
 // direita, o andamento (datas, autorização, termo de recebimento, equipe, histórico). As regras
@@ -99,6 +100,9 @@ export default function WorkOrderDetailPage() {
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="min-w-0 space-y-4">
+            {os.work && d.osRules.workTime && (
+              <WorkTimeCard os={os} user={d.user} myWork={d.myWork} issue={d.workIssue} onStart={d.startWork} onStop={d.stopWork} />
+            )}
             <InfoCard os={os} units={d.units} edit={d.edit} err={d.err} onOpenImage={setLightbox} />
             <FlagsCard os={os} onAdd={d.addFlag} onResolve={d.resolveFlag} />
             {d.isEvento && <EventItemsCard os={os} canEdit={d.canEdit} onUpdated={d.setOs} />}

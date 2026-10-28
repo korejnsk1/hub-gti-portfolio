@@ -13,6 +13,7 @@ import {
   OS_COLUMNS,
 } from "./constants";
 import { osBlockers } from "./blockers";
+import { useOsRules } from "./osRules";
 import { filterOrders, sortOrders } from "./filterOrders";
 import { usePeekList } from "../peek/PeekContext";
 import SelectModeButton from "../selection/SelectModeButton";
@@ -28,6 +29,7 @@ import OsPendingView from "./components/OsPendingView";
 import OsRow from "./components/OsRow";
 import OsBoard from "./components/OsBoard";
 import useOsBoardMoves from "./useOsBoardMoves";
+import MyWorkChip from "./MyWorkChip";
 
 // Página de Ordens de Serviço: quadro (opcionalmente em raias), lista, histórico e pendências.
 // Fica só com a "cola" — estado de navegação, derivação das listas e composição dos
@@ -89,11 +91,12 @@ export default function WorkOrdersPage() {
   // O histórico já vem do servidor na ordem certa (fechadas mais recentemente primeiro)
   const historyVisible = useMemo(() => filterOrders(data.history, { ...filters, onlyOverdue: false }), [data.history, filters]);
 
+  const osRules = useOsRules();
   // OS travadas esperando alguém, das mais antigas para as mais novas
   const pendingItems = useMemo(() => preFiltered
-    .map((os) => ({ os, blockers: osBlockers(os) }))
+    .map((os) => ({ os, blockers: osBlockers(os, osRules) }))
     .filter((x) => x.blockers.length > 0)
-    .sort((a, b) => new Date(a.os.createdAt) - new Date(b.os.createdAt)), [preFiltered]);
+    .sort((a, b) => new Date(a.os.createdAt) - new Date(b.os.createdAt)), [preFiltered, osRules]);
 
   // Técnicos com OS em aberto, do que mais atende ao que menos
   const avatars = useMemo(() => {
@@ -228,6 +231,7 @@ export default function WorkOrdersPage() {
             <OsAdvancedFilters options={{ ...data, flagTypes }} filters={filters} setters={f} onClear={f.clearAll} canClear={f.hasFilters} />
           }
           activeSummary={activeSummary}
+          afterFilters={<MyWorkChip />}
           right={toolbarRight}
         />
 
