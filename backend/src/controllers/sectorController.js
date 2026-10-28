@@ -161,6 +161,8 @@ const listInclude = {
   assignedTo: userBrief, type: { select: { photo: true } },
   tags: { include: { tag: true } }, flags: { where: { resolvedAt: null }, select: { id: true } },
   requester: { select: { department: { select: { name: true } } } },
+  // Última movimentação (mudança de status; a abertura também entra no histórico)
+  history: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
 };
 const fmtTag = (t) => ({ id: t.id, label: t.label, color: t.color });
 
@@ -179,6 +181,8 @@ function fmtRequest(r, highlights = []) {
     highlights: highlights.map((f) => ({ key: f.key, label: f.label, value: answerText(f, r.formData?.[f.key]) })),
     quantity: r.quantity, deliveryDate: dayStr(r.deliveryDate), eventDate: dayStr(r.eventDate),
     createdAt: r.createdAt, updatedAt: r.updatedAt, startedAt: r.startedAt, completedAt: r.completedAt,
+    // Data e hora da última mudança de status (no detalhe vem o histórico inteiro, do mais antigo ao mais novo)
+    movedAt: r.history?.length ? r.history[r.history.length - 1].createdAt : r.createdAt,
   };
 }
 

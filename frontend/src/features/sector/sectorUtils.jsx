@@ -65,6 +65,15 @@ export function fmtDateTime(raw) {
   return new Date(raw).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
+// "27/10 14:32" — data e hora curtas, para cartões e linhas
+export function fmtMoment(raw) {
+  if (!raw) return "—";
+  return new Date(raw).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
+}
+
+// Ordem de chegada: a mais antiga primeiro (mudar de coluna não muda o lugar na fila)
+export const byArrival = (a, b) => new Date(a.createdAt) - new Date(b.createdAt) || a.id - b.id;
+
 export const todayStr = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Manaus" });
 
 export function daysUntil(raw) {

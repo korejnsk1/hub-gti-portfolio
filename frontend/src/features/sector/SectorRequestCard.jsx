@@ -1,12 +1,13 @@
 import { Link } from "react-router-dom";
-import { ImageOff } from "lucide-react";
+import { History, ImageOff } from "lucide-react";
 import Avatar from "../../components/kit/Avatar";
 import { usePeek } from "../peek/PeekContext";
-import { DeadlineChip, StatusPill, fmtDay, sectorPath } from "./sectorUtils";
+import { DeadlineChip, StatusPill, fmtDateTime, fmtDay, fmtMoment, sectorPath } from "./sectorUtils";
 import { requestSummary, requesterLine } from "./formUtils";
 import { ApprovalBadge, PriorityBadge, SlaChip, TagList } from "./badges";
 
-// Cartão do quadro (mesmo desenho do cartão de chamado): material, quem pediu e o setor dele, prazo, número e responsável.
+// Cartão do quadro (mesmo desenho do cartão de chamado): material, quem pediu e o setor dele, prazo, número,
+// data e hora da última movimentação (mudança de status) e responsável.
 // Clique abre o resumo rápido (peek); Ctrl/⌘+clique abre a página completa. Com `onSelect` (prévia do
 // fluxo, cartões fictícios) vira um botão que só avisa a tela: nada de link nem peek.
 
@@ -47,6 +48,11 @@ export default function SectorRequestCard({ code, request: r, final, showStatus 
 
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[11px] text-slate-400 dark:text-gray-500">{r.number}</span>
+        {r.movedAt && (
+          <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-gray-400" title={`Última movimentação: ${fmtDateTime(r.movedAt)}`} aria-label={`Última movimentação ${fmtMoment(r.movedAt)}`}>
+            <History size={11} className="shrink-0" /> {fmtMoment(r.movedAt)}
+          </span>
+        )}
         <Avatar name={r.assignedTo?.name} userId={r.assignedTo?.id > 0 ? r.assignedTo.id : undefined} src={r.assignedTo?.photoUrl} />
       </div>
     </>

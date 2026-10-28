@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { usePeek } from "../peek/PeekContext";
-import { DeadlineChip, StatusPill, fmtDay, sectorPath } from "./sectorUtils";
+import { DeadlineChip, StatusPill, fmtDay, fmtMoment, sectorPath } from "./sectorUtils";
 import { requestSummary, requesterLine } from "./formUtils";
 import { ApprovalBadge, PriorityBadge, SlaChip, TagList } from "./badges";
 import { TypeTile } from "./SectorRequestCard";
@@ -37,7 +37,8 @@ export default function SectorRequestRow({ code, request: r, final, statusOf }) 
         <div className="mt-0.5 truncate text-xs text-slate-400 dark:text-gray-500">{requestSummary(r) || r.categoryName || "—"}</div>
       </div>
       <div className="shrink-0 text-right">
-        <div className="text-xs text-slate-500 dark:text-gray-400">{fmtDay(r.createdAt)}</div>
+        <div className="text-xs text-slate-500 dark:text-gray-400" title="Aberta em">{fmtDay(r.createdAt)}</div>
+        {r.movedAt && <div className="text-[11px] text-slate-400 dark:text-gray-500" title="Última movimentação">mov. {fmtMoment(r.movedAt)}</div>}
         <div className="mt-0.5 max-w-[120px] truncate text-right text-xs text-slate-400 dark:text-gray-500">{r.assignedTo?.name || "—"}</div>
       </div>
       <ChevronRight size={16} className="shrink-0 text-slate-300 transition group-hover:text-brand-500 dark:text-gray-600 dark:group-hover:text-brand-400" />

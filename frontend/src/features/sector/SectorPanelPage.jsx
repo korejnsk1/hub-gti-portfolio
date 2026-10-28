@@ -14,10 +14,10 @@ import SectorRequestCard from "./SectorRequestCard";
 import SectorRequestRow from "./SectorRequestRow";
 import useSectorBoardMoves from "./useSectorBoardMoves";
 import {
-  SectorLoading, boardColumns, daysUntil, fmtDate, groupByColumn, isSectorStaff, useSectorConfig, useSectorLive,
+  SectorLoading, boardColumns, byArrival, daysUntil, fmtDate, groupByColumn, isSectorStaff, useSectorConfig, useSectorLive,
 } from "./sectorUtils";
 import { requestSummary, semanticField } from "./formUtils";
-import { PRIORITIES, priorityRank } from "./badges";
+import { PRIORITIES } from "./badges";
 
 // Painel do setor — mesmo desenho do painel de chamados da GTI: abas Quadro · Histórico · Pendências,
 // barra de ferramentas única (busca, equipe em avatares, atalhos, filtros), barra de distribuição e quadro.
@@ -164,17 +164,15 @@ export default function SectorPanelPage() {
   // Base da aba atual, antes de busca e filtros
   const scoped = useMemo(() => {
     if (!items || !config) return [];
-    // Mais urgente primeiro; na mesma prioridade, o prazo mais próximo
-    const byDeadline = (a, b) => priorityRank(a.priority) - priorityRank(b.priority)
-      || (a.deliveryDate ?? "9999").localeCompare(b.deliveryDate ?? "9999") || a.id - b.id;
     if (tab === "history") {
       const days = Number(histRange);
       return items
         .filter((r) => finals.has(r.status) && (days === 0 || Date.now() - new Date(r.updatedAt).getTime() <= days * 86400000))
         .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
     }
-    if (tab === "pending") return items.filter((r) => r.status === initialKey).sort(byDeadline);
-    return items.filter((r) => !finals.has(r.status) || doneKeys.has(r.status)).sort(byDeadline);
+    // Quadro e pendentes por ordem de chegada (a mais antiga no topo de cada coluna)
+    if (tab === "pending") return items.filter((r) => r.status === initialKey).sort(byArrival);
+    return items.filter((r) => !finals.has(r.status) || doneKeys.has(r.status)).sort(byArrival);
   }, [items, config, tab, histRange, finals, doneKeys, initialKey]);
 
   const visible = useMemo(() => {

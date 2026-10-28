@@ -1337,6 +1337,24 @@ describe("Campos de anexo: imagens, documentos e todos os arquivos", () => {
     expect((await req().post(`${base}/comments`).set(admin).send({ content: "x" })).status).toBe(403);
   });
 
+  it("a lista traz a data e hora da última movimentação (mudança de status)", async () => {
+    const created = await open([]);
+    const tech = await authFor("tech");
+    const row = async () => (await req().get("/api/sectors/ANEXOS/requests").set(tech)).body.find((r) => r.id === created.body.id);
+    const first = await row();
+    expect(new Date(first.movedAt).getTime()).toBeGreaterThanOrEqual(new Date(first.createdAt).getTime() - 1000);
+
+    const detail = (await req().get(`/api/sectors/ANEXOS/requests/${created.body.id}`).set(tech)).body;
+    const next = detail.transitions.find((t) => !t.final);
+    await new Promise((r) => setTimeout(r, 1100));
+    expect((await req().post(`/api/sectors/ANEXOS/requests/${created.body.id}/transition`).set(tech).send({ to: next.to })).status).toBe(200);
+    const moved = await row();
+    expect(new Date(moved.movedAt).getTime()).toBeGreaterThan(new Date(first.movedAt).getTime());
+    // mudar prioridade não é movimentação
+    await req().patch(`/api/sectors/ANEXOS/requests/${created.body.id}/priority`).set(tech).send({ priority: "HIGH" });
+    expect((await row()).movedAt).toBe(moved.movedAt);
+  });
+
   it("cartões e relatórios trazem o setor de quem pediu (e a busca acha por ele)", async () => {
     const created = await open([]);
     const tech = await authFor("tech");
