@@ -6,8 +6,8 @@ self.addEventListener("push", (event) => {
   const title   = data.title   || "HUB GTI";
   const options = {
     body:  data.body  || "",
-    icon:  "/favicon.ico",
-    badge: "/favicon.ico",
+    icon:  "/favicon.png",
+    badge: "/favicon.png",
     tag:   data.tag   || "hubgti",
     data:  { url: data.url || "/" },
     requireInteraction: false,
