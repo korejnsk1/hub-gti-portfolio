@@ -2,6 +2,7 @@ import { prisma } from "../config/prisma.js";
 import { getSlaPolicy, formatSla } from "../utils/sla.js";
 import { compileCalendar, slaView } from "../utils/slaCore.js";
 import { notifyUsers } from "../utils/notifications.js";
+import { discordSla } from "../utils/discord.js";
 import { adminRecipients, staffRecipients } from "../utils/notificationRecipients.js";
 
 // Vigia os prazos dos chamados em aberto: marca o alerta ("vencendo"), o estouro do 1º atendimento e o da solução, e
@@ -35,6 +36,16 @@ async function claim(ticket, column, value, type, deadline, now) {
 }
 
 export async function checkSla(io, now = new Date()) {
+  const alerts = [];
+  try {
+    return await checkDeadlines(io, now, alerts);
+  } finally {
+    // As marcas já gravadas não voltam: o que foi encontrado vai para o Discord mesmo se a passada falhar no meio
+    await discordSla(alerts);
+  }
+}
+
+async function checkDeadlines(io, now, alerts) {
   const policy = await getSlaPolicy();
   const done = { warned: 0, breached: 0, responseBreached: 0 };
   if (!policy.enabled) return done;
@@ -57,6 +68,7 @@ export async function checkSla(io, now = new Date()) {
 
     if (view.resolve?.status === "late" && !t.slaBreachedAt && await claim(t, "slaBreachedAt", t.slaDeadline, "BREACH", t.slaDeadline, now)) {
       done.breached++;
+      alerts.push({ kind: "breach", ticketId: t.id });
       if (policy.notify.breach) {
         await notifyUsers(io, await recipients(t, policy.notify.escalate), { ...notice, title: `SLA estourado — ${t.ticketNumber}`, body: `${brief} · prazo era ${when(t.slaDeadline)}` });
       }
@@ -65,6 +77,7 @@ export async function checkSla(io, now = new Date()) {
     }
     if (view.response?.status === "late" && !t.slaResponseBreachedAt && await claim(t, "slaResponseBreachedAt", t.slaResponseDeadline, "RESPONSE_BREACH", t.slaResponseDeadline, now)) {
       done.responseBreached++;
+      alerts.push({ kind: "responseBreach", ticketId: t.id });
       if (policy.notify.breach) {
         await notifyUsers(io, await recipients(t, policy.notify.escalate), { ...notice, title: `1º atendimento atrasado — ${t.ticketNumber}`, body: `${brief} · ninguém assumiu até ${when(t.slaResponseDeadline)}` });
       }
@@ -72,6 +85,7 @@ export async function checkSla(io, now = new Date()) {
     }
     if (view.resolve?.status === "warn" && !t.slaWarnedAt && await claim(t, "slaWarnedAt", now, "WARN", t.slaDeadline, now)) {
       done.warned++;
+      alerts.push({ kind: "warn", ticketId: t.id });
       if (policy.notify.warn) {
         await notifyUsers(io, await recipients(t, false), { ...notice, title: `SLA vencendo — ${t.ticketNumber}`, body: `${brief} · vence ${when(t.slaDeadline)}` });
       }

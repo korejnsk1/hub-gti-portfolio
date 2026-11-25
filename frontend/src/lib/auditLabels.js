@@ -24,6 +24,7 @@ export const ACTION_LABELS = {
   ASSIGN:                 "Atribuição de técnico",
   REOPEN:                 "Chamado reaberto",
   WHATSAPP_POKE:          "Solicitante cutucado (WhatsApp)",
+  DISCORD_CONFIG:         "Discord: configuração alterada",
   // SLA
   SLA_POLICY:             "SLA: política alterada",
   SLA_TARGET:             "SLA: prazo de categoria alterado",

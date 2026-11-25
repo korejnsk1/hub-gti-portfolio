@@ -41,6 +41,7 @@ import {
   deleteWorkOrderType, reorderWorkOrderTypes,
 } from "../controllers/workOrderTypeController.js";
 import { getAdminFlags, setAdminFlags } from "../controllers/configController.js";
+import { getDiscordSettings, setDiscordSettings, testDiscord } from "../controllers/discordController.js";
 import { getWahaSettings, setWahaSettings, testWaha, pokeTicket, notifyResetWhatsapp } from "../controllers/wahaController.js";
 import {
   ticketsByUnit, ticketsByTechnician, ticketsByDepartment,
@@ -405,6 +406,9 @@ router.put("/admin/config-flags", authRequired, requireRole("ADMIN"), setAdminFl
 router.get("/admin/waha",         authRequired, requireRole("ADMIN"), getWahaSettings);
 router.put("/admin/waha",         authRequired, requireRole("ADMIN"), setWahaSettings);
 router.post("/admin/waha/test",   authRequired, requireRole("ADMIN"), testWaha);
+router.get("/admin/discord",       authRequired, requireRole("ADMIN"), getDiscordSettings);
+router.put("/admin/discord",       authRequired, requireRole("ADMIN"), setDiscordSettings);
+router.post("/admin/discord/test", authRequired, requireRole("ADMIN"), testDiscord);
 
 // ── SLA dos chamados ───────────────────────────────────────────────────────────
 router.get("/sla/policy",      authRequired, requireRole("ADMIN"), getPolicy);

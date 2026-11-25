@@ -9,6 +9,7 @@ import { STATUS, canTransition, allowedNext, canReopen, canPause, canResume } fr
 import { IMG_PREFIX, saveImageFromDataUrl, resolveImagePath, mimeForFilename, deleteTicketImages, deleteSingleImage } from "../utils/messageImages.js";
 import { buildStatusPush } from "./pushController.js";
 import { notifyUser, notifyUsers } from "../utils/notifications.js";
+import { discordTicketMessage } from "../utils/discord.js";
 import { staffRecipients, ticketStaffRecipients, approverRecipients, approversByDept } from "../utils/notificationRecipients.js";
 import { extractInventoryRequests } from "../utils/inventoryRequests.js";
 import { effectiveRole, SECTOR_STAFF_ROLE } from "../utils/sector.js";
@@ -1833,6 +1834,7 @@ export async function sendMessagePublic(req, res) {
       href: `/painel/chamado/${ticket.id}`, dedupeKey: `msg:${ticket.id}`, tag: `ticket-${ticket.id}-message`,
     });
   })());
+  fire(discordTicketMessage(ticket.id, msg));
   res.status(201).json(withImageUrl(msg, `/api/tickets/track/${ticketNumber}/${token}/messages`));
 }
 
