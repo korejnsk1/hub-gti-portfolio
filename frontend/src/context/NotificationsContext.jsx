@@ -15,7 +15,7 @@ const BASE_TITLE = document.title || "HelpDesk";
 function announce(n) {
   playNotification();
   if (typeof Notification !== "undefined" && Notification.permission === "granted" && !document.hasFocus()) {
-    const notif = new Notification(n.title, { body: n.body || "", icon: "/favicon.ico", tag: n.tag || `notification-${n.id}` });
+    const notif = new Notification(n.title, { body: n.body || "", icon: "/favicon.png", tag: n.tag || `notification-${n.id}` });
     notif.onclick = () => { window.focus(); notif.close(); };
   }
 }
