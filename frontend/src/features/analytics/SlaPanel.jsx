@@ -58,7 +58,7 @@ const subject = (t) => (
 function LiveView({ params }) {
   useServerTick(60000);
   const sla = useSla();
-  const { data, loading, error, reload } = useRemote("/analytics/sla/live", { params });
+  const { data, error, reload } = useRemote("/analytics/sla/live", { params });
   const reloadRef = useRef(reload);
   reloadRef.current = reload;
   useEffect(() => {
@@ -73,17 +73,17 @@ function LiveView({ params }) {
   return (
     <div className="space-y-5">
       <div className="motion-stagger grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <KpiCard label="Estourados" loading={loading} value={c?.late ?? 0} hint="1º atendimento ou solução" />
-        <KpiCard label="Vencendo" loading={loading} value={c?.warn ?? 0} hint={`mais de ${sla.warnPct}% do prazo usado`} />
-        <KpiCard label="No prazo" loading={loading} value={c?.ok ?? 0} hint="com folga" />
-        <KpiCard label="Parados" loading={loading} value={c?.paused ?? 0} hint="pausados ou em manutenção" />
-        <KpiCard label="Sem técnico" loading={loading} value={c?.unassigned ?? 0} hint="com SLA, ninguém assumiu" />
+        <KpiCard label="Estourados" loading={!data} value={c?.late ?? 0} hint="1º atendimento ou solução" />
+        <KpiCard label="Vencendo" loading={!data} value={c?.warn ?? 0} hint={`mais de ${sla.warnPct}% do prazo usado`} />
+        <KpiCard label="No prazo" loading={!data} value={c?.ok ?? 0} hint="com folga" />
+        <KpiCard label="Parados" loading={!data} value={c?.paused ?? 0} hint="pausados ou em manutenção" />
+        <KpiCard label="Sem técnico" loading={!data} value={c?.unassigned ?? 0} hint="com SLA, ninguém assumiu" />
       </div>
       <TableCard
         title="Fila por urgência" icon={Timer}
         note={data?.untracked ? `${data.untracked} chamado(s) em aberto não têm SLA (abertos antes de ligar, ou isentos).` : undefined}
       >
-        {loading && !data ? <Loading /> : (
+        {!data ? <Loading /> : (
           <DataTable
             rowKey={(r) => r.id} rows={rows} empty="Nenhum chamado em aberto com SLA"
             columns={[
@@ -215,21 +215,21 @@ function Breakdown({ report, range }) {
 }
 
 function PeriodView({ remote, prev, range }) {
-  const { data: r, loading, error, reload } = remote;
+  const { data: r, error, reload } = remote;
   if (error) return <LoadError onRetry={reload} />;
   const t = r?.totals;
   const p = prev.data?.totals;
   return (
     <div className="space-y-5">
       <div className="motion-stagger grid grid-cols-2 gap-4 lg:grid-cols-6">
-        <KpiCard label="Cumprimento da solução" loading={loading && !r} value={pctText(t?.pct)} hint={ppHint(t?.pct, p?.pct, r?.policy.goalPct)} />
-        <KpiCard label="Cumprimento do 1º atendimento" loading={loading && !r} value={pctText(t?.responsePct)} hint={ppHint(t?.responsePct, p?.responsePct)} />
-        <KpiCard label="Fora do prazo" loading={loading && !r} value={(t?.missed ?? 0) + (t?.openLate ?? 0)} hint={`${t?.openLate ?? 0} ainda em aberto`} />
-        <KpiCard label="Tempo para assumir" loading={loading && !r} value={fmtBusinessMin(t?.avgResponseMin)} hint="média, em tempo útil" />
-        <KpiCard label="Tempo para resolver" loading={loading && !r} value={fmtBusinessMin(t?.avgResolveMin)} hint="média, sem as pausas" />
-        <KpiCard label="Atraso médio" loading={loading && !r} value={fmtBusinessMin(t?.avgOverrunMin)} hint="de quem passou do prazo" />
+        <KpiCard label="Cumprimento da solução" loading={!r} value={pctText(t?.pct)} hint={ppHint(t?.pct, p?.pct, r?.policy.goalPct)} />
+        <KpiCard label="Cumprimento do 1º atendimento" loading={!r} value={pctText(t?.responsePct)} hint={ppHint(t?.responsePct, p?.responsePct)} />
+        <KpiCard label="Fora do prazo" loading={!r} value={(t?.missed ?? 0) + (t?.openLate ?? 0)} hint={`${t?.openLate ?? 0} ainda em aberto`} />
+        <KpiCard label="Tempo para assumir" loading={!r} value={fmtBusinessMin(t?.avgResponseMin)} hint="média, em tempo útil" />
+        <KpiCard label="Tempo para resolver" loading={!r} value={fmtBusinessMin(t?.avgResolveMin)} hint="média, sem as pausas" />
+        <KpiCard label="Atraso médio" loading={!r} value={fmtBusinessMin(t?.avgOverrunMin)} hint="de quem passou do prazo" />
       </div>
-      <TrendCharts report={r} loading={loading && !r} />
+      <TrendCharts report={r} loading={!r} />
       {r && <Breakdown report={r} range={range} />}
       {t && (
         <Note>
@@ -245,10 +245,11 @@ function PeriodView({ remote, prev, range }) {
 
 function ViolationsView({ remote, range }) {
   const [only, setOnly] = useState("todos");
-  const { data: r, loading, error, reload } = remote;
+  const { data: r, error, reload } = remote;
   const rows = useMemo(() => (r?.violations ?? []).filter((v) => only === "todos" || (only === "abertos" ? !v.completedAt : !v.sla.reason)), [r, only]);
   if (error) return <LoadError onRetry={reload} />;
-  if (loading && !r) return <Loading />;
+  // Não basta olhar `loading`: ao abrir direto nesta visão, a 1ª renderização vem antes de a busca começar
+  if (!r) return <Loading />;
   const missing = r.totals.unjustified;
   const columns = [
     { key: "ticketNumber", label: "Chamado", render: (t) => <TicketLink t={t} /> },
