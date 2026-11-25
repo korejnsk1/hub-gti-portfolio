@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Activity, Bell, BellOff, CheckCheck, ClipboardList, KeyRound, MessageSquare, ShieldCheck, Ticket, Trash2, UserCheck, X } from "lucide-react";
+import { Activity, Bell, BellOff, CheckCheck, ClipboardList, KeyRound, MessageSquare, ShieldCheck, Ticket, Timer, Trash2, UserCheck, X } from "lucide-react";
 import { useNotifications } from "../../context/NotificationsContext";
 import { useSidebar } from "../../context/SidebarContext";
 
@@ -9,7 +9,7 @@ import { useSidebar } from "../../context/SidebarContext";
 
 const ICON = {
   new_ticket: Ticket, message: MessageSquare, status: Activity, approval: ShieldCheck,
-  password_reset: KeyRound, assignment: UserCheck, os_authorization: ClipboardList, os_term: ClipboardList,
+  password_reset: KeyRound, assignment: UserCheck, os_authorization: ClipboardList, os_term: ClipboardList, sla: Timer,
 };
 
 function timeAgo(iso) {

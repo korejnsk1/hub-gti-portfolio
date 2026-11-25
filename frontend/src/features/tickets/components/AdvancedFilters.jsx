@@ -1,3 +1,4 @@
+import { SLA_FILTERS } from "../../sla/slaText";
 import { PRIORITY_OPTIONS } from "../constants";
 
 // Conteúdo do painel "Filtros": os filtros que não cabem como atalho na barra.
@@ -48,7 +49,15 @@ export default function AdvancedFilters({ options, filters, setters, onClear, ca
             {options.units.map((u) => <option key={u.id} value={String(u.id)}>{u.name}</option>)}
           </select>
         </Field>
-        <div className="col-span-2">
+        {options.sla && (
+          <Field label="SLA">
+            <select className={sel} value={filters.slaFilter} onChange={(e) => setters.setSlaFilter(e.target.value)} aria-label="Filtrar por SLA">
+              <option value="">Todos</option>
+              {SLA_FILTERS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+            </select>
+          </Field>
+        )}
+        <div className={options.sla ? "" : "col-span-2"}>
           <Field label="Técnico">
             <select className={sel} value={filters.techFilter} onChange={(e) => setters.setTechFilter(e.target.value)}>
               <option value="">Todos</option>

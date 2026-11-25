@@ -5,6 +5,7 @@ import { Server as SocketServer } from "socket.io";
 import { createApp } from "./app.js";
 import { startApprovalTimeoutJob } from "./jobs/approvalTimeoutJob.js";
 import { startNotificationCleanupJob } from "./jobs/notificationCleanupJob.js";
+import { startSlaJob } from "./jobs/slaJob.js";
 import { syncSectors } from "./sectors/index.js";
 
 if (!process.env.JWT_SECRET) {
@@ -51,5 +52,6 @@ server.listen(PORT, () => {
   console.log(`HelpDesk API rodando em http://localhost:${PORT}`);
   startApprovalTimeoutJob(io);
   startNotificationCleanupJob();
+  startSlaJob(io);
   syncSectors().catch((err) => console.error("[setores] falha ao sincronizar módulos:", err));
 });

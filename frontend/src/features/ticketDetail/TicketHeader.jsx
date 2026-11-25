@@ -3,6 +3,7 @@ import { ArrowLeft, Ban, CheckCircle2, ChevronDown, ChevronUp, Clock, Flag, Link
 import { ActiveOsTag, Spinner, StatusBadge } from "../../components/ui";
 import Avatar from "../../components/kit/Avatar";
 import Popover from "../../components/kit/Popover";
+import SlaChip from "../sla/SlaChip";
 import PriorityIcon from "../tickets/components/PriorityIcon";
 import NucleoCheck, { nucleoChange } from "../tickets/components/NucleoCheck";
 import { PRIORITY_OPTIONS } from "../tickets/constants";
@@ -131,6 +132,7 @@ export default function TicketHeader({
           <h1 className="text-lg font-semibold leading-tight text-slate-900 dark:text-gray-100">{t.subcategory?.name ?? t.category?.name ?? "Chamado"}</h1>
           <StatusBadge status={t.status} flag={t.pauseFlag} />
           <ActiveOsTag activeWorkOrder={t.activeWorkOrder} />
+          <SlaChip ticket={t} />
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-gray-400">

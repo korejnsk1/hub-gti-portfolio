@@ -1,3 +1,5 @@
+import { applyToOpen, getPolicy, justifySla, setPolicy, slaCoverage, slaLive, slaReport } from "../controllers/slaController.js";
+import { isTicketInTechnicianScope } from "../controllers/ticketController.js";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import {
@@ -404,6 +406,13 @@ router.get("/admin/waha",         authRequired, requireRole("ADMIN"), getWahaSet
 router.put("/admin/waha",         authRequired, requireRole("ADMIN"), setWahaSettings);
 router.post("/admin/waha/test",   authRequired, requireRole("ADMIN"), testWaha);
 
+// ── SLA dos chamados ───────────────────────────────────────────────────────────
+router.get("/sla/policy",      authRequired, requireRole("ADMIN"), getPolicy);
+router.put("/sla/policy",      authRequired, requireRole("ADMIN"), setPolicy);
+router.get("/sla/coverage",    authRequired, requireRole("ADMIN"), slaCoverage);
+router.post("/sla/apply-open", authRequired, requireRole("ADMIN"), applyToOpen);
+router.put("/tickets/:id/sla-justification", authRequired, requireRole("TECHNICIAN", "ADMIN"), justifySla(isTicketInTechnicianScope));
+
 // ── Analytics ──────────────────────────────────────────────────────────────────
 const analyticsAccess = [authRequired, requireRole("TECHNICIAN", "ADMIN")];
 router.get("/analytics/by-unit",        ...analyticsAccess, ticketsByUnit);
@@ -418,6 +427,8 @@ router.get("/analytics/top-requesters", ...analyticsAccess, topRequesters);
 router.get("/analytics/by-day",         ...analyticsAccess, ticketsByDay);
 router.get("/analytics/by-month",       ...analyticsAccess, ticketsByMonth);
 router.get("/analytics/sla",            ...analyticsAccess, ticketsSla);
+router.get("/analytics/sla/report",     ...analyticsAccess, slaReport);
+router.get("/analytics/sla/live",       ...analyticsAccess, slaLive);
 router.get("/analytics/sla-by-unit",    ...analyticsAccess, ticketsSlaByUnit);
 router.get("/analytics/tickets-detail", ...analyticsAccess, ticketsDetail);
 router.get("/analytics/totals",         ...analyticsAccess, periodTotals);

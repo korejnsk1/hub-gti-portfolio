@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Activity, Boxes, Building2, ClipboardList, Monitor, Star, Ticket, Users } from "lucide-react";
+import { Activity, Boxes, Building2, ClipboardList, Monitor, Star, Ticket, Timer, Users } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import DepartmentComparePanel from "../../components/DepartmentComparePanel";
 import Tabs from "../../components/kit/Tabs";
@@ -8,19 +8,20 @@ import FeedbackPanel from "./FeedbackPanel";
 import InventoryPanel from "./InventoryPanel";
 import OsPanel from "./OsPanel";
 import PeriodBar from "./PeriodBar";
+import SlaPanel from "./SlaPanel";
 import SystemPanel from "./SystemPanel";
 import TeamPanel from "./TeamPanel";
 import TicketsPanel from "./TicketsPanel";
-import { exportCombinedPdf, exportOsPdf, exportTicketsPdf } from "./pdf";
+import { exportCombinedPdf, exportOsPdf, exportSlaPdf, exportTicketsPdf } from "./pdf";
 import { fmtMonthLong, localDateStr } from "./dates";
 import useFeedbackReport from "./useFeedbackReport";
 import useReport from "./useReport";
 
-// Relatórios: chamados, ordens de serviço, estoque e equipe por período; Parqueamento (estado atual);
+// Relatórios: chamados, SLA, ordens de serviço, estoque e equipe por período; Parqueamento (estado atual);
 // avaliações, comparação por setor e uso do sistema (só administradores). A exportação em PDF vale
-// para as abas de Chamados e OS; as demais visões exportam planilha onde há tabela.
+// para as abas de Chamados, SLA e OS; as demais visões exportam planilha onde há tabela.
 
-const TAB_LABEL = { chamados: "Chamados", os: "Ordens de Serviço" };
+const TAB_LABEL = { chamados: "Chamados", sla: "SLA", os: "Ordens de Serviço" };
 
 export default function AnalyticsPage() {
   const { user } = useAuth();
@@ -37,6 +38,7 @@ export default function AnalyticsPage() {
 
   const tabs = [
     { key: "chamados", label: "Chamados", icon: Ticket },
+    { key: "sla", label: "SLA", icon: Timer },
     { key: "os", label: "Ordens de Serviço", icon: ClipboardList },
     { key: "ativos", label: "Parqueamento", icon: Monitor },
     { key: "estoque", label: "Estoque", icon: Boxes },
@@ -48,8 +50,8 @@ export default function AnalyticsPage() {
     ] : []),
   ];
   // Abas com período próprio das telas; Parqueamento, Avaliações e Por setor têm filtros próprios
-  const hasPeriod = ["chamados", "os", "estoque", "equipe", "sistema"].includes(panel);
-  const exportable = panel === "chamados" || panel === "os";
+  const hasPeriod = ["chamados", "sla", "os", "estoque", "equipe", "sistema"].includes(panel);
+  const exportable = ["chamados", "sla", "os"].includes(panel);
 
   async function run(fn) {
     setPdfBusy(true); setPdfErr("");
@@ -58,6 +60,7 @@ export default function AnalyticsPage() {
 
   const exportTab = () => run(async () => {
     if (panel === "chamados") return exportTicketsPdf(report.data, report.monthly, range);
+    if (panel === "sla") return exportSlaPdf(range);
     const os = await report.ensureOs();
     return exportOsPdf(os.data, os.monthly, range);
   });
@@ -90,6 +93,7 @@ export default function AnalyticsPage() {
 
         <div key={panel} className="motion-rise">
           {panel === "chamados" && <TicketsPanel report={report} range={range} />}
+          {panel === "sla" && <SlaPanel range={range} />}
           {panel === "os" && <OsPanel report={report} range={range} />}
           {panel === "ativos" && <AssetsPanel report={report} />}
           {panel === "estoque" && <InventoryPanel range={range} />}

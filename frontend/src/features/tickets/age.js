@@ -1,4 +1,4 @@
-// Texto de idade do chamado no cartão do quadro. Não depende de SLA (não há prazo definido):
+// Texto de idade do chamado no cartão do quadro. Não depende do SLA (o prazo tem o próprio selo, features/sla):
 // mede há quanto tempo o chamado está em andamento, e por isso:
 //  - o tempo em que ficou PAUSADO/em manutenção não conta (pode passar de 15 dias e ser normal);
 //  - na coluna Pausado mostra "Pausado há N dias";

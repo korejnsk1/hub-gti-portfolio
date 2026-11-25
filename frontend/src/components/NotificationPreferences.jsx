@@ -17,6 +17,14 @@ const GROUPS = [
         visible: (u) => isStaff(u.role),
       },
       {
+        key: "sla",
+        label: "Prazos (SLA)",
+        description: (u) => (u.role === "ADMIN"
+          ? "Aviso quando um chamado estoura o prazo, e quando um seu está para vencer."
+          : "Aviso quando um chamado seu (ou sem técnico no seu núcleo) está para vencer ou estourou o prazo."),
+        visible: (u) => u.role === "TECHNICIAN" || u.role === "ADMIN",
+      },
+      {
         key: "passwordReset",
         label: "Redefinição de senha",
         description: (u) => (u.role === "ADMIN"

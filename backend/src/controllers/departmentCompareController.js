@@ -83,7 +83,7 @@ async function fetchTickets(scope, month) {
       openedById: true, openedBy: { select: { name: true } },
       requesterName: true, requesterCpf: true,
       assignedTechId: true, assignedTech: { select: { name: true } },
-      openedAt: true, enRouteAt: true, inServiceAt: true, completedAt: true, slaDeadline: true,
+      openedAt: true, enRouteAt: true, inServiceAt: true, completedAt: true, slaStartAt: true, slaDeadline: true,
     },
     orderBy: { openedAt: "asc" },
   });
@@ -119,7 +119,7 @@ function summarize(tickets, feedbacks) {
     execs.push(minutes(t.completedAt - started));
   }
 
-  const withSla = completed.filter((t) => t.slaDeadline);
+  const withSla = completed.filter((t) => t.slaStartAt && t.slaDeadline);
   const onTime = withSla.filter((t) => t.completedAt <= t.slaDeadline).length;
 
   return {

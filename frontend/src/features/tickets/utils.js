@@ -1,7 +1,8 @@
 
 
-export function exportCsv(tickets) {
-  const header = ["Número","Solicitante","Setor","Núcleo","Categoria","Subcategoria","Status","Técnico","Aberto em","Concluído em"];
+// `slaText(t)`: coluna de SLA (só com o SLA ligado)
+export function exportCsv(tickets, slaText = null) {
+  const header = ["Número","Solicitante","Setor","Núcleo","Categoria","Subcategoria","Status","Técnico","Aberto em","Concluído em", ...(slaText ? ["SLA", "Prazo"] : [])];
   const rows = tickets.map((t) => [
     t.ticketNumber,
     t.requesterName,
@@ -13,6 +14,7 @@ export function exportCsv(tickets) {
     t.technician?.name ?? "",
     t.openedAt ? new Date(t.openedAt).toLocaleString("pt-BR") : "",
     t.completedAt ? new Date(t.completedAt).toLocaleString("pt-BR") : "",
+    ...(slaText ? [slaText(t), t.sla?.deadline ? new Date(t.sla.deadline).toLocaleString("pt-BR") : ""] : []),
   ]);
   const csv = [header, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
   const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });

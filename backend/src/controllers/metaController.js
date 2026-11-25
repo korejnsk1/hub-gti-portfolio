@@ -2,6 +2,8 @@ import { avatarUrl } from "../utils/avatarPhoto.js";
 import { prisma } from "../config/prisma.js";
 import { GTI_STAFF_WHERE } from "../utils/sector.js";
 import { OS_REQUIRE_TEAM_FLAG, OS_WORK_TIME_FLAG } from "../utils/osRules.js";
+import { SLA_POLICY_KEY, parsePolicy, publicSla } from "../utils/sla.js";
+import { createAuditLog } from "./auditController.js";
 
 export async function listCategories(req, res) {
   const categories = await prisma.category.findMany({
@@ -27,7 +29,7 @@ export async function listTechnicians(req, res) {
 }
 
 export async function getPublicConfig(req, res) {
-  const keys = ["FEEDBACK_ENABLED", "HOME_ALERT_MESSAGE", "EMERGENCY_CONTACT", "MANUAL_TIPS", "WAHA_ENABLED", "WAHA_URL", "WAHA_API_KEY", OS_WORK_TIME_FLAG, OS_REQUIRE_TEAM_FLAG];
+  const keys = ["FEEDBACK_ENABLED", "HOME_ALERT_MESSAGE", "EMERGENCY_CONTACT", "MANUAL_TIPS", "WAHA_ENABLED", "WAHA_URL", "WAHA_API_KEY", OS_WORK_TIME_FLAG, OS_REQUIRE_TEAM_FLAG, SLA_POLICY_KEY];
   const flags = await prisma.configFlag.findMany({ where: { key: { in: keys } } });
   const map = Object.fromEntries(flags.map((f) => [f.key, f.value]));
 
@@ -41,6 +43,7 @@ export async function getPublicConfig(req, res) {
     whatsappEnabled:  map.WAHA_ENABLED === "true" && !!map.WAHA_URL && !!map.WAHA_API_KEY,
     osWorkTimeEnabled: map[OS_WORK_TIME_FLAG] === "true",
     osRequireTeam:     map[OS_REQUIRE_TEAM_FLAG] === "true",
+    sla:               publicSla(parsePolicy(map[SLA_POLICY_KEY])),
   });
 }
 
@@ -55,16 +58,41 @@ function slugify(name) {
 
 const VALID_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
+// SLA próprio da categoria/subcategoria: horas úteis para resolver, minutos úteis para o 1º atendimento, ou "sem SLA".
+// Preenche `data` e devolve a mensagem de erro, se houver.
+function readSla(body, data) {
+  const { slaHours, slaResponseMinutes, slaExempt } = body;
+  for (const [key, value, max, label] of [["slaHours", slaHours, 8760, "O prazo de solução"], ["slaResponseMinutes", slaResponseMinutes, 525600, "O prazo do 1º atendimento"]]) {
+    if (value === undefined) continue;
+    const n = value === null || value === "" ? null : Number(value);
+    if (n !== null && (!Number.isInteger(n) || n < 1 || n > max)) return `${label} precisa ser um número inteiro entre 1 e ${max}`;
+    data[key] = n;
+  }
+  if (slaExempt !== undefined) data.slaExempt = Boolean(slaExempt);
+  return null;
+}
+
+// Prazos mudam o que é cobrado da equipe: toda alteração vai para a auditoria
+async function auditSla(req, kind, before, after) {
+  const show = (x) => (x.slaExempt ? "sem SLA" : `1º atendimento ${x.slaResponseMinutes ?? "padrão"}${x.slaResponseMinutes ? " min" : ""}, solução ${x.slaHours ?? "padrão"}${x.slaHours ? "h" : ""}`);
+  if (show(before) === show(after)) return;
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name, action: "SLA_TARGET", targetType: kind, targetId: String(after.id),
+    details: `${after.name}: ${show(before)} → ${show(after)}`,
+  });
+}
+
 export async function updateCategory(req, res) {
   const id = Number(req.params.id);
-  const { n1Tips, name, allowsFreeText, allowsBeneficiary, slaHours, defaultPriority, icon, color } = req.body;
+  const { n1Tips, name, allowsFreeText, allowsBeneficiary, defaultPriority, icon, color } = req.body;
   const cat = await prisma.category.findUnique({ where: { id } });
   if (!cat) return res.status(404).json({ error: "Categoria não encontrada" });
   const data = {};
   if (n1Tips !== undefined)           data.n1Tips           = n1Tips || null;
   if (allowsFreeText !== undefined)   data.allowsFreeText   = Boolean(allowsFreeText);
   if (allowsBeneficiary !== undefined) data.allowsBeneficiary = Boolean(allowsBeneficiary);
-  if (slaHours !== undefined)         data.slaHours         = slaHours ? Number(slaHours) : null;
+  const slaError = readSla(req.body, data);
+  if (slaError) return res.status(400).json({ error: slaError });
   if (icon  !== undefined)            data.icon             = icon  || null;
   if (color !== undefined)            data.color            = color || null;
   if (defaultPriority !== undefined) {
@@ -80,6 +108,7 @@ export async function updateCategory(req, res) {
   const updated = await prisma.category.update({ where: { id }, data,
     include: { subcategories: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] } },
   });
+  await auditSla(req, "Category", cat, updated);
   res.json(updated);
 }
 
@@ -144,7 +173,7 @@ const VALID_NUCLEOS = ["NMT", "NIR", "NSS"];
 export async function updateSubcategory(req, res) {
   const subId = Number(req.params.subId);
   const {
-    name, slaHours, defaultPriority, n1Tips, nucleoResponsavel,
+    name, defaultPriority, n1Tips, nucleoResponsavel,
     requiresApproval, dualApproval, requiresPresential, requiresCauseSolution,
     allowsFreeText, freeTextLabel, formType, customFields, linkedOsTypeId,
   } = req.body || {};
@@ -156,7 +185,8 @@ export async function updateSubcategory(req, res) {
     if (!trimmed) return res.status(400).json({ error: "Nome obrigatório" });
     data.name = trimmed;
   }
-  if (slaHours !== undefined)            data.slaHours            = slaHours ? Number(slaHours) : null;
+  const slaError = readSla(req.body || {}, data);
+  if (slaError) return res.status(400).json({ error: slaError });
   if (n1Tips !== undefined)              data.n1Tips              = n1Tips || null;
   if (requiresApproval !== undefined)    data.requiresApproval    = Boolean(requiresApproval);
   if (dualApproval !== undefined)        data.dualApproval        = Boolean(dualApproval);
@@ -178,6 +208,7 @@ export async function updateSubcategory(req, res) {
     data.nucleoResponsavel = nucleoResponsavel || null;
   }
   const updated = await prisma.subcategory.update({ where: { id: subId }, data });
+  await auditSla(req, "Subcategory", sub, updated);
   res.json(updated);
 }
 

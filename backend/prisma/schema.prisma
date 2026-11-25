@@ -157,6 +157,7 @@ model User {
   notifyTicketMessages Boolean  @default(true)
   notifyTicketStatus   Boolean  @default(true)
   notifyApprovals      Boolean  @default(true)
+  notifySla            Boolean  @default(true)
   // Canal ainda sem envio implementado (webhook/WAHA virão depois): guarda só a opção de
   // quem quer receber por WhatsApp. Padrão desligado — ninguém optou por esse canal ainda.
   notifyWhatsapp       Boolean  @default(false)
@@ -212,6 +213,7 @@ model User {
   sectorFlagsCreated     SectorRequestFlag[]    @relation("SectorFlagCreatedBy")
   sectorFlagsResolved    SectorRequestFlag[]    @relation("SectorFlagResolvedBy")
   sectorApprovalsDecided SectorRequestApproval[] @relation("SectorApprovalDecider")
+  slaEvents              TicketSlaEvent[]        @relation("SlaEventActor")
 
   @@index([departmentId])
   @@index([role, active])
@@ -255,7 +257,10 @@ model Category {
   allowsFreeText  Boolean       @default(false)
   allowsBeneficiary Boolean     @default(true) // permite marcar "este chamado é para outra pessoa" ao abrir
   n1Tips          String?       @db.Text
+  // SLA próprio da categoria (vazio = meta da prioridade): solução em horas úteis, 1º atendimento em minutos úteis
   slaHours        Int?
+  slaResponseMinutes Int?
+  slaExempt       Boolean       @default(false)
   defaultPriority Priority      @default(MEDIUM)
   subcategories   Subcategory[]
   tickets         Ticket[]
@@ -267,6 +272,8 @@ model Subcategory {
   code                  String?  @unique
   sortOrder             Int      @default(0)
   slaHours              Int?
+  slaResponseMinutes    Int?
+  slaExempt             Boolean  @default(false)
   n1Tips                String?  @db.Text
   defaultPriority       Priority @default(MEDIUM)
   nucleoResponsavel     Nucleo?
@@ -332,7 +339,21 @@ model Ticket {
   pauseFlag           TicketFlag?  @relation(fields: [pauseFlagId], references: [id], onDelete: SetNull)
   pausedAt            DateTime?
   totalPausedMs       BigInt       @default(0)
-  slaDeadline         DateTime?
+  // SLA: só é acompanhado o chamado com slaStartAt. As metas (minutos úteis) ficam congeladas aqui; os prazos são
+  // início + meta + slaPausedSec em tempo útil (utils/slaCore.js). slaDeadline sem slaStartAt é prazo antigo
+  // (horas corridas, anterior à política) e não conta em nada.
+  slaStartAt            DateTime?
+  slaResponseMinutes    Int?
+  slaResolveMinutes     Int?
+  slaPausedSec          Int        @default(0)
+  slaResponseDeadline   DateTime?
+  slaDeadline           DateTime?
+  slaRespondedAt        DateTime?
+  slaWarnedAt           DateTime?
+  slaBreachedAt         DateTime?
+  slaResponseBreachedAt DateTime?
+  slaReason             String?    @db.VarChar(20)
+  slaReasonNote         String?    @db.Text
   openedAt            DateTime     @default(now())
   viewedAt            DateTime?
   enRouteAt           DateTime?
@@ -351,9 +372,11 @@ model Ticket {
   approvals           TicketApproval[]
   assets              Asset[]
   inventoryMovements  InventoryMovement[]
+  slaEvents           TicketSlaEvent[]
 
   @@index([status])
   @@index([approvalStatus])
+  @@index([slaStartAt, status])
   @@index([unitId])
   @@index([assignedTechId])
   @@index([openedById])
@@ -364,6 +387,21 @@ model Ticket {
   @@index([status, assignedTechId])
   @@index([approvalStatus, status])
   @@index([status, unitId])
+}
+
+// Linha do tempo do SLA de um chamado (início, pausas, alertas, estouro, justificativa…)
+model TicketSlaEvent {
+  id        Int       @id @default(autoincrement())
+  ticketId  Int
+  ticket    Ticket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  type      String    @db.VarChar(20)
+  note      String?   @db.Text
+  deadline  DateTime?
+  actorId   Int?
+  actor     User?     @relation("SlaEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt DateTime  @default(now())
+
+  @@index([ticketId])
 }
 
 model TicketMessage {

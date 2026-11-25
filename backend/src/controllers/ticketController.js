@@ -12,8 +12,13 @@ import { notifyUser, notifyUsers } from "../utils/notifications.js";
 import { staffRecipients, ticketStaffRecipients, approverRecipients, approversByDept } from "../utils/notificationRecipients.js";
 import { extractInventoryRequests } from "../utils/inventoryRequests.js";
 import { effectiveRole, SECTOR_STAFF_ROLE } from "../utils/sector.js";
+import {
+  SLA_SELECT, formatSla, getSlaPolicy, mergeSla, requesterDeadline, slaComplete, slaPause, slaReopen, slaRespond,
+  slaResume, slaRetarget, slaStart,
+} from "../utils/sla.js";
 
-const VALID_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
+// O SLA é controle interno: quem pediu e o chefe recebem no máximo a previsão (requesterDeadline)
+const STAFF = ["TECHNICIAN", "ADMIN"];
 
 // Compara o token de acompanhamento em tempo constante — o número do chamado sozinho é
 // sequencial (YYYYMMDD-XXXX) e enumerável, então toda rota pública exige também esse
@@ -53,7 +58,7 @@ async function getChiefDeptIds(userId, ownDepartmentId) {
 // cancelado/aprovação GTI pendente) — repetidas aqui porque getTicket e transitionTicket
 // hoje só checam o cargo, não o escopo, deixando um técnico ver ou agir em chamados de
 // outro núcleo só sabendo o id (sequencial, fácil de adivinhar).
-async function isTicketInTechnicianScope(ticket, techUserId) {
+export async function isTicketInTechnicianScope(ticket, techUserId) {
   if (ticket.assignedTechId === techUserId) return true;
   if (ticket.status === STATUS.CANCELADO) return true;
 
@@ -257,13 +262,11 @@ export async function createTicket(req, res) {
     approvalRecords = [{ chefDeptId: approvalDeptId, isGtiApproval: false }];
   }
 
-  // SLA: subcategoria tem precedência; REMOTE sempre usa categoria; fallback para categoria
-  const effectiveSlaHours = isRemote
-    ? category.slaHours
-    : (selectedSub?.slaHours ?? category.slaHours);
-  const slaDeadline = effectiveSlaHours
-    ? new Date(Date.now() + effectiveSlaHours * 60 * 60 * 1000)
-    : null;
+  // SLA: o relógio só começa quando o chamado pode ser atendido (o que espera aprovação começa ao ser aprovado)
+  const priority = selectedSub?.defaultPriority ?? category.defaultPriority ?? "MEDIUM";
+  const sla = requiresApproval && !selfApproval
+    ? {}
+    : slaStart(await getSlaPolicy(), { category, subcategory: selectedSub, priority });
 
   const nucleoResponsavel = selectedSub?.nucleoResponsavel ?? null;
   const autoUnitId        = await resolveUnitIdForNucleo(nucleoResponsavel);
@@ -279,10 +282,10 @@ export async function createTicket(req, res) {
     beneficiaryDept:      data.beneficiaryDept      || null,
     department:           dept.name,
     departmentId:        dept.id,
-    priority:            (selectedSub?.defaultPriority ?? category.defaultPriority ?? "MEDIUM"),
+    priority,
     nucleoResponsavel,
     unitId:              autoUnitId,
-    slaDeadline,
+    ...sla,
     categoryId:          data.categoryId,
     subcategoryId:       (!isRemote && !category.allowsFreeText) ? data.subcategoryId : null,
     freeTextDescription: isRemote
@@ -431,7 +434,7 @@ export async function getTicketPublic(req, res) {
     inServiceAt:         ticket.inServiceAt,
     completedAt:         ticket.completedAt,
     priority:            ticket.priority,
-    slaDeadline:         ticket.slaDeadline,
+    expectedBy:          requesterDeadline(await getSlaPolicy(), ticket),
     hasFeedback:         !!ticket.feedback,
     feedback: ticket.feedback ? {
       rating:          ticket.feedback.rating,
@@ -611,7 +614,7 @@ export async function listTickets(req, res) {
       requiresCauseSolution: true,
       approvalStatus:        true,
       status:                true,
-      slaDeadline:           true,
+      ...SLA_SELECT,
       openedAt:              true,
       viewedAt:              true,
       enRouteAt:             true,
@@ -650,6 +653,7 @@ export async function listTickets(req, res) {
   // apareçam na mesma listagem (ex: chefe de setor vendo os chamados do setor dele).
   const formatted = tickets.map((t) => {
     const f = formatTicket(t);
+    if (!STAFF.includes(req.user.role)) delete f.sla;
     if (t.openedById === req.user.id) f.trackToken = t.trackToken;
     return f;
   });
@@ -674,6 +678,7 @@ export async function getTicket(req, res) {
         orderBy: { createdAt: "asc" },
       },
       feedback: true,
+      slaEvents: { include: { actor: { select: { id: true, name: true } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
       comments: {
         include: { author: { select: { id: true, name: true, role: true } } },
         orderBy: { createdAt: "asc" },
@@ -704,9 +709,11 @@ export async function getTicket(req, res) {
 
   const formatted = formatTicket(ticket);
   // Flags de OS são anotações internas da equipe: quem pediu (ou o chefe) não as recebe
-  if (!["TECHNICIAN", "ADMIN"].includes(req.user.role) && formatted.osSteps) {
+  const isStaff = STAFF.includes(req.user.role);
+  if (!isStaff && formatted.osSteps) {
     formatted.osSteps = formatted.osSteps.map(({ flags, ...s }) => s);
   }
+  if (!isStaff) delete formatted.sla;
 
   res.json({
     ...formatted,
@@ -721,6 +728,7 @@ export async function getTicket(req, res) {
     cause:        ticket.cause,
     solution:     ticket.solution,
     history:      ticket.history,
+    ...(isStaff ? { slaEvents: ticket.slaEvents } : {}),
     comments:     ticket.comments,
     allowedNext:  allowedNext(ticket.status),
     feedback:     ticket.feedback,
@@ -749,7 +757,7 @@ export async function approveTicket(req, res) {
 
   const ticket = await prisma.ticket.findUnique({
     where: { id },
-    include: { approvals: true },
+    include: { approvals: true, category: true, subcategory: true },
   });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
   if (ticket.approvalStatus !== "PENDING") {
@@ -806,6 +814,11 @@ export async function approveTicket(req, res) {
   if (newApprovalStatus === "REJECTED") {
     ticketPatch.status         = STATUS.CANCELADO;
     ticketPatch.completionNote = note?.trim() || "Recusado";
+  }
+
+  // Aprovado: o SLA começa a contar agora (a espera pelo chefe não é da equipe)
+  if (newApprovalStatus === "APPROVED") {
+    Object.assign(ticketPatch, slaStart(await getSlaPolicy(), ticket, new Date(), { note: "Chamado aprovado" }));
   }
 
   // Aprovação total em Solicitação de Evento → cria OS automaticamente
@@ -915,6 +928,7 @@ export async function transitionTicket(req, res) {
 
   if (toStatus === STATUS.VIEWED) {
     updateData.viewedAt = now;
+    Object.assign(updateData, slaRespond(ticket, now, { actorId: req.user.id }));
     if (!assignedTechId) {
       return res.status(400).json({ error: "Técnico é obrigatório ao visualizar" });
     }
@@ -943,6 +957,7 @@ export async function transitionTicket(req, res) {
       return res.status(400).json({ error: "Causa e solução são obrigatórias para concluir" });
     }
     updateData.completedAt    = now;
+    Object.assign(updateData, slaComplete(ticket, now, { actorId: req.user.id }));
     updateData.cause          = cause          || null;
     updateData.solution       = solution       || null;
     updateData.completionNote = completionNote || null;
@@ -1109,9 +1124,12 @@ export async function startTicketService(req, res) {
       pauseFlagId: null,
       pausedAt: null,
       totalPausedMs: ticket.totalPausedMs + BigInt(pausedMs),
-      slaDeadline: ticket.slaDeadline ? new Date(ticket.slaDeadline.getTime() + pausedMs) : null,
     });
   }
+  // Retomar empurra o prazo do 1º atendimento, então ele é conferido já com o prazo novo
+  const by = { actorId: req.user.id };
+  const resumed = paused ? slaResume(await getSlaPolicy(), ticket, now, by) : {};
+  Object.assign(data, mergeSla(resumed, slaRespond({ ...ticket, ...resumed }, now, by)));
   const note = [
     !ticket.assignedTechId ? `Assumido por ${actor?.name ?? "técnico"}` : null,
     ticket.assignedTechId && !mine ? `Transferência de responsabilidade: ${ticket.assignedTech?.name ?? "—"} → ${actor?.name ?? "técnico"}` : null,
@@ -1246,7 +1264,10 @@ export async function submitFeedback(req, res) {
 // ── REOPEN ────────────────────────────────────────────────────────────────────
 export async function reopenTicket(req, res) {
   const id = Number(req.params.id);
-  const ticket = await prisma.ticket.findUnique({ where: { id }, include: { approvals: true } });
+  const ticket = await prisma.ticket.findUnique({
+    where: { id },
+    include: { approvals: true, history: { where: { toStatus: STATUS.CANCELADO }, orderBy: { id: "desc" }, take: 1 } },
+  });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
   if (!canReopen(ticket.status)) {
     return res.status(400).json({ error: "Apenas chamados concluídos ou cancelados podem ser reabertos" });
@@ -1267,17 +1288,26 @@ export async function reopenTicket(req, res) {
   // do zero, dando a mesma chance de decisão a todos os aprovadores originais.
   const wasRejected = ticket.approvalStatus === "REJECTED";
 
+  // SLA parado desde que o chamado saiu da fila: a conclusão ou, no cancelado, a pausa em que ele já estava
+  const now = new Date();
+  const cancelled = ticket.history[0];
+  const closedAt = ticket.status === STATUS.COMPLETED
+    ? ticket.completedAt
+    : (canResume(cancelled?.fromStatus) && ticket.pausedAt ? ticket.pausedAt : cancelled?.createdAt);
+  const sla = wasRejected ? {} : slaReopen(await getSlaPolicy(), ticket, closedAt, now, { actorId: req.user.id });
+
   await prisma.ticket.update({
     where: { id },
     data: {
       status:           STATUS.OPEN,
+      ...sla,
       completedAt:      null,
       cause:            null,
       solution:         null,
       cancelNote:       null,
       // Marca a reabertura para o painel conseguir achar o chamado independente de openedAt
       // (data original, nunca atualizada) — ver comentário no schema.
-      reopenedAt:       new Date(),
+      reopenedAt:       now,
       cancelNotePublic: false,
       ...(wasRejected && {
         approvalStatus: "PENDING",
@@ -1410,9 +1440,15 @@ export async function recategorizeTicket(req, res) {
   // Só backfila a unidade se o chamado ainda não tinha uma (não sobrescreve atribuição manual)
   const backfillUnitId = !ticket.unitId ? await resolveUnitIdForNucleo(newNucleo) : null;
 
+  // Categoria nova pode ter outra meta: mantém o início e as pausas e refaz os prazos
+  const sla = slaRetarget(await getSlaPolicy(), ticket, { category, subcategory: selectedSub }, new Date(), {
+    actorId: req.user.id, note: `Categoria alterada: ${category.name}${selectedSub ? ` › ${selectedSub.name}` : ""}`,
+  });
+
   const updated = await prisma.ticket.update({
     where: { id },
     data: {
+      ...sla,
       categoryId:       Number(categoryId),
       subcategoryId:    selectedSub?.id ?? null,
       nucleoResponsavel: newNucleo,
@@ -1584,7 +1620,7 @@ function formatTicket(t) {
     pauseFlag:      t.status === "PAUSADO" && t.pauseFlag ? { id: t.pauseFlag.id, label: t.pauseFlag.label, color: t.pauseFlag.color } : null,
     pausedAt:       t.pausedAt       || null,
     totalPausedMs:  Number(t.totalPausedMs ?? 0),
-    slaDeadline:   t.slaDeadline,
+    sla:           formatSla(t),
     openedAt:      t.openedAt,
     viewedAt:      t.viewedAt,
     enRouteAt:     t.enRouteAt,
@@ -1813,12 +1849,13 @@ export async function pauseTicket(req, res) {
   }
   const note = reason?.trim() || null;
 
-  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, status: true, openedById: true, ticketNumber: true } });
+  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, status: true, openedById: true, ticketNumber: true, slaStartAt: true } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
   if (!canPause(ticket.status)) {
     return res.status(400).json({ error: "Só é possível pausar chamados em andamento" });
   }
 
+  const now = new Date();
   await prisma.ticket.update({
     where: { id },
     data: {
@@ -1826,7 +1863,8 @@ export async function pauseTicket(req, res) {
       previousStatus: ticket.status,
       pauseNote:      note,
       pauseFlagId:    flag?.id ?? null,
-      pausedAt:       new Date(),
+      pausedAt:       now,
+      ...slaPause(ticket, now, { actorId: req.user?.id ?? null, note: flag?.label ?? null }),
       history: {
         create: {
           fromStatus:   ticket.status,
@@ -1899,12 +1937,13 @@ export async function setTicketMaintenance(req, res) {
   const id = Number(req.params.id);
   const { reason } = req.body || {};
 
-  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, status: true, openedById: true, ticketNumber: true } });
+  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, status: true, openedById: true, ticketNumber: true, slaStartAt: true } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
   if (!canPause(ticket.status)) {
     return res.status(400).json({ error: "Só é possível colocar em manutenção chamados em andamento" });
   }
 
+  const now = new Date();
   await prisma.ticket.update({
     where: { id },
     data: {
@@ -1912,7 +1951,8 @@ export async function setTicketMaintenance(req, res) {
       previousStatus: ticket.status,
       pauseNote:      reason?.trim() || null,
       pauseFlagId:    null,
-      pausedAt:       new Date(),
+      pausedAt:       now,
+      ...slaPause(ticket, now, { actorId: req.user?.id ?? null, note: "Em manutenção" }),
       history: {
         create: {
           fromStatus:   ticket.status,
@@ -1941,7 +1981,6 @@ export async function resumeTicket(req, res) {
   const target = ticket.previousStatus || STATUS.OPEN;
   const now = new Date();
   const pausedMs = ticket.pausedAt ? now.getTime() - ticket.pausedAt.getTime() : 0;
-  const newSlaDeadline = ticket.slaDeadline ? new Date(ticket.slaDeadline.getTime() + pausedMs) : null;
 
   await prisma.ticket.update({
     where: { id },
@@ -1954,7 +1993,7 @@ export async function resumeTicket(req, res) {
       // totalPausedMs é BigInt no banco (INT estourava com pausas > ~24,8 dias — P2020) —
       // pausedMs é number normal, precisa converter antes de somar com o BigInt existente
       totalPausedMs:  ticket.totalPausedMs + BigInt(pausedMs),
-      slaDeadline:    newSlaDeadline,
+      ...slaResume(await getSlaPolicy(), ticket, now, { actorId: req.user?.id ?? null }),
       history: {
         create: {
           fromStatus:   ticket.status,

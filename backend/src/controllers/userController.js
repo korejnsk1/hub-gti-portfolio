@@ -11,6 +11,7 @@ import { notifyPasswordReset, auditPasswordReset, loadMe } from "./authControlle
 import { clientIp } from "../utils/clientIp.js";
 import { setAuthCookie } from "../utils/authCookie.js";
 import { DEFAULT_RESET_PASSWORD } from "../constants/index.js";
+import { getSlaPolicy, requesterDeadline } from "../utils/sla.js";
 import { NOTIFICATION_PREFS, formatNotificationPrefs } from "../utils/notificationPrefs.js";
 import {
   saveNotificationSound, resolveNotificationSoundPath,
@@ -488,6 +489,7 @@ export async function myTickets(req, res) {
     orderBy: { openedAt: "desc" },
     take: 50,
   });
+  const slaPolicy = await getSlaPolicy();
   res.json(tickets.map((t) => ({
     id: t.id,
     ticketNumber: t.ticketNumber,
@@ -498,7 +500,7 @@ export async function myTickets(req, res) {
     categoryId: t.category?.id,
     department: t.department,
     unit: t.unit?.name || null,
-    slaDeadline: t.slaDeadline,
+    expectedBy: requesterDeadline(slaPolicy, t),
     openedAt: t.openedAt,
     completedAt: t.completedAt,
     pausedAt: t.pausedAt || null,
@@ -705,6 +707,7 @@ const notificationPrefsSchema = z.object({
   ticketMessages: z.boolean(),
   ticketStatus:   z.boolean(),
   approvals:      z.boolean(),
+  sla:            z.boolean(),
   whatsapp:       z.boolean(),
 }).partial();
 

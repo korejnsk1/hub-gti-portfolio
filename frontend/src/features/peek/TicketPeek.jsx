@@ -15,6 +15,8 @@ import LinkedCreateOsModal from "../workorders/LinkedCreateOsModal";
 import OsFlagChips from "../ticketFlags/OsFlagChips";
 import { useToast } from "../../context/ToastContext";
 import { shortOsNumber } from "../../lib/osConstants";
+import SlaMeters from "../sla/SlaMeters";
+import { useSlaView } from "../sla/useSla";
 import PriorityIcon from "../tickets/components/PriorityIcon";
 import NucleoCheck, { nucleoChange } from "../tickets/components/NucleoCheck";
 import { useDock } from "../dock/DockContext";
@@ -151,6 +153,7 @@ export default function TicketPeek({ id }) {
   }, [socket, load]);
 
   const action = useQuickAction(load);
+  const slaInfo = useSlaView(t);
   const mine = t?.technician?.id === user?.id;
   const approvalOk = !!t && t.approvalStatus !== "PENDING" && t.approvalStatus !== "REJECTED";
   // Aberto sem técnico: assume pela transição. Em andamento com outro técnico: toma o chamado dele.
@@ -256,6 +259,8 @@ export default function TicketPeek({ id }) {
             <Row label="Núcleo">{t.nucleoResponsavel ?? "GTI"}{t.unit ? ` · ${t.unit.name}` : ""}</Row>
             <Row label="Aberto em">{when(t.openedAt)}</Row>
           </PeekSection>
+
+          {slaInfo && <PeekSection title="SLA"><SlaMeters view={slaInfo} /></PeekSection>}
 
           {(t.freeTextDescription || extra.length > 0 || t.anyDeskCode) && (
             <PeekSection title="Descrição">

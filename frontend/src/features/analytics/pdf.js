@@ -1,4 +1,6 @@
 import { api } from "../../lib/api";
+import { STATUS_LABEL } from "../../lib/statuses";
+import { SLA_REASONS, fmtBusinessMin } from "../sla/slaCore";
 import { fmtMonthLong, ascii, fmtDateTime, prevPeriod, pctDelta } from "./dates";
 
 // ── PDF shared helpers ────────────────────────────────────────────────────────
@@ -349,16 +351,19 @@ function renderSlaSection(h, sla) {
   if (!sla) return;
   h.sectionHeader("SLA — Cumprimento de Prazo (Chamados)");
   const rows = [
-    ["Chamados com prazo definido",      sla.withSla],
+    ["Chamados com SLA",                 sla.withSla],
     ["Concluídos dentro do prazo",       sla.completedOnTime],
     ["Concluídos fora do prazo",         sla.completedLate],
     ["Em aberto e já vencidos",          sla.openBreached],
     ["Em aberto dentro do prazo",        sla.openWithinDeadline],
     ["Cancelados",                       sla.cancelled ?? 0],
-    ["% de cumprimento (concluídos)",    sla.onTimePct != null ? `${sla.onTimePct}%` : "—"],
-    ["Atraso médio quando estourado (min)", sla.avgOverrunMinutes],
+    ["Pausados",                         sla.paused ?? 0],
+    ["% de cumprimento da solução (abertos vencidos contam)", sla.onTimePct != null ? `${sla.onTimePct}%` : "—"],
+    ["% de cumprimento do 1º atendimento", sla.responsePct != null ? `${sla.responsePct}%` : "—"],
+    ["Meta de cumprimento",              sla.goalPct != null ? `${sla.goalPct}%` : "—"],
+    ["Atraso médio quando estourado (tempo útil)", fmtBusinessMin(sla.avgOverrunMinutes)],
   ];
-  const endY = h.halfTable(h.curY, h.M, h.CW, "Resumo de SLA", [["Métrica", "Valor"]], rows.map((r) => [ascii(r[0]), r[1]]), 10, false);
+  const endY = h.halfTable(h.curY, h.M, h.CW, "Resumo de SLA", [["Métrica", "Valor"]], rows.map((r) => [ascii(r[0]), r[1]]), 20, false);
   h.curY = endY + 6;
 }
 
@@ -397,9 +402,9 @@ function renderSlaByUnitSection(h, slaByUnit) {
   if (!slaByUnit || slaByUnit.length === 0) return;
   h.fullTable(
     "SLA por Núcleo",
-    ["Núcleo", "No prazo", "Fora do prazo", "Vencidos (em aberto)", "Cancelados", "% cumprimento"],
+    ["Núcleo", "No prazo", "Fora do prazo", "Vencidos (em aberto)", "% 1º atend.", "% cumprimento"],
     [...slaByUnit].sort((a, b) => b.withSla - a.withSla).map((r) => [
-      ascii(r.unit), r.completedOnTime, r.completedLate, r.openBreached, r.cancelled ?? 0,
+      ascii(r.unit), r.completedOnTime, r.completedLate, r.openBreached, r.responsePct != null ? `${r.responsePct}%` : "—",
       r.onTimePct != null ? `${r.onTimePct}%` : "—",
     ]),
     null, false,
@@ -494,6 +499,63 @@ export async function exportTicketsPdf(data, monthly, range) {
 
   h.footer();
   doc.save(`relatorio-chamados-${range.from}-${range.to}.pdf`);
+}
+
+// Relatório de SLA: resumo com o período anterior, cumprimento por recorte, motivos e a lista de atrasos
+export async function exportSlaPdf(range) {
+  const { jsPDF }     = await import("jspdf");
+  const { autoTable } = await import("jspdf-autotable");
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const h   = buildPdfHelpers(doc, autoTable);
+  const prevRange = prevPeriod(range);
+  const q = (r) => `/analytics/sla/report?from=${r.from}&to=${r.to}T23:59:59`;
+  const [{ data: r }, { data: prev }] = await Promise.all([api.get(q(range)), api.get(q(prevRange))]);
+  const pct = (v) => (v == null ? "—" : `${v}%`);
+  const t = r.totals, p = prev.totals;
+
+  h.curY = pdfHeader(doc, "Relatório de SLA — Chamados", range);
+  const summary = [
+    ["Chamados com SLA", t.tracked, p.tracked],
+    ["Cumprimento da solução", pct(t.pct), pct(p.pct)],
+    ["Meta de cumprimento", pct(r.policy.goalPct), ""],
+    ["Cumprimento do 1º atendimento", pct(t.responsePct), pct(p.responsePct)],
+    ["Concluídos no prazo", t.met, p.met],
+    ["Concluídos fora do prazo", t.missed, p.missed],
+    ["Em aberto e já vencidos", t.openLate, p.openLate],
+    ["Tempo médio para assumir (útil)", fmtBusinessMin(t.avgResponseMin), fmtBusinessMin(p.avgResponseMin)],
+    ["Tempo médio para resolver (útil, sem pausas)", fmtBusinessMin(t.avgResolveMin), fmtBusinessMin(p.avgResolveMin)],
+    ["Atraso médio de quem passou do prazo", fmtBusinessMin(t.avgOverrunMin), fmtBusinessMin(p.avgOverrunMin)],
+    ["Sem SLA / cancelados (fora da conta)", `${t.untracked} / ${t.cancelled}`, `${p.untracked} / ${p.cancelled}`],
+  ];
+  h.curY = h.halfTable(h.curY, h.M, h.CW, `Resumo — atual e período anterior (${prevRange.from} a ${prevRange.to})`, [["Métrica", "Atual", "Anterior"]], summary.map((x) => [ascii(x[0]), x[1], x[2]]), 20, false) + 6;
+
+  const head = (label) => [label, "Com SLA", "No prazo", "Fora", "Abertos venc.", "% cumpr.", "% 1º atend.", "Resolver", "Atraso"];
+  const body = (rows) => rows.map((g) => [
+    ascii(g.category ? `${g.category} > ${g.label}` : g.label), g.tracked, g.met, g.missed, g.openLate, pct(g.pct), pct(g.responsePct), fmtBusinessMin(g.avgResolveMin), fmtBusinessMin(g.avgOverrunMin),
+  ]);
+  for (const [key, label] of [["byNucleo", "Núcleo"], ["byPriority", "Prioridade"], ["byTechnician", "Técnico"], ["byCategory", "Categoria"], ["bySubcategory", "Subcategoria"], ["byDepartment", "Setor"]]) {
+    if (r[key].length) h.fullTable(`SLA por ${label}`, head(label), body(r[key]), { 0: { cellWidth: 58 } }, false);
+  }
+  if (r.reasons.length) {
+    h.fullTable("Motivos de atraso informados", ["Motivo", "Chamados"], [...r.reasons.map((x) => [ascii(x.label), x.total]), ["Sem justificativa", t.unjustified]], null, false);
+  }
+
+  if (r.violations.length) {
+    const reason = Object.fromEntries(SLA_REASONS.map((x) => [x.key, x.label]));
+    doc.addPage();
+    h.curY = pdfHeader(doc, "SLA — Chamados fora do prazo", range);
+    renderDetailTable(doc, autoTable, h, `Fora do prazo (${r.violations.length}${t.violations > r.violations.length ? ` de ${t.violations}` : ""})`,
+      ["Número", "Núcleo", "Assunto", "Setor", "Técnico", "Status", "Prazo", "Atraso", "Motivo"],
+      r.violations.map((v) => [
+        ascii(v.ticketNumber), ascii(v.nucleo), ascii(v.subcategory ?? v.category), ascii(v.department), ascii(v.technician ?? "—"),
+        ascii(STATUS_LABEL[v.status] ?? v.status), fmtDateTime(v.sla.deadline ?? v.sla.responseDeadline),
+        v.overdueMin != null ? fmtBusinessMin(v.overdueMin) : `1º at. ${fmtBusinessMin(v.responseOverdueMin)}`, ascii(reason[v.sla.reason] ?? "—"),
+      ]),
+      { 0: { cellWidth: 20 }, 1: { cellWidth: 12 }, 5: { cellWidth: 18 }, 6: { cellWidth: 20 }, 7: { cellWidth: 16 } });
+  }
+
+  h.footer();
+  doc.save(`relatorio-sla-${range.from}-${range.to}.pdf`);
 }
 
 export async function exportOsPdf(osData, osMonthly, range) {

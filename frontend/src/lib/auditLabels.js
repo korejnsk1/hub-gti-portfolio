@@ -24,6 +24,10 @@ export const ACTION_LABELS = {
   ASSIGN:                 "Atribuição de técnico",
   REOPEN:                 "Chamado reaberto",
   WHATSAPP_POKE:          "Solicitante cutucado (WhatsApp)",
+  // SLA
+  SLA_POLICY:             "SLA: política alterada",
+  SLA_TARGET:             "SLA: prazo de categoria alterado",
+  SLA_APPLY:              "SLA: política aplicada aos abertos",
   // Inventário
   INVENTORY_CREATE:       "Item criado",
   INVENTORY_UPDATE:       "Item atualizado",

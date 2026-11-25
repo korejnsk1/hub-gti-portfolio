@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ChevronRight, Star } from "lucide-react";
 import { ActiveOsTag, StatusBadge } from "../../components/ui";
+import { deadlineLabel } from "../sla/slaText";
 import { formatRelative, formatTicketOpenRelative } from "../../lib/statuses";
 
 // Cartão de um chamado de quem o abriu: número, situação, categoria e uma barra de 4 etapas que
@@ -55,6 +56,9 @@ export default function RequesterTicketCard({ ticket: t }) {
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:ring-amber-700">
             <Star size={10} className="fill-amber-400 text-amber-400" /> Avaliar
           </span>
+        )}
+        {t.expectedBy && new Date(t.expectedBy) > new Date() && (
+          <span className="text-[11px] text-slate-500 dark:text-gray-400">Previsão: até {deadlineLabel(t.expectedBy, Date.now())}</span>
         )}
         <span className="ml-auto text-xs text-slate-400 dark:text-gray-500">
           {t.completedAt ? `Concluído ${formatRelative(t.completedAt)}` : formatTicketOpenRelative(t)}

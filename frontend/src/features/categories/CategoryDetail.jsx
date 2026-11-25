@@ -7,13 +7,14 @@ import { Spinner } from "../../components/ui";
 import { useToast } from "../../context/ToastContext";
 import Popover from "../../components/kit/Popover";
 import Segmented from "../../components/kit/Segmented";
+import SlaSummary from "../sla/SlaSummary";
 import CategoryPreviewModal from "./CategoryPreviewModal";
 import SubEditModal from "./SubEditModal";
 import { CAT_ICONS, COLOR_PALETTE, FORM_TYPE_LABELS, ICON_PALETTE, PRIORITY_OPTIONS, getCatColor, getCatIcon } from "./constants";
 import useDragReorder from "./useDragReorder";
 import { DropLine, ToggleRow } from "./widgets";
 
-// Detalhe de uma categoria: identidade (ícone, cor, nome), modo (subcategorias ou texto livre), prazo,
+// Detalhe de uma categoria: identidade (ícone, cor, nome), modo (subcategorias ou texto livre), SLA (só leitura),
 // prioridade, "para outra pessoa" e as subcategorias — arrastáveis, com as características sempre à
 // vista e o editor completo ao clicar.
 
@@ -39,7 +40,8 @@ function SubRow({ sub, onEdit, onDelete, onGripPointerDown, isDragging }) {
         <span className="truncate text-sm font-medium text-slate-800 dark:text-gray-100">{sub.name}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-1">
           {priority && priority.value !== "MEDIUM" && <Chip>{priority.label}</Chip>}
-          {sub.slaHours && <Chip title="Prazo de atendimento"><Clock size={10} /> {sub.slaHours}h</Chip>}
+          {sub.slaExempt ? <Chip title="Esta subcategoria não é cobrada por SLA"><Clock size={10} /> Sem SLA</Chip>
+            : sub.slaHours && <Chip title="SLA de solução, em horas úteis"><Clock size={10} /> {sub.slaHours}h</Chip>}
           {sub.nucleoResponsavel && <Chip tone="brand" title="Núcleo responsável">{sub.nucleoResponsavel}</Chip>}
           {sub.requiresApproval && <Chip tone="amber" title={sub.dualApproval ? "Aprovação dupla" : "Requer aprovação do chefe"}><ShieldCheck size={10} /> {sub.dualApproval ? "Aprovação dupla" : "Aprovação"}</Chip>}
           {form && <Chip title="Formulário extra"><AlignLeft size={10} /> {form}</Chip>}
@@ -99,7 +101,6 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
   const [subcats, setSubcats] = useState(cat.subcategories || []);
   const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState(cat.name);
-  const [sla, setSla] = useState(cat.slaHours != null ? String(cat.slaHours) : "");
   const [newSub, setNewSub] = useState("");
   const [adding, setAdding] = useState(false);
   const [editingSub, setEditingSub] = useState(null);
@@ -131,18 +132,6 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
     const next = name.trim();
     if (!next || next === cat.name) { setEditingName(false); setName(cat.name); return; }
     if (await patch({ name: next }, "Categoria renomeada")) setEditingName(false);
-  }
-
-  async function saveSla() {
-    const val = sla.trim();
-    const parsed = val === "" ? null : Number(val);
-    if (val !== "" && (!Number.isInteger(parsed) || parsed <= 0)) {
-      addToast({ message: "Informe o prazo em horas (número inteiro)", type: "error" });
-      setSla(cat.slaHours != null ? String(cat.slaHours) : "");
-      return;
-    }
-    if (parsed === (cat.slaHours ?? null)) return;
-    await patch({ slaHours: parsed }, parsed ? `Prazo: ${parsed}h` : "Prazo removido");
   }
 
   async function addSub(e) {
@@ -237,11 +226,7 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
               onChange={(v) => { if ((v === "free") !== !!cat.allowsFreeText) patch({ allowsFreeText: v === "free" }); }}
             />
           </div>
-          <div className="space-y-1.5">
-            <label htmlFor="cat-sla" className="field-label flex items-center gap-1.5"><Clock size={12} /> Prazo padrão (horas)</label>
-            <input id="cat-sla" type="number" min="1" className="field-input w-36" placeholder="Sem prazo" value={sla}
-              onChange={(e) => setSla(e.target.value)} onBlur={saveSla} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-          </div>
+          <SlaSummary category={cat} priority={cat.defaultPriority} perSub={!cat.allowsFreeText && subcats.length > 0} />
           {cat.allowsFreeText && (
             <div className="space-y-1.5">
               <p className="field-label">Prioridade padrão</p>
@@ -290,7 +275,7 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
         </div>
       )}
 
-      {editingSub && <SubEditModal sub={editingSub} catId={cat.id} onClose={() => setEditingSub(null)} onUpdate={(u) => { updateSub(u); setEditingSub(null); }} />}
+      {editingSub && <SubEditModal sub={editingSub} cat={cat} onClose={() => setEditingSub(null)} onUpdate={(u) => { updateSub(u); setEditingSub(null); }} />}
       {preview && <CategoryPreviewModal cat={{ ...cat, subcategories: subcats }} onClose={() => setPreview(false)} />}
     </section>
   );

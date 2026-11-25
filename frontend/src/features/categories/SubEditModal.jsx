@@ -4,15 +4,15 @@ import { api } from "../../lib/api";
 import { Spinner } from "../../components/ui";
 import { useToast } from "../../context/ToastContext";
 import { NUCLEO_OPTIONS, PRIORITY_OPTIONS, FORM_TYPE_OPTIONS } from "./constants";
+import SlaSummary from "../sla/SlaSummary";
 import { DropLine, ToggleRow } from "./widgets";
 import useDragReorder from "./useDragReorder";
 import { CustomFieldRow } from "./CustomFields";
 import backdropClose from "../../lib/backdropClose";
 
-export default function SubEditModal({ sub, catId, onClose, onUpdate }) {
+export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
   const addToast = useToast();
   const [name,                  setName]                  = useState(sub.name);
-  const [slaHours,              setSlaHours]              = useState(sub.slaHours != null ? String(sub.slaHours) : "");
   const [priority,              setPriority]              = useState(sub.defaultPriority ?? "MEDIUM");
   const [nucleo,                setNucleo]                = useState(sub.nucleoResponsavel ?? "");
   const [requiresApproval,      setRequiresApproval]      = useState(sub.requiresApproval ?? false);
@@ -54,14 +54,13 @@ export default function SubEditModal({ sub, catId, onClose, onUpdate }) {
     }
     setSaving(true);
     try {
-      const slaVal  = slaHours ? parseInt(slaHours, 10) : null;
       const lines   = n1Tips.split("\n").map((s) => s.trim()).filter(Boolean);
       const n1Json  = lines.length > 0 ? JSON.stringify(lines) : null;
       const cfJson  = (formTypeVal === "custom" && customFieldsList.length > 0)
         ? JSON.stringify(customFieldsList) : null;
 
-      const res = await api.patch(`/categories/${catId}/subcategories/${sub.id}`, {
-        name: trimmedName, slaHours: slaVal, defaultPriority: priority,
+      const res = await api.patch(`/categories/${cat.id}/subcategories/${sub.id}`, {
+        name: trimmedName, defaultPriority: priority,
         nucleoResponsavel: nucleo || null,
         requiresApproval, dualApproval, requiresPresential, requiresCauseSolution,
         allowsFreeText,
@@ -121,10 +120,7 @@ export default function SubEditModal({ sub, catId, onClose, onUpdate }) {
                 {NUCLEO_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
-            <div>
-              <label className="field-label">SLA (horas)</label>
-              <input type="number" min="1" max="9999" className="field-input" placeholder="Ex: 24" value={slaHours} onChange={(e) => setSlaHours(e.target.value)} />
-            </div>
+            <SlaSummary category={cat} subcategory={sub} priority={priority} newTab />
           </div>
         </div>
 

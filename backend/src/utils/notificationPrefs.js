@@ -7,6 +7,7 @@ export const NOTIFICATION_PREFS = {
   ticketMessages: "notifyTicketMessages",
   ticketStatus:   "notifyTicketStatus",
   approvals:      "notifyApprovals",
+  sla:            "notifySla",
   whatsapp:       "notifyWhatsapp",
 };
 

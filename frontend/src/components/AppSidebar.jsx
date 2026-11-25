@@ -10,7 +10,7 @@ import {
   LayoutDashboard, BarChart2, LogOut, Users, Crown, Sun, Moon, Building2,
   ChevronDown, ChevronsLeft, ChevronsRight, UserCircle, Ticket, KeyRound,
   ClipboardList, Settings, Tag, Shield, Package, SlidersHorizontal, Monitor,
-  Settings2, Search, X, Calendar, Menu, Store, Lock, Megaphone, Palette, LifeBuoy, GitBranch, Flag,
+  Settings2, Search, X, Calendar, Menu, Store, Lock, Megaphone, Palette, LifeBuoy, GitBranch, Flag, Timer,
 } from "lucide-react";
 import QuickSearch from "./QuickSearch";
 import { SECTORS_CHANGED, homePath, sectorPath } from "../features/sector/sectorUtils";
@@ -106,7 +106,7 @@ function SidebarNavContent({
     isActive(loc, "/painel/setores") || isActive(loc, "/painel/categorias") || isActive(loc, "/painel/modulos") ||
     isActive(loc, "/painel/auditoria") || isActive(loc, "/painel/sistema") ||
     isActiveSearch(loc, "/painel/usuarios", "tab=resets") || isActiveSearch(loc, "/painel/usuarios", "tab=bloqueios") ||
-    isActive(loc, "/painel/admin/tipos-os") || isActive(loc, "/painel/admin/catalogo-ativos") || isActive(loc, "/painel/flags");
+    isActive(loc, "/painel/admin/tipos-os") || isActive(loc, "/painel/admin/catalogo-ativos") || isActive(loc, "/painel/flags") || isActive(loc, "/painel/sla");
 
   useEffect(() => { if (configActive) setConfigOpen(true); }, [configActive]);
 
@@ -298,6 +298,9 @@ function SidebarNavContent({
               </Link>
               <Link to="/painel/admin/tipos-os" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/admin/tipos-os"))}>
                 <Settings2 size={14} /> Tipos de OS
+              </Link>
+              <Link to="/painel/sla" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/sla"))}>
+                <Timer size={14} /> SLA
               </Link>
               <Link to="/painel/flags" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/flags"))}>
                 <Flag size={14} /> Flags

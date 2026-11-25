@@ -18,6 +18,7 @@ import ConversationTab from "../features/ticketDetail/ConversationTab";
 import DataCard from "../features/ticketDetail/DataCard";
 import LinkedOsCard from "../features/ticketDetail/LinkedOsCard";
 import NextStepCard from "../features/ticketDetail/NextStepCard";
+import SlaCard from "../features/sla/SlaCard";
 import SidePanel from "../features/ticketDetail/SidePanel";
 import TicketHeader from "../features/ticketDetail/TicketHeader";
 import useCannedReplies from "../features/ticketDetail/useCannedReplies";
@@ -893,6 +894,8 @@ export default function TicketDetailPage() {
             onSaveCategory={saveCategory}
             onOpenUser={openUserCard}
           />
+
+          <SlaCard ticket={ticket} canJustify={canTransition} onChanged={load} />
 
           <NextStepCard
             ticket={ticket}

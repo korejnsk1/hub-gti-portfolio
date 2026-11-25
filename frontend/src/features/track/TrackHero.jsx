@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Check, Clock, Copy, MapPin, Star } from "lucide-react";
+import { CalendarClock, Check, Clock, Copy, MapPin, Star } from "lucide-react";
 import Avatar from "../../components/kit/Avatar";
 import PriorityIcon from "../tickets/components/PriorityIcon";
+import { deadlineLabel } from "../sla/slaText";
 import { copyText } from "../../lib/clipboard";
 import { formatTicketOpenElapsed } from "../../lib/statuses";
 import { serverNow } from "../../lib/serverTime";
@@ -35,6 +36,10 @@ export default function TrackHero({ ticket: t, canRate, onRate }) {
             <span className="inline-flex items-center gap-1"><PriorityIcon priority={t.priority} size={12} /> {PRIORITY_LABEL[t.priority] ?? t.priority}</span>
           )}
           {active && <span className="inline-flex items-center gap-1"><Clock size={11} /> Aberto há {formatTicketOpenElapsed(t, serverNow())}</span>}
+          {/* Só quando a GTI liga a previsão (Configurações › SLA); passada a data, não promete mais nada */}
+          {active && t.expectedBy && new Date(t.expectedBy).getTime() > serverNow() && (
+            <span className="inline-flex items-center gap-1"><CalendarClock size={11} /> Previsão: até {deadlineLabel(t.expectedBy, serverNow())}</span>
+          )}
         </div>
         {/* key = título: a frase troca com um leve "subir e aparecer" quando o estado muda */}
         <div key={title} className="animate-fade-up">

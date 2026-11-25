@@ -12,6 +12,7 @@ const PREF_BY_TYPE = {
   message: "notifyTicketMessages",
   status: "notifyTicketStatus",
   approval: "notifyApprovals",
+  sla: "notifySla",
   password_reset: "notifyPasswordReset",
 };
 

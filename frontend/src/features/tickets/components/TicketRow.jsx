@@ -5,6 +5,7 @@ import { formatTicketOpenElapsed } from "../../../lib/statuses";
 import { serverNow } from "../../../lib/serverTime";
 import { statusColor } from "../utils";
 import { usePeek } from "../../peek/PeekContext";
+import SlaChip from "../../sla/SlaChip";
 import { ApprovalBadge, PriorityBadge } from "./Badges";
 
 export default function TicketRow({ ticket: t, unreadMsgCount = 0, onClearUnread }) {
@@ -29,6 +30,7 @@ export default function TicketRow({ ticket: t, unreadMsgCount = 0, onClearUnread
           <ActiveOsTag activeWorkOrder={t.activeWorkOrder} />
           <PriorityBadge priority={t.priority} />
           <ApprovalBadge approvalStatus={t.approvalStatus} />
+          <SlaChip ticket={t} />
           {unreadMsgCount > 0 && (
             <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none animate-pulse">
               {unreadMsgCount > 9 ? "9+" : unreadMsgCount}

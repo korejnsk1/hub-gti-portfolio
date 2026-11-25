@@ -54,6 +54,7 @@ const AuditPage         = lazy(() => import("./pages/AuditPage"));
 const SystemConfigPage  = lazy(() => import("./pages/SystemConfigPage"));
 const AdminOsTypesPage  = lazy(() => import("./pages/AdminOsTypesPage"));
 const TicketFlagsPage   = lazy(() => import("./features/ticketFlags/TicketFlagsPage"));
+const SlaSettingsPage   = lazy(() => import("./features/sla/SlaSettingsPage"));
 const AdminAssetCatalogPage = lazy(() => import("./pages/AdminAssetCatalogPage"));
 const CalendarPage      = lazy(() => import("./pages/CalendarPage"));
 
@@ -241,6 +242,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
                         <Route path="/painel/auditoria"        element={<Protected adminOnly><AuditPage /></Protected>} />
                         <Route path="/painel/sistema"          element={<Protected adminOnly><SystemConfigPage /></Protected>} />
                         <Route path="/painel/admin/tipos-os"   element={<Protected adminOnly><AdminOsTypesPage /></Protected>} />
+                        <Route path="/painel/sla"              element={<Protected adminOnly><SlaSettingsPage /></Protected>} />
                         <Route path="/painel/flags"            element={<Protected adminOnly><TicketFlagsPage /></Protected>} />
                         <Route path="/painel/admin/catalogo-ativos" element={<Protected adminOnly><AdminAssetCatalogPage /></Protected>} />
                       </Route>

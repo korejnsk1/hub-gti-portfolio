@@ -28,7 +28,7 @@ function Summary({ report }) {
         <KpiCard label="Chamados abertos" loading={loading} value={totals?.ticketsTotal ?? "—"} delta={delta("ticketsTotal")} />
         <KpiCard label="Chamados concluídos" loading={loading} value={totals?.ticketsCompleted ?? "—"} delta={delta("ticketsCompleted")} />
         <KpiCard label="Tempo médio de resolução" unit="min" loading={loading} value={totals?.avgResolutionMinutes ?? "—"} delta={delta("avgResolutionMinutes")} lowerIsBetter />
-        <KpiCard label="Cumprimento de SLA" loading={loading} value={sla?.onTimePct != null ? `${sla.onTimePct}%` : "—"} delta={null} hint="no período selecionado" />
+        <KpiCard label="Cumprimento de SLA" loading={loading} value={sla?.onTimePct != null ? `${sla.onTimePct}%` : "—"} delta={null} hint={sla?.goalPct != null && sla?.enabled ? `meta ${sla.goalPct}%` : "no período selecionado"} />
       </div>
 
       <SlaStrip sla={sla} loading={loading} />

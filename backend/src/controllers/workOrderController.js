@@ -5,6 +5,7 @@ import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 import { prisma } from "../config/prisma.js";
+import { getSlaPolicy, slaPause, slaResume } from "../utils/sla.js";
 import { allowedOsNext, canOsTransition, canOsReopen } from "../utils/osStateMachine.js";
 import { nextOsSeq } from "../utils/nextSequence.js";
 import { saveDeliveryPhoto, deliveryPhotoUrl, osPhotoUrl } from "../utils/osDeliveryPhoto.js";
@@ -919,6 +920,7 @@ async function applyTransition(tx, os, toStatus, { actorId, now = new Date(), no
           status:         "MANUTENCAO",
           previousStatus: ticket.status,
           pausedAt:       now,
+          ...slaPause(ticket, now, { actorId, note: os.osNumber }),
           history: {
             create: {
               fromStatus:   ticket.status,
@@ -934,11 +936,11 @@ async function applyTransition(tx, os, toStatus, { actorId, now = new Date(), no
   }
 
   if (toStatus === "CONCLUIDA" && os.tipo?.name === "Entrega") {
+    const slaPolicy = await getSlaPolicy(tx);
     for (const { ticket } of os.tickets) {
       if (ticket.status !== "MANUTENCAO") continue;
       const target    = ticket.previousStatus || "OPEN";
       const pausedMs  = ticket.pausedAt ? now.getTime() - ticket.pausedAt.getTime() : 0;
-      const newSlaDeadline = ticket.slaDeadline ? new Date(ticket.slaDeadline.getTime() + pausedMs) : null;
       await tx.ticket.update({
         where: { id: ticket.id },
         data: {
@@ -948,7 +950,7 @@ async function applyTransition(tx, os, toStatus, { actorId, now = new Date(), no
           pausedAt:       null,
           // totalPausedMs é BigInt no banco — mesma correção do resumeTicket (P2020 com pausas longas)
           totalPausedMs:  ticket.totalPausedMs + BigInt(pausedMs),
-          slaDeadline:    newSlaDeadline,
+          ...slaResume(slaPolicy, ticket, now, { actorId }),
           history: {
             create: {
               fromStatus:   ticket.status,

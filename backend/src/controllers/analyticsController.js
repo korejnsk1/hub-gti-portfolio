@@ -1,6 +1,8 @@
 import { prisma } from "../config/prisma.js";
 import { maskCpf } from "../utils/cpf.js";
-import { isTicketSlaBreached } from "../utils/slaStatus.js";
+import { SLA_SELECT } from "../utils/sla.js";
+import { slaBreached } from "../utils/slaCore.js";
+import { buildSlaReport } from "./slaController.js";
 
 export function parseRange(q) {
   const where = {};
@@ -338,102 +340,25 @@ export async function avgResolutionByUnit(req, res) {
   })).sort((a, b) => b.avgMinutes - a.avgMinutes));
 }
 
-// ── SLA — cumprimento de prazo dos chamados ──────────────────────────────────
+// ── SLA — resumo e por núcleo (mesmos números do relatório de SLA) ────────────
+function slaSummary(g) {
+  return { withSla: g.tracked, completedOnTime: g.met, completedLate: g.missed, openBreached: g.openLate, onTimePct: g.pct, responsePct: g.responsePct };
+}
+
 export async function ticketsSla(req, res) {
-  const where = { ...parseRange(req.query), ...unitScope(req.user), slaDeadline: { not: null } };
-  const tickets = await prisma.ticket.findMany({
-    where,
-    select: { status: true, slaDeadline: true, completedAt: true },
-  });
-
-  const now = new Date();
-  let completedOnTime = 0, completedLate = 0, openBreached = 0, openWithinDeadline = 0, cancelled = 0, paused = 0;
-  let overrunMinutesSum = 0, overrunSamples = 0;
-
-  for (const t of tickets) {
-    if (t.status === "CANCELADO") {
-      cancelled++;
-    } else if (t.status === "PAUSADO" || t.status === "MANUTENCAO") {
-      // Prazo não corre enquanto pausado/em manutenção — não conta como atrasado nem no prazo
-      paused++;
-    } else if (t.status === "COMPLETED" && t.completedAt) {
-      if (t.completedAt <= t.slaDeadline) {
-        completedOnTime++;
-      } else {
-        completedLate++;
-        overrunMinutesSum += (t.completedAt - t.slaDeadline) / 60000;
-        overrunSamples++;
-      }
-    } else {
-      if (t.slaDeadline < now) {
-        openBreached++;
-        overrunMinutesSum += (now - t.slaDeadline) / 60000;
-        overrunSamples++;
-      } else {
-        openWithinDeadline++;
-      }
-    }
-  }
-
-  const completedTotal = completedOnTime + completedLate;
+  const { totals, policy } = await buildSlaReport(req.query, unitScope(req.user));
   res.json({
-    withSla:            tickets.length,
-    completedOnTime,
-    completedLate,
-    openBreached,
-    openWithinDeadline,
-    cancelled,
-    paused,
-    onTimePct:          completedTotal ? Math.round((completedOnTime / completedTotal) * 1000) / 10 : null,
-    avgOverrunMinutes:  overrunSamples ? Math.round(overrunMinutesSum / overrunSamples) : 0,
+    ...slaSummary(totals),
+    enabled: policy.enabled, goalPct: policy.goalPct,
+    openWithinDeadline: totals.open.ok + totals.open.warn,
+    cancelled: totals.cancelled, paused: totals.open.paused,
+    avgOverrunMinutes: totals.avgOverrunMin ?? 0,
   });
 }
 
-// ── SLA segmentado por núcleo ─────────────────────────────────────────────────
 export async function ticketsSlaByUnit(req, res) {
-  const where = { ...parseRange(req.query), ...unitScope(req.user), slaDeadline: { not: null } };
-  const tickets = await prisma.ticket.findMany({
-    where,
-    select: { status: true, slaDeadline: true, completedAt: true, unit: { select: { id: true, name: true } } },
-  });
-
-  const now = new Date();
-  const byUnit = new Map();
-  function bucket(unit) {
-    const key = unit?.id ?? "none";
-    if (!byUnit.has(key)) {
-      byUnit.set(key, { unit: unit?.name ?? "Sem núcleo", completedOnTime: 0, completedLate: 0, openBreached: 0, openWithinDeadline: 0, cancelled: 0, paused: 0 });
-    }
-    return byUnit.get(key);
-  }
-
-  for (const t of tickets) {
-    const b = bucket(t.unit);
-    if (t.status === "CANCELADO") {
-      b.cancelled++;
-    } else if (t.status === "PAUSADO" || t.status === "MANUTENCAO") {
-      b.paused++;
-    } else if (t.status === "COMPLETED" && t.completedAt) {
-      if (t.completedAt <= t.slaDeadline) b.completedOnTime++;
-      else b.completedLate++;
-    } else {
-      if (t.slaDeadline < now) b.openBreached++;
-      else b.openWithinDeadline++;
-    }
-  }
-
-  res.json(
-    Array.from(byUnit.values())
-      .map((b) => {
-        const completedTotal = b.completedOnTime + b.completedLate;
-        return {
-          ...b,
-          withSla:   b.completedOnTime + b.completedLate + b.openBreached + b.openWithinDeadline + b.cancelled + b.paused,
-          onTimePct: completedTotal ? Math.round((b.completedOnTime / completedTotal) * 1000) / 10 : null,
-        };
-      })
-      .sort((a, b) => b.withSla - a.withSla)
-  );
+  const { byNucleo } = await buildSlaReport(req.query, unitScope(req.user));
+  res.json(byNucleo.map((g) => ({ unit: g.label, ...slaSummary(g) })));
 }
 
 // ── Dados analíticos — listagem detalhada para anexo do relatório ───────────
@@ -448,7 +373,8 @@ export async function ticketsDetail(req, res) {
       department:    true,
       openedAt:      true,
       completedAt:   true,
-      slaDeadline:   true,
+      pausedAt:      true,
+      ...SLA_SELECT,
       category:      { select: { name: true } },
       subcategory:   { select: { name: true } },
       assignedTech:  { select: { name: true } },
@@ -459,7 +385,7 @@ export async function ticketsDetail(req, res) {
   });
 
   res.json(tickets.map((t) => {
-    const breached = t.slaDeadline ? isTicketSlaBreached(t) : null;
+    const breached = slaBreached(t);
     return {
       ticketNumber: t.ticketNumber,
       status:       t.status,

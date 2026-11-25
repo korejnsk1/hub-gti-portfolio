@@ -67,7 +67,7 @@ function CategoryRow({ cat, selected, onSelect, onGripPointerDown, isDragging })
           <span className={`block truncate text-sm font-semibold ${selected ? "text-brand-700 dark:text-brand-300" : "text-slate-800 dark:text-gray-100"}`}>{cat.name}</span>
           <span className="block truncate text-xs text-slate-400 dark:text-gray-500">{cat.allowsFreeText ? "Texto livre" : `${subs} subcategoria${subs === 1 ? "" : "s"}`}</span>
         </span>
-        {cat.slaHours && <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-slate-400" title="Prazo padrão"><Clock size={11} /> {cat.slaHours}h</span>}
+        {(cat.slaExempt || cat.slaHours) && <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-slate-400" title={cat.slaExempt ? "Categoria sem SLA" : "SLA de solução, em horas úteis"}><Clock size={11} /> {cat.slaExempt ? "Sem SLA" : `${cat.slaHours}h`}</span>}
       </button>
     </div>
   );

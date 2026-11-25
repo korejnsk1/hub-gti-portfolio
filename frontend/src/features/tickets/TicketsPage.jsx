@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  CheckCircle2, ChevronsUp, Download, History, Inbox, LayoutGrid,
+  AlarmClock, AlertTriangle, CheckCircle2, ChevronsUp, Download, History, Inbox, LayoutGrid,
   RefreshCw, Search, Ticket, User,
 } from "lucide-react";
 import { api } from "../../lib/api";
@@ -17,6 +17,8 @@ import {
 } from "./constants";
 import { applyFilters, matchesNucleo, searchTickets, sortByPriority } from "./filterTickets";
 import { exportCsv, fmtDateShort } from "./utils";
+import { SLA_FILTERS, matchesSla, slaBadge } from "../sla/slaText";
+import { useSlaViews } from "../sla/useSla";
 import { usePeekList } from "../peek/PeekContext";
 import SelectModeButton from "../selection/SelectModeButton";
 import { SelectionScope } from "../selection/SelectionContext";
@@ -47,7 +49,7 @@ export default function TicketsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const isAdmin = user?.role === "ADMIN";
   const isTechnician = user?.role === "TECHNICIAN";
-  useServerTick(60000); // reavalia tempos relativos a cada minuto
+  const minute = useServerTick(60000); // reavalia tempos relativos a cada minuto
 
   // ── Navegação: aba (filter: active = quadro) e núcleo ──
   const [nucleoTab, setNucleoTab] = useState(() => localStorage.getItem(NUCLEO_TAB_KEY) || "NMT");
@@ -108,6 +110,20 @@ export default function TicketsPage() {
   const orphanQueue = useApprovalQueue(isAdmin ? { pendingOrphan: "true" } : null);
   const pendingCount = data.reopenedTickets.length + deptQueue.items.length + gtiQueue.items.length + orphanQueue.items.length;
 
+  // ── SLA: situação de cada chamado agora (null com o SLA desligado) ──
+  const slaViews = useSlaViews(isHistory ? data.history : data.tickets, minute);
+  const slaFilter = slaViews ? filters.slaFilter : "";
+  const slaCounts = useMemo(() => {
+    const counts = { late: 0, warn: 0 };
+    if (!slaViews || isHistory) return counts;
+    const scope = inBoard && effectiveNucleo ? data.tickets.filter(inBoardScope) : data.tickets;
+    for (const t of scope) {
+      const status = slaViews.get(t.id)?.main.status;
+      if (status in counts) counts[status]++;
+    }
+    return counts;
+  }, [slaViews, isHistory, inBoard, data.tickets, effectiveNucleo, isTechnician, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── Listas derivadas ──
   const visible = useMemo(() => {
     let result;
@@ -116,9 +132,10 @@ export default function TicketsPage() {
     // Núcleo escopa só o Quadro
     if (inBoard && effectiveNucleo) result = result.filter(inBoardScope);
     result = applyFilters(result, filters, { serverFiltered: isHistory });
+    if (slaFilter) result = result.filter((t) => matchesSla(slaViews.get(t.id), slaFilter));
     result = searchTickets(result, f.searchQuery);
     return isHistory ? result : sortByPriority(result);
-  }, [isHistory, inBoard, data.history, data.tickets, effectiveNucleo, isTechnician, user?.id, filters, f.searchQuery]);
+  }, [isHistory, inBoard, data.history, data.tickets, effectiveNucleo, isTechnician, user?.id, filters, f.searchQuery, slaFilter, slaViews]);
 
   const columns = useMemo(() => TICKET_BOARD_COLUMNS.reduce((acc, col) => {
     acc[col.key] = visible.filter((t) => STATUS_TO_COLUMN[t.status] === col.key);
@@ -163,6 +180,13 @@ export default function TicketsPage() {
       active: filters.priorityFilter === "URGENT",
       onClick: () => f.setPriorityFilter(filters.priorityFilter === "URGENT" ? "" : "URGENT"),
     },
+    ...(slaViews && !isHistory ? [
+      { key: "sla-late", label: "SLA estourado", icon: AlertTriangle, title: "Só os chamados com o prazo estourado", count: slaCounts.late },
+      { key: "sla-warn", label: "Vencendo", icon: AlarmClock, title: "Só os chamados perto do fim do prazo", count: slaCounts.warn },
+    ].map((c) => {
+      const value = c.key.slice(4);
+      return { ...c, active: slaFilter === value, onClick: () => f.setSlaFilter(slaFilter === value ? "" : value) };
+    }) : []),
   ];
 
   // Filtros do painel que ficam ligados e precisam estar visíveis fora dele
@@ -178,6 +202,9 @@ export default function TicketsPage() {
       key: "flag",
       label: `Flag: ${filters.flagFilter === "any" ? "qualquer pausa" : flagOptions.find((o) => o.key === filters.flagFilter)?.label ?? "removida"}`,
       onClear: () => f.setFlagFilter(""),
+    },
+    slaFilter && (isHistory || !["late", "warn"].includes(slaFilter)) && {
+      key: "sla", label: `SLA: ${SLA_FILTERS.find((o) => o.key === slaFilter)?.label ?? slaFilter}`, onClear: () => f.setSlaFilter(""),
     },
     (filters.dateFrom || filters.dateTo) && {
       key: "date",
@@ -196,7 +223,7 @@ export default function TicketsPage() {
       </button>
       <button
         type="button"
-        onClick={() => exportCsv(visible)}
+        onClick={() => exportCsv(visible, slaViews && ((t) => slaBadge(slaViews.get(t.id), Date.now())?.label ?? "Sem SLA"))}
         disabled={visible.length === 0}
         title="Exportar a lista atual como CSV"
         aria-label="Exportar CSV"
@@ -288,7 +315,7 @@ export default function TicketsPage() {
               filtersCount={filtersCount}
               filtersContent={
                 <AdvancedFilters
-                  options={{ ...options, flags: flagOptions }}
+                  options={{ ...options, flags: flagOptions, sla: !!slaViews }}
                   filters={filters}
                   setters={f}
                   onClear={f.clearAll}

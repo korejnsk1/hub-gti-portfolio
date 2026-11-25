@@ -67,10 +67,11 @@ export function KpiCard({ label, value, unit, delta, lowerIsBetter = false, load
   );
 }
 
-// Cumprimento de prazo (SLA): uma faixa de quatro números
+// Cumprimento de prazo (SLA): resumo em cinco números; o detalhe fica na aba SLA
 export function SlaStrip({ sla, loading }) {
   const items = sla && sla.withSla > 0 ? [
-    ["Cumprimento", sla.onTimePct != null ? `${sla.onTimePct}%` : "—", ""],
+    ["Cumprimento da solução", sla.onTimePct != null ? `${sla.onTimePct}%` : "—", ""],
+    ["1º atendimento no prazo", sla.responsePct != null ? `${sla.responsePct}%` : "—", ""],
     ["Concluídos no prazo", sla.completedOnTime, "text-emerald-600 dark:text-emerald-400"],
     ["Concluídos fora do prazo", sla.completedLate, "text-red-600 dark:text-red-400"],
     ["Em aberto vencidos", sla.openBreached, "text-amber-600 dark:text-amber-400"],
@@ -81,9 +82,9 @@ export function SlaStrip({ sla, loading }) {
       {loading ? (
         <div className="flex h-16 items-center justify-center"><Spinner /></div>
       ) : !items ? (
-        <div className="flex h-16 items-center justify-center text-sm text-slate-400 dark:text-gray-500">Nenhum chamado com prazo definido no período</div>
+        <div className="flex h-16 items-center justify-center text-sm text-slate-400 dark:text-gray-500">{sla && sla.enabled === false ? "O SLA ainda não foi ligado" : "Nenhum chamado com SLA no período"}</div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
           {items.map(([label, value, cls]) => (
             <div key={label}>
               <div className="text-xs text-slate-500 dark:text-gray-400">{label}</div>

@@ -6,6 +6,8 @@ import { categoryIcon, categoryTone } from "../../../lib/categoryTheme";
 import { usePeek } from "../../peek/PeekContext";
 import SelectCheck from "../../selection/SelectCheck";
 import { useSelection } from "../../selection/SelectionContext";
+import SlaChip from "../../sla/SlaChip";
+import { useSlaView } from "../../sla/useSla";
 import AgeChip from "./AgeChip";
 import OsLine from "./OsLine";
 import PriorityIcon from "./PriorityIcon";
@@ -39,6 +41,7 @@ export default function TicketCard({ ticket: t, unreadMsgCount = 0, onClearUnrea
   const CategoryIcon = categoryIcon(t.category);
   const peek = usePeek();
   const sel = useSelection();
+  const late = useSlaView(t)?.main.status === "late";
   const picked = sel.has(t.id);
   const selected = peek.current?.kind === "ticket" && peek.current.id === t.id;
   return (
@@ -46,7 +49,7 @@ export default function TicketCard({ ticket: t, unreadMsgCount = 0, onClearUnrea
       to={`/painel/chamado/${t.id}`}
       onClick={(e) => { if (sel.handleClick(e, t.id)) return; onClearUnread?.(e); peek.handleClick(e, "ticket", t.id); }}
       title={`Aberto em ${fmtDateShort(t.openedAt)}`}
-      className={`relative block space-y-2 rounded-lg border bg-white p-2.5 transition ${picked ? "!border-brand-500 !bg-brand-50 dark:!bg-brand-900/20" : ""} hover:border-brand-300 hover:shadow-card dark:bg-gray-800 dark:hover:border-brand-700 ${selected ? "border-brand-400 ring-1 ring-brand-300 dark:border-brand-600 dark:ring-brand-700" : "border-slate-200 dark:border-gray-700/50"}`}
+      className={`relative block space-y-2 rounded-lg border bg-white p-2.5 transition ${picked ? "!border-brand-500 !bg-brand-50 dark:!bg-brand-900/20" : ""} hover:border-brand-300 hover:shadow-card dark:bg-gray-800 dark:hover:border-brand-700 ${late ? "border-l-[3px] !border-l-red-500" : ""} ${selected ? "border-brand-400 ring-1 ring-brand-300 dark:border-brand-600 dark:ring-brand-700" : "border-slate-200 dark:border-gray-700/50"}`}
     >
       <SelectCheck id={t.id} label={`Selecionar chamado ${t.ticketNumber}`} />
       <div className="flex items-start gap-2">
@@ -65,6 +68,7 @@ export default function TicketCard({ ticket: t, unreadMsgCount = 0, onClearUnrea
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
+        <SlaChip ticket={t} quiet />
         <AgeChip ticket={t} />
         {/* Na coluna "Pausado" o selo diz o motivo: pausa comum, manutenção ou a flag escolhida */}
         {(showStatus || t.status === "PAUSADO" || t.status === "MANUTENCAO") && (t.status === "VIEWED" ? (
