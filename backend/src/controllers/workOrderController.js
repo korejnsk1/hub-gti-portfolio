@@ -16,6 +16,8 @@ import { notifyUser } from "../utils/notifications.js";
 import { effectiveRole, SECTOR_STAFF_ROLE } from "../utils/sector.js";
 import { closeWork, formatWorkSession, isMaintenanceType, pauseReasonError, workConflict, workSessionsInclude } from "../utils/osWork.js";
 import { OS_REQUIRE_TEAM_FLAG, OS_WORK_TIME_FLAG, osRuleOn } from "../utils/osRules.js";
+import { discordTicketChanged } from "../utils/discord.js";
+import { discordOsChanged, discordOsCreated } from "../utils/discordModules.js";
 
 const __dirname  = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_OS = path.join(__dirname, "../../uploads/os");
@@ -526,6 +528,7 @@ export async function createWorkOrder(req, res) {
   }
 
   req.app.get("io")?.emit("workorder:created", { osNumber: os.osNumber });
+  discordOsCreated(os.id);
   if (authorizationStatus === "PENDING" && data.authorizerId) {
     notifyUser(req.app.get("io"), data.authorizerId, { type: "os_authorization", title: `Autorização necessária — ${os.osNumber}`, body: tipo.name, href: `/painel/os/${os.id}` }).catch(() => {});
   }
@@ -806,6 +809,7 @@ export async function updateWorkOrder(req, res) {
     const final = data.assetIds !== undefined ? await prisma.workOrder.findUnique({ where: { id }, include: osInclude }) : updated;
 
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(final));
   } catch (e) {
     console.error("updateWorkOrder:", e);
@@ -998,7 +1002,11 @@ export async function transitionWorkOrder(req, res) {
     }));
 
     req.app.get("io")?.emit("workorder:updated", { id });
-    for (const ticketId of ticketsToNotify) req.app.get("io")?.emit("ticket:updated", { id: ticketId });
+    discordOsChanged(id);
+    for (const ticketId of ticketsToNotify) {
+      req.app.get("io")?.emit("ticket:updated", { id: ticketId });
+      discordTicketChanged(ticketId);
+    }
     res.json(formatOs(updated));
   } catch (e) {
     console.error("transitionWorkOrder:", e);
@@ -1056,7 +1064,11 @@ export async function startWork(req, res) {
 
     const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
     req.app.get("io")?.emit("workorder:updated", { id });
-    for (const ticketId of ticketsToNotify) req.app.get("io")?.emit("ticket:updated", { id: ticketId });
+    discordOsChanged(id);
+    for (const ticketId of ticketsToNotify) {
+      req.app.get("io")?.emit("ticket:updated", { id: ticketId });
+      discordTicketChanged(ticketId);
+    }
     res.json(formatOs(updated));
   } catch (e) {
     console.error("startWork:", e);
@@ -1090,6 +1102,7 @@ export async function stopWork(req, res) {
 
     const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("stopWork:", e);
@@ -1145,6 +1158,7 @@ export async function reopenWorkOrder(req, res) {
     });
 
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("reopenWorkOrder:", e);
@@ -1183,6 +1197,7 @@ export async function authorizeWorkOrder(req, res) {
 
     req.app.get("io")?.emit("workorder:authorization-decided", { osId: id, authorizationStatus: status, authorizerId: req.user.id });
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("authorizeWorkOrder:", e);
@@ -1237,6 +1252,7 @@ export async function setWorkOrderAuthorizer(req, res) {
     });
     notifyUser(req.app.get("io"), authorizerId, { type: "os_authorization", title: `Autorização necessária — ${os.osNumber}`, href: `/painel/os/${os.id}` }).catch(() => {});
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("setWorkOrderAuthorizer:", e);
@@ -1285,6 +1301,7 @@ export async function confirmDeliveryTerm(req, res) {
 
     req.app.get("io")?.emit("workorder:delivery-term-decided", { osId: id, recipientId: req.user.id });
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("confirmDeliveryTerm:", e);
@@ -1335,6 +1352,7 @@ export async function setWorkOrderRecipient(req, res) {
     });
     notifyUser(req.app.get("io"), recipientId, { type: "os_term", title: `Termo de recebimento pendente — ${os.osNumber}`, href: `/painel/os/${os.id}` }).catch(() => {});
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("setWorkOrderRecipient:", e);
@@ -1380,6 +1398,7 @@ export async function confirmGuestDelivery(req, res) {
 
     req.app.get("io")?.emit("workorder:delivery-term-decided", { osId: id });
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("confirmGuestDelivery:", e);
@@ -1412,6 +1431,7 @@ export async function addTecnico(req, res) {
 
     const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("addTecnico:", e);
@@ -1435,6 +1455,7 @@ export async function removeTecnico(req, res) {
     });
     const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("removeTecnico:", e);
@@ -1461,6 +1482,7 @@ export async function addWorkOrderFlag(req, res) {
 
     const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.status(201).json(formatOs(updated));
   } catch (e) {
     console.error("addWorkOrderFlag:", e);
@@ -1482,6 +1504,7 @@ export async function resolveWorkOrderFlag(req, res) {
 
     const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("resolveWorkOrderFlag:", e);
@@ -1500,6 +1523,7 @@ export async function deleteWorkOrderFlag(req, res) {
 
     const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("deleteWorkOrderFlag:", e);
@@ -1528,6 +1552,7 @@ export async function linkTicket(req, res) {
 
     const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("linkTicket:", e);
@@ -1547,6 +1572,7 @@ export async function unlinkTicket(req, res) {
     await prisma.ticketWorkOrder.deleteMany({ where: { ticketId, workOrderId: id } });
     const updated = await prisma.workOrder.findUnique({ where: { id }, include: osInclude });
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("unlinkTicket:", e);
@@ -1599,6 +1625,7 @@ export async function uploadImages(req, res) {
     }));
 
     req.app.get("io")?.emit("workorder:updated", { id });
+    discordOsChanged(id);
     res.status(201).json(created.map(fmtImage));
   } catch (e) {
     console.error("uploadImages:", e);
@@ -1620,6 +1647,7 @@ export async function deleteImage(req, res) {
     await prisma.workOrderImage.delete({ where: { id: imgId } });
 
     req.app.get("io")?.emit("workorder:updated", { id: osId });
+    discordOsChanged(osId);
     res.status(204).end();
   } catch (e) {
     console.error("deleteImage:", e);

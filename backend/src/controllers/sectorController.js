@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { avatarUrl } from "../utils/avatarPhoto.js";
 import { notifyUsers } from "../utils/notifications.js";
+import { discordSectorChanged, discordSectorCreated, discordSectorMessage } from "../utils/discordModules.js";
 import { createAuditLog } from "./auditController.js";
 import { GTI_SECTOR, sectorAccess, sectorMemberWhere } from "../utils/sector.js";
 import { statusByKey, initialStatus, isFinalStatus, availableTransitions, validateFlow } from "../utils/sectorFlow.js";
@@ -60,7 +61,11 @@ function featureOff(res, sector, key, label) {
 const io = (req) => req.app.get("io");
 // Sinal mínimo de invalidação (sem conteúdo): o socket é global, então quem escuta refaz a consulta,
 // que já aplica as regras de acesso.
-const signal = (req, sectorCode, id) => io(req)?.emit("sector:request-updated", { sectorCode, id });
+// Também atualiza os avisos da solicitação no Discord (situação, responsável), se houver.
+const signal = (req, sectorCode, id) => {
+  io(req)?.emit("sector:request-updated", { sectorCode, id });
+  discordSectorChanged(sectorCode, id);
+};
 
 async function staffIds(sectorCode, excludeId = null) {
   const users = await prisma.user.findMany({ where: sectorMemberWhere(sectorCode), select: { id: true } });
@@ -1026,6 +1031,7 @@ async function notifyNewRequest(req, sector, request) {
   const body = requestBody(sector, request);
   const href = requestHref(sector, request.id);
   const others = (await staffIds(sector.code, request.requesterId)).filter((id) => id !== request.assignedToId);
+  discordSectorCreated(sector.code, request.id);
   await notifyUsers(io(req), others, { type: "new_ticket", title: `Nova solicitação — ${request.number}`, body, href, tag: request.number });
   if (request.assignedToId && request.assignedToId !== request.requesterId) {
     await notifyUsers(io(req), [request.assignedToId], { type: "assignment", title: `Solicitação atribuída a você — ${request.number}`, body, href, tag: request.number });
@@ -1551,6 +1557,7 @@ export async function sendMessage(req, res) {
     }
   }
   signal(req, sector.code, request.id);
+  if (!staff) discordSectorMessage(sector.code, request.id, msg);
 
   const href = requestHref(sector, request.id);
   const recipients = staff

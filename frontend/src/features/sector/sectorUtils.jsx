@@ -40,6 +40,8 @@ export function homePath(user) {
 // Destino depois de entrar: o endereço pedido em ?next= quando a pessoa pode abri-lo, senão a página principal
 export function landingPath(user, next) {
   if (next?.startsWith("/setor/")) return next;
+  // Link de vínculo do Discord (Meu perfil) vale para qualquer papel
+  if (next?.startsWith("/perfil?")) return next;
   if (next?.startsWith("/painel") && GTI_PANEL_ROLES.includes(user?.role)) return next;
   return homePath(user);
 }

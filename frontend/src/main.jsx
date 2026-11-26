@@ -131,7 +131,7 @@ function Protected({ children, adminOnly = false, staffOnly = false, fullStaffOn
 
   if (loading || refreshing) return <PageSpinner />;
 
-  if (!user) return <Navigate to={`/${loc.pathname !== "/" ? `?next=${encodeURIComponent(loc.pathname)}` : ""}`} replace />;
+  if (!user) return <Navigate to={`/${loc.pathname !== "/" ? `?next=${encodeURIComponent(loc.pathname + loc.search)}` : ""}`} replace />;
 
   if (user.mustChangePassword && loc.pathname !== "/trocar-senha") {
     return <Navigate to="/trocar-senha" replace />;

@@ -9,7 +9,8 @@ import { STATUS, canTransition, allowedNext, canReopen, canPause, canResume } fr
 import { IMG_PREFIX, saveImageFromDataUrl, resolveImagePath, mimeForFilename, deleteTicketImages, deleteSingleImage } from "../utils/messageImages.js";
 import { buildStatusPush } from "./pushController.js";
 import { notifyUser, notifyUsers } from "../utils/notifications.js";
-import { discordTicketMessage } from "../utils/discord.js";
+import { discordTicketChanged, discordTicketCreated, discordTicketMessage } from "../utils/discord.js";
+import { discordOsCreated } from "../utils/discordModules.js";
 import { staffRecipients, ticketStaffRecipients, approverRecipients, approversByDept } from "../utils/notificationRecipients.js";
 import { extractInventoryRequests } from "../utils/inventoryRequests.js";
 import { effectiveRole, SECTOR_STAFF_ROLE } from "../utils/sector.js";
@@ -343,6 +344,7 @@ export async function createTicket(req, res) {
   }
 
   notifyNewTicket(io, ticket, category.name, selectedSub?.name ?? null, req.user?.id ?? null);
+  fire(discordTicketCreated(ticket.id));
   if (requiresApproval && !selfApproval) {
     notifyApprovalNeeded(io, ticket, category.name, selectedSub?.name ?? null, false, isEvento ? deptId : approvalDeptId);
     if (isEvento) notifyApprovalNeeded(io, ticket, category.name, selectedSub?.name ?? null, true);
@@ -834,7 +836,7 @@ export async function approveTicket(req, res) {
       const d        = new Date();
       const osNumber = `OS-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${String(seq).padStart(4, "0")}`;
       const preFill  = ticket.extraData?.osPreFill ?? {};
-      await prisma.workOrder.create({
+      const os = await prisma.workOrder.create({
         data: {
           osNumber,
           tipoId:      sub.linkedOsTypeId,
@@ -846,6 +848,7 @@ export async function approveTicket(req, res) {
         },
       });
       io?.emit("work-order:created", { osNumber });
+      fire(discordOsCreated(os.id));
     }
   }
 
@@ -867,6 +870,7 @@ export async function approveTicket(req, res) {
   });
 
   io?.emit("ticket:approval", { ticketId: id, approvalStatus: newApprovalStatus });
+  fire(newApprovalStatus === "APPROVED" ? discordTicketCreated(id) : discordTicketChanged(id));
 
   res.json({ ok: true, approvalStatus: newApprovalStatus });
 }
@@ -1071,6 +1075,7 @@ export async function transitionTicket(req, res) {
     status:       updated.status,
     openedById:   ticket.openedById,
   });
+  fire(discordTicketChanged(updated.id));
 
   // Avisa o solicitante (sino + push) e, se o chamado foi atribuído a outro técnico, esse técnico
   notifyRequesterStatus(req.app.get("io"), ticket, toStatus);
@@ -1146,6 +1151,7 @@ export async function startTicketService(req, res) {
   req.app.get("io")?.emit("ticket:updated", {
     ticketId: updated.id, ticketNumber: updated.ticketNumber, status: updated.status, openedById: ticket.openedById,
   });
+  fire(discordTicketChanged(updated.id));
   notifyRequesterStatus(req.app.get("io"), ticket, STATUS.IN_SERVICE);
   res.json({ ok: true, status: updated.status });
 }
@@ -1332,6 +1338,7 @@ export async function reopenTicket(req, res) {
 
   const io = req.app.get("io");
   io?.emit("ticket:updated", { ticketNumber: ticket.ticketNumber, status: STATUS.OPEN });
+  fire(discordTicketChanged(ticket.id));
   if (wasRejected) {
     io?.emit("ticket:approval-needed", { ticketNumber: ticket.ticketNumber, department: ticket.department, departmentId: ticket.departmentId });
     if (ticket.approvals.some((a) => a.isGtiApproval)) {
@@ -1404,6 +1411,7 @@ export async function assignTicket(req, res) {
   req.app.get("io")?.emit("ticket:updated", {
     ticketNumber: updated.ticketNumber, status: updated.status, ticketId: updated.id, assignedTechId: updated.assignedTechId,
   });
+  fire(discordTicketChanged(updated.id));
   notifyAssignment(req.app.get("io"), ticket, newTech.id, req.user.id, "transferido para");
   res.json({ ok: true, technician: updated.assignedTech, unit: updated.unit ? { id: updated.unit.id, name: updated.unit.name } : null });
 }
@@ -1467,6 +1475,7 @@ export async function recategorizeTicket(req, res) {
   });
 
   req.app.get("io")?.emit("ticket:updated", { ticketNumber: updated.ticketNumber, status: updated.status });
+  fire(discordTicketChanged(updated.id));
   res.json({ category: updated.category, subcategory: updated.subcategory });
 }
 
@@ -1880,6 +1889,7 @@ export async function pauseTicket(req, res) {
   });
 
   req.app.get("io")?.emit("ticket:updated", { id });
+  fire(discordTicketChanged(id));
   notifyRequesterStatus(req.app.get("io"), ticket, "PAUSADO");
   res.json({ ok: true });
 }
@@ -1931,6 +1941,7 @@ export async function changePauseFlag(req, res) {
   });
 
   req.app.get("io")?.emit("ticket:updated", { id });
+  fire(discordTicketChanged(id));
   if (status !== ticket.status) notifyRequesterStatus(req.app.get("io"), ticket, status);
   res.json({ ok: true, status });
 }
@@ -1967,6 +1978,7 @@ export async function setTicketMaintenance(req, res) {
   });
 
   req.app.get("io")?.emit("ticket:updated", { id });
+  fire(discordTicketChanged(id));
   notifyRequesterStatus(req.app.get("io"), ticket, "MANUTENCAO");
   res.json({ ok: true });
 }
@@ -2008,6 +2020,7 @@ export async function resumeTicket(req, res) {
   });
 
   req.app.get("io")?.emit("ticket:updated", { id });
+  fire(discordTicketChanged(id));
   notifyRequesterStatus(req.app.get("io"), ticket, target);
   res.json({ ok: true, status: target });
 }
@@ -2040,5 +2053,6 @@ export async function cancelTicket(req, res) {
   });
 
   req.app.get("io")?.emit("ticket:updated", { id });
+  fire(discordTicketChanged(id));
   res.json({ ok: true });
 }

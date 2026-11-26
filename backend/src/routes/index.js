@@ -41,7 +41,8 @@ import {
   deleteWorkOrderType, reorderWorkOrderTypes,
 } from "../controllers/workOrderTypeController.js";
 import { getAdminFlags, setAdminFlags } from "../controllers/configController.js";
-import { getDiscordSettings, setDiscordSettings, testDiscord } from "../controllers/discordController.js";
+import { getDiscordSettings, retryDiscord, sendDigestNow, setDiscordSettings, testDiscord } from "../controllers/discordController.js";
+import { discordInteractions, linkDiscord, peekDiscordLink, unlinkDiscord } from "../controllers/discordInteractionController.js";
 import { getWahaSettings, setWahaSettings, testWaha, pokeTicket, notifyResetWhatsapp } from "../controllers/wahaController.js";
 import {
   ticketsByUnit, ticketsByTechnician, ticketsByDepartment,
@@ -181,6 +182,8 @@ router.delete("/categories/:catId/subcategories/:subId",     authRequired, requi
 router.get("/units",           listUnits);
 router.get("/departments", listDepartments);
 router.get("/announcements", listAnnouncements);
+// Botões dos avisos do Discord: quem autentica é a assinatura Ed25519 do Discord, não o login
+router.post("/discord/interactions", discordInteractions);
 router.post("/tickets",  authRequired, createTicket);
 // Todas exigem :token (segredo gerado em createTicket) além do número — o número sozinho é
 // sequencial (YYYYMMDD-XXXX) e enumerável, então não pode ser o único fator de acesso a
@@ -203,6 +206,9 @@ router.post("/auth/register",        authLimiter, register);
 router.post("/auth/forgot-password", forgotLimiter, forgotPassword);
 router.get("/auth/me",               authRequired, me);
 router.post("/auth/change-password", authRequired, changePassword);
+router.get("/auth/discord-link",     authRequired, peekDiscordLink);
+router.post("/auth/discord-link",    authRequired, linkDiscord);
+router.delete("/auth/discord-link",  authRequired, unlinkDiscord);
 
 // ── Solicitações de reset de senha ────────────────────────────────────────────
 router.get("/password-reset-requests",              authRequired, requireRole("ADMIN"), listResetRequests);
@@ -409,6 +415,8 @@ router.post("/admin/waha/test",   authRequired, requireRole("ADMIN"), testWaha);
 router.get("/admin/discord",       authRequired, requireRole("ADMIN"), getDiscordSettings);
 router.put("/admin/discord",       authRequired, requireRole("ADMIN"), setDiscordSettings);
 router.post("/admin/discord/test", authRequired, requireRole("ADMIN"), testDiscord);
+router.post("/admin/discord/retry",  authRequired, requireRole("ADMIN"), retryDiscord);
+router.post("/admin/discord/digest", authRequired, requireRole("ADMIN"), sendDigestNow);
 
 // ── SLA dos chamados ───────────────────────────────────────────────────────────
 router.get("/sla/policy",      authRequired, requireRole("ADMIN"), getPolicy);

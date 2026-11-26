@@ -25,6 +25,7 @@ export const ACTION_LABELS = {
   REOPEN:                 "Chamado reaberto",
   WHATSAPP_POKE:          "Solicitante cutucado (WhatsApp)",
   DISCORD_CONFIG:         "Discord: configuração alterada",
+  DISCORD_LINK:           "Discord: conta vinculada/desvinculada",
   // SLA
   SLA_POLICY:             "SLA: política alterada",
   SLA_TARGET:             "SLA: prazo de categoria alterado",

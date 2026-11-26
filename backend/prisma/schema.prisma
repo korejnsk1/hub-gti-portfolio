@@ -158,6 +158,10 @@ model User {
   notifyTicketStatus   Boolean  @default(true)
   notifyApprovals      Boolean  @default(true)
   notifySla            Boolean  @default(true)
+  // Conta do Discord vinculada pelo próprio usuário (link de uso único que o bot manda): é quem age nos
+  // botões dos avisos ("Assumir")
+  discordUserId        String?  @unique @db.VarChar(20)
+  discordName          String?  @db.VarChar(40)
   // Canal ainda sem envio implementado (webhook/WAHA virão depois): guarda só a opção de
   // quem quer receber por WhatsApp. Padrão desligado — ninguém optou por esse canal ainda.
   notifyWhatsapp       Boolean  @default(false)
@@ -540,6 +544,35 @@ model ConfigFlag {
   key       String   @id
   value     String   @db.Text
   updatedAt DateTime @updatedAt
+}
+
+// Avisos do bot do Discord: fila de envio (status PENDING) e registro do que foi publicado, para editar o
+// aviso quando o chamado/OS/solicitação anda. body é sempre a versão mais recente; version sobe a cada troca,
+// então um envio em andamento não marca como enviado um conteúdo que mudou no meio. Ver utils/discord.js.
+model DiscordMessage {
+  id            Int       @id @default(autoincrement())
+  channelId     String    @db.VarChar(20)
+  // warn | breach | responseBreach | slaDigest | chat | created | digest | os | sector | sectorChat
+  kind          String    @db.VarChar(20)
+  // TICKET | OS | SECTOR (sem relação: o aviso sobrevive à exclusão do que o gerou)
+  refType       String?   @db.VarChar(10)
+  refId         Int?
+  body          String    @db.MediumText
+  state         String?   @db.Text
+  version       Int       @default(0)
+  messageId     String?   @db.VarChar(20)
+  // PENDING | SENT | FAILED
+  status        String    @default("PENDING") @db.VarChar(10)
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lastError     String?   @db.VarChar(300)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sentAt        DateTime?
+
+  @@index([status, nextAttemptAt])
+  @@index([refType, refId])
+  @@index([createdAt])
 }
 
 model DailyCounter {

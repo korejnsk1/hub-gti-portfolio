@@ -26,7 +26,11 @@ export function createApp() {
     credentials: true,
   }));
   app.use(cookieParser());
-  app.use(express.json({ limit: "5mb" }));
+  app.use(express.json({
+    limit: "5mb",
+    // A assinatura dos botões do Discord é sobre os bytes exatos do corpo
+    verify: (req, _res, buf) => { if (req.originalUrl.startsWith("/api/discord/interactions")) req.rawBody = buf; },
+  }));
 
   // Anexos das solicitações dos setores só saem pela rota autenticada do módulo
   app.use("/uploads/sector-files", (_req, res) => res.status(404).end());

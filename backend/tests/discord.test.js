@@ -6,7 +6,13 @@ import { USERS, category, dept, subcategory } from "./setup.js";
 import { checkSla } from "../src/jobs/slaJob.js";
 import { SLA_POLICY_KEY } from "../src/utils/sla.js";
 import { DEFAULT_SLA_POLICY } from "../src/utils/slaCore.js";
-import { buildChatMessage, buildSlaDigest, discordIdle, discordSla, escapeMd, snippetOf } from "../src/utils/discord.js";
+import crypto from "crypto";
+import {
+  buildChatMessage, buildSlaDigest, discordIdle, discordSla, discordTicketChanged, discordTicketCreated, escapeMd, kickDiscord, snippetOf,
+} from "../src/utils/discord.js";
+import { digestPeriod, isWorkday, maybeSendDigest, sendDiscordDigest } from "../src/utils/discordDigest.js";
+import { discordOsChanged, discordOsCreated } from "../src/utils/discordModules.js";
+import { verifyDiscordSignature } from "../src/controllers/discordInteractionController.js";
 
 const req = () => supertest(getApp());
 const NSS = "111111111111111111";
@@ -39,6 +45,12 @@ async function setup(over = {}) {
   await setFlag("DISCORD_CHANNELS", JSON.stringify(over.channels ?? { NSS }));
   await setFlag("DISCORD_EVENTS", JSON.stringify(over.events ?? {}));
   await setFlag("DISCORD_SHOW_DETAILS", String(over.showDetails ?? false));
+  await setFlag("DISCORD_ROLES", JSON.stringify(over.roles ?? {}));
+  await setFlag("DISCORD_MENTIONS", JSON.stringify(over.mentions ?? {}));
+  await setFlag("DISCORD_CREATED_MIN", over.createdMin ?? "ALL");
+  await setFlag("DISCORD_DIGEST", JSON.stringify(over.digest ?? {}));
+  await setFlag("DISCORD_SECTOR_CHANNELS", JSON.stringify(over.sectorChannels ?? {}));
+  await setFlag("DISCORD_PUBLIC_KEY", over.publicKey ?? "");
   await setFlag("WAHA_PUBLIC_URL", over.base ?? "https://hub.exemplo.br");
 }
 
@@ -252,5 +264,250 @@ describe("configuração", () => {
     const res = await test();
     expect(res.status).toBe(502);
     expect(res.body.error).toMatch(/permissão/);
+  });
+
+  it("teste avisa quando falta Inserir links (o Discord descarta o quadro)", async () => {
+    reply = (c) => (c.method === "POST" ? json(200, { id: "1", embeds: [] }) : null);
+    const res = await req().post("/api/admin/discord/test").set(await authFor("admin")).send({ nucleo: "NSS", channelId: NSS });
+    expect(res.body.warning).toMatch(/Inserir links/);
+  });
+
+  it("valida cargos, horário, chave pública e módulos", async () => {
+    expect((await put({ roles: { NSS: "x", NIR: "", NMT: "" } })).status).toBe(400);
+    expect((await put({ digest: { time: "25:00", skipOffDays: true } })).status).toBe(400);
+    expect((await put({ publicKey: "abc" })).status).toBe(400);
+    expect((await put({ sectorChannels: { NAOEXISTE: NSS } })).status).toBe(400);
+    const res = await put({ digest: { time: "07:30", skipOffDays: false }, publicKey: "A".repeat(64) });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ digest: { time: "07:30", skipOffDays: false }, publicKey: "a".repeat(64) });
+    expect(res.body.interactionsUrl).toBe("https://hub.exemplo.br/api/discord/interactions");
+  });
+});
+
+describe("fila persistente", () => {
+  it("o que ficou na fila (ex.: reinício) sai na próxima passada", async () => {
+    const t = await makeTicket();
+    await prisma.discordMessage.create({ data: { channelId: NSS, kind: "breach", refType: "TICKET", refId: t.id, body: JSON.stringify({ content: "x", embeds: [], components: [] }) } });
+    await kickDiscord();
+    await discordIdle();
+    expect(calls).toHaveLength(1);
+    expect((await prisma.discordMessage.findFirst({ where: { refId: t.id } })).status).toBe("SENT");
+  });
+
+  it("canal errado vira falha, aparece no status e pode ser reenviado", async () => {
+    await prisma.discordMessage.deleteMany();
+    const t = await makeTicket({ slaDeadline: new Date() });
+    reply = () => json(404, { code: 10003 });
+    await discordSla([{ kind: "breach", ticketId: t.id }]);
+    await discordIdle();
+    let res = await req().get("/api/admin/discord").set(await authFor("admin"));
+    expect(res.body.delivery).toMatchObject({ failed24h: 1, pending: 0 });
+    expect(res.body.delivery.lastError.text).toMatch(/Canal não encontrado/);
+    reply = null;
+    calls = [];
+    res = await req().post("/api/admin/discord/retry").set(await authFor("admin"));
+    expect(res.body.count).toBe(1);
+    await discordIdle();
+    expect(calls).toHaveLength(1);
+  });
+});
+
+describe("aviso acompanha o chamado", () => {
+  it("é editado quando o chamado anda e perde o botão Assumir; sem mudança, não edita", async () => {
+    await setup({ publicKey: "a".repeat(64) });
+    const t = await makeTicket({ slaDeadline: new Date() });
+    await discordSla([{ kind: "breach", ticketId: t.id }]);
+    await discordIdle();
+    expect(calls[0].body.components[0].components.map((c) => c.label)).toEqual(["Assumir", "Abrir chamado"]);
+
+    await prisma.ticket.update({ where: { id: t.id }, data: { status: "COMPLETED", completedAt: new Date(), assignedTechId: USERS.tech.id } });
+    await discordTicketChanged(t.id);
+    await discordIdle();
+    expect(calls[1]).toMatchObject({ method: "PATCH", path: `/channels/${NSS}/messages/msg-1` });
+    const embed = calls[1].body.embeds[0];
+    expect(embed.color).toBe(0x94a3b8);
+    expect(embed.fields.find((f) => f.name === "Situação").value).toMatch(/Concluído/);
+    expect(embed.fields.find((f) => f.name === "Responsável").value).toBe("Tech Teste");
+    expect(embed.timestamp).toBe(calls[0].body.embeds[0].timestamp);
+    expect(calls[1].body.components[0].components.map((c) => c.label)).toEqual(["Abrir chamado"]);
+
+    calls = [];
+    await discordTicketChanged(t.id);
+    await discordIdle();
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("chamado novo e cargo", () => {
+  const ROLE = "333333333333333333";
+
+  it("avisa o chamado novo, respeita o filtro de prioridade e marca o cargo no urgente", async () => {
+    await setup({ events: { created: true }, createdMin: "HIGH", roles: { NSS: ROLE }, mentions: { urgent: true } });
+    const low = await makeTicket({ priority: "MEDIUM" });
+    const urgent = await makeTicket({ priority: "URGENT" });
+    const pending = await makeTicket({ priority: "URGENT", approvalStatus: "PENDING" });
+    for (const x of [low, urgent, pending, urgent]) await discordTicketCreated(x.id);
+    await discordIdle();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].body.content).toBe(`<@&${ROLE}> 🚨 **Chamado urgente** — ${urgent.ticketNumber}`);
+    expect(calls[0].body.allowed_mentions).toEqual({ parse: [], roles: [ROLE] });
+  });
+
+  it("SLA estourado marca o cargo; vencendo não", async () => {
+    await setup({ roles: { NSS: ROLE }, mentions: { slaBreach: true } });
+    const a = await makeTicket({ slaDeadline: new Date() });
+    const b = await makeTicket({ slaDeadline: new Date() });
+    await discordSla([{ kind: "breach", ticketId: a.id }, { kind: "warn", ticketId: b.id }]);
+    await discordIdle();
+    const contents = calls.map((c) => c.body.content);
+    expect(contents.some((c) => c.startsWith(`<@&${ROLE}> 🔴`))).toBe(true);
+    expect(contents.some((c) => c.startsWith("🟡"))).toBe(true);
+  });
+
+  it("resumo de avisos só de 'vencendo' não sai vermelho", () => {
+    const t = { id: 1, ticketNumber: "20261125-0001", nucleoResponsavel: "NSS", slaDeadline: new Date(), subcategory: { name: "X" } };
+    const body = buildSlaDigest("NSS", Array(6).fill({ kind: "warn", ticket: t }), null);
+    expect(body.content).toBe("🟡 **6 avisos de SLA** — NSS");
+    expect(body.embeds[0].color).toBe(0xf59e0b);
+  });
+});
+
+describe("resumo do dia", () => {
+  const H = 3600000;
+  const WED_8 = new Date("2026-11-25T12:05:00Z"); // quarta-feira, 08:05 em Manaus
+
+  beforeEach(async () => {
+    await prisma.ticket.updateMany({ data: { status: "COMPLETED" } });
+    await setFlag(SLA_POLICY_KEY, JSON.stringify({ ...DEFAULT_SLA_POLICY, enabled: true }));
+    await prisma.configFlag.deleteMany({ where: { key: "DISCORD_DIGEST_LAST" } });
+  });
+
+  it("dias úteis pelo expediente do SLA; segunda cobre desde sexta", () => {
+    const cal = DEFAULT_SLA_POLICY.calendar;
+    expect(isWorkday(cal, "2026-11-28")).toBe(false);
+    expect(isWorkday(cal, "2026-11-25")).toBe(true);
+    expect(isWorkday({ ...cal, holidays: [{ date: "2026-11-25" }] }, "2026-11-25")).toBe(false);
+    expect(digestPeriod("2026-11-30", cal, true).from).toBe("2026-11-27");
+    expect(digestPeriod("2026-11-30", cal, false).from).toBe("2026-11-29");
+  });
+
+  it("mostra a fila de agora e o balanço do dia útil anterior", async () => {
+    await setup({ events: { digest: true } });
+    const start = new Date(WED_8 - 30 * H);
+    await makeTicket({ status: "OPEN" });
+    await makeTicket({
+      status: "VIEWED", assignedTechId: USERS.tech.id, slaStartAt: start, slaResponseMinutes: 60, slaResolveMinutes: 120,
+      slaResponseDeadline: new Date(+start + H), slaDeadline: new Date(WED_8 - 20 * H), slaRespondedAt: start,
+    });
+    await makeTicket({ status: "PAUSADO", pausedAt: new Date(WED_8 - 48 * H), assignedTechId: USERS.tech.id });
+    await makeTicket({ status: "COMPLETED", openedAt: new Date("2026-11-24T14:00:00Z"), completedAt: new Date("2026-11-24T18:00:00Z") });
+
+    expect(await sendDiscordDigest(WED_8)).toEqual(["NSS"]);
+    await discordIdle();
+    expect(calls).toHaveLength(1);
+    const { content, embeds, allowed_mentions: mentions } = calls[0].body;
+    expect(content).toBe("☀️ **Resumo do dia — NSS** · quarta, 25/11");
+    expect(mentions).toEqual({ parse: [] });
+    const text = embeds[0].description;
+    expect(text).toMatch(/Fila agora: 3 em aberto/);
+    expect(text).toMatch(/1 com SLA estourado/);
+    expect(text).toMatch(/1 sem responsável/);
+    expect(text).toMatch(/1 pausados/);
+    expect(text).toMatch(/Ontem \(24\/11\)/);
+    expect(text).toMatch(/abertos · 1 concluídos/);
+    expect(text).not.toMatch(/Maria/);
+  });
+
+  it("sai uma vez no horário, só em dia útil e nunca à tarde", async () => {
+    await setup({ events: { digest: true } });
+    expect(await maybeSendDigest(new Date("2026-11-25T11:55:00Z"))).toBe(false);
+    expect(await maybeSendDigest(WED_8)).toBe(true);
+    expect(await maybeSendDigest(new Date("2026-11-25T12:06:00Z"))).toBe(false);
+    expect(await maybeSendDigest(new Date("2026-11-26T17:00:00Z"))).toBe(false);
+    expect(await maybeSendDigest(new Date("2026-11-28T12:05:00Z"))).toBe(false);
+    await discordIdle();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("desligado não sai sozinho, e o botão 'enviar agora' manda com a configuração salva", async () => {
+    expect(await maybeSendDigest(WED_8)).toBe(false);
+    const res = await req().post("/api/admin/discord/digest").set(await authFor("admin")).send({});
+    expect(res.body).toEqual({ ok: true, sent: ["NSS"] });
+    await discordIdle();
+    expect(calls[0].body.content).toMatch(/Resumo do dia — NSS/);
+  });
+});
+
+describe("OS", () => {
+  it("OS nova no canal do núcleo do tipo, editada quando conclui", async () => {
+    await setup({ events: { os: true } });
+    const tipo = await prisma.workOrderType.create({ data: { name: "Visita", nucleos: ["NSS"] } });
+    const other = await prisma.workOrderType.create({ data: { name: "Rede", nucleos: ["NMT"] } });
+    const os = await prisma.workOrder.create({ data: { osNumber: "OS-DISCORD-1", tipoId: tipo.id } });
+    const skip = await prisma.workOrder.create({ data: { osNumber: "OS-DISCORD-2", tipoId: other.id } });
+    await discordOsCreated(os.id);
+    await discordOsCreated(skip.id);
+    await discordIdle();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].body.content).toBe("🛠️ **Nova OS** — OS-DISCORD-1");
+
+    await prisma.workOrder.update({ where: { id: os.id }, data: { status: "CONCLUIDA", concludedAt: new Date() } });
+    await discordOsChanged(os.id);
+    await discordIdle();
+    expect(calls[1].method).toBe("PATCH");
+    expect(calls[1].body.embeds[0].fields[0].value).toMatch(/Concluída/);
+  });
+});
+
+describe("botões", () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
+  const PUB = publicKey.export({ format: "der", type: "spki" }).subarray(12).toString("hex");
+  const DID = "444444444444444444";
+  const signed = (body) => {
+    const ts = String(Math.floor(Date.now() / 1000));
+    const raw = JSON.stringify(body);
+    const sig = crypto.sign(null, Buffer.from(ts + raw), privateKey).toString("hex");
+    return req().post("/api/discord/interactions")
+      .set({ "Content-Type": "application/json", "X-Signature-Ed25519": sig, "X-Signature-Timestamp": ts }).send(raw);
+  };
+  const click = (t, channel = NSS) => signed({
+    type: 3, application_id: "1", token: "x", channel_id: channel,
+    member: { user: { id: DID, username: "tecnico" } }, data: { custom_id: `assume:${t.id}` },
+  });
+
+  beforeEach(() => setup({ publicKey: PUB }));
+
+  it("confere a assinatura do Discord", async () => {
+    expect((await signed({ type: 1 })).body).toEqual({ type: 1 });
+    const bad = await req().post("/api/discord/interactions")
+      .set({ "Content-Type": "application/json", "X-Signature-Ed25519": "0".repeat(128), "X-Signature-Timestamp": String(Math.floor(Date.now() / 1000)) })
+      .send(JSON.stringify({ type: 1 }));
+    expect(bad.status).toBe(401);
+    expect(verifyDiscordSignature(PUB, { signature: "zz", timestamp: "1", rawBody: Buffer.from("x") })).toBe(false);
+    await setup({ publicKey: "" });
+    expect((await signed({ type: 1 })).status).toBe(401);
+  });
+
+  it("sem vínculo manda o link; vinculado, assume o chamado; outro canal não faz nada", async () => {
+    const t = await makeTicket();
+    let res = await click(t);
+    expect(res.body.data.flags).toBe(64);
+    const token = new URL(res.body.data.components[0].components[0].url).searchParams.get("discord");
+
+    // O token do vínculo nunca vale como login
+    expect((await req().get("/api/auth/me").set({ Authorization: `Bearer ${token}` })).status).toBe(401);
+    expect((await req().get("/api/auth/discord-link").query({ token }).set(await authFor("tech"))).body).toEqual({ name: "tecnico" });
+    expect((await req().post("/api/auth/discord-link").set(await authFor("tech")).send({ token })).status).toBe(200);
+    expect((await prisma.user.findUnique({ where: { id: USERS.tech.id } })).discordUserId).toBe(DID);
+
+    expect((await click(t, NIR)).body.data.content).toMatch(/não é do HubGTI/);
+    res = await click(t);
+    expect(res.body.data.content).toMatch(/Você assumiu/);
+    expect(await prisma.ticket.findUnique({ where: { id: t.id } })).toMatchObject({ status: "VIEWED", assignedTechId: USERS.tech.id });
+
+    res = await click(t);
+    expect(res.body.data.content).toMatch(/Não foi possível assumir/);
+    await req().delete("/api/auth/discord-link").set(await authFor("tech"));
+    expect((await prisma.user.findUnique({ where: { id: USERS.tech.id } })).discordUserId).toBeNull();
   });
 });

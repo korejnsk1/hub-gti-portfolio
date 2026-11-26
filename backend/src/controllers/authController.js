@@ -334,6 +334,7 @@ export async function loadMe(userId) {
     hasCustomNotificationSound: !!user.notificationSoundFile,
     photoUrl: avatarUrl(user.id, user.photo),
     notifications: formatNotificationPrefs(user),
+    discord: { linked: !!user.discordUserId, name: user.discordName ?? null },
     unit: user.unit ? { id: user.unit.id, name: user.unit.name } : null,
     department: user.department ? { id: user.department.id, name: user.department.name } : null,
     chiefDepartments: user.chiefDepartments.map((cd) => cd.department),

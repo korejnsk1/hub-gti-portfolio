@@ -9,6 +9,7 @@ import IdentityCard from "./IdentityCard";
 import ModuleRequestsList from "./ModuleRequestsList";
 import MyTicketsList from "./MyTicketsList";
 import SoundPicker from "./SoundPicker";
+import DiscordLink from "./DiscordLink";
 
 // Meu perfil: seus dados ao lado e, em abas, seus chamados e as preferências de aviso. A aba
 // escolhida fica na URL (?tab=avisos), então o link abre direto nela. "Meus chamados" junta os da GTI
@@ -90,6 +91,10 @@ export default function ProfilePage() {
               )
             ) : (
               <div className="space-y-4">
+                <DiscordLink
+                  token={params.get("discord")}
+                  onDone={() => { const next = new URLSearchParams(params); next.delete("discord"); setParams(next, { replace: true }); }}
+                />
                 <NotificationPreferences />
                 <SoundPicker />
               </div>
