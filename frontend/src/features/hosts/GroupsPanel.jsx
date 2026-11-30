@@ -7,7 +7,7 @@ import { hostMatches } from "./hostMap";
 
 export const GROUP_COLORS = SECTOR_COLORS;
 
-export function GroupList({ groups, onSelect, onCreate, onByDepartment }) {
+export function GroupList({ groups, onSelect, onCreate, onByName }) {
   return (
     <section className="space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -18,9 +18,9 @@ export function GroupList({ groups, onSelect, onCreate, onByDepartment }) {
       </div>
       {groups.length === 0 ? (
         <div className="space-y-2 rounded-xl border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-gray-700 dark:text-gray-400">
-          <p>Agrupe computadores (ex.: todos do RH) para vê-los dentro de um círculo colorido no mapa.</p>
-          <button type="button" onClick={onByDepartment} className="btn-secondary px-2.5 py-1 text-xs">
-            <Layers size={13} /> Agrupar por setor
+          <p>Agrupe computadores para vê-los dentro de um círculo colorido no mapa. Pelo nome, ORG-ADM001 vai para o grupo ORG; os grupos ficam gravados para todos os administradores.</p>
+          <button type="button" onClick={onByName} className="btn-secondary px-2.5 py-1 text-xs">
+            <Layers size={13} /> Agrupar pelo nome
           </button>
         </div>
       ) : (
@@ -37,8 +37,8 @@ export function GroupList({ groups, onSelect, onCreate, onByDepartment }) {
               </li>
             ))}
           </ul>
-          <button type="button" onClick={onByDepartment} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200">
-            <Layers size={12} /> Agrupar os que sobraram por setor
+          <button type="button" onClick={onByName} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200">
+            <Layers size={12} /> Agrupar pelo nome os que estão sem grupo
           </button>
         </>
       )}

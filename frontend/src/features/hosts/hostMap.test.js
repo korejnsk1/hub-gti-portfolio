@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  GROUP_PAD, assignHost, autoLayout, hostMatches, sanitizePrefs, toggleId, bounds, fitView, gather, groupCircle, groupsByDepartment,
-  loadMapState, sanitizeState, saveMapState, setMembers, storageKey, withDefaults, zoomAt,
+  GROUP_PAD, NO_FILTERS, autoLayout, filtersOn, hostMatches, hostPasses, nextMatch, sanitizePrefs, toggleId, bounds, fitView, gather, groupCircle, groupsFromServer, hostnamesOf,
+  loadMapState, sanitizeState, saveMapState, storageKey, withDefaults, zoomAt,
 } from "./hostMap";
 
 const hosts = [
@@ -56,26 +56,23 @@ describe("gather", () => {
   });
 });
 
-describe("grupos", () => {
-  const groups = [{ id: "a", name: "A", color: "#000", hostIds: [1, 2] }, { id: "b", name: "B", color: "#111", hostIds: [3] }];
+describe("grupos do banco", () => {
+  const list = [{ id: 1, hostname: "ORG-ADM001" }, { id: 2, hostname: "gti-002" }, { id: 3, hostname: "PPD-01" }];
 
-  it("um host fica em um grupo só", () => {
-    const next = assignHost(groups, 1, "b");
-    expect(next[0].hostIds).toEqual([2]);
-    expect(next[1].hostIds).toEqual([3, 1]);
-    expect(assignHost(groups, 1, null).flatMap((g) => g.hostIds)).not.toContain(1);
+  it("liga os hostnames gravados aos computadores do Zabbix, sem diferenciar maiúsculas", () => {
+    const groups = groupsFromServer([
+      { id: 10, name: "ORG", color: "#111", prefix: "ORG", hostnames: ["ORG-ADM001", "ORG-SAIU999"] },
+      { id: 11, name: "GTI", color: "#222", prefix: null, hostnames: ["GTI-002"] },
+    ], list);
+    expect(groups).toEqual([
+      { id: 10, name: "ORG", color: "#111", prefix: "ORG", hostIds: [1] },
+      { id: 11, name: "GTI", color: "#222", prefix: null, hostIds: [2] },
+    ]);
+    expect(groupsFromServer(undefined, list)).toEqual([]);
   });
 
-  it("definir membros tira os hosts dos outros grupos", () => {
-    const next = setMembers(groups, "b", [2, 3]);
-    expect(next[0].hostIds).toEqual([1]);
-    expect(next[1].hostIds).toEqual([2, 3]);
-  });
-
-  it("agrupar por setor cria só setores com 2+ hosts soltos e não repete nome", () => {
-    const next = groupsByDepartment(hosts, [{ id: "x", name: "gti", color: "#000", hostIds: [] }], ["#1", "#2"]);
-    expect(next.map((g) => g.name)).toEqual(["gti", "RH"]);
-    expect(next[1].hostIds).toEqual([1, 2, 3]);
+  it("converte os ids marcados no mapa de volta em hostnames", () => {
+    expect(hostnamesOf([3, 1, 99], list)).toEqual(["PPD-01", "ORG-ADM001"]);
   });
 });
 
@@ -158,5 +155,50 @@ describe("seleção e preferências", () => {
   it("preferência desconhecida volta ao padrão", () => {
     expect(sanitizePrefs({ layout: "x", mode: "list" })).toEqual({ layout: "standard", mode: "list" });
     expect(sanitizePrefs(undefined)).toEqual({ layout: "standard", mode: "map" });
+  });
+});
+
+describe("filtros rápidos", () => {
+  const on = { id: 1, hostname: "ORG-ADM001", ip: "10.0.2.8", status: "online", user: null, department: "ORG" };
+  const warn = { id: 2, hostname: "GTI-002", ip: "10.0.4.2", status: "warning", alert: "Disco quase cheio", department: "GTI" };
+  const off = { id: 3, hostname: "GTI-003", ip: "10.0.4.3", status: "offline", department: "GTI" };
+  const grp = { id: 7, name: "Sede", hostIds: [1] };
+  const pass = (h, f, ctx = {}) => hostPasses(h, "", { ...NO_FILTERS, ...f }, ctx);
+
+  it("sem filtro, todos passam; o texto continua valendo", () => {
+    expect(filtersOn(NO_FILTERS)).toBe(false);
+    expect([on, warn, off].every((h) => pass(h, {}))).toBe(true);
+    expect(hostPasses(warn, "gti 002", NO_FILTERS)).toBe(true);
+    expect(hostPasses(on, "gti", NO_FILTERS)).toBe(false);
+  });
+
+  it("status: online inclui quem está com alerta", () => {
+    expect([on, warn, off].filter((h) => pass(h, { status: "online" })).map((h) => h.id)).toEqual([1, 2]);
+    expect([on, warn, off].filter((h) => pass(h, { status: "offline" })).map((h) => h.id)).toEqual([3]);
+  });
+
+  it("manutenção, segurança e alerta usam os sinais do computador", () => {
+    expect(pass(on, { maintenance: true }, { signals: { maintenance: { status: "ABERTA" }, open: [] } })).toBe(true);
+    expect(pass(on, { maintenance: true }, { signals: { maintenance: null, open: [] } })).toBe(false);
+    expect(pass(on, { security: true }, { signals: { open: [{}] } })).toBe(true);
+    expect(pass(on, { security: true }, { signals: { open: [] } })).toBe(false);
+    expect(pass(warn, { alert: true })).toBe(true);
+    expect(pass(on, { alert: true })).toBe(false);
+  });
+
+  it("grupo: um grupo, sem grupo ou todos", () => {
+    expect(filtersOn({ ...NO_FILTERS, group: "7" })).toBe(true);
+    expect(pass(on, { group: "7" }, { group: grp })).toBe(true);
+    expect(pass(warn, { group: "7" }, { group: null })).toBe(false);
+    expect(pass(warn, { group: "none" }, { group: null })).toBe(true);
+    expect(pass(on, { group: "none" }, { group: grp })).toBe(false);
+  });
+
+  it("Enter vai para o próximo resultado e volta ao primeiro no fim", () => {
+    expect(nextMatch([4, 8, 9], null)).toBe(4);
+    expect(nextMatch([4, 8, 9], 8)).toBe(9);
+    expect(nextMatch([4, 8, 9], 9)).toBe(4);
+    expect(nextMatch([4, 8, 9], 99)).toBe(4);
+    expect(nextMatch([], 4)).toBeNull();
   });
 });

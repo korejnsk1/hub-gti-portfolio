@@ -46,11 +46,21 @@ export function mitreUrl(id) {
   return `https://attack.mitre.org/techniques/${m[1]}/${m[2] ? `${m[2]}/` : ""}`;
 }
 
-// Login do Windows (já sem o domínio) → cadastro do HUB GTI cujo e-mail começa com o mesmo nome
+// Quem está no computador: o servidor já casa o login (CPF) com o cadastro (host.hubUser); para logins
+// que não são CPF, tenta o cadastro cujo e-mail começa com o mesmo nome
 export function hubUserForLogin(login, users) {
   const key = (login ?? "").trim().toLowerCase();
   if (!key) return null;
   return (users ?? []).find((u) => (u.email ?? "").toLowerCase().split("@")[0] === key) ?? null;
+}
+
+export const personOf = (host, users) => host.hubUser ?? hubUserForLogin(host.user, users);
+
+// Login que é CPF aparece mascarado (000.000.000-00); os demais, como vieram
+export function loginLabel(login) {
+  const d = (login ?? "").replace(/\D/g, "");
+  if (!login || d.length !== 11 || d !== login.trim()) return login ?? null;
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
 }
 
 // ── Histórico de acessos (fictício, com as pessoas reais do HUB GTI) ─────────────────────────────

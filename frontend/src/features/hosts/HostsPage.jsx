@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Check, LayoutGrid, Layers, Monitor, Network, RefreshCw, Search, Settings, Wifi, X } from "lucide-react";
+import { AlertTriangle, Building2, Check, LayoutGrid, Layers, Monitor, Network, RefreshCw, Search, Settings, Wifi, X } from "lucide-react";
 import Segmented from "../../components/kit/Segmented";
 import UserInfoModal from "../../components/UserInfoModal";
 import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
 import { api } from "../../lib/api";
 import { signalsOf } from "./hostSignals";
 import { useHostsData } from "./useHostsData";
 import HostDetails, { Block, Row } from "./HostDetails";
 import {
-  DEFAULT_PREFS, NODE_HALF, assignHost, autoLayout, bounds, centerOn, fitView, gather, groupCircle, groupOf,
-  groupsByDepartment, hostMatches, loadMapState, newGroupId, placeInGroup, saveMapState, setMembers, toggleId, withDefaults,
+  DEFAULT_PREFS, NODE_HALF, NO_FILTERS, autoLayout, bounds, centerOn, fitView, filtersOn, gather, groupCircle, groupOf, groupsFromServer,
+  hostPasses, hostnamesOf, nextMatch, loadMapState, placeInGroup, saveMapState, toggleId, withDefaults,
 } from "./hostMap";
 import { AccessoryIcons, GroupDot, HostIndicators, KIND_ICON, MaintenanceBadge, STATUS, SecurityBadge } from "./hostUi";
 import NetworkMap, { Overlay } from "./NetworkMap";
 import FloatingCard from "./FloatingCard";
-import { GROUP_COLORS, GroupForm, GroupList } from "./GroupsPanel";
+import { GroupForm, GroupList } from "./GroupsPanel";
 
 const LAYOUT_OPTIONS = [{ key: "standard", label: "Padrão" }, { key: "dynamic", label: "Dinâmica" }];
 
@@ -119,7 +120,8 @@ function CenterDetails({ center, hosts, signals, onPick, onClose, children }) {
   );
 }
 
-function SearchBox({ value, onChange, onEnter, className = "" }) {
+// result = { count, total } quando há busca ou filtro ligado
+function SearchBox({ value, onChange, onEnter, onClear, result, className = "" }) {
   return (
     <label className={`relative ${className}`}>
       <span className="sr-only">Buscar host</span>
@@ -127,12 +129,67 @@ function SearchBox({ value, onChange, onEnter, className = "" }) {
       <input
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter") onEnter(); }}
-        placeholder="Hostname, IP, usuário ou setor"
-        title="Enter leva até o primeiro encontrado"
-        className="field-input w-full py-1.5 pl-8 text-sm"
+        onKeyDown={(e) => {
+          if (e.key === "Enter") onEnter();
+          if (e.key === "Escape" && value) { e.stopPropagation(); onChange(""); }
+        }}
+        placeholder="Hostname, IP, pessoa ou setor"
+        title="Enter vai para o próximo resultado"
+        className={`field-input w-full py-1.5 pl-8 text-sm ${result ? "pr-24" : ""}`}
       />
+      {result && (
+        <span className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
+          <span aria-live="polite" className={`rounded-md px-1.5 py-0.5 text-[11px] tabular-nums ${result.count ? "bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-gray-300" : "bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300"}`}>
+            {result.count ? `${result.count} de ${result.total}` : "nenhum"}
+          </span>
+          <button type="button" onClick={onClear} aria-label="Limpar busca e filtros" title="Limpar busca e filtros"
+            className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-white/10 dark:hover:text-gray-200">
+            <X size={13} />
+          </button>
+        </span>
+      )}
     </label>
+  );
+}
+
+function Chip({ on, onClick, children, count, tone = "brand" }) {
+  const active = {
+    brand: "bg-brand-600 text-white ring-brand-600",
+    red: "bg-red-600 text-white ring-red-600",
+    amber: "bg-amber-500 text-white ring-amber-500",
+  }[tone];
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition ${on ? active : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 dark:bg-gray-900 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-gray-800"}`}>
+      {children}
+      {count != null && <span className={`tabular-nums ${on ? "text-white/80" : "text-slate-400 dark:text-gray-500"}`}>{count}</span>}
+    </button>
+  );
+}
+
+const STATUS_FILTERS = [{ key: "all", label: "Todos" }, { key: "online", label: "Online" }, { key: "offline", label: "Offline" }];
+
+function FilterBar({ filters, onChange, counts, groups, className = "" }) {
+  const set = (k, v) => onChange({ ...filters, [k]: v });
+  return (
+    <div role="group" aria-label="Filtros" className={`flex flex-wrap items-center gap-1.5 ${className}`}>
+      <Segmented options={STATUS_FILTERS.map((s) => ({ ...s, label: s.key === "all" ? s.label : `${s.label} ${counts[s.key]}` }))} value={filters.status} onChange={(v) => set("status", v)} />
+      <Chip on={filters.maintenance} onClick={() => set("maintenance", !filters.maintenance)} count={counts.maintenance} tone="red">
+        <MaintenanceBadge size={13} /> Em manutenção
+      </Chip>
+      <Chip on={filters.security} onClick={() => set("security", !filters.security)} count={counts.security} tone="amber">
+        <SecurityBadge size={14} /> Aviso de segurança
+      </Chip>
+      <Chip on={filters.alert} onClick={() => set("alert", !filters.alert)} count={counts.alert} tone="amber">
+        <AlertTriangle size={12} /> Com alerta
+      </Chip>
+      <select aria-label="Filtrar por grupo" value={filters.group} onChange={(e) => set("group", e.target.value)}
+        className={`field-input w-auto py-1 pl-2.5 pr-7 text-xs ${filters.group ? "!border-brand-500 !text-brand-700 dark:!text-brand-300" : ""}`}>
+        <option value="">Todos os grupos</option>
+        <option value="none">Sem grupo</option>
+        {groups.map((g) => <option key={g.id} value={String(g.id)}>{g.name} ({g.hostIds.length})</option>)}
+      </select>
+    </div>
   );
 }
 
@@ -179,12 +236,11 @@ function SelectionBar({ count, onCreate, onClear, floating }) {
   );
 }
 
-// Fica salvo só neste navegador, por usuário: grupos, onde cada computador foi colocado, o zoom
-// e o jeito de ver a tela
-function useHostMapState(userId, hosts) {
+// Fica salvo só neste navegador, por usuário: onde cada computador foi colocado, o zoom e o jeito de
+// ver a tela. Os grupos ficam no banco, iguais para todos os administradores.
+function useHostMapState(userId, hosts, groups) {
   const saved = useMemo(() => loadMapState(userId), [userId]);
-  const [groups, setGroups] = useState(() => saved?.groups ?? []);
-  const [positions, setPositions] = useState(() => withDefaults(saved?.positions, hosts, saved?.groups ?? []));
+  const [positions, setPositions] = useState(() => withDefaults(saved?.positions, hosts, groups));
   const [view, setView] = useState(() => saved?.view ?? null);
   const [prefs, setPrefs] = useState(() => saved?.prefs ?? DEFAULT_PREFS);
 
@@ -196,11 +252,30 @@ function useHostMapState(userId, hosts) {
   }, [hosts]);
 
   useEffect(() => {
-    const t = setTimeout(() => saveMapState(userId, { positions, groups, view, prefs }), 250);
+    const t = setTimeout(() => saveMapState(userId, { positions, view, prefs }), 250);
     return () => clearTimeout(t);
-  }, [userId, positions, groups, view, prefs]);
+  }, [userId, positions, view, prefs]);
 
-  return { groups, setGroups, positions, setPositions, view, setView, prefs, setPrefs };
+  return { positions, setPositions, view, setView, prefs, setPrefs };
+}
+
+// Grupos do banco: cada ação grava no servidor e a resposta (lista completa) vira o estado novo
+function useHostGroups(serverGroups, hosts) {
+  const addToast = useToast();
+  const [raw, setRaw] = useState(serverGroups ?? []);
+  const groups = useMemo(() => groupsFromServer(raw, hosts), [raw, hosts]);
+  const call = useCallback(async (request, success) => {
+    try {
+      const r = await request();
+      setRaw(r.data.groups);
+      if (success) addToast?.({ message: typeof success === "function" ? success(r.data) : success, type: "success" });
+      return r.data;
+    } catch (ex) {
+      addToast?.({ message: ex.response?.data?.error || "Erro ao salvar os grupos", type: "error" });
+      return null;
+    }
+  }, [addToast]);
+  return { groups, call };
 }
 
 const fmtTime = (iso) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Manaus", hour: "2-digit", minute: "2-digit" });
@@ -248,16 +323,18 @@ function SyncInfo({ state }) {
 export default function HostsPage() {
   const state = useHostsData();
   if (state.status !== "ok") return <LoadState state={state} />;
-  return <HostsView hosts={state.data.hosts} alerts={state.data.alerts} center={state.data.center} sync={<SyncInfo state={state} />} />;
+  return <HostsView hosts={state.data.hosts} alerts={state.data.alerts} center={state.data.center} serverGroups={state.data.groups} sync={<SyncInfo state={state} />} />;
 }
 
-function HostsView({ hosts, alerts, center, sync }) {
+function HostsView({ hosts, alerts, center, serverGroups, sync }) {
   const auth = useAuth();
   const userId = auth?.user?.id ?? null;
-  const { groups, setGroups, positions, setPositions, view, setView, prefs, setPrefs } = useHostMapState(userId, hosts);
+  const { groups, call } = useHostGroups(serverGroups, hosts);
+  const { positions, setPositions, view, setView, prefs, setPrefs } = useHostMapState(userId, hosts, groups);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const sizeRef = useRef(size);
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [selected, setSelected] = useState(null);
   const [marked, setMarked] = useState([]);
   const [openUserId, setOpenUserId] = useState(null);
@@ -277,7 +354,21 @@ function HostsView({ hosts, alerts, center, sync }) {
   const shownView = view ?? { x: 0, y: 0, k: 1 };
   const dynamic = prefs.layout === "dynamic";
   const mode = dynamic ? "map" : prefs.mode;
-  const listed = useMemo(() => hosts.filter((h) => hostMatches(h, search)), [hosts, search]);
+  const groupByHost = useMemo(() => new Map(groups.flatMap((g) => g.hostIds.map((id) => [id, g]))), [groups]);
+  const listed = useMemo(
+    () => hosts.filter((h) => hostPasses(h, search, filters, { signals: signals[h.id], group: groupByHost.get(h.id) })),
+    [hosts, search, filters, signals, groupByHost],
+  );
+  const searching = search.trim() !== "" || filtersOn(filters);
+  const matchIds = useMemo(() => (searching ? new Set(listed.map((h) => h.id)) : null), [searching, listed]);
+  const counts = useMemo(() => ({
+    online: hosts.filter((h) => h.status !== "offline").length,
+    offline: hosts.filter((h) => h.status === "offline").length,
+    maintenance: hosts.filter((h) => signals[h.id]?.maintenance).length,
+    security: hosts.filter((h) => signals[h.id]?.open.length).length,
+    alert: hosts.filter((h) => h.alert || h.status === "warning").length,
+  }), [hosts, signals]);
+  const clearSearch = () => { setSearch(""); setFilters(NO_FILTERS); };
   const selectedHost = selected?.type === "host" ? hosts.find((h) => h.id === selected.id) : null;
   const selectedGroup = selected?.type === "group" ? groups.find((g) => g.id === selected.id) : null;
   const creatingGroup = selected?.type === "new-group";
@@ -340,23 +431,30 @@ function HostsView({ hosts, alerts, center, sync }) {
 
   const focusPoint = (p) => { if (p && view && size.width) setView(centerOn(p, view, size.width, size.height)); };
 
-  const goToFirstMatch = () => {
-    if (!search.trim() || !listed.length) return;
-    const h = listed[0];
-    select({ type: "host", id: h.id });
-    if (mode === "map") focusPoint(positions[h.id]);
+  const goToNextMatch = () => {
+    if (!searching) return;
+    const id = nextMatch(listed.map((h) => h.id), selectedHost?.id ?? null);
+    if (id == null) return;
+    select({ type: "host", id });
+    if (mode === "map") focusPoint(positions[id]);
   };
+  const searchBox = (className) => (
+    <SearchBox value={search} onChange={setSearch} onEnter={goToNextMatch} onClear={clearSearch} className={className}
+      result={searching ? { count: listed.length, total: hosts.length } : null} />
+  );
+  const filterBar = (className) => <FilterBar filters={filters} onChange={setFilters} counts={counts} groups={groups} className={className} />;
 
   const openNewGroup = () => select({ type: "new-group", seed: marked });
 
-  const saveGroup = (data) => {
-    const id = selectedGroup?.id ?? newGroupId();
+  const saveGroup = async (data) => {
     const before = selectedGroup?.hostIds ?? [];
     const added = data.hostIds.filter((hid) => !before.includes(hid));
-    const base = selectedGroup
-      ? groups.map((g) => (g.id === id ? { ...g, name: data.name, color: data.color } : g))
-      : [...groups, { id, name: data.name, color: data.color, hostIds: [] }];
-    setGroups(setMembers(base, id, data.hostIds));
+    const body = { name: data.name, color: data.color, hostnames: hostnamesOf(data.hostIds, hosts) };
+    const res = selectedGroup
+      ? await call(() => api.patch(`/hosts/groups/${selectedGroup.id}`, body))
+      : await call(() => api.post("/hosts/groups", body));
+    if (!res) return;
+    const id = selectedGroup?.id ?? res.groups.find((g) => g.name.toLowerCase() === data.name.toLowerCase())?.id;
 
     if (added.length) {
       setPositions((prev) => {
@@ -372,26 +470,29 @@ function HostsView({ hosts, alerts, center, sync }) {
       });
     }
     if (!selectedGroup) setMarked([]);
-    setSelected({ type: "group", id });
+    setSelected(id != null ? { type: "group", id } : null);
   };
 
-  const deleteGroup = () => {
-    setGroups(groups.filter((g) => g.id !== selectedGroup.id));
-    setSelected(null);
+  const deleteGroup = async () => {
+    if (await call(() => api.delete(`/hosts/groups/${selectedGroup.id}`), `Grupo ${selectedGroup.name} excluído`)) setSelected(null);
   };
 
-  const moveHostToGroup = (hostId, groupId) => {
-    setGroups(assignHost(groups, hostId, groupId));
+  const moveHostToGroup = async (hostId, groupValue) => {
+    const groupId = groupValue == null || groupValue === "" ? null : Number(groupValue);
+    const host = hosts.find((h) => h.id === hostId);
+    if (!host || !(await call(() => api.put(`/hosts/members/${encodeURIComponent(host.hostname)}`, { groupId })))) return;
     const target = groups.find((g) => g.id === groupId);
     const others = target?.hostIds.filter((hid) => hid !== hostId) ?? [];
     if (others.length) setPositions((prev) => ({ ...prev, [hostId]: placeInGroup(others.map((hid) => prev[hid])) }));
   };
 
-  const byDepartment = () => {
-    const next = groupsByDepartment(hosts, groups, GROUP_COLORS);
-    if (next.length === groups.length) return;
+  // Agrupa pelo prefixo do nome (ORG-ADM001 → ORG) os que estão sem grupo e reorganiza o mapa
+  const byName = async () => {
+    const res = await call(() => api.post("/hosts/groups/auto"),
+      (d) => (d.assigned ? `${d.assigned} computadores agrupados${d.created ? `, ${d.created} grupos novos` : ""}` : "Todos os computadores já estão em um grupo"));
+    if (!res?.assigned) return;
+    const next = groupsFromServer(res.groups, hosts);
     const pos = autoLayout(hosts, next);
-    setGroups(next);
     setPositions(pos);
     fitAll(pos, next);
   };
@@ -410,7 +511,7 @@ function HostsView({ hosts, alerts, center, sync }) {
       groups={groups}
       onSelect={(id) => select({ type: "group", id })}
       onCreate={openNewGroup}
-      onByDepartment={byDepartment}
+      onByName={byName}
     />
   );
 
@@ -463,7 +564,7 @@ function HostsView({ hosts, alerts, center, sync }) {
       positions={positions}
       view={shownView}
       size={size}
-      query={search}
+      matchIds={matchIds}
       selected={selected}
       marked={marked}
       className={dynamic ? "h-full" : "h-[min(72vh,760px)] min-h-[460px]"}
@@ -484,13 +585,14 @@ function HostsView({ hosts, alerts, center, sync }) {
           <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2">
             <Overlay className="!static pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-white/95 p-2 shadow-lg ring-1 ring-slate-200 dark:bg-gray-900/95 dark:ring-gray-700">
               <span className="flex items-center gap-1.5 px-1 text-sm font-semibold text-slate-800 dark:text-gray-100"><Network size={15} className="text-brand-600" /> Hosts</span>
-              <SearchBox value={search} onChange={setSearch} onEnter={goToFirstMatch} className="w-64" />
+              {searchBox("w-72")}
               <button type="button" onClick={() => setSelected((s) => (s?.type === "center" ? null : { type: "center" }))}
                 className={`btn-secondary px-3 py-1.5 text-xs ${selected?.type === "center" ? "!bg-brand-50 !text-brand-700 dark:!bg-brand-900/30 dark:!text-brand-300" : ""}`}>
                 <Building2 size={13} /> Rede e grupos
               </button>
               <NewGroupButton count={marked.length} onClick={openNewGroup} />
               <RelayoutButton onConfirm={relayout} />
+              {filterBar("w-full border-t border-slate-100 pt-2 dark:border-gray-800")}
             </Overlay>
             <Overlay className="!static pointer-events-auto rounded-xl bg-white/95 p-1 shadow-lg ring-1 ring-slate-200 dark:bg-gray-900/95 dark:ring-gray-700">
               <Segmented options={LAYOUT_OPTIONS} value={prefs.layout} onChange={setLayout} />
@@ -534,13 +636,15 @@ function HostsView({ hosts, alerts, center, sync }) {
             <div className="mt-1">{sync}</div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <SearchBox value={search} onChange={setSearch} onEnter={goToFirstMatch} className="w-64 max-w-full" />
+            {searchBox("w-72 max-w-full")}
             {mode === "map" && <RelayoutButton onConfirm={relayout} />}
             <NewGroupButton count={marked.length} onClick={openNewGroup} />
             <Segmented options={[{ key: "map", label: "Mapa" }, { key: "list", label: "Lista" }]} value={mode} onChange={setMode} />
             <Segmented options={LAYOUT_OPTIONS} value={prefs.layout} onChange={setLayout} />
           </div>
         </div>
+
+        {filterBar()}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section aria-label={mode === "map" ? "Mapa da rede" : "Lista de hosts"} className="card overflow-hidden">

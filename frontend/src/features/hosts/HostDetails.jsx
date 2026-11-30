@@ -7,7 +7,7 @@ import Tabs from "../../components/kit/Tabs";
 import Segmented from "../../components/kit/Segmented";
 import { ACCESSORY_LABEL, KIND_LABEL } from "./hostMocks";
 import { groupOf } from "./hostMap";
-import { OS_STATUS_LABEL, SEVERITY, hubUserForLogin, mitreUrl } from "./hostSignals";
+import { OS_STATUS_LABEL, SEVERITY, loginLabel, mitreUrl, personOf } from "./hostSignals";
 import { ACCESSORY_ICON, GroupDot, KIND_ICON, MaintenanceBadge, STATUS, SecurityBadge } from "./hostUi";
 
 export const fmtDate = (iso) => new Date(iso).toLocaleString("pt-BR", {
@@ -126,7 +126,7 @@ function InfoTab({ host, signals, groups, onGroup, onShowZabbix }) {
 
       <Block title="Local e uso">
         <Row icon={MapPin} label="Setor">{[host.department, host.nucleo].filter(Boolean).join(" · ") || null}</Row>
-        <Row icon={User} label="Usuário">{host.user}</Row>
+        <Row icon={User} label="Usuário">{host.hubUser ? `${host.hubUser.name} (${loginLabel(host.user)})` : loginLabel(host.user)}</Row>
         <Row icon={Building2} label="Tombo" mono>{host.tombo ?? (host.assetId == null ? "fora do parqueamento" : null)}</Row>
       </Block>
 
@@ -174,21 +174,24 @@ function PersonName({ user, onOpenUser, className = "" }) {
 
 // O Zabbix só informa quem está conectado agora; o histórico de logons depende dos eventos do Windows
 function AccessTab({ host, people, onOpenUser }) {
-  const match = useMemo(() => hubUserForLogin(host.user, people.users), [host.user, people.users]);
+  const match = useMemo(() => personOf(host, people.users), [host, people.users]);
+  const login = loginLabel(host.user);
   return (
     <div className="space-y-5">
       <Block title="Conectado agora">
         {host.user ? (
           <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5">
             <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
-              {initials(match?.name ?? host.user)}
+              {match ? initials(match.name) : <User size={14} />}
             </span>
             <span className="min-w-0 flex-1 text-sm">
               {match
                 ? <PersonName user={{ id: match.id, name: match.name }} onOpenUser={onOpenUser} className="block max-w-full truncate text-left" />
-                : <span className="block font-medium text-slate-800 dark:text-gray-100">{host.user}</span>}
+                : <span className="block font-medium text-slate-800 dark:text-gray-100">{login}</span>}
               <span className="block truncate text-xs text-slate-500 dark:text-gray-400">
-                {match ? `${host.user} · ${match.department?.name ?? "Sem setor"}` : "Sem cadastro no HUB GTI com este login"}
+                {match
+                  ? `${login} · ${(typeof match.department === "string" ? match.department : match.department?.name) ?? "Sem setor"}${match.active === false ? " · cadastro inativo" : ""}`
+                  : "Sem cadastro no HUB GTI com este login"}
                 {host.status === "offline" && " · última leitura antes de desligar"}
               </span>
             </span>

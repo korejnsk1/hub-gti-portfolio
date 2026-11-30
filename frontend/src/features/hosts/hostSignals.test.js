@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessHistory, accessPeople, alertsOf, hubUserForLogin, maintenanceOf, mitreUrl, signalsOf } from "./hostSignals";
+import { accessHistory, accessPeople, alertsOf, hubUserForLogin, loginLabel, maintenanceOf, mitreUrl, personOf, signalsOf } from "./hostSignals";
 import { HOSTS, ZABBIX_ALERTS } from "./hostMocks";
 
 const byId = (id) => HOSTS.find((h) => h.id === id);
@@ -96,5 +96,19 @@ describe("login do Windows → cadastro do HUB GTI", () => {
     expect(hubUserForLogin("joao", users)).toBeNull();
     expect(hubUserForLogin(null, users)).toBeNull();
     expect(hubUserForLogin("maria.souza", undefined)).toBeNull();
+  });
+});
+
+describe("quem está no computador", () => {
+  it("usa o cadastro casado pelo servidor e, sem ele, o e-mail", () => {
+    const users = [{ id: 9, name: "Pelo e-mail", email: "ana@x.br" }];
+    expect(personOf({ user: "12345678901", hubUser: { id: 1, name: "Pelo CPF" } }, users).name).toBe("Pelo CPF");
+    expect(personOf({ user: "ana", hubUser: null }, users).id).toBe(9);
+    expect(personOf({ user: "12345678901", hubUser: null }, users)).toBeNull();
+  });
+  it("mascara o login que é CPF", () => {
+    expect(loginLabel("52601815906")).toBe("526.018.159-06");
+    expect(loginLabel("maria.souza")).toBe("maria.souza");
+    expect(loginLabel(null)).toBeNull();
   });
 });

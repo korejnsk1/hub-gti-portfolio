@@ -17,8 +17,34 @@ export const fold = (s) => (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").to
 export function hostMatches(host, text) {
   const words = fold(text).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = fold([host.hostname, host.ip, host.user, host.department, host.nucleo].join(" "));
+  const hay = fold([host.hostname, host.ip, host.user, host.hubUser?.name, host.department, host.nucleo].join(" "));
   return words.every((w) => hay.includes(w));
+}
+
+// Filtros rápidos da tela (somam com a busca: o computador precisa passar em todos os ligados)
+export const NO_FILTERS = { status: "all", maintenance: false, security: false, alert: false, group: "" };
+
+export const filtersOn = (f) => f.status !== "all" || f.maintenance || f.security || f.alert || f.group !== "";
+
+// signals = sinais do computador (hostSignals.signalsOf); group = grupo dele no mapa ou null.
+// group "none" = sem grupo; outro valor = id do grupo (vem do <select> como texto)
+export function hostPasses(host, text, f, { signals, group } = {}) {
+  if (!hostMatches(host, text)) return false;
+  if (f.status === "online" && host.status === "offline") return false;
+  if (f.status === "offline" && host.status !== "offline") return false;
+  if (f.maintenance && !signals?.maintenance) return false;
+  if (f.security && !signals?.open?.length) return false;
+  if (f.alert && !(host.alert || host.status === "warning")) return false;
+  if (f.group === "none" && group) return false;
+  if (f.group && f.group !== "none" && String(group?.id) !== String(f.group)) return false;
+  return true;
+}
+
+// Enter na busca: vai para o próximo resultado depois do que está aberto, voltando ao primeiro no fim
+export function nextMatch(ids, currentId) {
+  if (!ids.length) return null;
+  const i = ids.indexOf(currentId);
+  return ids[(i + 1) % ids.length];
 }
 
 export function toggleId(ids, id) {
@@ -156,42 +182,24 @@ export function centerOn(point, view, width, height) {
   return { ...view, x: width / 2 - point.x * view.k, y: height / 2 - point.y * view.k };
 }
 
-// ── Grupos: cada host fica em no máximo um grupo, para os círculos não se misturarem ──────────────
-
-export function setMembers(groups, groupId, hostIds) {
-  const take = new Set(hostIds);
-  return groups.map((g) => (g.id === groupId
-    ? { ...g, hostIds: [...take] }
-    : { ...g, hostIds: g.hostIds.filter((id) => !take.has(id)) }));
-}
-
-export function assignHost(groups, hostId, groupId) {
-  return groups.map((g) => {
-    const rest = g.hostIds.filter((id) => id !== hostId);
-    return g.id === groupId ? { ...g, hostIds: [...rest, hostId] } : { ...g, hostIds: rest };
-  });
-}
+// ── Grupos (gravados no banco; cada host fica em no máximo um grupo) ─────────────────────────────
 
 export const groupOf = (groups, hostId) => groups.find((g) => g.hostIds.includes(hostId)) ?? null;
 
-export const newGroupId = () => `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-
-// Um grupo por setor com 2 ou mais hosts ainda soltos; o que já está em grupo não sai de lá
-export function groupsByDepartment(hosts, groups, colors) {
-  const taken = new Set(groups.flatMap((g) => g.hostIds));
-  const names = new Set(groups.map((g) => g.name.toLowerCase()));
-  const byDept = new Map();
-  for (const h of hosts) {
-    if (taken.has(h.id) || !h.department) continue;
-    byDept.set(h.department, [...(byDept.get(h.department) ?? []), h.id]);
-  }
-  const created = [];
-  for (const [dept, ids] of byDept) {
-    if (ids.length < 2 || names.has(dept.toLowerCase())) continue;
-    created.push({ id: newGroupId() + created.length, name: dept, color: colors[(groups.length + created.length) % colors.length], hostIds: ids });
-  }
-  return [...groups, ...created];
+// Grupos do banco (por hostname) → grupos do mapa (por id do host). Hostname que não está mais no
+// Zabbix continua gravado no grupo, só não aparece.
+export function groupsFromServer(serverGroups, hosts) {
+  const idByName = new Map(hosts.map((h) => [String(h.hostname).toUpperCase(), h.id]));
+  return (serverGroups ?? []).map((g) => ({
+    id: g.id, name: g.name, color: g.color, prefix: g.prefix ?? null,
+    hostIds: g.hostnames.map((n) => idByName.get(String(n).toUpperCase())).filter((id) => id != null),
+  }));
 }
+
+export const hostnamesOf = (hostIds, hosts) => {
+  const byId = new Map(hosts.map((h) => [h.id, h.hostname]));
+  return hostIds.map((id) => byId.get(id)).filter(Boolean);
+};
 
 // ── Salvo no navegador, por usuário ──────────────────────────────────────────────────────────────
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Building2, Check, Maximize, Minus, Monitor, Plus } from "lucide-react";
-import { groupCircle, hostMatches, zoomAt } from "./hostMap";
+import { groupCircle, zoomAt } from "./hostMap";
 import { AccessoryIcons, HostIndicators, KIND_ICON, MaintenanceBadge, SecurityBadge, STATUS } from "./hostUi";
 
 const DRAG_THRESHOLD = 4;
@@ -73,7 +73,7 @@ function ToolButton({ label, onClick, children }) {
 }
 
 export default function NetworkMap({
-  hub, hosts, signals = {}, groups, positions, view, size, query, selected, marked = [], className = "", showHint = true, children,
+  hub, hosts, signals = {}, groups, positions, view, size, matchIds = null, selected, marked = [], className = "", showHint = true, children,
   onPositions, onView, onResize, onSelectHost, onSelectGroup, onSelectCenter, onClear, onFit,
 }) {
   const viewportRef = useRef(null);
@@ -202,7 +202,7 @@ export default function NetworkMap({
                 <line key={h.id} x1={center.x} y1={center.y} x2={p.x} y2={p.y}
                   stroke={active ? undefined : STATUS[h.status].line}
                   strokeWidth={active ? 2.5 : 1.5}
-                  strokeOpacity={!hostMatches(h, query) ? 0.15 : offline ? 0.45 : active ? 1 : 0.7}
+                  strokeOpacity={matchIds && !matchIds.has(h.id) ? 0.15 : offline ? 0.45 : active ? 1 : 0.7}
                   strokeDasharray={offline ? "3 5" : "6 6"}
                   className={`${active ? "stroke-brand-500" : ""} ${offline || drag ? "" : "host-link-flow"}`} />
               );
@@ -246,7 +246,7 @@ export default function NetworkMap({
               pos={positions[h.id]}
               selected={h.id === selectedHostId}
               marked={markedSet.has(h.id)}
-              dimmed={!hostMatches(h, query)}
+              dimmed={!!matchIds && !matchIds.has(h.id)}
               dragging={draggingIds.has(h.id)}
               // Arrastar um computador selecionado leva a seleção inteira junto
               onPointerDown={(e) => begin(e, "nodes", markedSet.has(h.id) && !e.shiftKey ? marked : [h.id])}

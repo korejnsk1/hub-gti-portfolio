@@ -1396,3 +1396,26 @@ model TicketFlag {
   createdAt   DateTime @default(now())
   tickets     Ticket[]
 }
+
+// Grupos do mapa de Hosts (Configurações › Sistema › Zabbix / AD), compartilhados entre os ADMIN.
+// prefix = grupo criado pelo agrupamento automático pelo nome (ORG-ADM001 → ORG); continua recebendo os
+// computadores novos desse prefixo mesmo depois de renomeado.
+model HostGroup {
+  id        Int               @id @default(autoincrement())
+  name      String            @unique @db.VarChar(60)
+  color     String            @default("#3b82f6") @db.VarChar(20)
+  prefix    String?           @unique @db.VarChar(30)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  members   HostGroupMember[]
+}
+
+// Um computador (pelo hostname, em maiúsculas) fica em no máximo um grupo
+model HostGroupMember {
+  hostname  String    @id @db.VarChar(100)
+  groupId   Int
+  group     HostGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@index([groupId])
+}

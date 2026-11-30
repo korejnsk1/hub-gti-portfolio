@@ -4,6 +4,7 @@ import { prisma } from "../src/config/prisma.js";
 import { authFor, getApp } from "./helpers.js";
 import { HOSTS_ENABLED_FLAG } from "../src/utils/hostsModule.js";
 import { clearHostsCache } from "../src/utils/zabbix.js";
+import { USERS } from "./setup.js";
 
 const req = () => supertest(getApp());
 const URL = "http://zabbix.teste/api_jsonrpc.php";
@@ -23,6 +24,8 @@ const RESULT = {
   "item.get": () => [
     { hostid: "101", key_: "agent.ping", lastvalue: "1", lastclock: String(now() - 30) },
     { hostid: "101", key_: "system.uname", lastvalue: "Windows GTI-001 10.0.26100 Microsoft Windows 11 Pro x64", lastclock: String(now() - 60) },
+    { hostid: "101", key_: 'wmi.get[root\\cimv2,"Select UserName from Win32_ComputerSystem"]', lastvalue: `ORG\\${USERS.user.cpf}`, lastclock: String(now() - 60) },
+    { hostid: "102", key_: 'wmi.get[root\\cimv2,"Select UserName from Win32_ComputerSystem"]', lastvalue: "ORG\\00000000000", lastclock: String(now() - 60) },
   ],
   "problem.get": () => [
     { eventid: "900", objectid: "5001", name: "Firewall do Windows desligado (perfil Domínio) em GTI-001", severity: "3", clock: String(now() - 100), tags: [{ tag: "scope", value: "security" }, { tag: "mitre_technique", value: "T1562.004" }] },
@@ -116,11 +119,75 @@ describe("GET /hosts", () => {
     const [gti, org] = r.body.hosts;
     expect(gti).toMatchObject({ hostname: "GTI-001", status: "online", os: "Windows 11 Pro (build 26100)", tombo: "T-0001", department: "GTI" });
     expect(org).toMatchObject({ hostname: "ORG-ADM001", status: "offline", tombo: null, department: "ORG" });
+    // login do Windows = CPF: casa com o cadastro, sem mandar CPF de outras pessoas
+    expect(gti.user).toBe(USERS.user.cpf);
+    expect(gti.hubUser).toMatchObject({ name: USERS.user.name, active: true });
+    expect(gti.hubUser.cpf).toBeUndefined();
+    expect(org.hubUser).toBeNull();
     expect(r.body.alerts[gti.id]).toEqual([expect.objectContaining({ name: "Firewall do Windows desligado (perfil Domínio)", technique: expect.objectContaining({ id: "T1562.004" }) })]);
 
     // segunda chamada dentro do intervalo usa o cache
     const before = calls.length;
     await req().get("/api/hosts").set(await authFor("admin"));
     expect(calls.length).toBe(before);
+  });
+});
+
+describe("Grupos do mapa (gravados no banco)", () => {
+  const ready = async () => {
+    await setFlag(HOSTS_ENABLED_FLAG, "true");
+    await setFlag("ZABBIX_URL", URL);
+    await setFlag("ZABBIX_TOKEN", TOKEN);
+  };
+
+  it("agrupa pelo nome os computadores do Zabbix e devolve os grupos no GET /hosts", async () => {
+    await ready();
+    const auth = await authFor("admin");
+    const r = await req().post("/api/hosts/groups/auto").set(auth);
+    expect(r.status).toBe(200);
+    // GTI-001 e ORG-ADM001 são os únicos de cada prefixo: vão para "Outros"
+    expect(r.body).toMatchObject({ created: 1, assigned: 2 });
+    expect(r.body.groups).toEqual([expect.objectContaining({ name: "Outros", hostnames: ["GTI-001", "ORG-ADM001"] })]);
+
+    const again = await req().post("/api/hosts/groups/auto").set(auth);
+    expect(again.body).toMatchObject({ created: 0, assigned: 0 });
+
+    const hosts = await req().get("/api/hosts").set(auth);
+    expect(hosts.body.groups).toHaveLength(1);
+    expect((await prisma.auditLog.findFirst({ where: { action: "HOST_GROUPS" } })).details).toContain("2 computadores");
+  });
+
+  it("cria, renomeia, move e exclui; cada computador fica num grupo só", async () => {
+    await ready();
+    const auth = await authFor("admin");
+    const a = await req().post("/api/hosts/groups").set(auth).send({ name: "Gabinete", color: "#3b82f6", hostnames: ["gti-001"] });
+    expect(a.status).toBe(201);
+    const gab = a.body.groups.find((g) => g.name === "Gabinete");
+    expect(gab.hostnames).toEqual(["GTI-001"]);
+
+    expect((await req().post("/api/hosts/groups").set(auth).send({ name: "gabinete", color: "#3b82f6" })).status).toBe(409);
+    expect((await req().post("/api/hosts/groups").set(auth).send({ name: "X", color: "azul" })).status).toBe(400);
+
+    const b = await req().post("/api/hosts/groups").set(auth).send({ name: "Protocolo", color: "#16a34a", hostnames: ["GTI-001", "ORG-ADM001"] });
+    const byName = Object.fromEntries(b.body.groups.map((g) => [g.name, g.hostnames]));
+    expect(byName).toEqual({ Gabinete: [], Protocolo: ["GTI-001", "ORG-ADM001"] });
+
+    const moved = await req().put("/api/hosts/members/ORG-ADM001").set(auth).send({ groupId: gab.id });
+    expect(Object.fromEntries(moved.body.groups.map((g) => [g.name, g.hostnames]))).toEqual({ Gabinete: ["ORG-ADM001"], Protocolo: ["GTI-001"] });
+
+    const renamed = await req().patch(`/api/hosts/groups/${gab.id}`).set(auth).send({ name: "Gabinete do Secretário" });
+    expect(renamed.body.groups.map((g) => g.name)).toContain("Gabinete do Secretário");
+
+    const loose = await req().put("/api/hosts/members/ORG-ADM001").set(auth).send({ groupId: null });
+    expect(loose.body.groups.find((g) => g.id === gab.id).hostnames).toEqual([]);
+
+    const del = await req().delete(`/api/hosts/groups/${gab.id}`).set(auth);
+    expect(del.body.groups.map((g) => g.name)).toEqual(["Protocolo"]);
+  });
+
+  it("só o ADMIN, e com o módulo ligado", async () => {
+    expect((await req().post("/api/hosts/groups").set(await authFor("tech")).send({ name: "Xx", color: "#000000" })).status).toBe(403);
+    const off = await req().post("/api/hosts/groups").set(await authFor("admin")).send({ name: "Xx", color: "#000000" });
+    expect(off.body.code).toBe("HOSTS_DISABLED");
   });
 });

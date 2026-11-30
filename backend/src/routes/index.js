@@ -42,7 +42,9 @@ import {
 } from "../controllers/workOrderTypeController.js";
 import { getAdminFlags, setAdminFlags } from "../controllers/configController.js";
 import { getDiscordSettings, retryDiscord, sendDigestNow, setDiscordSettings, testDiscord } from "../controllers/discordController.js";
-import { getZabbixSettings, listHosts, setZabbixSettings, testZabbix } from "../controllers/hostsController.js";
+import {
+  autoGroupHosts, createHostGroup, deleteHostGroup, getZabbixSettings, listHosts, setHostGroup, setZabbixSettings, testZabbix, updateHostGroup,
+} from "../controllers/hostsController.js";
 import { discordInteractions, linkDiscord, peekDiscordLink, unlinkDiscord } from "../controllers/discordInteractionController.js";
 import { getWahaSettings, setWahaSettings, testWaha, pokeTicket, notifyResetWhatsapp } from "../controllers/wahaController.js";
 import {
@@ -422,6 +424,11 @@ router.get("/admin/zabbix",        authRequired, requireRole("ADMIN"), getZabbix
 router.put("/admin/zabbix",        authRequired, requireRole("ADMIN"), setZabbixSettings);
 router.post("/admin/zabbix/test",  authRequired, requireRole("ADMIN"), testZabbix);
 router.get("/hosts",               authRequired, requireRole("ADMIN"), listHosts);
+router.post("/hosts/groups/auto",   authRequired, requireRole("ADMIN"), autoGroupHosts);
+router.post("/hosts/groups",        authRequired, requireRole("ADMIN"), createHostGroup);
+router.patch("/hosts/groups/:id",   authRequired, requireRole("ADMIN"), updateHostGroup);
+router.delete("/hosts/groups/:id",  authRequired, requireRole("ADMIN"), deleteHostGroup);
+router.put("/hosts/members/:hostname", authRequired, requireRole("ADMIN"), setHostGroup);
 
 // ── SLA dos chamados ───────────────────────────────────────────────────────────
 router.get("/sla/policy",      authRequired, requireRole("ADMIN"), getPolicy);

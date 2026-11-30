@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma.js";
+import { isValidCpf, stripCpf } from "./cpf.js";
 
 // Integração com o Zabbix (Configurações › Sistema › Zabbix / AD). Só leitura: o usuário da API precisa
 // de hostgroup.get, host.get, item.get, problem.get e trigger.get. O token nunca volta para o navegador.
@@ -322,6 +323,17 @@ async function hubContext(hostnames) {
   return byHost;
 }
 
+// No domínio o login do Windows é o CPF: casa com o cadastro do HUB sem mandar CPFs para o navegador
+export async function hubUsersByLogin(logins) {
+  const cpfs = [...new Set(logins.map(stripCpf).filter(isValidCpf))];
+  if (!cpfs.length) return new Map();
+  const users = await prisma.user.findMany({
+    where: { cpf: { in: cpfs } },
+    select: { id: true, name: true, cpf: true, active: true, department: { select: { name: true } } },
+  });
+  return new Map(users.map((u) => [u.cpf, { id: u.id, name: u.name, department: u.department?.name ?? null, active: u.active }]));
+}
+
 export async function buildHosts(cfg, now = Math.floor(Date.now() / 1000)) {
   const { hosts, items, problems, triggerHost } = await fetchHosts(cfg);
   const data = itemsByHost(items);
@@ -342,6 +354,8 @@ export async function buildHosts(cfg, now = Math.floor(Date.now() / 1000)) {
     out.hosts.push(host);
     if (alerts.length) out.alerts[host.id] = alerts;
   }
+  const people = await hubUsersByLogin(out.hosts.map((h) => h.user).filter(Boolean));
+  for (const h of out.hosts) h.hubUser = people.get(stripCpf(h.user)) ?? null;
   out.hosts.sort((a, b) => a.hostname.localeCompare(b.hostname));
   out.center = {
     name: "ORGAO",

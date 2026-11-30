@@ -4,6 +4,7 @@ import { createAuditLog } from "./auditController.js";
 import { clientIp } from "../utils/clientIp.js";
 import { HOSTS_ENABLED_FLAG } from "../utils/hostsModule.js";
 import { ZABBIX_INTERVALS, ZabbixError, getHosts, getZabbixConfig, saveZabbixConfig, zabbixCall } from "../utils/zabbix.js";
+import { applyAutoGroups, listGroups, normHost, setGroupMembers } from "../utils/hostGroups.js";
 
 const MIN_REFRESH_MS = 30000;
 let lastForced = 0;
@@ -19,19 +20,111 @@ function zabbixFailure(res, err, where) {
   return res.status(500).json({ error: "Erro ao consultar o Zabbix" });
 }
 
-// GET /hosts?refresh=1 — computadores do Zabbix no formato da tela Hosts
+const disabled = (res) => res.status(403).json({ error: "Módulo Hosts desligado", code: "HOSTS_DISABLED" });
+
+// GET /hosts?refresh=1 — computadores do Zabbix no formato da tela Hosts, com os grupos do banco
+// (os grupos não passam pelo cache do Zabbix: mudança de um ADMIN aparece na hora para os outros)
 export async function listHosts(req, res) {
-  if (!(await hostsEnabled())) return res.status(403).json({ error: "Módulo Hosts desligado", code: "HOSTS_DISABLED" });
+  if (!(await hostsEnabled())) return disabled(res);
   let refresh = req.query.refresh === "1";
   if (refresh) {
     if (Date.now() - lastForced < MIN_REFRESH_MS) refresh = false;
     else lastForced = Date.now();
   }
   try {
-    res.json(await getHosts({ refresh }));
+    const [data, groups] = await Promise.all([getHosts({ refresh }), listGroups()]);
+    res.json({ ...data, groups });
   } catch (err) {
     zabbixFailure(res, err, "hosts");
   }
+}
+
+// ── Grupos do mapa ───────────────────────────────────────────────────────────────────────────────
+
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida");
+const hostnames = z.array(z.string().trim().min(1).max(100)).max(5000);
+const groupSchema = z.object({ name: z.string().trim().min(2, "Nome muito curto").max(60), color, hostnames: hostnames.default([]) });
+const groupPatch = groupSchema.partial();
+
+const audit = (req, details, targetId) => createAuditLog(prisma, {
+  actorId: req.user.id, actorName: req.user.name, action: "HOST_GROUPS", targetType: "HostGroup", targetId, ip: clientIp(req), details,
+});
+const duplicateName = (err) => err?.code === "P2002";
+
+// POST /hosts/groups
+export async function createHostGroup(req, res) {
+  if (!(await hostsEnabled())) return disabled(res);
+  const parsed = groupSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  try {
+    await prisma.$transaction(async (tx) => {
+      const g = await tx.hostGroup.create({ data: { name: parsed.data.name, color: parsed.data.color } });
+      await setGroupMembers(tx, g.id, parsed.data.hostnames);
+    });
+  } catch (err) {
+    if (duplicateName(err)) return res.status(409).json({ error: "Já existe um grupo com esse nome" });
+    throw err;
+  }
+  res.status(201).json({ groups: await listGroups() });
+}
+
+// PATCH /hosts/groups/:id — hostnames, quando vem, é a lista completa do grupo
+export async function updateHostGroup(req, res) {
+  if (!(await hostsEnabled())) return disabled(res);
+  const id = Number(req.params.id);
+  const parsed = groupPatch.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  if (!(await prisma.hostGroup.findUnique({ where: { id } }))) return res.status(404).json({ error: "Grupo não encontrado" });
+  const { hostnames: list, ...data } = parsed.data;
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (Object.keys(data).length) await tx.hostGroup.update({ where: { id }, data });
+      if (list) await setGroupMembers(tx, id, list);
+    });
+  } catch (err) {
+    if (duplicateName(err)) return res.status(409).json({ error: "Já existe um grupo com esse nome" });
+    throw err;
+  }
+  res.json({ groups: await listGroups() });
+}
+
+// DELETE /hosts/groups/:id — os computadores ficam sem grupo
+export async function deleteHostGroup(req, res) {
+  if (!(await hostsEnabled())) return disabled(res);
+  const id = Number(req.params.id);
+  const g = await prisma.hostGroup.findUnique({ where: { id }, include: { _count: { select: { members: true } } } });
+  if (!g) return res.status(404).json({ error: "Grupo não encontrado" });
+  await prisma.hostGroup.delete({ where: { id } });
+  await audit(req, `Grupo de hosts excluído: ${g.name} (${g._count.members} computadores)`, id);
+  res.json({ groups: await listGroups() });
+}
+
+// PUT /hosts/members/:hostname { groupId | null } — muda um computador de grupo
+export async function setHostGroup(req, res) {
+  if (!(await hostsEnabled())) return disabled(res);
+  const hostname = normHost(req.params.hostname);
+  const groupId = req.body?.groupId == null ? null : Number(req.body.groupId);
+  if (!hostname) return res.status(400).json({ error: "Hostname inválido" });
+  if (groupId != null && !(await prisma.hostGroup.findUnique({ where: { id: groupId } }))) return res.status(404).json({ error: "Grupo não encontrado" });
+  await prisma.$transaction(async (tx) => {
+    await tx.hostGroupMember.deleteMany({ where: { hostname } });
+    if (groupId != null) await tx.hostGroupMember.create({ data: { hostname, groupId } });
+  });
+  res.json({ groups: await listGroups() });
+}
+
+// POST /hosts/groups/auto — agrupa pelo prefixo do hostname os computadores do Zabbix que estão sem grupo
+export async function autoGroupHosts(req, res) {
+  if (!(await hostsEnabled())) return disabled(res);
+  let data;
+  try {
+    data = await getHosts();
+  } catch (err) {
+    return zabbixFailure(res, err, "agrupar");
+  }
+  const result = await applyAutoGroups(data.hosts.map((h) => h.hostname));
+  if (result.assigned) await audit(req, `Agrupamento pelo nome: ${result.assigned} computadores, ${result.created} grupos novos`);
+  res.json({ ...result, groups: await listGroups() });
 }
 
 const urlSchema = z.string().trim().max(300).refine((v) => v === "" || /^https?:\/\/[^\s]+$/i.test(v), "URL inválida: use http(s)://servidor/api_jsonrpc.php");
