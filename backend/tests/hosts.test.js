@@ -194,3 +194,34 @@ describe("Grupos do mapa (gravados no banco)", () => {
     expect(off.body.code).toBe("HOSTS_DISABLED");
   });
 });
+
+describe("Redes do mapa (faixas de IP / switch)", () => {
+  it("cria, liga os computadores pela faixa, altera e exclui", async () => {
+    await setFlag(HOSTS_ENABLED_FLAG, "true");
+    await setFlag("ZABBIX_URL", URL);
+    await setFlag("ZABBIX_TOKEN", TOKEN);
+    const auth = await authFor("admin");
+
+    expect((await req().post("/api/hosts/networks").set(auth).send({ name: "Anexo", color: "#0ea5e9", cidrs: ["10.0.2.300/24"] })).status).toBe(400);
+    const c = await req().post("/api/hosts/networks").set(auth).send({ name: "Anexo", color: "#0ea5e9", cidrs: ["10.0.2.55/24"], switchHost: "SW-ANEXO" });
+    expect(c.status).toBe(201);
+    expect(c.body.networks).toEqual([expect.objectContaining({ name: "Anexo", cidrs: ["10.0.2.0/24"], switchHost: "SW-ANEXO" })]);
+    expect((await req().post("/api/hosts/networks").set(auth).send({ name: "anexo", color: "#0ea5e9", cidrs: ["10.0.0.0/8"] })).status).toBe(409);
+
+    const hosts = await req().get("/api/hosts").set(auth);
+    const net = hosts.body.networks[0];
+    const byName = Object.fromEntries(hosts.body.hosts.map((h) => [h.hostname, h.networkId]));
+    expect(byName).toEqual({ "GTI-001": null, "ORG-ADM001": net.id });
+
+    const up = await req().patch(`/api/hosts/networks/${net.id}`).set(auth).send({ cidrs: ["10.0.4.0/24", "10.0.2.0/24"] });
+    expect(up.body.networks[0].cidrs).toEqual(["10.0.4.0/24", "10.0.2.0/24"]);
+
+    const del = await req().delete(`/api/hosts/networks/${net.id}`).set(auth);
+    expect(del.body.networks).toEqual([]);
+    expect(await prisma.auditLog.count({ where: { action: "HOST_NETWORKS" } })).toBe(3);
+  });
+
+  it("só o ADMIN", async () => {
+    expect((await req().post("/api/hosts/networks").set(await authFor("tech")).send({ name: "X", color: "#000000", cidrs: ["10.0.0.0/8"] })).status).toBe(403);
+  });
+});

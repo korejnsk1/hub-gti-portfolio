@@ -27,5 +27,6 @@ export function useHostsData() {
     return () => { alive.current = false; };
   }, [load]);
 
-  return { ...state, refresh: () => load(true) };
+  // reload: dados de novo sem forçar o Zabbix (depois de mudar redes, que o servidor aplica nos computadores)
+  return { ...state, refresh: () => load(true), reload: () => load(false) };
 }

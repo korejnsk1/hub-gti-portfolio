@@ -5,6 +5,7 @@ import { clientIp } from "../utils/clientIp.js";
 import { HOSTS_ENABLED_FLAG } from "../utils/hostsModule.js";
 import { ZABBIX_INTERVALS, ZabbixError, getHosts, getZabbixConfig, saveZabbixConfig, zabbixCall } from "../utils/zabbix.js";
 import { applyAutoGroups, listGroups, normHost, setGroupMembers } from "../utils/hostGroups.js";
+import { listNetworks, normalizeCidr, withNetworks } from "../utils/hostNetworks.js";
 
 const MIN_REFRESH_MS = 30000;
 let lastForced = 0;
@@ -32,8 +33,8 @@ export async function listHosts(req, res) {
     else lastForced = Date.now();
   }
   try {
-    const [data, groups] = await Promise.all([getHosts({ refresh }), listGroups()]);
-    res.json({ ...data, groups });
+    const [data, groups, networks] = await Promise.all([getHosts({ refresh }), listGroups(), listNetworks()]);
+    res.json({ ...data, hosts: withNetworks(data.hosts, networks), groups, networks });
   } catch (err) {
     zabbixFailure(res, err, "hosts");
   }
@@ -182,4 +183,72 @@ export async function testZabbix(req, res) {
   } catch (err) {
     zabbixFailure(res, err, "teste");
   }
+}
+
+// ── Redes (faixas de IP / switch) ────────────────────────────────────────────────────────────────
+
+const networkSchema = z.object({
+  name: z.string().trim().min(2, "Nome muito curto").max(60),
+  color,
+  cidrs: z.array(z.string().trim()).min(1, "Informe pelo menos uma faixa de IP").max(20, "No máximo 20 faixas"),
+  switchHost: z.string().trim().max(100).nullable().optional(),
+});
+
+function cleanNetwork(data) {
+  const cidrs = (data.cidrs ?? []).map(normalizeCidr);
+  if (cidrs.some((c) => !c)) return { error: "Faixa de IP inválida: use o formato 10.0.4.0/24" };
+  const joined = [...new Set(cidrs)].join(",");
+  if (joined.length > 500) return { error: "Faixas demais para uma rede" };
+  return { data: { ...data, ...(data.cidrs ? { cidrs: joined } : {}), ...(data.switchHost !== undefined ? { switchHost: data.switchHost || null } : {}) } };
+}
+
+async function networksReply(res, status = 200) {
+  res.status(status).json({ networks: await listNetworks() });
+}
+
+// POST /hosts/networks
+export async function createHostNetwork(req, res) {
+  if (!(await hostsEnabled())) return disabled(res);
+  const parsed = networkSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const clean = cleanNetwork(parsed.data);
+  if (clean.error) return res.status(400).json({ error: clean.error });
+  try {
+    const n = await prisma.hostNetwork.create({ data: clean.data });
+    await createAuditLog(prisma, { actorId: req.user.id, actorName: req.user.name, action: "HOST_NETWORKS", targetType: "HostNetwork", targetId: n.id, ip: clientIp(req), details: `Rede criada: ${n.name} (${n.cidrs})` });
+  } catch (err) {
+    if (duplicateName(err)) return res.status(409).json({ error: "Já existe uma rede com esse nome" });
+    throw err;
+  }
+  return networksReply(res, 201);
+}
+
+// PATCH /hosts/networks/:id
+export async function updateHostNetwork(req, res) {
+  if (!(await hostsEnabled())) return disabled(res);
+  const id = Number(req.params.id);
+  const parsed = networkSchema.partial().safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const clean = cleanNetwork(parsed.data);
+  if (clean.error) return res.status(400).json({ error: clean.error });
+  if (!(await prisma.hostNetwork.findUnique({ where: { id } }))) return res.status(404).json({ error: "Rede não encontrada" });
+  try {
+    const n = await prisma.hostNetwork.update({ where: { id }, data: clean.data });
+    await createAuditLog(prisma, { actorId: req.user.id, actorName: req.user.name, action: "HOST_NETWORKS", targetType: "HostNetwork", targetId: id, ip: clientIp(req), details: `Rede alterada: ${n.name} (${n.cidrs})` });
+  } catch (err) {
+    if (duplicateName(err)) return res.status(409).json({ error: "Já existe uma rede com esse nome" });
+    throw err;
+  }
+  return networksReply(res);
+}
+
+// DELETE /hosts/networks/:id — os computadores dela voltam para a rede principal
+export async function deleteHostNetwork(req, res) {
+  if (!(await hostsEnabled())) return disabled(res);
+  const id = Number(req.params.id);
+  const n = await prisma.hostNetwork.findUnique({ where: { id } });
+  if (!n) return res.status(404).json({ error: "Rede não encontrada" });
+  await prisma.hostNetwork.delete({ where: { id } });
+  await createAuditLog(prisma, { actorId: req.user.id, actorName: req.user.name, action: "HOST_NETWORKS", targetType: "HostNetwork", targetId: id, ip: clientIp(req), details: `Rede excluída: ${n.name}` });
+  return networksReply(res);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  GROUP_PAD, NO_FILTERS, autoLayout, filtersOn, hostMatches, hostPasses, nextMatch, sanitizePrefs, toggleId, bounds, fitView, gather, groupCircle, groupsFromServer, hostnamesOf,
+  GROUP_PAD, NO_FILTERS, autoLayout, groupHub, groupNetworkId, hubKey, netKey, ringSlots, filtersOn, hostMatches, hostPasses, nextMatch, sanitizePrefs, toggleId, bounds, fitView, gather, groupCircle, groupsFromServer, hostnamesOf,
   loadMapState, sanitizeState, saveMapState, storageKey, withDefaults, zoomAt,
 } from "./hostMap";
 
@@ -25,6 +25,40 @@ describe("autoLayout", () => {
     const pos = autoLayout(hosts, [{ id: "g", name: "RH", color: "#f00", hostIds: [1, 2, 3] }]);
     const c = groupCircle([pos[1], pos[2], pos[3]]);
     expect(Math.hypot(c.cx, c.cy)).toBeGreaterThan(c.r);
+  });
+});
+
+describe("bolhas dos grupos", () => {
+  it("cada grupo ganha uma bolha, com os computadores em volta dela", () => {
+    const pos = autoLayout(hosts, [{ id: 7, name: "RH", color: "#f00", hostIds: [1, 2, 3] }]);
+    const hub = pos[hubKey(7)];
+    expect(Number.isFinite(hub.x)).toBe(true);
+    for (const id of [1, 2, 3]) expect(Math.round(Math.hypot(pos[id].x - hub.x, pos[id].y - hub.y))).toBe(140);
+    expect(Math.hypot(hub.x, hub.y)).toBeGreaterThan(300);
+  });
+
+  it("grupo grande vira anéis sem cartões encostados", () => {
+    const slots = ringSlots(38);
+    expect(slots).toHaveLength(38);
+    let min = Infinity;
+    for (let i = 0; i < slots.length; i++) for (let j = i + 1; j < slots.length; j++) min = Math.min(min, Math.hypot(slots[i].x - slots[j].x, slots[i].y - slots[j].y));
+    expect(min).toBeGreaterThanOrEqual(130);
+    expect(Math.max(...slots.map((s) => Math.hypot(s.x, s.y)))).toBeLessThan(600);
+  });
+
+  it("sem posição salva, a bolha fica no meio dos computadores (com um só, acima dele)", () => {
+    const g = { id: 3, hostIds: [1, 2] };
+    expect(groupHub(g, { [hubKey(3)]: { x: 5, y: 6 } })).toEqual({ x: 5, y: 6 });
+    expect(groupHub(g, { 1: { x: 0, y: 0 }, 2: { x: 200, y: 100 } })).toEqual({ x: 100, y: 50 });
+    expect(groupHub({ id: 4, hostIds: [1] }, { 1: { x: 10, y: 300 } })).toEqual({ x: 10, y: 160 });
+    expect(groupHub({ id: 5, hostIds: [] }, {})).toBeNull();
+  });
+
+  it("withDefaults guarda a bolha arrumada e não inventa uma para computadores já arrumados", () => {
+    const groups = [{ id: 1, hostIds: [1, 2] }, { id: 2, hostIds: [3] }];
+    const pos = withDefaults({ [hubKey(1)]: { x: 1, y: 2 }, 3: { x: 50, y: 50 } }, hosts, groups);
+    expect(pos[hubKey(1)]).toEqual({ x: 1, y: 2 });
+    expect(pos[hubKey(2)]).toBeUndefined();
   });
 });
 
@@ -86,7 +120,7 @@ describe("vista", () => {
 
   it("zoom respeita os limites", () => {
     expect(zoomAt({ x: 0, y: 0, k: 1 }, 0, 0, 100).k).toBe(2.5);
-    expect(zoomAt({ x: 0, y: 0, k: 1 }, 0, 0, 0.001).k).toBe(0.25);
+    expect(zoomAt({ x: 0, y: 0, k: 1 }, 0, 0, 0.001).k).toBe(0.1);
   });
 
   it("enquadrar coloca tudo dentro da tela", () => {
@@ -200,5 +234,43 @@ describe("filtros rápidos", () => {
     expect(nextMatch([4, 8, 9], 9)).toBe(4);
     expect(nextMatch([4, 8, 9], 99)).toBe(4);
     expect(nextMatch([], 4)).toBeNull();
+  });
+});
+
+describe("redes (bolhas separadas por faixa de IP)", () => {
+  const list = [
+    { id: 1, hostname: "A1", networkId: null }, { id: 2, hostname: "A2", networkId: null },
+    { id: 3, hostname: "B1", networkId: 9 }, { id: 4, hostname: "B2", networkId: 9 }, { id: 5, hostname: "B3", networkId: 9 },
+    { id: 6, hostname: "SOLTO", networkId: 9 },
+  ];
+  const groups = [{ id: 1, hostIds: [1, 2] }, { id: 2, hostIds: [3, 4, 5] }];
+  const nets = [{ id: 9, name: "Anexo" }];
+
+  it("o grupo é da rede da maioria dos computadores", () => {
+    const byId = new Map(list.map((h) => [h.id, h]));
+    expect(groupNetworkId({ id: 7, hostIds: [1, 3, 4] }, byId)).toBe(9);
+    expect(groupNetworkId({ id: 7, hostIds: [1, 2, 3] }, byId)).toBeNull();
+    expect(groupNetworkId({ id: 7, hostIds: [] }, byId)).toBeNull();
+  });
+
+  it("cada rede ganha uma bolha longe da ORGAO, com os grupos e computadores dela em volta", () => {
+    const pos = autoLayout(list, groups, nets);
+    const net = pos[netKey(9)];
+    const d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+    expect(d(net, pos.center)).toBeGreaterThan(500);
+    expect(d(pos[hubKey(2)], net)).toBeLessThan(d(pos[hubKey(2)], pos.center));
+    expect(d(pos[6], net)).toBeLessThan(d(pos[6], pos.center));
+    expect(d(pos[hubKey(1)], pos.center)).toBeLessThan(d(pos[hubKey(1)], net));
+  });
+
+  it("sem redes, a disposição é a mesma de antes", () => {
+    expect(autoLayout(list, groups, [])).toEqual(autoLayout(list, groups));
+    expect(autoLayout(list, groups)[netKey(9)]).toBeUndefined();
+  });
+
+  it("withDefaults guarda a bolha da rede arrumada e cria a que falta", () => {
+    const pos = withDefaults({ [netKey(9)]: { x: 7, y: 8 } }, list, groups, [...nets, { id: 10, name: "Outra" }]);
+    expect(pos[netKey(9)]).toEqual({ x: 7, y: 8 });
+    expect(Number.isFinite(pos[netKey(10)].x)).toBe(true);
   });
 });

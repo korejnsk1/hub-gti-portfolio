@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle, Building2, Clock, Cpu, ExternalLink, HardDrive, History, Info, MapPin, MemoryStick, Monitor,
-  Network, ShieldAlert, User, Usb, Wifi, WifiOff, X,
+  Network, ShieldAlert, User, UserRound, Usb, Wifi, WifiOff, X,
 } from "lucide-react";
 import Tabs from "../../components/kit/Tabs";
 import Segmented from "../../components/kit/Segmented";
@@ -77,7 +77,8 @@ function MaintenanceBox({ os }) {
   );
 }
 
-function InfoTab({ host, signals, groups, onGroup, onShowZabbix }) {
+function InfoTab({ host, signals, groups, people, onGroup, onOpenUser, onShowZabbix }) {
+  const person = personOf(host, people?.users);
   const Icon = KIND_ICON[host.kind] ?? Monitor;
   const current = groupOf(groups, host.id);
   return (
@@ -126,7 +127,14 @@ function InfoTab({ host, signals, groups, onGroup, onShowZabbix }) {
 
       <Block title="Local e uso">
         <Row icon={MapPin} label="Setor">{[host.department, host.nucleo].filter(Boolean).join(" · ") || null}</Row>
-        <Row icon={User} label="Usuário">{host.hubUser ? `${host.hubUser.name} (${loginLabel(host.user)})` : loginLabel(host.user)}</Row>
+        <Row icon={User} label="Usuário">
+          {host.user ? (
+            <>
+              {person ? `${person.name} (${loginLabel(host.user)})` : loginLabel(host.user)}
+              <ProfileButton person={person} onOpenUser={onOpenUser} />
+            </>
+          ) : null}
+        </Row>
         <Row icon={Building2} label="Tombo" mono>{host.tombo ?? (host.assetId == null ? "fora do parqueamento" : null)}</Row>
       </Block>
 
@@ -161,6 +169,17 @@ function InfoTab({ host, signals, groups, onGroup, onShowZabbix }) {
   );
 }
 
+// "Ver perfil": só aparece quando a pessoa tem cadastro no HUB GTI
+export function ProfileButton({ person, onOpenUser }) {
+  if (person?.id == null) return null;
+  return (
+    <button type="button" onClick={() => onOpenUser(person.id)} title={`Abrir o perfil de ${person.name} no HUB GTI`}
+      className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-md bg-brand-50 px-1.5 py-0.5 align-middle text-[11px] font-medium text-brand-700 ring-1 ring-inset ring-brand-200 transition hover:bg-brand-100 dark:bg-brand-900/30 dark:text-brand-300 dark:ring-brand-800 dark:hover:bg-brand-900/50">
+      <UserRound size={11} /> Ver perfil
+    </button>
+  );
+}
+
 // Nome da pessoa: com cadastro no HUB GTI vira botão que abre a ficha dela
 function PersonName({ user, onOpenUser, className = "" }) {
   if (user.id == null) return <span className={`font-medium text-slate-800 dark:text-gray-100 ${className}`}>{user.name}</span>;
@@ -185,9 +204,12 @@ function AccessTab({ host, people, onOpenUser }) {
               {match ? initials(match.name) : <User size={14} />}
             </span>
             <span className="min-w-0 flex-1 text-sm">
-              {match
-                ? <PersonName user={{ id: match.id, name: match.name }} onOpenUser={onOpenUser} className="block max-w-full truncate text-left" />
-                : <span className="block font-medium text-slate-800 dark:text-gray-100">{login}</span>}
+              {match ? (
+                <span className="flex items-center">
+                  <PersonName user={{ id: match.id, name: match.name }} onOpenUser={onOpenUser} className="min-w-0 truncate text-left" />
+                  <ProfileButton person={match} onOpenUser={onOpenUser} />
+                </span>
+              ) : <span className="block font-medium text-slate-800 dark:text-gray-100">{login}</span>}
               <span className="block truncate text-xs text-slate-500 dark:text-gray-400">
                 {match
                   ? `${login} · ${(typeof match.department === "string" ? match.department : match.department?.name) ?? "Sem setor"}${match.active === false ? " · cadastro inativo" : ""}`
@@ -319,7 +341,7 @@ export default function HostDetails({ host, signals, groups, people, onGroup, on
       />
 
       <div role="tabpanel">
-        {tab === "info" && <InfoTab host={host} signals={signals} groups={groups} onGroup={onGroup} onShowZabbix={() => setTab("zabbix")} />}
+        {tab === "info" && <InfoTab host={host} signals={signals} groups={groups} people={people} onGroup={onGroup} onOpenUser={onOpenUser} onShowZabbix={() => setTab("zabbix")} />}
         {tab === "access" && <AccessTab host={host} people={people} onOpenUser={onOpenUser} />}
         {tab === "zabbix" && <ZabbixTab signals={signals} />}
       </div>

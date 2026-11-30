@@ -4,7 +4,7 @@
 export const NODE_HALF = { w: 70, h: 62 };
 export const CENTER_RADIUS = 72;
 export const GROUP_PAD = 92;
-export const ZOOM_MIN = 0.25;
+export const ZOOM_MIN = 0.1;
 export const ZOOM_MAX = 2.5;
 const STORAGE_PREFIX = "hd:hosts-map:v1";
 
@@ -52,12 +52,50 @@ export function toggleId(ids, id) {
 }
 export const clampZoom = (k) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, k));
 
-// Membros de um grupo num círculo pequeno em volta do centro do grupo
-function clusterRadius(n) {
-  return n <= 1 ? 0 : Math.max(85, (n * 150) / (2 * Math.PI));
+// Bolhas dos grupos e das redes ficam no mapa junto com as posições dos computadores, com estas chaves
+export const hubKey = (groupId) => `g:${groupId}`;
+export const netKey = (networkId) => `n:${networkId}`;
+export const NETWORK_RADIUS = 56;
+
+// Computadores de um grupo em anéis em volta da bolha: o primeiro a 140 px, e cada anel seguinte mais
+// largo, com 150 px de arco por computador (a largura do cartão), para nada ficar por cima
+const RING_FIRST = 140;
+const RING_GAP = 135;
+const SLOT_ARC = 150;
+
+export function ringSlots(n) {
+  const out = [];
+  let ring = 0;
+  while (out.length < n) {
+    const r = RING_FIRST + ring * RING_GAP;
+    const cap = Math.max(1, Math.floor((2 * Math.PI * r) / SLOT_ARC));
+    const take = Math.min(cap, n - out.length);
+    // O último anel, incompleto, se espalha pela volta inteira (sem buraco num lado); anéis ímpares
+    // giram meio passo para os cartões não ficarem enfileirados com os do anel de dentro
+    const offset = ring % 2 ? Math.PI / take : 0;
+    for (let i = 0; i < take; i++) {
+      const a = (i / take) * 2 * Math.PI - Math.PI / 2 + offset;
+      out.push({ x: Math.round(r * Math.cos(a)), y: Math.round(r * Math.sin(a)) });
+    }
+    ring += 1;
+  }
+  return out;
 }
 
-export function autoLayout(hosts, groups) {
+function clusterRadius(n) {
+  if (n <= 0) return 0;
+  let ring = 0;
+  let placed = 0;
+  while (placed < n) {
+    placed += Math.max(1, Math.floor((2 * Math.PI * (RING_FIRST + ring * RING_GAP)) / SLOT_ARC));
+    ring += 1;
+  }
+  return RING_FIRST + (ring - 1) * RING_GAP;
+}
+
+// Itens a espalhar em volta de um centro: um por grupo (a bolha com os computadores) e um por
+// computador sem grupo
+function buildItems(hosts, groups) {
   const ids = new Set(hosts.map((h) => h.id));
   const grouped = new Set();
   const items = [];
@@ -65,40 +103,140 @@ export function autoLayout(hosts, groups) {
     const members = g.hostIds.filter((id) => ids.has(id) && !grouped.has(id));
     if (!members.length) continue;
     members.forEach((id) => grouped.add(id));
-    items.push({ members, radius: clusterRadius(members.length) + GROUP_PAD });
+    items.push({ groupId: g.id, members, radius: clusterRadius(members.length) + GROUP_PAD });
   }
   for (const h of hosts) if (!grouped.has(h.id)) items.push({ members: [h.id], radius: 80 });
+  return items;
+}
 
-  const positions = { center: { x: 0, y: 0 } };
-  if (!items.length) return positions;
-
+// Grupos em anéis em volta de (cx, cy) (um anel só com dezenas de grupos fica grande demais para a
+// tela): os maiores no anel de dentro; cada anel enche até dar a volta e o próximo começa por fora.
+// Devolve o raio ocupado.
+function placeRings(items, cx0, cy0, positions, start) {
   const gap = 40;
-  const perimeter = items.reduce((s, it) => s + it.radius * 2 + gap, 0);
-  const biggest = Math.max(...items.map((it) => it.radius));
-  const ring = Math.max(360, perimeter / (2 * Math.PI), CENTER_RADIUS + biggest + 90);
-
-  let angle = -Math.PI / 2 - ((items[0].radius * 2 + gap) / perimeter) * Math.PI;
-  for (const it of items) {
-    const span = ((it.radius * 2 + gap) / perimeter) * 2 * Math.PI;
-    const a = angle + span / 2;
-    angle += span;
-    const cx = ring * Math.cos(a);
-    const cy = ring * Math.sin(a);
-    const r = clusterRadius(it.members.length);
-    it.members.forEach((id, i) => {
-      const b = (i / it.members.length) * 2 * Math.PI - Math.PI / 2;
-      positions[id] = { x: Math.round(cx + r * Math.cos(b)), y: Math.round(cy + r * Math.sin(b)) };
-    });
+  const queue = [...items].sort((a, b) => b.radius - a.radius);
+  let inner = start;
+  let outer = start;
+  let ringNo = 0;
+  while (queue.length) {
+    const maxR = queue[0].radius;
+    const ringR = inner + maxR;
+    // Ângulo que cada círculo ocupa no anel, pela corda (com círculo grande perto do centro, o arco
+    // engana e os vizinhos se encostam)
+    const angleOf = (r) => 2 * Math.asin(Math.min(1, (r + gap / 2) / ringR));
+    const ring = [];
+    let used = 0;
+    while (queue.length) {
+      const need = angleOf(queue[0].radius);
+      if (ring.length && used + need > 2 * Math.PI) break;
+      ring.push(queue.shift());
+      used += need;
+    }
+    // O que sobra da volta é repartido igualmente entre eles, para o anel ficar por inteiro
+    const extra = Math.max(0, 2 * Math.PI - used) / ring.length;
+    let angle = -Math.PI / 2 + (ringNo % 2 ? Math.PI / ring.length : 0);
+    for (const it of ring) {
+      const span = angleOf(it.radius) + extra;
+      const a = angle + span / 2;
+      angle += span;
+      const cx = Math.round(cx0 + ringR * Math.cos(a));
+      const cy = Math.round(cy0 + ringR * Math.sin(a));
+      if (it.groupId == null) {
+        positions[it.members[0]] = { x: cx, y: cy };
+        continue;
+      }
+      positions[hubKey(it.groupId)] = { x: cx, y: cy };
+      ringSlots(it.members.length).forEach((s, i) => { positions[it.members[i]] = { x: cx + s.x, y: cy + s.y }; });
+    }
+    outer = ringR + maxR;
+    inner = outer + gap;
+    ringNo += 1;
   }
+  return outer;
+}
+
+// Rede de um grupo: a da maioria dos computadores dele (null = rede principal, a ORGAO)
+export function groupNetworkId(group, hostsById) {
+  const count = new Map();
+  for (const id of group.hostIds) {
+    const h = hostsById.get(id);
+    if (!h) continue;
+    const n = h.networkId ?? null;
+    count.set(n, (count.get(n) ?? 0) + 1);
+  }
+  let best = null;
+  let most = 0;
+  for (const [n, c] of count) if (c > most) { best = n; most = c; }
+  return best;
+}
+
+// Sem redes cadastradas: tudo em volta da ORGAO. Com redes: a ORGAO no meio com a rede principal e
+// cada rede numa bolha própria em volta, com os grupos e computadores dela.
+export function autoLayout(hosts, groups, networks = []) {
+  const positions = { center: { x: 0, y: 0 } };
+  if (!networks.length) {
+    placeRings(buildItems(hosts, groups), 0, 0, positions, CENTER_RADIUS + 90);
+    return positions;
+  }
+
+  const known = new Set(networks.map((n) => n.id));
+  const byId = new Map(hosts.map((h) => [h.id, h]));
+  const buckets = new Map([[null, { hosts: [], groups: [] }], ...networks.map((n) => [n.id, { hosts: [], groups: [] }])]);
+  const bucket = (id) => buckets.get(known.has(id) ? id : null);
+  const inGroup = new Set();
+  for (const g of groups) {
+    const b = bucket(groupNetworkId(g, byId));
+    b.groups.push(g);
+    for (const id of g.hostIds) {
+      const h = byId.get(id);
+      if (h && !inGroup.has(id)) { inGroup.add(id); b.hosts.push(h); }
+    }
+  }
+  for (const h of hosts) if (!inGroup.has(h.id)) bucket(h.networkId ?? null).hosts.push(h);
+
+  const main = buckets.get(null);
+  const mainR = placeRings(buildItems(main.hosts, main.groups), 0, 0, positions, CENTER_RADIUS + 90);
+  networks.forEach((n, i) => {
+    const b = buckets.get(n.id);
+    const local = {};
+    const r = placeRings(buildItems(b.hosts, b.groups), 0, 0, local, NETWORK_RADIUS + 90);
+    const a = -Math.PI / 2 + (i / networks.length) * 2 * Math.PI + Math.PI / Math.max(networks.length, 2);
+    const d = mainR + r + 260;
+    const cx = Math.round(d * Math.cos(a));
+    const cy = Math.round(d * Math.sin(a));
+    positions[netKey(n.id)] = { x: cx, y: cy };
+    for (const [k, p] of Object.entries(local)) positions[k] = { x: p.x + cx, y: p.y + cy };
+  });
   return positions;
 }
 
-// Completa posições faltando (host novo, ou nada salvo) sem mexer nas que a pessoa arrumou
-export function withDefaults(saved, hosts, groups) {
-  const auto = autoLayout(hosts, groups);
+// Completa posições faltando (host novo, ou nada salvo) sem mexer nas que a pessoa arrumou. A bolha de um
+// grupo cujos computadores já foram arrumados fica sem posição: groupHub a põe no meio deles.
+export function withDefaults(saved, hosts, groups, networks = []) {
+  const auto = autoLayout(hosts, groups, networks);
   const out = { center: isPoint(saved?.center) ? saved.center : auto.center };
   for (const h of hosts) out[h.id] = isPoint(saved?.[h.id]) ? saved[h.id] : auto[h.id];
+  for (const g of groups) {
+    const k = hubKey(g.id);
+    if (isPoint(saved?.[k])) out[k] = saved[k];
+    else if (auto[k] && !g.hostIds.some((id) => isPoint(saved?.[id]))) out[k] = auto[k];
+  }
+  for (const n of networks) {
+    const k = netKey(n.id);
+    out[k] = isPoint(saved?.[k]) ? saved[k] : auto[k];
+  }
   return out;
+}
+
+// Onde a bolha do grupo aparece: a posição dela, ou o meio dos computadores (com um só, logo acima dele)
+export function groupHub(group, positions) {
+  const own = positions[hubKey(group.id)];
+  if (isPoint(own)) return own;
+  const pts = group.hostIds.map((id) => positions[id]).filter(isPoint);
+  if (!pts.length) return null;
+  if (pts.length === 1) return { x: pts[0].x, y: pts[0].y - RING_FIRST };
+  const c = groupCircle(pts);
+  return { x: Math.round(c.cx), y: Math.round(c.cy) };
 }
 
 export function groupCircle(points) {

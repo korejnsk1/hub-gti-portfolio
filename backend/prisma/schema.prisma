@@ -1419,3 +1419,16 @@ model HostGroupMember {
 
   @@index([groupId])
 }
+
+// Redes do mapa de Hosts: cada uma vira uma bolha ligada à ORGAO, com os computadores das suas faixas
+// de IP. Quem não cai em nenhuma fica na bolha principal (ORGAO). switchHost = hostname do switch no
+// Zabbix, para quando houver coleta de porta/LLDP.
+model HostNetwork {
+  id         Int      @id @default(autoincrement())
+  name       String   @unique @db.VarChar(60)
+  color      String   @default("#0ea5e9") @db.VarChar(20)
+  cidrs      String   @db.VarChar(500)
+  switchHost String?  @db.VarChar(100)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}

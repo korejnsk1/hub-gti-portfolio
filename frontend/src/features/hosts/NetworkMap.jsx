@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Building2, Check, Maximize, Minus, Monitor, Plus } from "lucide-react";
-import { groupCircle, zoomAt } from "./hostMap";
+import { Building2, Check, Maximize, Minus, Monitor, Network, Plus } from "lucide-react";
+import { groupCircle, groupHub, groupNetworkId, hubKey, netKey, zoomAt } from "./hostMap";
 import { AccessoryIcons, HostIndicators, KIND_ICON, MaintenanceBadge, SecurityBadge, STATUS } from "./hostUi";
 
 const DRAG_THRESHOLD = 4;
@@ -73,8 +73,8 @@ function ToolButton({ label, onClick, children }) {
 }
 
 export default function NetworkMap({
-  hub, hosts, signals = {}, groups, positions, view, size, matchIds = null, selected, marked = [], className = "", showHint = true, children,
-  onPositions, onView, onResize, onSelectHost, onSelectGroup, onSelectCenter, onClear, onFit,
+  hub, hosts, networks = [], signals = {}, groups, positions, view, size, matchIds = null, selected, marked = [], className = "", showHint = true, children,
+  onPositions, onView, onResize, onSelectHost, onSelectGroup, onSelectCenter, onSelectNetwork, onClear, onFit,
 }) {
   const viewportRef = useRef(null);
   const viewRef = useRef(view);
@@ -112,14 +112,15 @@ export default function NetworkMap({
     return () => el.removeEventListener("wheel", onWheel);
   }, [onView]);
 
-  // kind: "pan" (fundo), "nodes" (um host, a ORGAO, a seleção ou todos de um grupo)
-  const begin = (e, kind, ids = [], onTap) => {
+  // kind: "pan" (fundo), "nodes" (um host, a ORGAO, a seleção ou um grupo com a bolha).
+  // seed = posição de partida de quem ainda não tem uma salva (a bolha calculada no meio do grupo)
+  const begin = (e, kind, ids = [], onTap, seed = {}) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     const startX = e.clientX;
     const startY = e.clientY;
     const v = viewRef.current;
-    const start = positionsRef.current;
+    const start = { ...seed, ...positionsRef.current };
     let moved = false;
 
     const move = (ev) => {
@@ -134,7 +135,7 @@ export default function NetworkMap({
         onView({ ...v, x: v.x + dx, y: v.y + dy });
       } else {
         const next = {};
-        for (const id of ids) next[id] = { x: Math.round(start[id].x + dx / v.k), y: Math.round(start[id].y + dy / v.k) };
+        for (const id of ids) if (start[id]) next[id] = { x: Math.round(start[id].x + dx / v.k), y: Math.round(start[id].y + dy / v.k) };
         onPositions((prev) => ({ ...prev, ...next }));
       }
     };
@@ -159,13 +160,30 @@ export default function NetworkMap({
 
   const center = positions.center;
   const markedSet = new Set(marked);
-  const circles = groups
+  // Redes: cada uma é uma bolha ligada à ORGAO; os grupos e computadores dela ligam nela
+  const hostById = new Map(hosts.map((h) => [h.id, h]));
+  const nets = networks.map((n, i) => {
+    const own = positions[netKey(n.id)];
+    const pos = own ?? { x: center.x + 700 * Math.cos((i / networks.length) * 2 * Math.PI), y: center.y + 700 * Math.sin((i / networks.length) * 2 * Math.PI) };
+    return { net: n, key: netKey(n.id), pos, count: hosts.filter((h) => h.networkId === n.id).length };
+  });
+  const netPos = new Map(nets.map((n) => [n.net.id, n.pos]));
+  const originOf = (networkId) => netPos.get(networkId) ?? center;
+
+  // Cada grupo: a bolha (hub) ligada à ORGAO (ou à rede dele) e os computadores ligados à bolha
+  const clusters = groups
     .map((g) => {
       const members = g.hostIds.filter((id) => positions[id]);
-      const c = groupCircle(members.map((id) => positions[id]));
-      return c && { ...c, group: g, members };
+      const hub = members.length ? groupHub(g, positions) : null;
+      if (!hub) return null;
+      const c = groupCircle([...members.map((id) => positions[id]), hub]);
+      const dim = !!matchIds && !members.some((id) => matchIds.has(id));
+      return { ...c, group: g, members, hub, key: hubKey(g.id), dim, origin: originOf(groupNetworkId(g, hostById)) };
     })
     .filter(Boolean);
+  const hubOf = new Map(clusters.flatMap((c) => c.members.map((id) => [id, c])));
+  const statusById = new Map(hosts.map((h) => [h.id, h.status]));
+  const dragGroup = (e, c, onTap) => begin(e, "nodes", [c.key, ...c.members], onTap, { [c.key]: c.hub });
   const selectedHostId = selected?.type === "host" ? selected.id : null;
   const draggingIds = new Set(drag?.kind === "nodes" ? drag.ids : []);
   const ready = size.width > 0;
@@ -183,14 +201,20 @@ export default function NetworkMap({
             width={SVG_HALF * 2} height={SVG_HALF * 2} viewBox={`${-SVG_HALF} ${-SVG_HALF} ${SVG_HALF * 2} ${SVG_HALF * 2}`}
             className="absolute overflow-visible" style={{ left: -SVG_HALF, top: -SVG_HALF, pointerEvents: "none" }} aria-hidden="true"
           >
-            {circles.map(({ cx, cy, r, group, members }) => (
-              <g key={group.id}>
-                <circle cx={cx} cy={cy} r={r} fill={group.color} fillOpacity={selected?.type === "group" && selected.id === group.id ? 0.16 : 0.09}
-                  stroke={group.color} strokeOpacity={0.75} strokeWidth={2 / Math.max(view.k, 0.5)} strokeDasharray="10 6" />
-                {/* Faixa invisível na borda: é por ela (ou pela etiqueta) que se arrasta o grupo inteiro */}
-                <circle cx={cx} cy={cy} r={r} fill="none" stroke="transparent" strokeWidth={18 / view.k}
+            {nets.map((n) => (
+              <line key={n.key} x1={center.x} y1={center.y} x2={n.pos.x} y2={n.pos.y} stroke={n.net.color} strokeOpacity={0.7}
+                strokeWidth={5} strokeLinecap="round" />
+            ))}
+            {clusters.map((c) => (
+              <g key={c.group.id} opacity={c.dim ? 0.3 : 1}>
+                <circle cx={c.cx} cy={c.cy} r={c.r} fill={c.group.color} fillOpacity={selected?.type === "group" && selected.id === c.group.id ? 0.12 : 0.05}
+                  stroke={c.group.color} strokeOpacity={0.35} strokeWidth={1.5 / Math.max(view.k, 0.5)} strokeDasharray="8 8" />
+                {/* Faixa invisível na borda: também arrasta o grupo inteiro */}
+                <circle cx={c.cx} cy={c.cy} r={c.r} fill="none" stroke="transparent" strokeWidth={18 / view.k}
                   style={{ pointerEvents: "stroke", cursor: drag ? "grabbing" : "move" }}
-                  onPointerDown={(e) => begin(e, "nodes", members, () => onSelectGroup(group.id))} />
+                  onPointerDown={(e) => dragGroup(e, c, () => onSelectGroup(c.group.id))} />
+                <line x1={c.origin.x} y1={c.origin.y} x2={c.hub.x} y2={c.hub.y} stroke={c.group.color} strokeOpacity={0.55}
+                  strokeWidth={2.5} strokeLinecap="round" strokeDasharray="10 8" className={drag ? "" : "host-link-flow"} />
               </g>
             ))}
             {hosts.map((h) => {
@@ -198,8 +222,9 @@ export default function NetworkMap({
               if (!p) return null;
               const active = h.id === selectedHostId || h.id === hoverId || markedSet.has(h.id);
               const offline = h.status === "offline";
+              const from = hubOf.get(h.id)?.hub ?? originOf(h.networkId);
               return (
-                <line key={h.id} x1={center.x} y1={center.y} x2={p.x} y2={p.y}
+                <line key={h.id} x1={from.x} y1={from.y} x2={p.x} y2={p.y}
                   stroke={active ? undefined : STATUS[h.status].line}
                   strokeWidth={active ? 2.5 : 1.5}
                   strokeOpacity={matchIds && !matchIds.has(h.id) ? 0.15 : offline ? 0.45 : active ? 1 : 0.7}
@@ -209,20 +234,49 @@ export default function NetworkMap({
             })}
           </svg>
 
-          {circles.map(({ cx, cy, r, group, members }) => (
-            <button
-              key={group.id}
-              type="button"
-              onPointerDown={(e) => begin(e, "nodes", members)}
-              onClick={clickUnlessDragged(() => onSelectGroup(group.id))}
-              style={{ left: cx, top: cy - r, backgroundColor: group.color }}
-              className="absolute z-10 inline-flex -translate-x-1/2 -translate-y-1/2 cursor-move items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold text-white shadow-md outline-none focus-visible:ring-2 focus-visible:ring-white"
-              aria-label={`Grupo ${group.name}, ${members.length} hosts`}
-            >
-              {group.name}
-              <span className="rounded-full bg-white/25 px-1.5 text-[10.5px] tabular-nums">{members.length}</span>
-            </button>
-          ))}
+          {clusters.map((c) => {
+            const on = selected?.type === "group" && selected.id === c.group.id;
+            const offline = c.members.filter((id) => statusById.get(id) === "offline").length;
+            return (
+              <button
+                key={c.group.id}
+                type="button"
+                onPointerDown={(e) => dragGroup(e, c)}
+                onClick={clickUnlessDragged(() => onSelectGroup(c.group.id))}
+                style={{ left: c.hub.x, top: c.hub.y, backgroundColor: c.group.color }}
+                className={`absolute z-10 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border-4 text-white shadow-lg outline-none transition focus-visible:ring-4 focus-visible:ring-brand-300
+                  ${on ? "border-white ring-4 ring-brand-400/60" : "border-white/70 dark:border-gray-900/70"} ${draggingIds.has(c.key) ? "scale-105 cursor-grabbing" : "cursor-move"} ${c.dim ? "opacity-40" : ""}`}
+                aria-label={`Grupo ${c.group.name}: ${c.members.length} computadores, ${offline} offline`}
+                title="Clique para ver o grupo · arraste para levar o grupo inteiro"
+              >
+                <span className="max-w-[80px] truncate px-1 text-[13px] font-bold leading-tight">{c.group.name}</span>
+                <span className="mt-0.5 rounded-full bg-white/25 px-2 text-[11px] font-semibold tabular-nums">{c.members.length}</span>
+                {offline > 0 && <span className="mt-0.5 text-[9.5px] text-white/85">{offline} offline</span>}
+              </button>
+            );
+          })}
+
+          {nets.map((n) => {
+            const on = selected?.type === "network" && selected.id === n.net.id;
+            return (
+              <button
+                key={n.key}
+                type="button"
+                onPointerDown={(e) => begin(e, "nodes", [n.key], undefined, { [n.key]: n.pos })}
+                onClick={clickUnlessDragged(() => onSelectNetwork?.(n.net.id))}
+                style={{ left: n.pos.x, top: n.pos.y, backgroundColor: n.net.color }}
+                className={`absolute z-10 flex h-28 w-28 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border-4 text-white shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-brand-300
+                  ${on ? "border-white ring-4 ring-brand-400/60" : "border-white/70 dark:border-gray-900/70"} ${draggingIds.has(n.key) ? "cursor-grabbing" : "cursor-move"}`}
+                aria-label={`Rede ${n.net.name}: ${n.net.cidrs.join(", ")}, ${n.count} computadores`}
+                title={`${n.net.cidrs.join(", ")}${n.net.switchHost ? ` · switch ${n.net.switchHost}` : ""}`}
+              >
+                <Network size={20} />
+                <span className="max-w-[92px] truncate px-1 text-[13px] font-bold leading-tight">{n.net.name}</span>
+                <span className="font-mono text-[9.5px] text-white/85">{n.net.cidrs[0]}{n.net.cidrs.length > 1 ? ` +${n.net.cidrs.length - 1}` : ""}</span>
+                <span className="rounded-full bg-white/25 px-2 text-[10.5px] font-semibold tabular-nums">{n.count}</span>
+              </button>
+            );
+          })}
 
           <button
             type="button"
@@ -269,7 +323,7 @@ export default function NetworkMap({
             <span className="inline-flex items-center gap-1"><MaintenanceBadge size={14} /> Em manutenção (OS aberta)</span>
             <span className="inline-flex items-center gap-1"><SecurityBadge size={16} /> Aviso de segurança (Zabbix)</span>
           </p>
-          <p className="hidden lg:block">Arraste o fundo para mover · roda do mouse para zoom · Shift + clique seleciona vários · arraste a etiqueta ou a borda de um grupo para levá-lo inteiro</p>
+          <p className="hidden lg:block">Arraste o fundo para mover · roda do mouse para zoom · Shift + clique seleciona vários · arraste a bolha de um grupo para levá-lo inteiro</p>
         </div>
       )}
       {ready && children}

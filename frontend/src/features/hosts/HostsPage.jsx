@@ -10,13 +10,14 @@ import { signalsOf } from "./hostSignals";
 import { useHostsData } from "./useHostsData";
 import HostDetails, { Block, Row } from "./HostDetails";
 import {
-  DEFAULT_PREFS, NODE_HALF, NO_FILTERS, autoLayout, bounds, centerOn, fitView, filtersOn, gather, groupCircle, groupOf, groupsFromServer,
+  DEFAULT_PREFS, NODE_HALF, NO_FILTERS, autoLayout, bounds, centerOn, fitView, filtersOn, gather, groupCircle, groupHub, groupOf, groupsFromServer, netKey,
   hostPasses, hostnamesOf, nextMatch, loadMapState, placeInGroup, saveMapState, toggleId, withDefaults,
 } from "./hostMap";
 import { AccessoryIcons, GroupDot, HostIndicators, KIND_ICON, MaintenanceBadge, STATUS, SecurityBadge } from "./hostUi";
 import NetworkMap, { Overlay } from "./NetworkMap";
 import FloatingCard from "./FloatingCard";
 import { GroupForm, GroupList } from "./GroupsPanel";
+import { NetworkForm, NetworkList } from "./NetworksPanel";
 
 const LAYOUT_OPTIONS = [{ key: "standard", label: "Padrão" }, { key: "dynamic", label: "Dinâmica" }];
 
@@ -238,9 +239,9 @@ function SelectionBar({ count, onCreate, onClear, floating }) {
 
 // Fica salvo só neste navegador, por usuário: onde cada computador foi colocado, o zoom e o jeito de
 // ver a tela. Os grupos ficam no banco, iguais para todos os administradores.
-function useHostMapState(userId, hosts, groups) {
+function useHostMapState(userId, hosts, groups, networks) {
   const saved = useMemo(() => loadMapState(userId), [userId]);
-  const [positions, setPositions] = useState(() => withDefaults(saved?.positions, hosts, groups));
+  const [positions, setPositions] = useState(() => withDefaults(saved?.positions, hosts, groups, networks));
   const [view, setView] = useState(() => saved?.view ?? null);
   const [prefs, setPrefs] = useState(() => saved?.prefs ?? DEFAULT_PREFS);
 
@@ -248,8 +249,9 @@ function useHostMapState(userId, hosts, groups) {
   const groupsRef = useRef(groups);
   groupsRef.current = groups;
   useEffect(() => {
-    setPositions((prev) => (hosts.every((h) => prev[h.id]) ? prev : withDefaults(prev, hosts, groupsRef.current)));
-  }, [hosts]);
+    setPositions((prev) => (hosts.every((h) => prev[h.id]) && networks.every((n) => prev[netKey(n.id)])
+      ? prev : withDefaults(prev, hosts, groupsRef.current, networks)));
+  }, [hosts, networks]);
 
   useEffect(() => {
     const t = setTimeout(() => saveMapState(userId, { positions, view, prefs }), 250);
@@ -323,14 +325,19 @@ function SyncInfo({ state }) {
 export default function HostsPage() {
   const state = useHostsData();
   if (state.status !== "ok") return <LoadState state={state} />;
-  return <HostsView hosts={state.data.hosts} alerts={state.data.alerts} center={state.data.center} serverGroups={state.data.groups} sync={<SyncInfo state={state} />} />;
+  return (
+    <HostsView hosts={state.data.hosts} alerts={state.data.alerts} center={state.data.center} serverGroups={state.data.groups}
+      networks={state.data.networks ?? NO_NETWORKS} onReload={state.reload} sync={<SyncInfo state={state} />} />
+  );
 }
 
-function HostsView({ hosts, alerts, center, serverGroups, sync }) {
+const NO_NETWORKS = [];
+
+function HostsView({ hosts, alerts, center, serverGroups, networks, onReload, sync }) {
   const auth = useAuth();
   const userId = auth?.user?.id ?? null;
   const { groups, call } = useHostGroups(serverGroups, hosts);
-  const { positions, setPositions, view, setView, prefs, setPrefs } = useHostMapState(userId, hosts, groups);
+  const { positions, setPositions, view, setView, prefs, setPrefs } = useHostMapState(userId, hosts, groups, networks);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const sizeRef = useRef(size);
   const [search, setSearch] = useState("");
@@ -492,13 +499,13 @@ function HostsView({ hosts, alerts, center, serverGroups, sync }) {
       (d) => (d.assigned ? `${d.assigned} computadores agrupados${d.created ? `, ${d.created} grupos novos` : ""}` : "Todos os computadores já estão em um grupo"));
     if (!res?.assigned) return;
     const next = groupsFromServer(res.groups, hosts);
-    const pos = autoLayout(hosts, next);
+    const pos = autoLayout(hosts, next, networks);
     setPositions(pos);
     fitAll(pos, next);
   };
 
   const relayout = () => {
-    const pos = autoLayout(hosts, groups);
+    const pos = autoLayout(hosts, groups, networks);
     setPositions(pos);
     fitAll(pos, groups);
   };
@@ -507,11 +514,25 @@ function HostsView({ hosts, alerts, center, serverGroups, sync }) {
   const setMode = (m) => setPrefs((p) => ({ ...p, mode: m }));
 
   const groupList = (
-    <GroupList
-      groups={groups}
-      onSelect={(id) => select({ type: "group", id })}
-      onCreate={openNewGroup}
-      onByName={byName}
+    <>
+      <NetworkList networks={networks} hosts={hosts} onSelect={(id) => select({ type: "network", id })} onCreate={() => select({ type: "new-network" })} />
+      <GroupList
+        groups={groups}
+        onSelect={(id) => select({ type: "group", id })}
+        onCreate={openNewGroup}
+        onByName={byName}
+      />
+    </>
+  );
+
+  const selectedNetwork = selected?.type === "network" ? networks.find((n) => n.id === selected.id) : null;
+  const networkForm = (selectedNetwork || selected?.type === "new-network") && (
+    <NetworkForm
+      key={selectedNetwork?.id ?? "new"}
+      network={selectedNetwork}
+      networks={networks}
+      onDone={() => { setSelected(null); onReload(); }}
+      onCancel={() => setSelected(null)}
     />
   );
 
@@ -526,8 +547,8 @@ function HostsView({ hosts, alerts, center, serverGroups, sync }) {
       onCancel={() => setSelected(null)}
       onDelete={deleteGroup}
       onFocus={mode === "map" && selectedGroup ? () => {
-        const c = groupCircle(selectedGroup.hostIds.map((id) => positions[id]).filter(Boolean));
-        if (c) focusPoint({ x: c.cx, y: c.cy });
+        const hub = groupHub(selectedGroup, positions);
+        if (hub) focusPoint(hub);
       } : null}
     />
   );
@@ -558,6 +579,8 @@ function HostsView({ hosts, alerts, center, serverGroups, sync }) {
   const map = (
     <NetworkMap
       hub={center}
+      networks={networks}
+      onSelectNetwork={(id) => select({ type: "network", id })}
       hosts={hosts}
       signals={signals}
       groups={groups}
@@ -610,6 +633,7 @@ function HostsView({ hosts, alerts, center, serverGroups, sync }) {
             </FloatingCard>
           )}
           {groupForm && <FloatingCard label="Grupo" container={size}>{groupForm}</FloatingCard>}
+          {networkForm && <FloatingCard label="Rede" container={size}>{networkForm}</FloatingCard>}
           {selected?.type === "center" && (
             <FloatingCard label={center.name} container={size}>
               {centerDetails(() => setSelected(null))}
@@ -657,7 +681,7 @@ function HostsView({ hosts, alerts, center, serverGroups, sync }) {
           </section>
 
           <aside ref={detailsRef} aria-label="Detalhes" className="card h-fit scroll-mt-4 p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
-            {hostDetails || groupForm || centerDetails(null)}
+            {hostDetails || groupForm || networkForm || centerDetails(null)}
           </aside>
         </div>
       </main>
