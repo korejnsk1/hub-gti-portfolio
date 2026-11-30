@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commonNetwork, formatUptime, itemsByHost, kindOf, loginOf, mapHost, osFromUname, pickIp, prefixOf, splitProblems } from "../src/utils/zabbix.js";
+import { commonNetwork, formatUptime, itemsByHost, kindOf, loginOf, mapHost, osFromUname, pickIp, splitProblems } from "../src/utils/zabbix.js";
 
 const NOW = 1_800_000_000;
 const item = (hostid, key_, lastvalue, ago = 30) => ({ hostid, key_, lastvalue, lastclock: String(ago == null ? 0 : NOW - ago) });
@@ -19,8 +19,6 @@ describe("conversão dos dados do Zabbix", () => {
     expect(kindOf({ chassis: null, os: null, groups: [] })).toBe("DESKTOP");
     expect(loginOf("ORG\\maria.souza")).toBe("maria.souza");
     expect(loginOf("")).toBeNull();
-    expect(prefixOf("ORG-ADM001")).toBe("ORG");
-    expect(prefixOf("USUARIO")).toBeNull();
     expect(formatUptime(3 * 86400 + 4 * 3600 + 59)).toBe("3d 4h");
     expect(formatUptime(5400)).toBe("1h");
     expect(formatUptime(90)).toBe("1min");
@@ -81,6 +79,6 @@ describe("conversão dos dados do Zabbix", () => {
     expect(alerts).toEqual([]);
 
     const off = mapHost({ hostid: "8", host: "ORG-ADM001", interfaces: [{ ip: "10.0.2.8" }] }, undefined, { now: NOW, groupNames: ["PCs"] }).host;
-    expect(off).toMatchObject({ status: "offline", lastSeen: null, uptime: null, department: "ORG", disk: null, ram: null });
+    expect(off).toMatchObject({ status: "offline", lastSeen: null, uptime: null, department: "ADM", disk: null, ram: null });
   });
 });

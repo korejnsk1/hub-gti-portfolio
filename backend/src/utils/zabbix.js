@@ -1,5 +1,6 @@
 import { prisma } from "../config/prisma.js";
 import { isValidCpf, stripCpf } from "./cpf.js";
+import { sectorOfHostname } from "./hostGroups.js";
 
 // Integração com o Zabbix (Configurações › Sistema › Zabbix / AD). Só leitura: o usuário da API precisa
 // de hostgroup.get, host.get, item.get, problem.get e trigger.get. O token nunca volta para o navegador.
@@ -152,8 +153,6 @@ export function kindOf({ chassis, os, groups }) {
 // "ORG\maria.souza" → "maria.souza"
 export const loginOf = (v) => (v ? v.split("\\").pop().trim() || null : null);
 
-// Prefixo do nome (ORG-ADM001 → ORG): agrupa no mapa enquanto o setor não vem do parqueamento ou do AD
-export const prefixOf = (hostname) => (/^([A-Za-z0-9]+)[-_]/.exec(hostname ?? "")?.[1]?.toUpperCase() ?? null);
 
 const TACTIC_PT = {
   TA0001: "Acesso inicial", TA0002: "Execução", TA0003: "Persistência", TA0004: "Escalada de privilégio",
@@ -218,7 +217,7 @@ export function mapHost(h, data, { now, groupNames, asset, maintenance, problems
       kind: kindOf({ chassis: val("chassis"), os, groups: groupNames }),
       status: online ? (other.some((o) => o.severity >= 4) ? "warning" : "online") : "offline",
       lastSeen: pingClock ? new Date(pingClock * 1000).toISOString() : null,
-      department: asset?.setor || prefixOf(h.host) || "Sem setor",
+      department: asset?.setor || sectorOfHostname(h.host) || "Sem setor",
       nucleo: null,
       user: loginOf(val("user")),
       os,

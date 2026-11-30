@@ -118,7 +118,7 @@ describe("GET /hosts", () => {
     expect(r.body.center).toMatchObject({ name: "ORGAO", network: "10.0.0.0/16" });
     const [gti, org] = r.body.hosts;
     expect(gti).toMatchObject({ hostname: "GTI-001", status: "online", os: "Windows 11 Pro (build 26100)", tombo: "T-0001", department: "GTI" });
-    expect(org).toMatchObject({ hostname: "ORG-ADM001", status: "offline", tombo: null, department: "ORG" });
+    expect(org).toMatchObject({ hostname: "ORG-ADM001", status: "offline", tombo: null, department: "ADM" });
     // login do Windows = CPF: casa com o cadastro, sem mandar CPF de outras pessoas
     expect(gti.user).toBe(USERS.user.cpf);
     expect(gti.hubUser).toMatchObject({ name: USERS.user.name, active: true });
@@ -145,15 +145,18 @@ describe("Grupos do mapa (gravados no banco)", () => {
     const auth = await authFor("admin");
     const r = await req().post("/api/hosts/groups/auto").set(auth);
     expect(r.status).toBe(200);
-    // GTI-001 e ORG-ADM001 são os únicos de cada prefixo: vão para "Outros"
-    expect(r.body).toMatchObject({ created: 1, assigned: 2 });
-    expect(r.body.groups).toEqual([expect.objectContaining({ name: "Outros", hostnames: ["GTI-001", "ORG-ADM001"] })]);
+    // GTI-001 é o único GTI: vai para "Outros"; setor da sede vira grupo mesmo com um computador só
+    expect(r.body).toMatchObject({ created: 2, assigned: 2 });
+    expect(r.body.groups.map((g) => [g.name, g.prefix, g.hostnames])).toEqual([
+      ["Outros", "_OUTROS", ["GTI-001"]],
+      ["ADM", "ADM", ["ORG-ADM001"]],
+    ]);
 
     const again = await req().post("/api/hosts/groups/auto").set(auth);
     expect(again.body).toMatchObject({ created: 0, assigned: 0 });
 
     const hosts = await req().get("/api/hosts").set(auth);
-    expect(hosts.body.groups).toHaveLength(1);
+    expect(hosts.body.groups).toHaveLength(2);
     expect((await prisma.auditLog.findFirst({ where: { action: "HOST_GROUPS" } })).details).toContain("2 computadores");
   });
 
