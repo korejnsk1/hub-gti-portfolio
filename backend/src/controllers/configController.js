@@ -1,8 +1,9 @@
 import { prisma } from "../config/prisma.js";
 import { closeWork } from "../utils/osWork.js";
 import { OS_REQUIRE_TEAM_FLAG, OS_WORK_TIME_FLAG } from "../utils/osRules.js";
+import { HOSTS_ENABLED_FLAG } from "../utils/hostsModule.js";
 
-const ALLOWED_FLAGS = ["HOME_ALERT_MESSAGE", "FEEDBACK_ENABLED", "EMERGENCY_CONTACT", "MANUAL_TIPS", OS_WORK_TIME_FLAG, OS_REQUIRE_TEAM_FLAG];
+const ALLOWED_FLAGS = ["HOME_ALERT_MESSAGE", "FEEDBACK_ENABLED", "EMERGENCY_CONTACT", "MANUAL_TIPS", OS_WORK_TIME_FLAG, OS_REQUIRE_TEAM_FLAG, HOSTS_ENABLED_FLAG];
 
 export async function getAdminFlags(req, res) {
   try {
@@ -15,6 +16,7 @@ export async function getAdminFlags(req, res) {
       MANUAL_TIPS:        db.MANUAL_TIPS        ?? "",
       [OS_WORK_TIME_FLAG]:   db[OS_WORK_TIME_FLAG]   ?? "false",
       [OS_REQUIRE_TEAM_FLAG]: db[OS_REQUIRE_TEAM_FLAG] ?? "false",
+      [HOSTS_ENABLED_FLAG]:   db[HOSTS_ENABLED_FLAG]   ?? "false",
     });
   } catch (err) {
     console.error("[configController] getAdminFlags:", err.message);

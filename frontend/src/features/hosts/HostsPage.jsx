@@ -1,0 +1,508 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Building2, Check, LayoutGrid, Layers, Monitor, Network, Search, Wifi, X } from "lucide-react";
+import Segmented from "../../components/kit/Segmented";
+import UserInfoModal from "../../components/UserInfoModal";
+import { useAuth } from "../../context/AuthContext";
+import { api } from "../../lib/api";
+import { CENTER, HOSTS, ZABBIX_ALERTS } from "./hostMocks";
+import { signalsOf } from "./hostSignals";
+import HostDetails, { Block, Row } from "./HostDetails";
+import {
+  DEFAULT_PREFS, NODE_HALF, assignHost, autoLayout, bounds, centerOn, fitView, gather, groupCircle, groupOf,
+  groupsByDepartment, hostMatches, loadMapState, newGroupId, placeInGroup, saveMapState, setMembers, toggleId, withDefaults,
+} from "./hostMap";
+import { AccessoryIcons, GroupDot, HostIndicators, KIND_ICON, MaintenanceBadge, STATUS, SecurityBadge } from "./hostUi";
+import NetworkMap, { Overlay } from "./NetworkMap";
+import FloatingCard from "./FloatingCard";
+import { GROUP_COLORS, GroupForm, GroupList } from "./GroupsPanel";
+
+const LAYOUT_OPTIONS = [{ key: "standard", label: "Padrão" }, { key: "dynamic", label: "Dinâmica" }];
+
+function HostList({ hosts, signals, groups, selectedId, marked, onSelect }) {
+  if (!hosts.length) return <p className="p-6 text-center text-sm text-slate-500 dark:text-gray-400">Nenhum host encontrado.</p>;
+  return (
+    <ul className="divide-y divide-slate-100 dark:divide-gray-800">
+      {hosts.map((h) => {
+        const Icon = KIND_ICON[h.kind] ?? Monitor;
+        const g = groupOf(groups, h.id);
+        const on = marked.includes(h.id);
+        return (
+          <li key={h.id}>
+            <button
+              type="button"
+              onClick={(e) => onSelect(h.id, e.shiftKey)}
+              aria-pressed={on}
+              className={`flex w-full select-none items-center gap-3 px-4 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-white/5 ${h.id === selectedId || on ? "bg-brand-50/70 dark:bg-brand-900/20" : ""}`}
+            >
+              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-gray-300">
+                <Icon size={18} />
+                <span className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-gray-900 ${STATUS[h.status].dot}`} />
+                {on && (
+                  <span className="absolute -bottom-1 -left-1 flex h-4 w-4 items-center justify-center rounded-full bg-brand-600 text-white ring-2 ring-white dark:ring-gray-900">
+                    <Check size={10} strokeWidth={3} />
+                  </span>
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate text-sm font-semibold text-slate-800 dark:text-gray-100">{h.hostname}</span>
+                  <HostIndicators signals={signals[h.id]} size={15} />
+                </span>
+                <span className="block truncate text-xs text-slate-500 dark:text-gray-400"><span className="font-mono">{h.ip}</span> · {h.department}</span>
+              </span>
+              {g && <span className="hidden shrink-0 items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400 md:flex"><GroupDot color={g.color} /> {g.name}</span>}
+              <span className="hidden sm:block"><AccessoryIcons items={h.accessories} /></span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// Computadores que pedem atenção: um botão por máquina, que abre o detalhe dela
+function AttentionList({ title, badge, hosts, onPick }) {
+  if (!hosts.length) return null;
+  return (
+    <Block title={`${title} (${hosts.length})`}>
+      <ul className="flex flex-wrap gap-1.5">
+        {hosts.map((h) => (
+          <li key={h.id}>
+            <button type="button" onClick={() => onPick(h.id)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 py-1 pl-1 pr-2.5 text-xs text-slate-700 ring-1 ring-inset ring-slate-200 transition hover:bg-slate-100 dark:bg-gray-800/60 dark:text-gray-200 dark:ring-gray-700 dark:hover:bg-gray-800">
+              {badge} {h.hostname}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Block>
+  );
+}
+
+function CenterDetails({ hosts, signals, onPick, onClose, children }) {
+  const count = (st) => hosts.filter((h) => h.status === st).length;
+  const inMaintenance = hosts.filter((h) => signals[h.id]?.maintenance);
+  const withAlerts = hosts.filter((h) => signals[h.id]?.open.length);
+  return (
+    <div className="space-y-5">
+      <header className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white"><Building2 size={22} /></span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">{CENTER.name}</h2>
+          <p className="text-xs text-slate-500 dark:text-gray-400">{CENTER.description}</p>
+        </div>
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-white/10 dark:hover:text-gray-200">
+            <X size={16} />
+          </button>
+        )}
+      </header>
+      <Block title="Rede">
+        <Row icon={Network} label="Faixa" mono>{CENTER.network}</Row>
+        <Row icon={Wifi} label="Gateway" mono>{CENTER.gateway}</Row>
+      </Block>
+      <Block title="Hosts conectados">
+        <div className="grid grid-cols-3 gap-2 text-center">
+          {["online", "warning", "offline"].map((st) => (
+            <div key={st} className="rounded-xl bg-slate-50 py-2 dark:bg-gray-800/60">
+              <div className={`text-xl font-semibold tabular-nums ${STATUS[st].text}`}>{count(st)}</div>
+              <div className="text-[11px] text-slate-500 dark:text-gray-400">{STATUS[st].label}</div>
+            </div>
+          ))}
+        </div>
+      </Block>
+      <AttentionList title="Em manutenção" badge={<MaintenanceBadge size={14} />} hosts={inMaintenance} onPick={onPick} />
+      <AttentionList title="Avisos de segurança" badge={<SecurityBadge size={16} />} hosts={withAlerts} onPick={onPick} />
+      {children}
+    </div>
+  );
+}
+
+function SearchBox({ value, onChange, onEnter, className = "" }) {
+  return (
+    <label className={`relative ${className}`}>
+      <span className="sr-only">Buscar host</span>
+      <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") onEnter(); }}
+        placeholder="Hostname, IP, usuário ou setor"
+        title="Enter leva até o primeiro encontrado"
+        className="field-input w-full py-1.5 pl-8 text-sm"
+      />
+    </label>
+  );
+}
+
+function RelayoutButton({ onConfirm }) {
+  const [asking, setAsking] = useState(false);
+  if (asking) {
+    return (
+      <span className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-800 ring-1 ring-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:ring-amber-800">
+        Desfaz a arrumação manual.
+        <button type="button" onClick={() => { setAsking(false); onConfirm(); }} className="rounded-md bg-amber-600 px-2 py-0.5 font-medium text-white hover:bg-amber-700">Reorganizar</button>
+        <button type="button" onClick={() => setAsking(false)} className="rounded-md px-1.5 py-0.5 hover:bg-amber-100 dark:hover:bg-white/10">Cancelar</button>
+      </span>
+    );
+  }
+  return (
+    <button type="button" onClick={() => setAsking(true)} className="btn-secondary px-3 py-1.5 text-xs" title="Recoloca todos os computadores, com os grupos juntos">
+      <LayoutGrid size={13} /> Reorganizar
+    </button>
+  );
+}
+
+function NewGroupButton({ count, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className={`${count ? "btn-primary" : "btn-secondary"} px-3 py-1.5 text-xs`}
+      title={count ? "Cria um grupo com os computadores selecionados" : "Dica: Shift + clique nos computadores para selecionar vários"}>
+      <Layers size={13} /> {count ? `Criar grupo (${count})` : "Novo grupo"}
+    </button>
+  );
+}
+
+function SelectionBar({ count, onCreate, onClear, floating }) {
+  const body = (
+    <>
+      <span className="font-medium text-slate-700 dark:text-gray-200">{count} selecionado{count === 1 ? "" : "s"}</span>
+      <button type="button" onClick={onCreate} className="btn-primary px-3 py-1 text-xs"><Layers size={13} /> Criar grupo</button>
+      <button type="button" onClick={onClear} className="rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/10">Limpar</button>
+    </>
+  );
+  if (!floating) return <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2 text-sm dark:border-gray-800">{body}</div>;
+  return (
+    <Overlay className="bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl bg-white/95 px-3 py-2 text-sm shadow-lg ring-1 ring-slate-200 motion-pop dark:bg-gray-900/95 dark:ring-gray-700">
+      {body}
+    </Overlay>
+  );
+}
+
+// Fica salvo só neste navegador, por usuário: grupos, onde cada computador foi colocado, o zoom
+// e o jeito de ver a tela
+function useHostMapState(userId) {
+  const saved = useMemo(() => loadMapState(userId), [userId]);
+  const [groups, setGroups] = useState(() => saved?.groups ?? []);
+  const [positions, setPositions] = useState(() => withDefaults(saved?.positions, HOSTS, saved?.groups ?? []));
+  const [view, setView] = useState(() => saved?.view ?? null);
+  const [prefs, setPrefs] = useState(() => saved?.prefs ?? DEFAULT_PREFS);
+
+  useEffect(() => {
+    const t = setTimeout(() => saveMapState(userId, { positions, groups, view, prefs }), 250);
+    return () => clearTimeout(t);
+  }, [userId, positions, groups, view, prefs]);
+
+  return { groups, setGroups, positions, setPositions, view, setView, prefs, setPrefs };
+}
+
+export default function HostsPage() {
+  const auth = useAuth();
+  const userId = auth?.user?.id ?? null;
+  const { groups, setGroups, positions, setPositions, view, setView, prefs, setPrefs } = useHostMapState(userId);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const sizeRef = useRef(size);
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState(null);
+  const [marked, setMarked] = useState([]);
+  const [openUserId, setOpenUserId] = useState(null);
+  const [people, setPeople] = useState({ status: "loading", users: [] });
+  const detailsRef = useRef(null);
+  const signals = useMemo(() => Object.fromEntries(HOSTS.map((h) => [h.id, signalsOf(h, ZABBIX_ALERTS)])), []);
+
+  // Pessoas reais do HUB GTI para o histórico de acessos (a tela é só do ADMIN, que pode listar)
+  useEffect(() => {
+    let alive = true;
+    api.get("/users", { params: { active: true } })
+      .then((r) => { if (alive) setPeople({ status: "ok", users: r.data }); })
+      .catch(() => { if (alive) setPeople({ status: "error", users: [] }); });
+    return () => { alive = false; };
+  }, []);
+
+  const shownView = view ?? { x: 0, y: 0, k: 1 };
+  const dynamic = prefs.layout === "dynamic";
+  const mode = dynamic ? "map" : prefs.mode;
+  const listed = useMemo(() => HOSTS.filter((h) => hostMatches(h, search)), [search]);
+  const selectedHost = selected?.type === "host" ? HOSTS.find((h) => h.id === selected.id) : null;
+  const selectedGroup = selected?.type === "group" ? groups.find((g) => g.id === selected.id) : null;
+  const creatingGroup = selected?.type === "new-group";
+
+  const fitAll = useCallback((pos = positions, gs = groups) => {
+    if (!size.width) return;
+    const circles = gs.map((g) => groupCircle(g.hostIds.map((id) => pos[id]).filter(Boolean))).filter(Boolean);
+    setView(fitView(bounds(pos, circles), size.width, size.height));
+  }, [positions, groups, size, setView]);
+
+  // Primeira visita (nada salvo): enquadra tudo assim que o mapa tem tamanho
+  useEffect(() => {
+    if (!view && size.width) fitAll();
+  }, [view, size.width, fitAll]);
+
+  // Quando o mapa muda de tamanho (trocar de visualização, abrir a lateral), o meio dele continua
+  // mostrando o mesmo ponto
+  const onResize = useCallback((s) => {
+    const prev = sizeRef.current;
+    sizeRef.current = s;
+    if (prev.width && (prev.width !== s.width || prev.height !== s.height)) {
+      setView((v) => v && { ...v, x: v.x + (s.width - prev.width) / 2, y: v.y + (s.height - prev.height) / 2 });
+    }
+    setSize(s);
+  }, [setView]);
+  const onView = useCallback((v) => setView(v), [setView]);
+
+  // Esc fecha o que estiver aberto; com nada aberto, limpa a seleção
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const userModalRef = useRef(openUserId);
+  userModalRef.current = openUserId;
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape" || e.target.closest?.("input, select, textarea")) return;
+      if (userModalRef.current) setOpenUserId(null);
+      else if (selectedRef.current) setSelected(null);
+      else setMarked([]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Na visualização padrão em tela estreita o painel fica abaixo do mapa: leva a pessoa até ele
+  const select = (next) => {
+    setSelected(next);
+    if (next && !dynamic && window.matchMedia?.("(max-width: 1023px)").matches) {
+      requestAnimationFrame(() => detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  };
+
+  const onHostClick = (id, shift) => {
+    if (shift) {
+      setMarked((m) => toggleId(m, id));
+      return;
+    }
+    setMarked([]);
+    select({ type: "host", id });
+  };
+
+  const focusPoint = (p) => { if (p && view && size.width) setView(centerOn(p, view, size.width, size.height)); };
+
+  const goToFirstMatch = () => {
+    if (!search.trim() || !listed.length) return;
+    const h = listed[0];
+    select({ type: "host", id: h.id });
+    if (mode === "map") focusPoint(positions[h.id]);
+  };
+
+  const openNewGroup = () => select({ type: "new-group", seed: marked });
+
+  const saveGroup = (data) => {
+    const id = selectedGroup?.id ?? newGroupId();
+    const before = selectedGroup?.hostIds ?? [];
+    const added = data.hostIds.filter((hid) => !before.includes(hid));
+    const base = selectedGroup
+      ? groups.map((g) => (g.id === id ? { ...g, name: data.name, color: data.color } : g))
+      : [...groups, { id, name: data.name, color: data.color, hostIds: [] }];
+    setGroups(setMembers(base, id, data.hostIds));
+
+    if (added.length) {
+      setPositions((prev) => {
+        const staying = before.filter((hid) => data.hostIds.includes(hid));
+        if (!staying.length) return { ...prev, ...gather(data.hostIds, prev) };
+        const next = { ...prev };
+        const pts = staying.map((hid) => prev[hid]);
+        for (const hid of added) {
+          next[hid] = placeInGroup(pts);
+          pts.push(next[hid]);
+        }
+        return next;
+      });
+    }
+    if (!selectedGroup) setMarked([]);
+    setSelected({ type: "group", id });
+  };
+
+  const deleteGroup = () => {
+    setGroups(groups.filter((g) => g.id !== selectedGroup.id));
+    setSelected(null);
+  };
+
+  const moveHostToGroup = (hostId, groupId) => {
+    setGroups(assignHost(groups, hostId, groupId));
+    const target = groups.find((g) => g.id === groupId);
+    const others = target?.hostIds.filter((hid) => hid !== hostId) ?? [];
+    if (others.length) setPositions((prev) => ({ ...prev, [hostId]: placeInGroup(others.map((hid) => prev[hid])) }));
+  };
+
+  const byDepartment = () => {
+    const next = groupsByDepartment(HOSTS, groups, GROUP_COLORS);
+    if (next.length === groups.length) return;
+    const pos = autoLayout(HOSTS, next);
+    setGroups(next);
+    setPositions(pos);
+    fitAll(pos, next);
+  };
+
+  const relayout = () => {
+    const pos = autoLayout(HOSTS, groups);
+    setPositions(pos);
+    fitAll(pos, groups);
+  };
+
+  const setLayout = (layout) => setPrefs((p) => ({ ...p, layout }));
+  const setMode = (m) => setPrefs((p) => ({ ...p, mode: m }));
+
+  const groupList = (
+    <GroupList
+      groups={groups}
+      onSelect={(id) => select({ type: "group", id })}
+      onCreate={openNewGroup}
+      onByDepartment={byDepartment}
+    />
+  );
+
+  const groupForm = (selectedGroup || creatingGroup) && (
+    <GroupForm
+      key={selectedGroup?.id ?? `new-${(selected.seed ?? []).join(",")}`}
+      group={selectedGroup}
+      groups={groups}
+      hosts={HOSTS}
+      initialHostIds={selected.seed ?? []}
+      onSave={saveGroup}
+      onCancel={() => setSelected(null)}
+      onDelete={deleteGroup}
+      onFocus={mode === "map" && selectedGroup ? () => {
+        const c = groupCircle(selectedGroup.hostIds.map((id) => positions[id]).filter(Boolean));
+        if (c) focusPoint({ x: c.cx, y: c.cy });
+      } : null}
+    />
+  );
+
+  const hostDetails = selectedHost && (
+    <HostDetails
+      key={selectedHost.id}
+      host={selectedHost}
+      signals={signals[selectedHost.id]}
+      groups={groups}
+      people={people}
+      onGroup={(gid) => moveHostToGroup(selectedHost.id, gid)}
+      onOpenUser={setOpenUserId}
+      onClose={() => setSelected(null)}
+    />
+  );
+
+  const pickHost = (id) => {
+    setMarked([]);
+    select({ type: "host", id });
+    if (mode === "map") focusPoint(positions[id]);
+  };
+  const centerDetails = (onClose) => (
+    <CenterDetails hosts={HOSTS} signals={signals} onPick={pickHost} onClose={onClose}>{groupList}</CenterDetails>
+  );
+  const userModal = openUserId && <UserInfoModal userId={openUserId} onClose={() => setOpenUserId(null)} />;
+
+  const map = (
+    <NetworkMap
+      hosts={HOSTS}
+      signals={signals}
+      groups={groups}
+      positions={positions}
+      view={shownView}
+      size={size}
+      query={search}
+      selected={selected}
+      marked={marked}
+      className={dynamic ? "h-full" : "h-[min(72vh,760px)] min-h-[460px]"}
+      showHint={!marked.length}
+      onPositions={setPositions}
+      onView={onView}
+      onResize={onResize}
+      onSelectHost={onHostClick}
+      onSelectGroup={(id) => select({ type: "group", id })}
+      onSelectCenter={() => select(dynamic ? { type: "center" } : null)}
+      onClear={() => { setSelected(null); setMarked([]); }}
+      onFit={() => fitAll()}
+    >
+      {marked.length > 0 && <SelectionBar floating count={marked.length} onCreate={openNewGroup} onClear={() => setMarked([])} />}
+      {dynamic && (
+        <>
+          {/* A faixa do topo não pega cliques: só os controles dentro dela, para o mapa seguir arrastável */}
+          <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2">
+            <Overlay className="!static pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl bg-white/95 p-2 shadow-lg ring-1 ring-slate-200 dark:bg-gray-900/95 dark:ring-gray-700">
+              <span className="flex items-center gap-1.5 px-1 text-sm font-semibold text-slate-800 dark:text-gray-100"><Network size={15} className="text-brand-600" /> Hosts</span>
+              <SearchBox value={search} onChange={setSearch} onEnter={goToFirstMatch} className="w-64" />
+              <button type="button" onClick={() => setSelected((s) => (s?.type === "center" ? null : { type: "center" }))}
+                className={`btn-secondary px-3 py-1.5 text-xs ${selected?.type === "center" ? "!bg-brand-50 !text-brand-700 dark:!bg-brand-900/30 dark:!text-brand-300" : ""}`}>
+                <Building2 size={13} /> Rede e grupos
+              </button>
+              <NewGroupButton count={marked.length} onClick={openNewGroup} />
+              <RelayoutButton onConfirm={relayout} />
+            </Overlay>
+            <Overlay className="!static pointer-events-auto rounded-xl bg-white/95 p-1 shadow-lg ring-1 ring-slate-200 dark:bg-gray-900/95 dark:ring-gray-700">
+              <Segmented options={LAYOUT_OPTIONS} value={prefs.layout} onChange={setLayout} />
+            </Overlay>
+          </div>
+
+          {selectedHost && positions[selectedHost.id] && (
+            <FloatingCard
+              label={`Detalhes de ${selectedHost.hostname}`}
+              container={size}
+              offset={(NODE_HALF.w + 12) * shownView.k}
+              anchor={{ x: positions[selectedHost.id].x * shownView.k + shownView.x, y: positions[selectedHost.id].y * shownView.k + shownView.y }}
+            >
+              {hostDetails}
+            </FloatingCard>
+          )}
+          {groupForm && <FloatingCard label="Grupo" container={size}>{groupForm}</FloatingCard>}
+          {selected?.type === "center" && (
+            <FloatingCard label={CENTER.name} container={size}>
+              {centerDetails(() => setSelected(null))}
+            </FloatingCard>
+          )}
+        </>
+      )}
+    </NetworkMap>
+  );
+
+  if (dynamic) {
+    return <div className="h-[calc(100vh-5.75rem)] bg-canvas dark:bg-gray-950 md:h-[calc(100vh-2.25rem)]">{map}{userModal}</div>;
+  }
+
+  return (
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
+      <main className="mx-auto max-w-[1500px] space-y-4 p-4 md:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-gray-100">
+              Hosts
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Demonstração</span>
+            </h1>
+            <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">
+              Computadores da rede da {CENTER.name} e os acessórios ligados a cada um. Dados fictícios por enquanto.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchBox value={search} onChange={setSearch} onEnter={goToFirstMatch} className="w-64 max-w-full" />
+            {mode === "map" && <RelayoutButton onConfirm={relayout} />}
+            <NewGroupButton count={marked.length} onClick={openNewGroup} />
+            <Segmented options={[{ key: "map", label: "Mapa" }, { key: "list", label: "Lista" }]} value={mode} onChange={setMode} />
+            <Segmented options={LAYOUT_OPTIONS} value={prefs.layout} onChange={setLayout} />
+          </div>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <section aria-label={mode === "map" ? "Mapa da rede" : "Lista de hosts"} className="card overflow-hidden">
+            {mode === "map" ? map : (
+              <>
+                {marked.length > 0 && <SelectionBar count={marked.length} onCreate={openNewGroup} onClear={() => setMarked([])} />}
+                <HostList hosts={listed} signals={signals} groups={groups} selectedId={selectedHost?.id} marked={marked} onSelect={onHostClick} />
+              </>
+            )}
+          </section>
+
+          <aside ref={detailsRef} aria-label="Detalhes" className="card h-fit scroll-mt-4 p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+            {hostDetails || groupForm || centerDetails(null)}
+          </aside>
+        </div>
+      </main>
+      {userModal}
+    </div>
+  );
+}

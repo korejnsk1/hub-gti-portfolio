@@ -10,11 +10,12 @@ import {
   LayoutDashboard, BarChart2, LogOut, Users, Crown, Sun, Moon, Building2,
   ChevronDown, ChevronsLeft, ChevronsRight, UserCircle, Ticket, KeyRound,
   ClipboardList, Settings, Tag, Shield, Package, SlidersHorizontal, Monitor,
-  Settings2, Search, X, Calendar, Menu, Store, Lock, Megaphone, Palette, LifeBuoy, GitBranch, Flag, Timer,
+  Settings2, Search, X, Calendar, Menu, Store, Lock, Megaphone, Palette, LifeBuoy, GitBranch, Flag, Timer, Network,
 } from "lucide-react";
 import QuickSearch from "./QuickSearch";
 import { SECTORS_CHANGED, homePath, sectorPath } from "../features/sector/sectorUtils";
 import { sectorIcon } from "../features/sector/sectorIcons";
+import { useHostsModule } from "../features/hosts/hostsModule";
 
 // (movido de AppHeader.jsx, inalterado)
 function LogoMark() {
@@ -88,6 +89,13 @@ function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = 
       )}
     </Link>
   );
+}
+
+// Some do menu com o módulo desligado em Sistema › Zabbix / AD
+function HostsNavItem({ active, expanded, onNavigate }) {
+  const { enabled } = useHostsModule();
+  if (!enabled) return null;
+  return <NavItem to="/painel/hosts" active={active} expanded={expanded} icon={Network} label="Hosts" onNavigate={onNavigate} />;
 }
 
 // ── Conteúdo de navegação compartilhado (desktop aside + drawer mobile) ───────
@@ -253,6 +261,10 @@ function SidebarNavContent({
             </Fragment>
           ))}
         </>
+      )}
+
+      {isAdmin && (
+        <HostsNavItem active={isActive(loc, "/painel/hosts")} expanded={expanded} onNavigate={onNavigate} />
       )}
 
       {isAdmin && (

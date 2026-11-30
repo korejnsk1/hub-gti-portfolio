@@ -1,0 +1,279 @@
+import { useEffect, useRef, useState } from "react";
+import { Building2, Check, Maximize, Minus, Monitor, Plus } from "lucide-react";
+import { CENTER } from "./hostMocks";
+import { groupCircle, hostMatches, zoomAt } from "./hostMap";
+import { AccessoryIcons, HostIndicators, KIND_ICON, MaintenanceBadge, SecurityBadge, STATUS } from "./hostUi";
+
+const DRAG_THRESHOLD = 4;
+// O SVG das linhas e dos círculos fica num quadrado grande em volta da origem: com overflow visível
+// ele desenha além disso também, mas assim o clique na borda do círculo funciona em todo navegador
+const SVG_HALF = 6000;
+
+// Tudo que flutua sobre o mapa (barras, popups) usa isto: o clique e a roda do mouse ficam nele
+// em vez de mover ou dar zoom no mapa
+export function Overlay({ className = "", style, children, ...rest }) {
+  return (
+    <div data-overlay onPointerDown={(e) => e.stopPropagation()} className={`absolute ${className}`} style={style} {...rest}>
+      {children}
+    </div>
+  );
+}
+
+function HostNode({ host, signals, pos, selected, marked, dimmed, dragging, onPointerDown, onClick, onHover }) {
+  const Icon = KIND_ICON[host.kind] ?? Monitor;
+  const s = STATUS[host.status];
+  const highlight = selected || marked;
+  return (
+    <button
+      type="button"
+      onPointerDown={onPointerDown}
+      onClick={onClick}
+      onMouseEnter={() => onHover(host.id)}
+      onMouseLeave={() => onHover(null)}
+      onFocus={() => onHover(host.id)}
+      onBlur={() => onHover(null)}
+      aria-pressed={highlight}
+      aria-label={`${host.hostname}, ${host.ip}, ${s.label}${signals?.maintenance ? ", em manutenção" : ""}${signals?.open.length ? ", aviso de segurança" : ""}${marked ? ", selecionado" : ""}`}
+      style={{ left: pos.x, top: pos.y }}
+      className={`group absolute flex w-[132px] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 rounded-xl p-1.5 text-center outline-none
+        focus-visible:ring-2 focus-visible:ring-brand-500 ${dragging ? "z-20 cursor-grabbing" : "cursor-pointer"} ${dimmed ? "opacity-30" : ""} ${highlight ? "z-10" : ""}
+        ${marked ? "bg-brand-500/10 ring-2 ring-brand-400/70 dark:bg-brand-400/10" : ""}`}
+    >
+      <span className={`rounded-md bg-white/95 px-1.5 py-0.5 leading-tight shadow-sm ring-1 dark:bg-gray-900/95 ${highlight ? "ring-brand-400 dark:ring-brand-500" : "ring-slate-200 dark:ring-gray-700"}`}>
+        <span className="block font-mono text-[10.5px] text-slate-500 dark:text-gray-400">{host.ip}</span>
+        <span className="block max-w-[120px] truncate text-[11px] font-semibold text-slate-800 dark:text-gray-100">{host.hostname}</span>
+      </span>
+      <span className="relative">
+      {/* Ao lado do ícone, fora do quadrado: não apagam junto com a máquina desligada */}
+      <span className="absolute right-full top-1/2 mr-1.5 -translate-y-1/2"><HostIndicators signals={signals} size={18} /></span>
+      <span className={`relative flex h-12 w-12 items-center justify-center rounded-xl border-2 bg-white shadow-sm transition dark:bg-gray-900
+        ${dragging ? "scale-105 shadow-lg" : "group-hover:-translate-y-0.5 group-hover:shadow-md"}
+        ${highlight ? "border-brand-500 text-brand-600 dark:text-brand-400" : "border-slate-200 text-slate-600 dark:border-gray-700 dark:text-gray-300"}
+        ${host.status === "offline" ? "opacity-60" : ""}`}>
+        <Icon size={24} />
+        <span className={`absolute -right-1 -top-1 h-3 w-3 rounded-full ring-2 ring-white dark:ring-gray-900 ${s.dot}`} />
+        {marked && (
+          <span className="absolute -bottom-1.5 -left-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand-600 text-white ring-2 ring-white dark:ring-gray-900">
+            <Check size={10} strokeWidth={3} />
+          </span>
+        )}
+      </span>
+      </span>
+      <AccessoryIcons items={host.accessories} />
+    </button>
+  );
+}
+
+function ToolButton({ label, onClick, children }) {
+  return (
+    <button type="button" onClick={onClick} title={label} aria-label={label}
+      className="flex h-8 w-8 items-center justify-center text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white">
+      {children}
+    </button>
+  );
+}
+
+export default function NetworkMap({
+  hosts, signals = {}, groups, positions, view, size, query, selected, marked = [], className = "", showHint = true, children,
+  onPositions, onView, onResize, onSelectHost, onSelectGroup, onSelectCenter, onClear, onFit,
+}) {
+  const viewportRef = useRef(null);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const positionsRef = useRef(positions);
+  positionsRef.current = positions;
+  const suppressClick = useRef(false);
+  const [hoverId, setHoverId] = useState(null);
+  const [drag, setDrag] = useState(null);
+
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return undefined;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      onResize({ width, height });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [onResize]);
+
+  // A roda do mouse precisa de listener não passivo, senão a página rola junto com o zoom.
+  // Dentro de um popup ela rola o popup.
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return undefined;
+    const onWheel = (e) => {
+      if (e.target.closest?.("[data-overlay]")) return;
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+      onView(zoomAt(viewRef.current, e.clientX - rect.left, e.clientY - rect.top, factor));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [onView]);
+
+  // kind: "pan" (fundo), "nodes" (um host, a ORGAO, a seleção ou todos de um grupo)
+  const begin = (e, kind, ids = [], onTap) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const v = viewRef.current;
+    const start = positionsRef.current;
+    let moved = false;
+
+    const move = (ev) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!moved) {
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+        moved = true;
+        setDrag({ kind, ids });
+      }
+      if (kind === "pan") {
+        onView({ ...v, x: v.x + dx, y: v.y + dy });
+      } else {
+        const next = {};
+        for (const id of ids) next[id] = { x: Math.round(start[id].x + dx / v.k), y: Math.round(start[id].y + dy / v.k) };
+        onPositions((prev) => ({ ...prev, ...next }));
+      }
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      setDrag(null);
+      if (moved) {
+        suppressClick.current = true;
+        setTimeout(() => { suppressClick.current = false; }, 0);
+      } else {
+        onTap?.();
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
+
+  const clickUnlessDragged = (fn) => (e) => { if (!suppressClick.current) fn(e); };
+
+  const center = positions.center;
+  const markedSet = new Set(marked);
+  const circles = groups
+    .map((g) => {
+      const members = g.hostIds.filter((id) => positions[id]);
+      const c = groupCircle(members.map((id) => positions[id]));
+      return c && { ...c, group: g, members };
+    })
+    .filter(Boolean);
+  const selectedHostId = selected?.type === "host" ? selected.id : null;
+  const draggingIds = new Set(drag?.kind === "nodes" ? drag.ids : []);
+  const ready = size.width > 0;
+
+  return (
+    <div
+      ref={viewportRef}
+      onPointerDown={(e) => begin(e, "pan", [], onClear)}
+      className={`hosts-grid relative touch-none select-none overflow-hidden ${drag?.kind === "pan" ? "cursor-grabbing" : "cursor-grab"} ${className}`}
+      style={{ backgroundSize: `${24 * view.k}px ${24 * view.k}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
+    >
+      {ready && (
+        <div className="absolute left-0 top-0" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})`, transformOrigin: "0 0" }}>
+          <svg
+            width={SVG_HALF * 2} height={SVG_HALF * 2} viewBox={`${-SVG_HALF} ${-SVG_HALF} ${SVG_HALF * 2} ${SVG_HALF * 2}`}
+            className="absolute overflow-visible" style={{ left: -SVG_HALF, top: -SVG_HALF, pointerEvents: "none" }} aria-hidden="true"
+          >
+            {circles.map(({ cx, cy, r, group, members }) => (
+              <g key={group.id}>
+                <circle cx={cx} cy={cy} r={r} fill={group.color} fillOpacity={selected?.type === "group" && selected.id === group.id ? 0.16 : 0.09}
+                  stroke={group.color} strokeOpacity={0.75} strokeWidth={2 / Math.max(view.k, 0.5)} strokeDasharray="10 6" />
+                {/* Faixa invisível na borda: é por ela (ou pela etiqueta) que se arrasta o grupo inteiro */}
+                <circle cx={cx} cy={cy} r={r} fill="none" stroke="transparent" strokeWidth={18 / view.k}
+                  style={{ pointerEvents: "stroke", cursor: drag ? "grabbing" : "move" }}
+                  onPointerDown={(e) => begin(e, "nodes", members, () => onSelectGroup(group.id))} />
+              </g>
+            ))}
+            {hosts.map((h) => {
+              const p = positions[h.id];
+              if (!p) return null;
+              const active = h.id === selectedHostId || h.id === hoverId || markedSet.has(h.id);
+              const offline = h.status === "offline";
+              return (
+                <line key={h.id} x1={center.x} y1={center.y} x2={p.x} y2={p.y}
+                  stroke={active ? undefined : STATUS[h.status].line}
+                  strokeWidth={active ? 2.5 : 1.5}
+                  strokeOpacity={!hostMatches(h, query) ? 0.15 : offline ? 0.45 : active ? 1 : 0.7}
+                  strokeDasharray={offline ? "3 5" : "6 6"}
+                  className={`${active ? "stroke-brand-500" : ""} ${offline || drag ? "" : "host-link-flow"}`} />
+              );
+            })}
+          </svg>
+
+          {circles.map(({ cx, cy, r, group, members }) => (
+            <button
+              key={group.id}
+              type="button"
+              onPointerDown={(e) => begin(e, "nodes", members)}
+              onClick={clickUnlessDragged(() => onSelectGroup(group.id))}
+              style={{ left: cx, top: cy - r, backgroundColor: group.color }}
+              className="absolute z-10 inline-flex -translate-x-1/2 -translate-y-1/2 cursor-move items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold text-white shadow-md outline-none focus-visible:ring-2 focus-visible:ring-white"
+              aria-label={`Grupo ${group.name}, ${members.length} hosts`}
+            >
+              {group.name}
+              <span className="rounded-full bg-white/25 px-1.5 text-[10.5px] tabular-nums">{members.length}</span>
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onPointerDown={(e) => begin(e, "nodes", ["center"])}
+            onClick={clickUnlessDragged(onSelectCenter)}
+            aria-label={`${CENTER.name}, centro da rede`}
+            style={{ left: center.x, top: center.y }}
+            className={`absolute flex h-36 w-36 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-full border-4 border-brand-100 bg-brand-600 text-white shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-brand-300 dark:border-brand-900/60 ${draggingIds.has("center") ? "cursor-grabbing" : "cursor-pointer"}`}
+          >
+            <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-brand-400/20 motion-reduce:animate-none" />
+            <Building2 size={30} />
+            <span className="text-base font-bold tracking-wide">{CENTER.name}</span>
+            <span className="font-mono text-[10.5px] text-white/80">{CENTER.network}</span>
+          </button>
+
+          {hosts.map((h) => positions[h.id] && (
+            <HostNode
+              key={h.id}
+              host={h}
+              signals={signals[h.id]}
+              pos={positions[h.id]}
+              selected={h.id === selectedHostId}
+              marked={markedSet.has(h.id)}
+              dimmed={!hostMatches(h, query)}
+              dragging={draggingIds.has(h.id)}
+              // Arrastar um computador selecionado leva a seleção inteira junto
+              onPointerDown={(e) => begin(e, "nodes", markedSet.has(h.id) && !e.shiftKey ? marked : [h.id])}
+              onClick={clickUnlessDragged((e) => onSelectHost(h.id, e.shiftKey))}
+              onHover={setHoverId}
+            />
+          ))}
+        </div>
+      )}
+
+      <Overlay className="bottom-3 right-3 flex items-center divide-x divide-slate-200 overflow-hidden rounded-lg bg-white/95 shadow-md ring-1 ring-slate-200 dark:divide-gray-700 dark:bg-gray-900/95 dark:ring-gray-700">
+        <ToolButton label="Diminuir zoom" onClick={() => onView(zoomAt(view, size.width / 2, size.height / 2, 1 / 1.25))}><Minus size={15} /></ToolButton>
+        <span className="w-12 text-center text-xs tabular-nums text-slate-500 dark:text-gray-400">{Math.round(view.k * 100)}%</span>
+        <ToolButton label="Aumentar zoom" onClick={() => onView(zoomAt(view, size.width / 2, size.height / 2, 1.25))}><Plus size={15} /></ToolButton>
+        <ToolButton label="Enquadrar tudo" onClick={onFit}><Maximize size={14} /></ToolButton>
+      </Overlay>
+      {showHint && (
+        <div className="pointer-events-none absolute bottom-3 left-3 max-w-[calc(100%-13rem)] space-y-1 rounded-md bg-white/85 px-2 py-1.5 text-[11px] text-slate-500 dark:bg-gray-900/85 dark:text-gray-400">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="inline-flex items-center gap-1"><MaintenanceBadge size={14} /> Em manutenção (OS aberta)</span>
+            <span className="inline-flex items-center gap-1"><SecurityBadge size={16} /> Aviso de segurança (Zabbix)</span>
+          </p>
+          <p className="hidden lg:block">Arraste o fundo para mover · roda do mouse para zoom · Shift + clique seleciona vários · arraste a etiqueta ou a borda de um grupo para levá-lo inteiro</p>
+        </div>
+      )}
+      {ready && children}
+    </div>
+  );
+}

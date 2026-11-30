@@ -13,6 +13,7 @@ import Footer from "./components/Footer";
 import AppLayout from "./components/AppLayout";
 import ChunkErrorBoundary from "./components/ChunkErrorBoundary";
 import { isChromeRoute } from "./lib/chromeRoutes";
+import HostsRoute from "./features/hosts/HostsRoute";
 import { SectorManagerRoute, SectorStaffRoute, canViewSector, newRequestPath, sectorPath } from "./features/sector/sectorUtils";
 import "./index.css";
 
@@ -57,6 +58,7 @@ const TicketFlagsPage   = lazy(() => import("./features/ticketFlags/TicketFlagsP
 const SlaSettingsPage   = lazy(() => import("./features/sla/SlaSettingsPage"));
 const AdminAssetCatalogPage = lazy(() => import("./pages/AdminAssetCatalogPage"));
 const CalendarPage      = lazy(() => import("./pages/CalendarPage"));
+const HostsPage         = lazy(() => import("./features/hosts/HostsPage"));
 
 // Módulos de setor (ASCOM e os próximos) — telas genéricas, guiadas pela configuração do módulo
 const SectorPanelPage     = lazy(() => import("./features/sector/SectorPanelPage"));
@@ -235,6 +237,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
 
                         {/* Admin only */}
                         <Route path="/painel/usuarios"         element={<Protected adminOnly><UsersPage /></Protected>} />
+                        <Route path="/painel/hosts"            element={<Protected adminOnly><HostsRoute><HostsPage /></HostsRoute></Protected>} />
                         <Route path="/painel/setores"          element={<Protected adminOnly><DepartmentsPage /></Protected>} />
                         <Route path="/painel/modulos"          element={<Protected adminOnly><ModulesAdminPage /></Protected>} />
                         <Route path="/painel/modulos/novo"     element={<Protected adminOnly><ModuleWizardPage /></Protected>} />

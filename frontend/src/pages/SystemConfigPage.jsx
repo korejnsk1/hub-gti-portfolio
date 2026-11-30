@@ -7,13 +7,15 @@ import WhatsappSettings from "../components/WhatsappSettings";
 import DiscordSettings from "../components/DiscordSettings";
 import SwitchRow from "../components/SwitchRow";
 import { loadOsRules } from "../features/workorders/osRules";
-import { Save, RotateCcw, SlidersHorizontal, Settings2, Webhook, MessageCircle, Bot } from "lucide-react";
+import ZabbixAdSettings from "../components/ZabbixAdSettings";
+import { Save, RotateCcw, SlidersHorizontal, Settings2, Webhook, MessageCircle, Bot, Network } from "lucide-react";
 
 const TABS = [
   { key: "geral",    label: "Geral",    icon: Settings2 },
   { key: "webhooks", label: "Webhooks", icon: Webhook },
   { key: "whatsapp", label: "WhatsApp", icon: MessageCircle },
   { key: "discord",  label: "Discord",  icon: Bot },
+  { key: "zabbix",   label: "Zabbix / AD", icon: Network },
 ];
 
 const DEFAULTS = {
@@ -41,7 +43,8 @@ export default function SystemConfigPage() {
 
   useEffect(() => {
     api.get("/admin/config-flags").then((r) => {
-      const merged = { ...DEFAULTS, ...r.data };
+      // Só as chaves desta aba: salvar a Geral não pode regravar o que outra aba (ex.: Zabbix / AD) mudou
+      const merged = { ...DEFAULTS, ...Object.fromEntries(Object.keys(DEFAULTS).filter((k) => k in r.data).map((k) => [k, r.data[k]])) };
       setFlags(merged);
       setDraft(merged);
     });
@@ -114,6 +117,8 @@ export default function SystemConfigPage() {
           <WhatsappSettings />
         ) : tab === "discord" ? (
           <DiscordSettings />
+        ) : tab === "zabbix" ? (
+          <ZabbixAdSettings />
         ) : !draft ? (
           <div className="flex items-center justify-center py-16">
             <Spinner className="h-8 w-8" />

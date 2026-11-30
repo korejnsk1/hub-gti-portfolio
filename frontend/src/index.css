@@ -215,3 +215,24 @@ html:not(.dark) .auth-scope .field-input {
 html:not(.dark) .auth-scope .field-input:focus {
   background-color: #ffffff;
 }
+
+/* Mapa de hosts: tracejado correndo do centro para o computador ligado */
+@keyframes host-link-flow {
+  to { stroke-dashoffset: -24; }
+}
+.host-link-flow {
+  animation: host-link-flow 1.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-link-flow { animation: none; }
+}
+
+/* Fundo pontilhado do mapa de hosts; tamanho e posição acompanham o zoom e o arrasto (inline) */
+.hosts-grid {
+  background-color: #f8fafc;
+  background-image: radial-gradient(circle, #cbd5e1 1px, transparent 1.2px);
+}
+.dark .hosts-grid {
+  background-color: #0b1120;
+  background-image: radial-gradient(circle, #1f2937 1px, transparent 1.2px);
+}

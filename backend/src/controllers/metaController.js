@@ -2,6 +2,7 @@ import { avatarUrl } from "../utils/avatarPhoto.js";
 import { prisma } from "../config/prisma.js";
 import { GTI_STAFF_WHERE } from "../utils/sector.js";
 import { OS_REQUIRE_TEAM_FLAG, OS_WORK_TIME_FLAG } from "../utils/osRules.js";
+import { HOSTS_ENABLED_FLAG } from "../utils/hostsModule.js";
 import { SLA_POLICY_KEY, parsePolicy, publicSla } from "../utils/sla.js";
 import { createAuditLog } from "./auditController.js";
 
@@ -29,7 +30,7 @@ export async function listTechnicians(req, res) {
 }
 
 export async function getPublicConfig(req, res) {
-  const keys = ["FEEDBACK_ENABLED", "HOME_ALERT_MESSAGE", "EMERGENCY_CONTACT", "MANUAL_TIPS", "WAHA_ENABLED", "WAHA_URL", "WAHA_API_KEY", OS_WORK_TIME_FLAG, OS_REQUIRE_TEAM_FLAG, SLA_POLICY_KEY];
+  const keys = ["FEEDBACK_ENABLED", "HOME_ALERT_MESSAGE", "EMERGENCY_CONTACT", "MANUAL_TIPS", "WAHA_ENABLED", "WAHA_URL", "WAHA_API_KEY", OS_WORK_TIME_FLAG, OS_REQUIRE_TEAM_FLAG, HOSTS_ENABLED_FLAG, SLA_POLICY_KEY];
   const flags = await prisma.configFlag.findMany({ where: { key: { in: keys } } });
   const map = Object.fromEntries(flags.map((f) => [f.key, f.value]));
 
@@ -43,6 +44,7 @@ export async function getPublicConfig(req, res) {
     whatsappEnabled:  map.WAHA_ENABLED === "true" && !!map.WAHA_URL && !!map.WAHA_API_KEY,
     osWorkTimeEnabled: map[OS_WORK_TIME_FLAG] === "true",
     osRequireTeam:     map[OS_REQUIRE_TEAM_FLAG] === "true",
+    hostsEnabled:      map[HOSTS_ENABLED_FLAG] === "true",
     sla:               publicSla(parsePolicy(map[SLA_POLICY_KEY])),
   });
 }
