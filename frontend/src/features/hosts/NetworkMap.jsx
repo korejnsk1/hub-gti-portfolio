@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Building2, Check, Maximize, Minus, Monitor, Plus } from "lucide-react";
-import { CENTER } from "./hostMocks";
 import { groupCircle, hostMatches, zoomAt } from "./hostMap";
 import { AccessoryIcons, HostIndicators, KIND_ICON, MaintenanceBadge, SecurityBadge, STATUS } from "./hostUi";
 
@@ -74,7 +73,7 @@ function ToolButton({ label, onClick, children }) {
 }
 
 export default function NetworkMap({
-  hosts, signals = {}, groups, positions, view, size, query, selected, marked = [], className = "", showHint = true, children,
+  hub, hosts, signals = {}, groups, positions, view, size, query, selected, marked = [], className = "", showHint = true, children,
   onPositions, onView, onResize, onSelectHost, onSelectGroup, onSelectCenter, onClear, onFit,
 }) {
   const viewportRef = useRef(null);
@@ -229,14 +228,14 @@ export default function NetworkMap({
             type="button"
             onPointerDown={(e) => begin(e, "nodes", ["center"])}
             onClick={clickUnlessDragged(onSelectCenter)}
-            aria-label={`${CENTER.name}, centro da rede`}
+            aria-label={`${hub.name}, centro da rede`}
             style={{ left: center.x, top: center.y }}
             className={`absolute flex h-36 w-36 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-1 rounded-full border-4 border-brand-100 bg-brand-600 text-white shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-brand-300 dark:border-brand-900/60 ${draggingIds.has("center") ? "cursor-grabbing" : "cursor-pointer"}`}
           >
             <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-brand-400/20 motion-reduce:animate-none" />
             <Building2 size={30} />
-            <span className="text-base font-bold tracking-wide">{CENTER.name}</span>
-            <span className="font-mono text-[10.5px] text-white/80">{CENTER.network}</span>
+            <span className="text-base font-bold tracking-wide">{hub.name}</span>
+            <span className="font-mono text-[10.5px] text-white/80">{hub.network ?? ""}</span>
           </button>
 
           {hosts.map((h) => positions[h.id] && (

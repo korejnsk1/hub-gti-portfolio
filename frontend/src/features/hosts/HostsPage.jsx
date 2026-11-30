@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Building2, Check, LayoutGrid, Layers, Monitor, Network, Search, Wifi, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Building2, Check, LayoutGrid, Layers, Monitor, Network, RefreshCw, Search, Settings, Wifi, X } from "lucide-react";
 import Segmented from "../../components/kit/Segmented";
 import UserInfoModal from "../../components/UserInfoModal";
 import { useAuth } from "../../context/AuthContext";
 import { api } from "../../lib/api";
-import { CENTER, HOSTS, ZABBIX_ALERTS } from "./hostMocks";
 import { signalsOf } from "./hostSignals";
+import { useHostsData } from "./useHostsData";
 import HostDetails, { Block, Row } from "./HostDetails";
 import {
   DEFAULT_PREFS, NODE_HALF, assignHost, autoLayout, bounds, centerOn, fitView, gather, groupCircle, groupOf,
@@ -79,7 +80,7 @@ function AttentionList({ title, badge, hosts, onPick }) {
   );
 }
 
-function CenterDetails({ hosts, signals, onPick, onClose, children }) {
+function CenterDetails({ center, hosts, signals, onPick, onClose, children }) {
   const count = (st) => hosts.filter((h) => h.status === st).length;
   const inMaintenance = hosts.filter((h) => signals[h.id]?.maintenance);
   const withAlerts = hosts.filter((h) => signals[h.id]?.open.length);
@@ -88,8 +89,8 @@ function CenterDetails({ hosts, signals, onPick, onClose, children }) {
       <header className="flex items-center gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white"><Building2 size={22} /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">{CENTER.name}</h2>
-          <p className="text-xs text-slate-500 dark:text-gray-400">{CENTER.description}</p>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">{center.name}</h2>
+          <p className="text-xs text-slate-500 dark:text-gray-400">{center.description}</p>
         </div>
         {onClose && (
           <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-white/10 dark:hover:text-gray-200">
@@ -98,8 +99,8 @@ function CenterDetails({ hosts, signals, onPick, onClose, children }) {
         )}
       </header>
       <Block title="Rede">
-        <Row icon={Network} label="Faixa" mono>{CENTER.network}</Row>
-        <Row icon={Wifi} label="Gateway" mono>{CENTER.gateway}</Row>
+        <Row icon={Network} label="Faixa" mono>{center.network}</Row>
+        <Row icon={Wifi} label="Gateway" mono>{center.gateway}</Row>
       </Block>
       <Block title="Hosts conectados">
         <div className="grid grid-cols-3 gap-2 text-center">
@@ -180,12 +181,19 @@ function SelectionBar({ count, onCreate, onClear, floating }) {
 
 // Fica salvo só neste navegador, por usuário: grupos, onde cada computador foi colocado, o zoom
 // e o jeito de ver a tela
-function useHostMapState(userId) {
+function useHostMapState(userId, hosts) {
   const saved = useMemo(() => loadMapState(userId), [userId]);
   const [groups, setGroups] = useState(() => saved?.groups ?? []);
-  const [positions, setPositions] = useState(() => withDefaults(saved?.positions, HOSTS, saved?.groups ?? []));
+  const [positions, setPositions] = useState(() => withDefaults(saved?.positions, hosts, saved?.groups ?? []));
   const [view, setView] = useState(() => saved?.view ?? null);
   const [prefs, setPrefs] = useState(() => saved?.prefs ?? DEFAULT_PREFS);
+
+  // Computador que entrou no Zabbix depois de "Atualizar" ganha lugar sem mexer no que já foi arrumado
+  const groupsRef = useRef(groups);
+  groupsRef.current = groups;
+  useEffect(() => {
+    setPositions((prev) => (hosts.every((h) => prev[h.id]) ? prev : withDefaults(prev, hosts, groupsRef.current)));
+  }, [hosts]);
 
   useEffect(() => {
     const t = setTimeout(() => saveMapState(userId, { positions, groups, view, prefs }), 250);
@@ -195,10 +203,58 @@ function useHostMapState(userId) {
   return { groups, setGroups, positions, setPositions, view, setView, prefs, setPrefs };
 }
 
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Manaus", hour: "2-digit", minute: "2-digit" });
+
+function LoadState({ state }) {
+  if (state.status === "loading") {
+    return (
+      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-3 text-sm text-slate-500 dark:text-gray-400">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-600 border-t-transparent" />
+        Buscando os computadores no Zabbix…
+      </div>
+    );
+  }
+  const notReady = state.code === "ZABBIX_NOT_READY";
+  return (
+    <main className="mx-auto max-w-lg p-4 pt-16 md:p-6 md:pt-24">
+      <div className="card space-y-4 p-6 text-center">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"><Network size={24} /></span>
+        <div className="space-y-1">
+          <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">{notReady ? "Zabbix ainda não configurado" : "Não foi possível falar com o Zabbix"}</h1>
+          <p className="text-sm text-slate-500 dark:text-gray-400">{state.error}</p>
+        </div>
+        <div className="flex flex-wrap justify-center gap-2">
+          {!notReady && <button type="button" onClick={state.refresh} className="btn-secondary px-4 py-2 text-sm"><RefreshCw size={15} /> Tentar de novo</button>}
+          <Link to="/painel/sistema?tab=zabbix" className="btn-primary inline-flex px-4 py-2 text-sm"><Settings size={15} /> Configuração do Zabbix</Link>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function SyncInfo({ state }) {
+  const { data, refreshing, error } = state;
+  return (
+    <span className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-gray-400">
+      <span title={`O HUB GTI busca de novo a cada ${data.intervalMin} min`}>Zabbix · atualizado às {fmtTime(data.syncedAt)}</span>
+      <button type="button" onClick={state.refresh} disabled={refreshing} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-brand-600 hover:bg-brand-50 disabled:opacity-50 dark:text-brand-400 dark:hover:bg-brand-900/20">
+        <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} /> {refreshing ? "Atualizando…" : "Atualizar"}
+      </button>
+      {error && <span role="status" className="text-red-600 dark:text-red-400">{error}</span>}
+    </span>
+  );
+}
+
 export default function HostsPage() {
+  const state = useHostsData();
+  if (state.status !== "ok") return <LoadState state={state} />;
+  return <HostsView hosts={state.data.hosts} alerts={state.data.alerts} center={state.data.center} sync={<SyncInfo state={state} />} />;
+}
+
+function HostsView({ hosts, alerts, center, sync }) {
   const auth = useAuth();
   const userId = auth?.user?.id ?? null;
-  const { groups, setGroups, positions, setPositions, view, setView, prefs, setPrefs } = useHostMapState(userId);
+  const { groups, setGroups, positions, setPositions, view, setView, prefs, setPrefs } = useHostMapState(userId, hosts);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const sizeRef = useRef(size);
   const [search, setSearch] = useState("");
@@ -207,7 +263,7 @@ export default function HostsPage() {
   const [openUserId, setOpenUserId] = useState(null);
   const [people, setPeople] = useState({ status: "loading", users: [] });
   const detailsRef = useRef(null);
-  const signals = useMemo(() => Object.fromEntries(HOSTS.map((h) => [h.id, signalsOf(h, ZABBIX_ALERTS)])), []);
+  const signals = useMemo(() => Object.fromEntries(hosts.map((h) => [h.id, signalsOf(h, alerts)])), [hosts, alerts]);
 
   // Pessoas reais do HUB GTI para o histórico de acessos (a tela é só do ADMIN, que pode listar)
   useEffect(() => {
@@ -221,8 +277,8 @@ export default function HostsPage() {
   const shownView = view ?? { x: 0, y: 0, k: 1 };
   const dynamic = prefs.layout === "dynamic";
   const mode = dynamic ? "map" : prefs.mode;
-  const listed = useMemo(() => HOSTS.filter((h) => hostMatches(h, search)), [search]);
-  const selectedHost = selected?.type === "host" ? HOSTS.find((h) => h.id === selected.id) : null;
+  const listed = useMemo(() => hosts.filter((h) => hostMatches(h, search)), [hosts, search]);
+  const selectedHost = selected?.type === "host" ? hosts.find((h) => h.id === selected.id) : null;
   const selectedGroup = selected?.type === "group" ? groups.find((g) => g.id === selected.id) : null;
   const creatingGroup = selected?.type === "new-group";
 
@@ -332,16 +388,16 @@ export default function HostsPage() {
   };
 
   const byDepartment = () => {
-    const next = groupsByDepartment(HOSTS, groups, GROUP_COLORS);
+    const next = groupsByDepartment(hosts, groups, GROUP_COLORS);
     if (next.length === groups.length) return;
-    const pos = autoLayout(HOSTS, next);
+    const pos = autoLayout(hosts, next);
     setGroups(next);
     setPositions(pos);
     fitAll(pos, next);
   };
 
   const relayout = () => {
-    const pos = autoLayout(HOSTS, groups);
+    const pos = autoLayout(hosts, groups);
     setPositions(pos);
     fitAll(pos, groups);
   };
@@ -363,7 +419,7 @@ export default function HostsPage() {
       key={selectedGroup?.id ?? `new-${(selected.seed ?? []).join(",")}`}
       group={selectedGroup}
       groups={groups}
-      hosts={HOSTS}
+      hosts={hosts}
       initialHostIds={selected.seed ?? []}
       onSave={saveGroup}
       onCancel={() => setSelected(null)}
@@ -394,13 +450,14 @@ export default function HostsPage() {
     if (mode === "map") focusPoint(positions[id]);
   };
   const centerDetails = (onClose) => (
-    <CenterDetails hosts={HOSTS} signals={signals} onPick={pickHost} onClose={onClose}>{groupList}</CenterDetails>
+    <CenterDetails center={center} hosts={hosts} signals={signals} onPick={pickHost} onClose={onClose}>{groupList}</CenterDetails>
   );
   const userModal = openUserId && <UserInfoModal userId={openUserId} onClose={() => setOpenUserId(null)} />;
 
   const map = (
     <NetworkMap
-      hosts={HOSTS}
+      hub={center}
+      hosts={hosts}
       signals={signals}
       groups={groups}
       positions={positions}
@@ -452,7 +509,7 @@ export default function HostsPage() {
           )}
           {groupForm && <FloatingCard label="Grupo" container={size}>{groupForm}</FloatingCard>}
           {selected?.type === "center" && (
-            <FloatingCard label={CENTER.name} container={size}>
+            <FloatingCard label={center.name} container={size}>
               {centerDetails(() => setSelected(null))}
             </FloatingCard>
           )}
@@ -470,13 +527,11 @@ export default function HostsPage() {
       <main className="mx-auto max-w-[1500px] space-y-4 p-4 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-gray-100">
-              Hosts
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Demonstração</span>
-            </h1>
+            <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Hosts</h1>
             <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">
-              Computadores da rede da {CENTER.name} e os acessórios ligados a cada um. Dados fictícios por enquanto.
+              {hosts.length} computadores da rede da {center.name} monitorados pelo Zabbix.
             </p>
+            <div className="mt-1">{sync}</div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <SearchBox value={search} onChange={setSearch} onEnter={goToFirstMatch} className="w-64 max-w-full" />

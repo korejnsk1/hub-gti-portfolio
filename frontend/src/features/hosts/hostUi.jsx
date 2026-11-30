@@ -11,6 +11,7 @@ export const STATUS = {
 };
 
 export function AccessoryIcons({ items, size = 12 }) {
+  if (items == null) return null;
   if (!items.length) return <span className="text-[10px] text-slate-400 dark:text-gray-500">sem acessórios</span>;
   return (
     <span className="flex flex-wrap items-center justify-center gap-1">

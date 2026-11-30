@@ -46,6 +46,13 @@ export function mitreUrl(id) {
   return `https://attack.mitre.org/techniques/${m[1]}/${m[2] ? `${m[2]}/` : ""}`;
 }
 
+// Login do Windows (já sem o domínio) → cadastro do HUB GTI cujo e-mail começa com o mesmo nome
+export function hubUserForLogin(login, users) {
+  const key = (login ?? "").trim().toLowerCase();
+  if (!key) return null;
+  return (users ?? []).find((u) => (u.email ?? "").toLowerCase().split("@")[0] === key) ?? null;
+}
+
 // ── Histórico de acessos (fictício, com as pessoas reais do HUB GTI) ─────────────────────────────
 
 export const ACCESS_KIND = {

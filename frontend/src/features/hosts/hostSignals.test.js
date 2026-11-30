@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessHistory, accessPeople, alertsOf, maintenanceOf, mitreUrl, signalsOf } from "./hostSignals";
+import { accessHistory, accessPeople, alertsOf, hubUserForLogin, maintenanceOf, mitreUrl, signalsOf } from "./hostSignals";
 import { HOSTS, ZABBIX_ALERTS } from "./hostMocks";
 
 const byId = (id) => HOSTS.find((h) => h.id === id);
@@ -86,5 +86,15 @@ describe("histórico de acessos", () => {
       { at: "2026-11-30T09:00:00Z", kind: "RDP", user: users[2] },
     ]);
     expect(people.map((p) => [p.user.name, p.count, p.last])).toEqual([["Ana", 2, "2026-11-30T11:00:00Z"], ["Carla", 1, "2026-11-30T09:00:00Z"]]);
+  });
+});
+
+describe("login do Windows → cadastro do HUB GTI", () => {
+  const users = [{ id: 1, name: "Maria Souza", email: "Maria.Souza@orgao.gov.br" }, { id: 2, name: "Sem e-mail", email: null }];
+  it("casa pelo começo do e-mail, sem diferenciar maiúsculas", () => {
+    expect(hubUserForLogin("maria.souza", users)?.id).toBe(1);
+    expect(hubUserForLogin("joao", users)).toBeNull();
+    expect(hubUserForLogin(null, users)).toBeNull();
+    expect(hubUserForLogin("maria.souza", undefined)).toBeNull();
   });
 });

@@ -7,7 +7,7 @@ import Tabs from "../../components/kit/Tabs";
 import Segmented from "../../components/kit/Segmented";
 import { ACCESSORY_LABEL, KIND_LABEL } from "./hostMocks";
 import { groupOf } from "./hostMap";
-import { ACCESS_KIND, OS_STATUS_LABEL, SEVERITY, accessHistory, accessPeople, mitreUrl } from "./hostSignals";
+import { OS_STATUS_LABEL, SEVERITY, hubUserForLogin, mitreUrl } from "./hostSignals";
 import { ACCESSORY_ICON, GroupDot, KIND_ICON, MaintenanceBadge, STATUS, SecurityBadge } from "./hostUi";
 
 export const fmtDate = (iso) => new Date(iso).toLocaleString("pt-BR", {
@@ -55,7 +55,7 @@ function DiskBar({ disk }) {
   const color = pct >= 90 ? "bg-red-500" : pct >= 75 ? "bg-amber-500" : "bg-emerald-500";
   return (
     <div className="space-y-1">
-      <div className="text-slate-800 dark:text-gray-100">{fmtGb(disk.used)} de {fmtGb(disk.total)} <span className="text-slate-400">· {disk.type}</span></div>
+      <div className="text-slate-800 dark:text-gray-100">{fmtGb(disk.used)} de {fmtGb(disk.total)} {disk.type && <span className="text-slate-400">· {disk.type}</span>}</div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-gray-800" role="meter" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Uso do disco">
         <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
       </div>
@@ -110,24 +110,31 @@ function InfoTab({ host, signals, groups, onGroup, onShowZabbix }) {
       <Block title="Rede">
         <Row icon={Network} label="IP" mono>{host.ip}</Row>
         <Row icon={Usb} label="MAC" mono>{host.mac}</Row>
-        <Row icon={host.status === "offline" ? WifiOff : Wifi} label="Última vez">{fmtDate(host.lastSeen)}</Row>
+        <Row icon={host.status === "offline" ? WifiOff : Wifi} label="Última vez">{host.lastSeen ? fmtDate(host.lastSeen) : "sem coleta nas últimas 24h"}</Row>
         <Row icon={Clock} label="Ligado há">{host.uptime ?? "desligado"}</Row>
       </Block>
 
       <Block title="Máquina">
         <Row icon={Icon} label="Tipo">{KIND_LABEL[host.kind]}</Row>
+        <Row icon={Monitor} label="Modelo">{[host.vendor, host.model].filter(Boolean).join(" ") || null}</Row>
         <Row icon={Monitor} label="Sistema">{host.os}</Row>
         <Row icon={Cpu} label="Processador">{host.cpu}</Row>
-        <Row icon={MemoryStick} label="Memória">{host.ram} GB</Row>
-        <Row icon={HardDrive} label="Disco"><DiskBar disk={host.disk} /></Row>
+        <Row icon={MemoryStick} label="Memória">{host.ram ? `${host.ram} GB` : null}</Row>
+        <Row icon={HardDrive} label="Disco">{host.disk && <DiskBar disk={host.disk} />}</Row>
+        {host.agentVersion && <Row icon={Info} label="Agente">Zabbix {host.agentVersion}</Row>}
       </Block>
 
       <Block title="Local e uso">
-        <Row icon={MapPin} label="Setor">{host.department} · {host.nucleo}</Row>
+        <Row icon={MapPin} label="Setor">{[host.department, host.nucleo].filter(Boolean).join(" · ") || null}</Row>
         <Row icon={User} label="Usuário">{host.user}</Row>
-        <Row icon={Building2} label="Tombo" mono>{host.tombo}</Row>
+        <Row icon={Building2} label="Tombo" mono>{host.tombo ?? (host.assetId == null ? "fora do parqueamento" : null)}</Row>
       </Block>
 
+      {host.accessories == null ? (
+        <Block title="Acessórios">
+          <p className="text-sm text-slate-500 dark:text-gray-400">Ainda não coletados pelo Zabbix.</p>
+        </Block>
+      ) : (
       <Block title={`Acessórios (${host.accessories.length})`}>
         {host.accessories.length === 0 ? (
           <p className="text-sm text-slate-500 dark:text-gray-400">Nenhum acessório conectado.</p>
@@ -149,6 +156,7 @@ function InfoTab({ host, signals, groups, onGroup, onShowZabbix }) {
           </ul>
         )}
       </Block>
+      )}
     </div>
   );
 }
@@ -164,58 +172,35 @@ function PersonName({ user, onOpenUser, className = "" }) {
   );
 }
 
+// O Zabbix só informa quem está conectado agora; o histórico de logons depende dos eventos do Windows
 function AccessTab({ host, people, onOpenUser }) {
-  const events = useMemo(() => accessHistory(host, people.users), [host, people.users]);
-  const who = useMemo(() => accessPeople(events), [events]);
-
-  if (people.status === "loading") return <p className="py-6 text-center text-sm text-slate-500 dark:text-gray-400">Carregando as pessoas do HUB GTI…</p>;
-
+  const match = useMemo(() => hubUserForLogin(host.user, people.users), [host.user, people.users]);
   return (
     <div className="space-y-5">
+      <Block title="Conectado agora">
+        {host.user ? (
+          <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5">
+            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+              {initials(match?.name ?? host.user)}
+            </span>
+            <span className="min-w-0 flex-1 text-sm">
+              {match
+                ? <PersonName user={{ id: match.id, name: match.name }} onOpenUser={onOpenUser} className="block max-w-full truncate text-left" />
+                : <span className="block font-medium text-slate-800 dark:text-gray-100">{host.user}</span>}
+              <span className="block truncate text-xs text-slate-500 dark:text-gray-400">
+                {match ? `${host.user} · ${match.department?.name ?? "Sem setor"}` : "Sem cadastro no HUB GTI com este login"}
+                {host.status === "offline" && " · última leitura antes de desligar"}
+              </span>
+            </span>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500 dark:text-gray-400">Ninguém conectado no console (ou o Zabbix não informou).</p>
+        )}
+      </Block>
       <p className="flex gap-1.5 rounded-lg bg-slate-50 px-2.5 py-2 text-[11px] text-slate-500 dark:bg-gray-800/60 dark:text-gray-400">
         <Info size={13} className="mt-px shrink-0" />
-        {people.status === "error"
-          ? "Não deu para carregar as pessoas do HUB GTI; mostrando os nomes de usuário da máquina."
-          : "Acessos de demonstração, com pessoas cadastradas no HUB GTI. Clique no nome para abrir o cadastro."}
+        O histórico de acessos ainda não é coletado. Ele depende dos eventos de logon do Windows (4624/4625) chegarem ao Zabbix.
       </p>
-
-      <Block title={`Quem acessou (${who.length})`}>
-        <ul className="space-y-1">
-          {who.map(({ user, count, last }) => (
-            <li key={user.id ?? user.name} className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5">
-              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
-                {initials(user.name)}
-              </span>
-              <span className="min-w-0 flex-1 text-sm">
-                <PersonName user={user} onOpenUser={onOpenUser} className="block max-w-full truncate text-left" />
-                <span className="block truncate text-xs text-slate-500 dark:text-gray-400">{user.department ?? "Sem setor"} · último em {fmtShort(last)}</span>
-              </span>
-              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] tabular-nums text-slate-600 dark:bg-gray-800 dark:text-gray-300" title="Acessos no período">{count}×</span>
-            </li>
-          ))}
-        </ul>
-      </Block>
-
-      <Block title={`Linha do tempo (${events.length})`}>
-        <ol className="relative space-y-3 border-l border-slate-200 pl-4 dark:border-gray-700">
-          {events.map((e) => {
-            const kind = ACCESS_KIND[e.kind];
-            return (
-              <li key={e.id} className="relative text-sm">
-                <span aria-hidden="true" className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-gray-900 ${kind.fail ? "bg-red-500" : "bg-slate-300 dark:bg-gray-600"}`} />
-                <div className="flex flex-wrap items-baseline gap-x-2">
-                  <time dateTime={e.at} className="text-xs tabular-nums text-slate-400 dark:text-gray-500">{fmtShort(e.at)}</time>
-                  <span className={`text-xs font-medium ${kind.fail ? "text-red-600 dark:text-red-400" : "text-slate-600 dark:text-gray-300"}`}>{kind.label}</span>
-                </div>
-                <div className="flex flex-wrap items-baseline gap-x-1.5">
-                  <PersonName user={e.user} onOpenUser={onOpenUser} />
-                  <span className="text-xs text-slate-400 dark:text-gray-500">· {e.source === "Console" ? "no próprio computador" : <>de <span className="font-mono">{e.source}</span></>}</span>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      </Block>
     </div>
   );
 }
@@ -274,10 +259,12 @@ function ZabbixTab({ signals }) {
               </div>
               <p className="text-sm font-medium text-slate-800 dark:text-gray-100">{a.name}</p>
               {a.detail && <p className="text-xs text-slate-500 dark:text-gray-400">{a.detail}</p>}
-              <div className="flex flex-col items-start gap-1">
-                <MitreLink kind="Tática" id={a.tactic.id} name={a.tactic.name} />
-                <MitreLink kind="Técnica" id={a.technique.id} name={a.technique.name} />
-              </div>
+              {(a.tactic || a.technique) && (
+                <div className="flex flex-col items-start gap-1">
+                  {a.tactic && <MitreLink kind="Tática" id={a.tactic.id} name={a.tactic.name} />}
+                  {a.technique && <MitreLink kind="Técnica" id={a.technique.id} name={a.technique.name} />}
+                </div>
+              )}
               <p className="text-[11px] text-slate-400 dark:text-gray-500">
                 Evento #{a.eventId}{a.resolvedAt ? ` · resolvido em ${fmtShort(a.resolvedAt)}` : ""}
               </p>
