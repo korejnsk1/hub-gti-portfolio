@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GENERIC_PREFIX, OTHERS_PREFIX, groupKeyOf, planAutoGroups, sectorOfHostname } from "../src/utils/hostGroups.js";
+import { GENERIC_PREFIX, OTHERS_PREFIX, departmentIndex, groupKeyOf, planAutoGroups, resolveSector, sectorOfHostname } from "../src/utils/hostGroups.js";
 
 describe("agrupamento pelo nome do computador", () => {
   it("usa o prefixo antes do hífen; nomes do Windows e sem hífen são genéricos", () => {
@@ -56,5 +56,35 @@ describe("agrupamento pelo nome do computador", () => {
   it("não repete o nome de um grupo que já existe", () => {
     const plan = planAutoGroups(["GTI-1", "GTI-2"], [{ id: 1, name: "gti", prefix: null, hostnames: [] }]);
     expect(plan.create[0].name).toBe("GTI (nome)");
+  });
+});
+
+describe("setores do HUB no agrupamento", () => {
+  const index = departmentIndex(["ASCOM", "Protocolo", "Recepção ORGAO", "GTRAN", "GTI", "SEDH", "CIPDI"]);
+
+  it("sigla igual ou variante conhecida vira o setor cadastrado no HUB", () => {
+    expect(groupKeyOf("ORG-ASCOM003", index)).toMatchObject({ name: "ASCOM", hub: true });
+    expect(groupKeyOf("ORG-ASCOMM002", index)).toMatchObject({ name: "ASCOM", hub: true });
+    expect(groupKeyOf("ORG-PROT001", index)).toMatchObject({ key: "PROTOCOLO", name: "Protocolo" });
+    expect(groupKeyOf("ORG-RCP002", index)).toMatchObject({ name: "Recepção ORGAO" });
+    expect(groupKeyOf("ORG-GTRANS001", index).name).toBe("GTRAN");
+    expect(sectorOfHostname("SEDH-GDG002", index)).toBe("SEDH");
+  });
+
+  it("variante só vale se o setor existir no HUB; sem o HUB, fica a sigla", () => {
+    expect(groupKeyOf("ORG-GCONT002", index)).toMatchObject({ key: "GCONT", name: "GCONT", sector: true });
+    expect(groupKeyOf("ORG-PROT001")).toMatchObject({ key: "PROT", name: "PROT" });
+    expect(groupKeyOf("ORG-SECDH01", index).name).toBe("SECDH");
+    expect(resolveSector("CDF", index)).toBeNull();
+  });
+
+  it("setor do HUB fora da sede é grupo mesmo com um computador só; variantes juntam no mesmo grupo", () => {
+    const plan = planAutoGroups(["CIPDI-001", "PPD-1", "ORG-ASCOM001", "ORG-ASCOMM002", "ORG-PROT001", "ORG-PROT003"], [], 2, index);
+    expect(plan.create.map((g) => [g.name, g.hostnames])).toEqual([
+      ["Outros", ["PPD-1"]],
+      ["ASCOM", ["ORG-ASCOM001", "ORG-ASCOMM002"]],
+      ["CIPDI", ["CIPDI-001"]],
+      ["Protocolo", ["ORG-PROT001", "ORG-PROT003"]],
+    ]);
   });
 });

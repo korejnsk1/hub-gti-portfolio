@@ -1,6 +1,6 @@
 import { prisma } from "../config/prisma.js";
 import { isValidCpf, stripCpf } from "./cpf.js";
-import { sectorOfHostname } from "./hostGroups.js";
+import { hubDepartmentIndex, sectorOfHostname } from "./hostGroups.js";
 
 // Integração com o Zabbix (Configurações › Sistema › Zabbix / AD). Só leitura: o usuário da API precisa
 // de hostgroup.get, host.get, item.get, problem.get e trigger.get. O token nunca volta para o navegador.
@@ -196,7 +196,7 @@ export function pickIp(wmiValue, interfaceIp) {
   return all.find((x) => net(x) === net(interfaceIp)) ?? all[0] ?? interfaceIp ?? null;
 }
 
-export function mapHost(h, data, { now, groupNames, asset, maintenance, problems }) {
+export function mapHost(h, data, { now, groupNames, asset, maintenance, problems, deptIndex = null }) {
   const d = data ?? {};
   const val = (f) => d[f]?.value || null;
   const pingClock = d.ping?.clock ?? 0;
@@ -217,7 +217,7 @@ export function mapHost(h, data, { now, groupNames, asset, maintenance, problems
       kind: kindOf({ chassis: val("chassis"), os, groups: groupNames }),
       status: online ? (other.some((o) => o.severity >= 4) ? "warning" : "online") : "offline",
       lastSeen: pingClock ? new Date(pingClock * 1000).toISOString() : null,
-      department: asset?.setor || sectorOfHostname(h.host) || "Sem setor",
+      department: asset?.setor || sectorOfHostname(h.host, deptIndex) || "Sem setor",
       nucleo: null,
       user: loginOf(val("user")),
       os,
@@ -341,13 +341,13 @@ export async function buildHosts(cfg, now = Math.floor(Date.now() / 1000)) {
     const hid = triggerHost[p.objectid];
     if (hid) (problemsByHost[hid] ??= []).push(p);
   }
-  const hub = await hubContext(hosts.map((h) => h.host));
+  const [hub, deptIndex] = await Promise.all([hubContext(hosts.map((h) => h.host)), hubDepartmentIndex()]);
 
   const out = { hosts: [], alerts: {} };
   for (const h of hosts) {
     const ctx = hub.get(h.host.toUpperCase());
     const { host, alerts } = mapHost(h, data[h.hostid], {
-      now, groupNames: (h.hostgroups ?? []).map((g) => g.name), asset: ctx?.asset, maintenance: ctx?.maintenance,
+      now, groupNames: (h.hostgroups ?? []).map((g) => g.name), asset: ctx?.asset, maintenance: ctx?.maintenance, deptIndex,
       problems: problemsByHost[h.hostid],
     });
     out.hosts.push(host);

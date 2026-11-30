@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Building2, Check, LayoutGrid, Layers, Monitor, Network, RefreshCw, Search, Settings, Wifi, X } from "lucide-react";
+import { AlertTriangle, Building2, Check, LayoutGrid, Layers, Maximize2, Minimize2, Monitor, Network, RefreshCw, Search, Settings, Wifi, X } from "lucide-react";
 import Segmented from "../../components/kit/Segmented";
 import UserInfoModal from "../../components/UserInfoModal";
 import { useAuth } from "../../context/AuthContext";
+import { useSidebar } from "../../context/SidebarContext";
 import { useToast } from "../../context/ToastContext";
 import { api } from "../../lib/api";
 import { signalsOf } from "./hostSignals";
@@ -212,6 +213,42 @@ function RelayoutButton({ onConfirm }) {
   );
 }
 
+function FullscreenButton({ on, onToggle }) {
+  return (
+    <button type="button" onClick={onToggle} aria-pressed={on} className="btn-secondary px-3 py-1.5 text-xs"
+      title={on ? "Volta à tela normal (Esc)" : "Mapa na janela inteira, sem a barra lateral"}>
+      {on ? <Minimize2 size={13} /> : <Maximize2 size={13} />} {on ? "Sair da tela cheia" : "Tela cheia"}
+    </button>
+  );
+}
+
+// Tela cheia: esconde a barra lateral do app e pede tela cheia ao navegador (sai com Esc ou pelo botão)
+function useFullscreen() {
+  const sidebar = useSidebar();
+  const setHidden = sidebar?.setHidden;
+  const [on, setOn] = useState(false);
+
+  useEffect(() => {
+    setHidden?.(on);
+    if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    if (!on && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }, [on, setHidden]);
+
+  // Esc do navegador (ou F11) sai da tela cheia dele: o mapa volta junto
+  useEffect(() => {
+    const onChange = () => { if (!document.fullscreenElement) setOn(false); };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  useEffect(() => () => {
+    setHidden?.(false);
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }, [setHidden]);
+
+  return [on, () => setOn((v) => !v)];
+}
+
 function NewGroupButton({ count, onClick }) {
   return (
     <button type="button" onClick={onClick} className={`${count ? "btn-primary" : "btn-secondary"} px-3 py-1.5 text-xs`}
@@ -359,7 +396,8 @@ function HostsView({ hosts, alerts, center, serverGroups, networks, onReload, sy
   }, []);
 
   const shownView = view ?? { x: 0, y: 0, k: 1 };
-  const dynamic = prefs.layout === "dynamic";
+  const [full, toggleFull] = useFullscreen();
+  const dynamic = prefs.layout === "dynamic" || full;
   const mode = dynamic ? "map" : prefs.mode;
   const groupByHost = useMemo(() => new Map(groups.flatMap((g) => g.hostIds.map((id) => [id, g]))), [groups]);
   const listed = useMemo(
@@ -615,10 +653,11 @@ function HostsView({ hosts, alerts, center, serverGroups, networks, onReload, sy
               </button>
               <NewGroupButton count={marked.length} onClick={openNewGroup} />
               <RelayoutButton onConfirm={relayout} />
+              <FullscreenButton on={full} onToggle={toggleFull} />
               {filterBar("w-full border-t border-slate-100 pt-2 dark:border-gray-800")}
             </Overlay>
             <Overlay className="!static pointer-events-auto rounded-xl bg-white/95 p-1 shadow-lg ring-1 ring-slate-200 dark:bg-gray-900/95 dark:ring-gray-700">
-              <Segmented options={LAYOUT_OPTIONS} value={prefs.layout} onChange={setLayout} />
+              {full ? <div className="px-1">{sync}</div> : <Segmented options={LAYOUT_OPTIONS} value={prefs.layout} onChange={setLayout} />}
             </Overlay>
           </div>
 
@@ -645,7 +684,11 @@ function HostsView({ hosts, alerts, center, serverGroups, networks, onReload, sy
   );
 
   if (dynamic) {
-    return <div className="h-[calc(100vh-5.75rem)] bg-canvas dark:bg-gray-950 md:h-[calc(100vh-2.25rem)]">{map}{userModal}</div>;
+    return (
+      <div className={full ? "fixed inset-0 z-40 bg-canvas dark:bg-gray-950" : "h-[calc(100vh-5.75rem)] bg-canvas dark:bg-gray-950 md:h-[calc(100vh-2.25rem)]"}>
+        {map}{userModal}
+      </div>
+    );
   }
 
   return (
@@ -662,6 +705,7 @@ function HostsView({ hosts, alerts, center, serverGroups, networks, onReload, sy
           <div className="flex flex-wrap items-center gap-2">
             {searchBox("w-72 max-w-full")}
             {mode === "map" && <RelayoutButton onConfirm={relayout} />}
+            <FullscreenButton on={full} onToggle={toggleFull} />
             <NewGroupButton count={marked.length} onClick={openNewGroup} />
             <Segmented options={[{ key: "map", label: "Mapa" }, { key: "list", label: "Lista" }]} value={mode} onChange={setMode} />
             <Segmented options={LAYOUT_OPTIONS} value={prefs.layout} onChange={setLayout} />

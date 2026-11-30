@@ -17,15 +17,15 @@ function ContentSpinner() {
 }
 
 export default function AppLayout() {
-  const { collapsed, toggleCollapsed } = useSidebar();
+  const { collapsed, toggleCollapsed, hidden } = useSidebar();
   const { pathname } = useLocation();
 
   return (
     <PeekProvider>
       <DockProvider>
         <div className="min-h-screen bg-canvas dark:bg-gray-950">
-          <AppSidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
-          <div className={`transition-[padding] duration-200 ${collapsed ? "md:pl-16" : "md:pl-64"}`}>
+          {!hidden && <AppSidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />}
+          <div className={`transition-[padding] duration-200 ${hidden ? "" : collapsed ? "md:pl-16" : "md:pl-64"}`}>
             <Suspense fallback={<ContentSpinner />}>
               {/* A página entra com um leve fade + subida a cada troca de rota */}
               <div key={pathname} className="motion-rise">
