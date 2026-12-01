@@ -192,6 +192,9 @@ export default function NetworkMap({
     <div
       ref={viewportRef}
       onPointerDown={(e) => begin(e, "pan", [], onClear)}
+      // overflow-hidden ainda deixa o navegador rolar a área (foco num computador fora da tela,
+      // arrastar selecionando texto): rolada, as barras e o popup saem do lugar. O mapa só anda pelo pan.
+      onScroll={(e) => { const el = e.currentTarget; if (el.scrollLeft || el.scrollTop) { el.scrollLeft = 0; el.scrollTop = 0; } }}
       className={`hosts-grid relative touch-none select-none overflow-hidden ${drag?.kind === "pan" ? "cursor-grabbing" : "cursor-grab"} ${className}`}
       style={{ backgroundSize: `${24 * view.k}px ${24 * view.k}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
     >

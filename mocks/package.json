@@ -1,0 +1,15 @@
+{
+  "name": "hubgti-mocks",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Simulador local da API do Zabbix 7 (JSON-RPC) para testar a aba Hosts do HUB GTI fora da rede da ORGAO",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "smoke": "node src/smoke.js"
+  },
+  "dependencies": {
+    "mysql2": "3.11.3"
+  }
+}

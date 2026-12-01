@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Building2, Check, LayoutGrid, Layers, Maximize2, Minimize2, Monitor, Network, RefreshCw, Search, Settings, Wifi, X } from "lucide-react";
+import { AlertTriangle, Building2, Check, LayoutGrid, Layers, Maximize2, Minimize2, Monitor, Network, RefreshCw, Search, Settings, ShieldCheck, Wifi, X } from "lucide-react";
 import Segmented from "../../components/kit/Segmented";
 import UserInfoModal from "../../components/UserInfoModal";
 import { useAuth } from "../../context/AuthContext";
@@ -19,6 +19,8 @@ import NetworkMap, { Overlay } from "./NetworkMap";
 import FloatingCard from "./FloatingCard";
 import { GroupForm, GroupList } from "./GroupsPanel";
 import { NetworkForm, NetworkList } from "./NetworksPanel";
+import HostsTabs, { useHostsTab } from "./HostsTabs";
+import AdManagement from "./ad/AdManagement";
 
 const LAYOUT_OPTIONS = [{ key: "standard", label: "Padrão" }, { key: "dynamic", label: "Dinâmica" }];
 
@@ -360,8 +362,38 @@ function SyncInfo({ state }) {
 }
 
 export default function HostsPage() {
+  const [tab] = useHostsTab();
+  return tab === "ad" ? <AdPage /> : <HostsMapPage />;
+}
+
+// O AD não depende do Zabbix: a aba abre mesmo com o Zabbix fora ou sem configuração
+function AdPage() {
+  const [openUserId, setOpenUserId] = useState(null);
+  return (
+    <div className="min-h-screen bg-canvas dark:bg-gray-950">
+      <main className="mx-auto max-w-[1500px] space-y-4 p-4 md:p-6">
+        <div>
+          <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Hosts</h1>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">Contas e grupos do Active Directory.</p>
+        </div>
+        <HostsTabs />
+        <AdManagement onOpenHubUser={setOpenUserId} />
+      </main>
+      {openUserId && <UserInfoModal userId={openUserId} onClose={() => setOpenUserId(null)} />}
+    </div>
+  );
+}
+
+function HostsMapPage() {
   const state = useHostsData();
-  if (state.status !== "ok") return <LoadState state={state} />;
+  if (state.status !== "ok") {
+    return (
+      <div className="min-h-screen bg-canvas dark:bg-gray-950">
+        <div className="mx-auto max-w-[1500px] px-4 pt-4 md:px-6 md:pt-6"><HostsTabs /></div>
+        <LoadState state={state} />
+      </div>
+    );
+  }
   return (
     <HostsView hosts={state.data.hosts} alerts={state.data.alerts} center={state.data.center} serverGroups={state.data.groups}
       networks={state.data.networks ?? NO_NETWORKS} onReload={state.reload} sync={<SyncInfo state={state} />} />
@@ -654,6 +686,9 @@ function HostsView({ hosts, alerts, center, serverGroups, networks, onReload, sy
               <NewGroupButton count={marked.length} onClick={openNewGroup} />
               <RelayoutButton onConfirm={relayout} />
               <FullscreenButton on={full} onToggle={toggleFull} />
+              {!full && (
+                <Link to="/painel/hosts?aba=ad" className="btn-secondary px-3 py-1.5 text-xs"><ShieldCheck size={13} /> Gerenciamento AD</Link>
+              )}
               {filterBar("w-full border-t border-slate-100 pt-2 dark:border-gray-800")}
             </Overlay>
             <Overlay className="!static pointer-events-auto rounded-xl bg-white/95 p-1 shadow-lg ring-1 ring-slate-200 dark:bg-gray-900/95 dark:ring-gray-700">
@@ -664,6 +699,7 @@ function HostsView({ hosts, alerts, center, serverGroups, networks, onReload, sy
           {selectedHost && positions[selectedHost.id] && (
             <FloatingCard
               label={`Detalhes de ${selectedHost.hostname}`}
+              resetKey={selectedHost.id}
               container={size}
               offset={(NODE_HALF.w + 12) * shownView.k}
               anchor={{ x: positions[selectedHost.id].x * shownView.k + shownView.x, y: positions[selectedHost.id].y * shownView.k + shownView.y }}
@@ -711,6 +747,8 @@ function HostsView({ hosts, alerts, center, serverGroups, networks, onReload, sy
             <Segmented options={LAYOUT_OPTIONS} value={prefs.layout} onChange={setLayout} />
           </div>
         </div>
+
+        <HostsTabs />
 
         {filterBar()}
 

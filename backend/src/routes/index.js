@@ -45,6 +45,7 @@ import { getDiscordSettings, retryDiscord, sendDigestNow, setDiscordSettings, te
 import {
   autoGroupHosts, createHostGroup, createHostNetwork, deleteHostGroup, deleteHostNetwork, getZabbixSettings, listHosts, setHostGroup, setZabbixSettings, testZabbix, updateHostGroup, updateHostNetwork,
 } from "../controllers/hostsController.js";
+import { getAdSettings, setAdSettings } from "../controllers/adController.js";
 import { discordInteractions, linkDiscord, peekDiscordLink, unlinkDiscord } from "../controllers/discordInteractionController.js";
 import { getWahaSettings, setWahaSettings, testWaha, pokeTicket, notifyResetWhatsapp } from "../controllers/wahaController.js";
 import {
@@ -423,6 +424,8 @@ router.post("/admin/discord/digest", authRequired, requireRole("ADMIN"), sendDig
 router.get("/admin/zabbix",        authRequired, requireRole("ADMIN"), getZabbixSettings);
 router.put("/admin/zabbix",        authRequired, requireRole("ADMIN"), setZabbixSettings);
 router.post("/admin/zabbix/test",  authRequired, requireRole("ADMIN"), testZabbix);
+router.get("/admin/ad",            authRequired, requireRole("ADMIN"), getAdSettings);
+router.put("/admin/ad",            authRequired, requireRole("ADMIN"), setAdSettings);
 router.get("/hosts",               authRequired, requireRole("ADMIN"), listHosts);
 router.post("/hosts/groups/auto",   authRequired, requireRole("ADMIN"), autoGroupHosts);
 router.post("/hosts/groups",        authRequired, requireRole("ADMIN"), createHostGroup);

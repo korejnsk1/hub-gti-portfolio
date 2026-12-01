@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { Spinner } from "./ui";
 import SwitchRow from "./SwitchRow";
 import { HOSTS_FLAG_KEY, setHostsModuleEnabled } from "../features/hosts/hostsModule";
+import { setAdConfig } from "../features/hosts/ad/adConfig";
 
 function Section({ icon: Icon, title, children, disabled }) {
   return (
@@ -175,18 +176,103 @@ export default function ZabbixAdSettings() {
 
       <ZabbixSection />
 
-      <Section icon={Server} title="Active Directory (LDAP) · em breve" disabled>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="ad-server" label="Servidor (LDAPS)" placeholder="ldaps://dc01.orgao.local:636" mono disabled />
-          <Field id="ad-basedn" label="Base DN" placeholder="DC=orgao,DC=local" mono disabled />
-          <Field id="ad-ou" label="OU dos computadores" placeholder="OU=Computadores,DC=orgao,DC=local" mono disabled />
-          <Field id="ad-user" label="Conta de serviço" placeholder="svc-hubgti@orgao.local" mono disabled />
-          <Field id="ad-pass" label="Senha da conta de serviço" type="password" placeholder="••••••••••••" disabled />
-        </div>
-        <div className="flex justify-end">
-          <button type="button" disabled className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50"><KeyRound size={13} /> Testar conexão</button>
-        </div>
-      </Section>
+      <AdSection />
     </div>
+  );
+}
+
+const AD_FIELDS = ["mode", "server", "netbios", "baseDn", "upnSuffix", "usersOu", "groupsOu", "verifyTls", "idleMin"];
+
+function AdSection() {
+  const [saved, setSaved] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState({ type: "", text: "" });
+
+  const fill = (s) => {
+    setSaved(s);
+    setDraft(Object.fromEntries(AD_FIELDS.map((k) => [k, s[k]])));
+  };
+
+  useEffect(() => {
+    api.get("/admin/ad").then((r) => fill(r.data)).catch(() => setMsg({ type: "error", text: "Erro ao carregar a configuração do AD" }));
+  }, []);
+
+  if (!draft) {
+    return (
+      <Section icon={Server} title="Active Directory (LDAPS)">
+        {msg.text ? <p className="text-sm text-red-600 dark:text-red-400">{msg.text}</p> : <div className="flex justify-center py-6"><Spinner className="h-6 w-6" /></div>}
+      </Section>
+    );
+  }
+
+  const set = (k) => (v) => { setDraft((d) => ({ ...d, [k]: v })); setMsg({ type: "", text: "" }); };
+  const dirty = AD_FIELDS.some((k) => String(draft[k]).trim() !== String(saved[k]));
+
+  async function save() {
+    setBusy(true);
+    setMsg({ type: "", text: "" });
+    try {
+      const body = Object.fromEntries(AD_FIELDS.map((k) => [k, typeof draft[k] === "string" ? draft[k].trim() : draft[k]]));
+      const r = await api.put("/admin/ad", body);
+      fill(r.data);
+      setAdConfig(r.data);
+      setMsg({ type: "ok", text: "Configuração salva" });
+    } catch (ex) {
+      setMsg({ type: "error", text: ex.response?.data?.error || "Erro ao salvar" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section icon={Server} title="Active Directory (LDAPS)">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1 sm:col-span-2">
+          <label className="field-label" htmlFor="ad-mode">Modo</label>
+          <select id="ad-mode" className="field-input" value={draft.mode} onChange={(e) => set("mode")(e.target.value)}>
+            <option value="mock">Demonstração local (diretório de exemplo)</option>
+            <option value="ldaps" disabled>LDAPS no controlador de domínio</option>
+          </select>
+          <p className="text-[11px] text-slate-400 dark:text-gray-500">Na demonstração as contas vêm do cadastro do HUB e nenhuma ação chega ao AD.</p>
+        </div>
+        <Field id="ad-server" label="Servidor (LDAPS)" placeholder="ldaps://dc01.orgao.local:636" mono value={draft.server} onChange={set("server")}
+          hint="Só LDAPS: a senha de quem entra passa por essa conexão." />
+        <Field id="ad-netbios" label="Domínio (NetBIOS)" placeholder="ORGAO" mono value={draft.netbios} onChange={set("netbios")}
+          hint="Aparece antes do login: ORGAO\CPF." />
+        <Field id="ad-basedn" label="Base DN" placeholder="DC=orgao,DC=local" mono value={draft.baseDn} onChange={set("baseDn")} />
+        <Field id="ad-upn" label="Sufixo UPN" placeholder="orgao.local" mono value={draft.upnSuffix} onChange={set("upnSuffix")}
+          hint="Login alternativo: CPF@orgao.local." />
+        <Field id="ad-users-ou" label="OU de usuários" placeholder="OU=Usuarios,DC=orgao,DC=local" mono value={draft.usersOu} onChange={set("usersOu")} />
+        <Field id="ad-groups-ou" label="OU de grupos" placeholder="OU=Grupos,DC=orgao,DC=local" mono value={draft.groupsOu} onChange={set("groupsOu")} />
+        <div className="space-y-1">
+          <label className="field-label" htmlFor="ad-idle">Sessão cai depois de</label>
+          <select id="ad-idle" className="field-input" value={draft.idleMin} onChange={(e) => set("idleMin")(Number(e.target.value))}>
+            {saved.idleOptions.map((m) => <option key={m} value={m}>{m} min sem uso</option>)}
+          </select>
+        </div>
+        <div className="flex items-end pb-1">
+          <SwitchRow
+            title="Conferir o certificado do servidor"
+            description="Desligue só em teste, com certificado próprio do laboratório."
+            checked={!!draft.verifyTls}
+            onChange={set("verifyTls")}
+          />
+        </div>
+      </div>
+
+      <p className="flex items-start gap-1.5 text-[11px] text-slate-500 dark:text-gray-400">
+        <KeyRound size={12} className="mt-0.5 shrink-0" />
+        Cada administrador entra com a própria conta do AD na aba Hosts › Gerenciamento AD. O HUB não guarda senha do AD.
+      </p>
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {msg.text && <span role="status" className={`mr-auto text-xs ${msg.type === "error" ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{msg.text}</span>}
+        <Link to="/painel/hosts?aba=ad" className="btn-secondary px-3 py-1.5 text-xs"><ExternalLink size={13} /> Abrir Gerenciamento AD</Link>
+        <button type="button" onClick={save} disabled={busy || !dirty} className="btn-primary px-3 py-1.5 text-xs disabled:opacity-40">
+          {busy ? <Spinner className="h-3.5 w-3.5" /> : <Save size={13} />} Salvar
+        </button>
+      </div>
+    </Section>
   );
 }

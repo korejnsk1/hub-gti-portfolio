@@ -25,6 +25,8 @@ export const ACTION_LABELS = {
   REOPEN:                 "Chamado reaberto",
   WHATSAPP_POKE:          "Solicitante cutucado (WhatsApp)",
   DISCORD_CONFIG:         "Discord: configuração alterada",
+  ZABBIX_CONFIG:          "Zabbix: configuração alterada",
+  AD_CONFIG:              "AD: configuração alterada",
   DISCORD_LINK:           "Discord: conta vinculada/desvinculada",
   // SLA
   SLA_POLICY:             "SLA: política alterada",

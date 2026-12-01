@@ -72,6 +72,28 @@ services:
     networks:
       - helpdesk-net
 
+  # ── Simulador do Zabbix (só para testes locais; não sobe sem o profile) ─
+  # docker compose --profile mocks up -d --build mocks  → ver mocks/README.md
+  mocks:
+    build:
+      context: ./mocks
+    container_name: helpdesk-mocks
+    profiles: ["mocks"]
+    restart: unless-stopped
+    environment:
+      ZABBIX_MOCK_TOKEN: ${ZABBIX_MOCK_TOKEN:-hubgti-mock-token}
+      # Pessoas reais do banco local como usuários logados nos computadores (vazio = nomes gerados)
+      MOCK_HUB_DB_URL: "mysql://root:${MYSQL_ROOT_PASSWORD}@mysql:3306/helpdesk_orgao"
+    ports:
+      - "8089:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      helpdesk-net:
+        aliases:
+          - zabbix-mock
+
 networks:
   helpdesk-net:
     driver: bridge
