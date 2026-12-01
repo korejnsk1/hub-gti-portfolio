@@ -31,38 +31,61 @@ export function resolveSector(code, index) {
   return index.get(fold(code)) ?? (SECTOR_ALIASES[code] ? index.get(fold(SECTOR_ALIASES[code])) ?? null : null);
 }
 
-// Grupo que o nome do computador indica (index = setores do HUB, opcional):
-//   ORG-ASCOM009 → setor ASCOM (na sede, o setor vem depois do ORG); com o HUB, o nome cadastrado lá
-//   ORG-PROT003  → "Protocolo" (variante conhecida, se o HUB tiver o setor)
-//   CDF-ASJUR001 → { key "CDF", name "CDF" } (prefixo de unidade, fora do HUB)
-//   DESKTOP-ABC12, SRVAPPSR → nome genérico
-// A chave é o setor: ORG-GTI015 e GTI-211 caem no mesmo grupo GTI. Setor que existe no HUB é grupo
-// mesmo com um computador só (sector: true).
-export function groupKeyOf(hostname, index = null) {
+function splitHostname(hostname) {
   const m = /^([A-Za-z][A-Za-z0-9]*)[-_](.*)$/.exec(String(hostname ?? "").trim());
-  const p = m?.[1]?.toUpperCase();
-  if (!p || GENERIC.has(p)) return { key: GENERIC_PREFIX, name: SPECIAL_NAME[GENERIC_PREFIX] };
-  const site = SITE_PREFIXES.has(p);
-  const code = site ? /^([A-Za-z]+)/.exec(m[2])?.[1]?.toUpperCase() : p;
-  if (!code) return { key: p, name: p };
-  const dept = resolveSector(code, index);
-  if (dept) return { key: fold(dept), name: dept, sector: true, hub: true };
-  return site ? { key: code, name: code, sector: true } : { key: code, name: code };
+  const prefix = m?.[1]?.toUpperCase() ?? null;
+  const site = !!prefix && SITE_PREFIXES.has(prefix);
+  const code = site ? /^([A-Za-z]+)/.exec(m[2])?.[1]?.toUpperCase() ?? null : prefix;
+  return { prefix, site, code };
 }
 
-// Setor mostrado na ficha quando o computador não está no Parqueamento (null = nome genérico)
+// Grupo que o nome do computador indica (index = setores do HUB, opcional):
+//   ORG-ASCOM009, ORG-ASCOMM002 → grupos ASCOM e ASCOMM: na sede vale exatamente a sigla depois do
+//     "ORG-", sem trocar pelo nome do HUB nem juntar variantes (decisão da GTI)
+//   GTI-211      → GTI (prefixo); igual a um setor do HUB, ganha o nome cadastrado e junta com ORG-GTI…
+//   CDF-ASJUR001 → { key "CDF", name "CDF" } (prefixo de unidade, fora do HUB)
+//   DESKTOP-ABC12, SRVAPPSR → nome genérico
+// Setor da sede ou do HUB é grupo mesmo com um computador só (sector: true).
+export function groupKeyOf(hostname, index = null) {
+  const { prefix, site, code } = splitHostname(hostname);
+  if (!prefix || GENERIC.has(prefix)) return { key: GENERIC_PREFIX, name: SPECIAL_NAME[GENERIC_PREFIX] };
+  if (!code) return { key: prefix, name: prefix };
+  if (site) return { key: code, name: code, sector: true };
+  const dept = index?.get(fold(code)) ?? null;
+  if (dept) return { key: fold(dept), name: dept, sector: true, hub: true };
+  return { key: code, name: code };
+}
+
+// Setor mostrado na ficha quando o computador não está no Parqueamento (null = nome genérico). Aqui
+// as variantes conhecidas viram o setor do HUB (ORG-RCP001 → "Recepção ORGAO"), diferente do grupo.
 export function sectorOfHostname(hostname, index = null) {
-  const g = groupKeyOf(hostname, index);
-  return g.key === GENERIC_PREFIX ? null : g.name;
+  const { prefix, code } = splitHostname(hostname);
+  if (!prefix || GENERIC.has(prefix)) return null;
+  if (!code) return prefix;
+  return resolveSector(code, index) ?? code;
 }
 
 // Plano do agrupamento automático: só os computadores sem grupo; quem já está num grupo não sai. Prefixo
 // com um computador só vai para "Outros", para o mapa não virar dezenas de círculos de um; setor da sede
 // é grupo mesmo com um computador só, porque ali o setor é a informação que importa.
-export function planAutoGroups(hostnames, groups, minSize = 2, index = null) {
+export function planAutoGroups(hostnames, rawGroups, minSize = 2, index = null) {
+  // Computador da sede (ORG-…) que está num grupo automático de outra sigla (regra antiga juntava
+  // variantes e trocava pelo nome do HUB) volta a ficar solto e vai para o grupo da sigla dele.
+  // Grupo feito à mão (sem prefix) nunca é mexido.
+  const present = new Set(hostnames.map(normHost));
+  const release = [];
+  const groups = rawGroups.map((g) => {
+    if (!g.prefix) return g;
+    const stay = g.hostnames.filter((h) => {
+      const { site, code } = splitHostname(h);
+      const misplaced = site && code && present.has(normHost(h)) && groupKeyOf(h, index).key !== g.prefix;
+      if (misplaced) release.push(normHost(h));
+      return !misplaced;
+    });
+    return stay.length === g.hostnames.length ? g : { ...g, hostnames: stay, lost: true };
+  });
   const taken = new Set(groups.flatMap((g) => g.hostnames.map(normHost)));
   const byPrefix = new Map(groups.filter((g) => g.prefix).map((g) => [g.prefix, g]));
-  const names = new Set(groups.map((g) => g.name.toLowerCase()));
 
   const loose = new Map();
   const info = new Map([[OTHERS_PREFIX, { key: OTHERS_PREFIX, name: SPECIAL_NAME[OTHERS_PREFIX] }]]);
@@ -82,9 +105,14 @@ export function planAutoGroups(hostnames, groups, minSize = 2, index = null) {
     else add(OTHERS_PREFIX, list);
   }
 
+  // Grupo automático que ficou vazio por causa da correção acima é apagado (antes de criar os novos,
+  // então o nome dele fica livre)
+  const emptied = groups.filter((g) => g.lost && g.hostnames.length === 0 && !buckets.has(g.prefix)).map((g) => g.id);
+  const names = new Set(groups.filter((g) => !emptied.includes(g.id)).map((g) => g.name.toLowerCase()));
+
   const create = [];
   const assign = [];
-  let colorIdx = groups.length;
+  let colorIdx = groups.length - emptied.length;
   for (const [prefix, list] of [...buckets].sort(([a], [b]) => a.localeCompare(b))) {
     const existing = byPrefix.get(prefix);
     if (existing) {
@@ -96,7 +124,7 @@ export function planAutoGroups(hostnames, groups, minSize = 2, index = null) {
     names.add(name.toLowerCase());
     create.push({ prefix, name, color: GROUP_COLORS[colorIdx++ % GROUP_COLORS.length], hostnames: list.sort() });
   }
-  return { create, assign };
+  return { create, assign, release: release.sort(), emptied };
 }
 
 export async function listGroups(client = prisma) {
@@ -113,6 +141,8 @@ export async function hubDepartmentIndex(client = prisma) {
 export async function applyAutoGroups(hostnames) {
   return prisma.$transaction(async (tx) => {
     const plan = planAutoGroups(hostnames, await listGroups(tx), 2, await hubDepartmentIndex(tx));
+    if (plan.release.length) await tx.hostGroupMember.deleteMany({ where: { hostname: { in: plan.release } } });
+    if (plan.emptied.length) await tx.hostGroup.deleteMany({ where: { id: { in: plan.emptied } } });
     for (const g of plan.create) {
       await tx.hostGroup.create({ data: { name: g.name, color: g.color, prefix: g.prefix, members: { create: g.hostnames.map((hostname) => ({ hostname })) } } });
     }
@@ -122,6 +152,8 @@ export async function applyAutoGroups(hostnames) {
     return {
       created: plan.create.length,
       assigned: plan.create.reduce((n, g) => n + g.hostnames.length, 0) + plan.assign.reduce((n, a) => n + a.hostnames.length, 0),
+      moved: plan.release.length,
+      removed: plan.emptied.length,
     };
   });
 }

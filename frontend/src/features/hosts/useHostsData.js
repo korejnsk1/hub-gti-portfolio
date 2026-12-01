@@ -27,6 +27,15 @@ export function useHostsData() {
     return () => { alive.current = false; };
   }, [load]);
 
+  // Atualiza sozinho (tela parada numa TV, por exemplo). O servidor guarda o Zabbix pelo intervalo
+  // configurado; perguntar na metade dele faz a tela nunca ficar mais de um intervalo atrasada.
+  const intervalMin = state.data?.intervalMin;
+  useEffect(() => {
+    if (!intervalMin) return undefined;
+    const t = setInterval(() => load(false), Math.max(30000, (intervalMin * 60000) / 2));
+    return () => clearInterval(t);
+  }, [intervalMin, load]);
+
   // reload: dados de novo sem forçar o Zabbix (depois de mudar redes, que o servidor aplica nos computadores)
   return { ...state, refresh: () => load(true), reload: () => load(false) };
 }

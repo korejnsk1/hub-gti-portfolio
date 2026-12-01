@@ -362,12 +362,16 @@ export function sanitizeState(raw) {
   return { positions, groups, view, prefs: sanitizePrefs(raw.prefs) };
 }
 
-export const DEFAULT_PREFS = { layout: "standard", mode: "map" };
+// Jeito de ver o mapa (só o mapa existe; a visualização "padrão" com painel lateral saiu)
+export const COLOR_BY = ["status", "security", "disk", "ram", "os", "uptime", "group"];
+export const DEFAULT_PREFS = { colorBy: "status", collapsed: [], tv: false, minimap: true };
 
 export function sanitizePrefs(raw) {
   return {
-    layout: raw?.layout === "dynamic" ? "dynamic" : "standard",
-    mode: raw?.mode === "list" ? "list" : "map",
+    colorBy: COLOR_BY.includes(raw?.colorBy) ? raw.colorBy : "status",
+    collapsed: Array.isArray(raw?.collapsed) ? [...new Set(raw.collapsed.filter(Number.isInteger))] : [],
+    tv: raw?.tv === true,
+    minimap: raw?.minimap !== false,
   };
 }
 

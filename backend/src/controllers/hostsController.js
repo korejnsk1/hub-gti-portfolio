@@ -124,7 +124,7 @@ export async function autoGroupHosts(req, res) {
     return zabbixFailure(res, err, "agrupar");
   }
   const result = await applyAutoGroups(data.hosts.map((h) => h.hostname));
-  if (result.assigned) await audit(req, `Agrupamento pelo nome: ${result.assigned} computadores, ${result.created} grupos novos`);
+  if (result.assigned) await audit(req, `Agrupamento pelo nome: ${result.assigned} computadores, ${result.created} grupos novos${result.moved ? `, ${result.moved} da sede trocados de grupo, ${result.removed} grupos vazios apagados` : ""}`);
   res.json({ ...result, groups: await listGroups() });
 }
 

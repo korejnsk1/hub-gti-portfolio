@@ -135,7 +135,7 @@ describe("vista", () => {
 describe("salvar no navegador", () => {
   it("guarda por usuário e lê de volta", () => {
     const s = memoryStorage();
-    const state = { positions: { 1: { x: 1, y: 2 } }, groups: [{ id: "a", name: "RH", color: "#f00", hostIds: [1] }], view: { x: 0, y: 0, k: 1 }, prefs: { layout: "dynamic", mode: "list" } };
+    const state = { positions: { 1: { x: 1, y: 2 } }, groups: [{ id: "a", name: "RH", color: "#f00", hostIds: [1] }], view: { x: 0, y: 0, k: 1 }, prefs: { colorBy: "disk", collapsed: [3], tv: true, minimap: false } };
     saveMapState(7, state, s);
     expect(loadMapState(7, s)).toEqual(state);
     expect(loadMapState(8, s)).toBeNull();
@@ -187,8 +187,10 @@ describe("seleção e preferências", () => {
   });
 
   it("preferência desconhecida volta ao padrão", () => {
-    expect(sanitizePrefs({ layout: "x", mode: "list" })).toEqual({ layout: "standard", mode: "list" });
-    expect(sanitizePrefs(undefined)).toEqual({ layout: "standard", mode: "map" });
+    expect(sanitizePrefs({ colorBy: "x", collapsed: [1, 1, "a", 2], tv: "sim" })).toEqual({ colorBy: "status", collapsed: [1, 2], tv: false, minimap: true });
+    expect(sanitizePrefs(undefined)).toEqual({ colorBy: "status", collapsed: [], tv: false, minimap: true });
+    // Preferências antigas (Padrão/Dinâmica, Mapa/Lista) são ignoradas
+    expect(sanitizePrefs({ layout: "standard", mode: "list" })).toEqual({ colorBy: "status", collapsed: [], tv: false, minimap: true });
   });
 });
 

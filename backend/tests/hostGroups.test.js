@@ -62,29 +62,57 @@ describe("agrupamento pelo nome do computador", () => {
 describe("setores do HUB no agrupamento", () => {
   const index = departmentIndex(["ASCOM", "Protocolo", "Recepção ORGAO", "GTRAN", "GTI", "SEDH", "CIPDI"]);
 
-  it("sigla igual ou variante conhecida vira o setor cadastrado no HUB", () => {
-    expect(groupKeyOf("ORG-ASCOM003", index)).toMatchObject({ name: "ASCOM", hub: true });
-    expect(groupKeyOf("ORG-ASCOMM002", index)).toMatchObject({ name: "ASCOM", hub: true });
-    expect(groupKeyOf("ORG-PROT001", index)).toMatchObject({ key: "PROTOCOLO", name: "Protocolo" });
-    expect(groupKeyOf("ORG-RCP002", index)).toMatchObject({ name: "Recepção ORGAO" });
-    expect(groupKeyOf("ORG-GTRANS001", index).name).toBe("GTRAN");
-    expect(sectorOfHostname("SEDH-GDG002", index)).toBe("SEDH");
+  it("na sede vale a sigla exata depois do ORG-: sem nome do HUB e sem juntar variantes", () => {
+    expect(groupKeyOf("ORG-ASCOM003", index)).toEqual({ key: "ASCOM", name: "ASCOM", sector: true });
+    expect(groupKeyOf("ORG-ASCOMM002", index)).toEqual({ key: "ASCOMM", name: "ASCOMM", sector: true });
+    expect(groupKeyOf("ORG-PROT001", index).name).toBe("PROT");
+    expect(groupKeyOf("ORG-RCP002", index).name).toBe("RCP");
+    expect(groupKeyOf("ORG-GTRANS001", index).name).toBe("GTRANS");
+    expect(groupKeyOf("ORG-ASJUR001", index).name).toBe("ASJUR");
   });
 
-  it("variante só vale se o setor existir no HUB; sem o HUB, fica a sigla", () => {
-    expect(groupKeyOf("ORG-GCONT002", index)).toMatchObject({ key: "GCONT", name: "GCONT", sector: true });
-    expect(groupKeyOf("ORG-PROT001")).toMatchObject({ key: "PROT", name: "PROT" });
-    expect(groupKeyOf("ORG-SECDH01", index).name).toBe("SECDH");
+  it("fora da sede, prefixo igual a um setor do HUB ganha o nome cadastrado e junta com a sede", () => {
+    expect(groupKeyOf("CIPDI-001", index)).toMatchObject({ name: "CIPDI", hub: true, sector: true });
+    expect(groupKeyOf("GTI-211", index).key).toBe(groupKeyOf("ORG-GTI015", index).key);
+    expect(groupKeyOf("CDF-ASJUR001", index)).toEqual({ key: "CDF", name: "CDF" });
+  });
+
+  it("a ficha continua mostrando o setor do HUB, com as variantes conhecidas", () => {
+    expect(sectorOfHostname("ORG-RCP002", index)).toBe("Recepção ORGAO");
+    expect(sectorOfHostname("ORG-GTRANS001", index)).toBe("GTRAN");
+    expect(sectorOfHostname("ORG-SECDH01", index)).toBe("SECDH");
+    expect(sectorOfHostname("SEDH-GDG002", index)).toBe("SEDH");
     expect(resolveSector("CDF", index)).toBeNull();
   });
 
-  it("setor do HUB fora da sede é grupo mesmo com um computador só; variantes juntam no mesmo grupo", () => {
+  it("cada sigla da sede vira o próprio grupo, mesmo com um computador só", () => {
     const plan = planAutoGroups(["CIPDI-001", "PPD-1", "ORG-ASCOM001", "ORG-ASCOMM002", "ORG-PROT001", "ORG-PROT003"], [], 2, index);
     expect(plan.create.map((g) => [g.name, g.hostnames])).toEqual([
       ["Outros", ["PPD-1"]],
-      ["ASCOM", ["ORG-ASCOM001", "ORG-ASCOMM002"]],
+      ["ASCOM", ["ORG-ASCOM001"]],
+      ["ASCOMM", ["ORG-ASCOMM002"]],
       ["CIPDI", ["CIPDI-001"]],
-      ["Protocolo", ["ORG-PROT001", "ORG-PROT003"]],
+      ["PROT", ["ORG-PROT001", "ORG-PROT003"]],
     ]);
+    expect(plan.release).toEqual([]);
+  });
+
+  it("corrige computador da sede que está em grupo automático de outra sigla e apaga o grupo que esvazia", () => {
+    const groups = [
+      { id: 1, name: "ASCOM", prefix: "ASCOM", hostnames: ["ORG-ASCOM009", "ORG-ASCOMM002"] },
+      { id: 2, name: "GTRAN", prefix: "GTRAN", hostnames: ["ORG-GTRANS001"] },
+      { id: 3, name: "Equipe da TV", prefix: null, hostnames: ["ORG-GERH001"] },
+      { id: 4, name: "Outros", prefix: "_OUTROS", hostnames: ["PPD-1", "ORG-CEDH001"] },
+    ];
+    const hosts = ["ORG-ASCOM009", "ORG-ASCOMM002", "ORG-GTRANS001", "ORG-GERH001", "PPD-1", "ORG-CEDH001"];
+    const plan = planAutoGroups(hosts, groups, 2, index);
+    expect(plan.release).toEqual(["ORG-ASCOMM002", "ORG-CEDH001", "ORG-GTRANS001"]);
+    expect(plan.emptied).toEqual([2]);
+    expect(plan.create.map((g) => [g.name, g.hostnames])).toEqual([
+      ["ASCOMM", ["ORG-ASCOMM002"]],
+      ["CEDH", ["ORG-CEDH001"]],
+      ["GTRANS", ["ORG-GTRANS001"]],
+    ]);
+    expect(plan.assign).toEqual([]);
   });
 });

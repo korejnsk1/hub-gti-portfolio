@@ -38,7 +38,7 @@ export function GroupList({ groups, onSelect, onCreate, onByName }) {
             ))}
           </ul>
           <button type="button" onClick={onByName} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200">
-            <Layers size={12} /> Agrupar pelo nome os que estão sem grupo
+            <Layers size={12} /> Agrupar pelo nome (sem grupo e os ORG- fora da sigla)
           </button>
         </>
       )}
