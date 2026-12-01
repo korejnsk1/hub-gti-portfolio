@@ -431,6 +431,17 @@ function HostsView({ hosts, alerts, center, serverGroups, networks, onReload, sy
   const [full, toggleFull] = useFullscreen();
   const dynamic = prefs.layout === "dynamic" || full;
   const mode = dynamic ? "map" : prefs.mode;
+
+  // Na Dinâmica o mapa já ocupa a tela inteira, mas o layout do app soma a folga do rodapé e a
+  // página sobrava 36 px: a roda do mouse nas barras e nos popups rolava tudo para cima. Trava a página.
+  useEffect(() => {
+    if (!dynamic) return undefined;
+    const html = document.documentElement;
+    const before = html.style.overflow;
+    window.scrollTo(0, 0);
+    html.style.overflow = "hidden";
+    return () => { html.style.overflow = before; };
+  }, [dynamic]);
   const groupByHost = useMemo(() => new Map(groups.flatMap((g) => g.hostIds.map((id) => [id, g]))), [groups]);
   const listed = useMemo(
     () => hosts.filter((h) => hostPasses(h, search, filters, { signals: signals[h.id], group: groupByHost.get(h.id) })),
