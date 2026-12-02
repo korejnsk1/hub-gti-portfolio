@@ -26,14 +26,12 @@ const RESULT = {
       { hostid: "101", host: "GTI-001", status: "0", interfaces: [{ ip: "10.0.4.10" }], hostgroups: [{ name: "PCs" }] },
       { hostid: "102", host: "ORG-ADM001", status: "0", interfaces: [{ ip: "10.0.2.20" }], hostgroups: [{ name: "PCs" }] },
     ]),
-  "item.get": (p) => (p.filter?.key_ === "hub.switch.fdb" ? [{
-    hostid: "900", lastclock: String(now() - 120),
-    lastvalue: [
-      ".1.3.6.1.2.1.17.7.1.2.2.1.2.10.0.80.86.163.95.18 = INTEGER: 7",
-      ".1.3.6.1.2.1.17.1.4.1.2.7 = INTEGER: 10107",
-      '.1.3.6.1.2.1.31.1.1.1.1.10107 = STRING: "Gi1/0/7"',
-    ].join("\n"),
-  }] : [
+  // Switch sem BRIDGE-MIB: item SNMP vazio (mais novo) e a tabela pelo SSH
+  "item.get": (p) => (p.search?.key_ === "hub.switch.fdb" ? [
+    { hostid: "900", key_: "hub.switch.fdb", lastclock: String(now() - 60), lastvalue: "" },
+    { hostid: "900", key_: "ssh.run[hub.switch.fdb]", lastclock: String(now() - 120),
+      lastvalue: "Vlan  MAC Address     Type     Interface\n10    0050.56a3.5f12  DYNAMIC  Gi1/0/7" },
+  ] : [
     { hostid: "101", key_: 'wmi.getall[root\\cimv2,"select MACAddress from Win32_NetworkAdapterConfiguration where IPEnabled=True"]', lastvalue: '[{"MACAddress":"00:50:56:A3:5F:12"}]', lastclock: String(now() - 60) },
     { hostid: "101", key_: "agent.ping", lastvalue: "1", lastclock: String(now() - 30) },
     { hostid: "101", key_: "system.uname", lastvalue: "Windows GTI-001 10.0.26100 Microsoft Windows 11 Pro x64", lastclock: String(now() - 60) },

@@ -6,6 +6,11 @@ import { HOSTS_ENABLED_FLAG } from "../utils/hostsModule.js";
 import { ZABBIX_INTERVALS, ZabbixError, getHosts, getZabbixConfig, saveZabbixConfig, zabbixCall } from "../utils/zabbix.js";
 import { applyAutoGroups, listGroups, normHost, setGroupMembers } from "../utils/hostGroups.js";
 import { listNetworks, normalizeCidr, withNetworks } from "../utils/hostNetworks.js";
+import { fdbOf } from "../utils/switchMap.js";
+import {
+  IPV4, SWITCH_WEB_COMMAND, SWITCH_WEB_INTERVAL_MIN, SwitchWebError, collectSwitchWeb, fetchMacTable, getSwitchWebConfig, saveSwitchWebConfig,
+  switchWebSnapshot,
+} from "../utils/switchWeb.js";
 
 const MIN_REFRESH_MS = 30000;
 let lastForced = 0;
@@ -223,6 +228,67 @@ export async function testZabbix(req, res) {
     });
   } catch (err) {
     zabbixFailure(res, err, "teste");
+  }
+}
+
+// ── Switches lidos pelo site (sem tabela MAC no Zabbix) ──────────────────────────────────────────
+
+const switchWebSchema = z.object({
+  hosts: z.array(z.string().trim().regex(IPV4, "IP inválido na lista de switches")).max(50),
+  user: z.string().trim().max(64),
+  password: z.string().max(64),
+}).partial();
+
+// GET /admin/switch-web — a senha nunca volta, só se está definida; cada IP com a última coleta
+export async function getSwitchWebSettings(req, res) {
+  const { password, ...cfg } = await getSwitchWebConfig();
+  const status = cfg.hosts.map((ip) => {
+    const s = switchWebSnapshot(ip);
+    return { ip, at: s?.at ?? null, macs: s?.text ? fdbOf(s.text).length : null, error: s?.error ?? null, errorAt: s?.errorAt ?? null };
+  });
+  res.json({ ...cfg, passwordSet: !!password, intervalMin: SWITCH_WEB_INTERVAL_MIN, command: SWITCH_WEB_COMMAND, status });
+}
+
+// PUT /admin/switch-web — senha vazia mantém a atual; salvar já dispara uma coleta
+export async function setSwitchWebSettings(req, res) {
+  const parsed = switchWebSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
+  const before = await getSwitchWebConfig();
+  const input = { ...parsed.data, hosts: parsed.data.hosts ? [...new Set(parsed.data.hosts)] : undefined };
+  await saveSwitchWebConfig(input);
+
+  const changed = [];
+  if (input.hosts && input.hosts.join(",") !== before.hosts.join(",")) changed.push(input.hosts.length ? `switches: ${input.hosts.join(", ")}` : "sem switches");
+  if (input.user !== undefined && input.user !== before.user) changed.push(`usuário: ${input.user || "vazio"}`);
+  if (input.password && input.password !== before.password) changed.push("senha trocada");
+  if (changed.length) {
+    await createAuditLog(prisma, {
+      actorId: req.user.id, actorName: req.user.name, action: "SWITCH_WEB_CONFIG", targetType: "Config",
+      ip: clientIp(req), details: `Switches pela web: ${changed.join("; ")}`,
+    });
+  }
+  collectSwitchWeb().catch(() => {});
+  return getSwitchWebSettings(req, res);
+}
+
+// POST /admin/switch-web/test { ip, user?, password? } — entra num switch com os dados do formulário
+// (ou os salvos), lê a tabela e sai, sem salvar nada
+export async function testSwitchWeb(req, res) {
+  const saved = await getSwitchWebConfig();
+  const ip = String(req.body?.ip ?? "").trim() || saved.hosts[0];
+  const user = String(req.body?.user ?? "").trim() || saved.user;
+  const password = String(req.body?.password ?? "") || saved.password;
+  if (!ip || !IPV4.test(ip)) return res.status(400).json({ error: "Informe o IP de um switch" });
+  if (!user || !password) return res.status(400).json({ error: "Informe o usuário e a senha da web do switch" });
+  try {
+    const text = await fetchMacTable(ip, { user, password });
+    const fdb = fdbOf(text);
+    const ports = new Set(fdb.map((e) => e.port));
+    res.json({ ok: true, ip, macs: fdb.length, ports: ports.size, sample: fdb.slice(0, 3) });
+  } catch (err) {
+    if (err instanceof SwitchWebError) return res.status(422).json({ error: `${ip}: ${err.message}` });
+    console.error("[switch-web] teste:", err.message);
+    res.status(500).json({ error: "Erro ao testar o switch" });
   }
 }
 

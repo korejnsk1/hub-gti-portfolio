@@ -26,6 +26,38 @@ zabbix_export:
           tags:
             - tag: component
               value: hub
+    - uuid: b067a183b47b4aafab2de0e05a8970aa
+      template: 'HUB - Switch MAC table by SSH'
+      name: 'HUB - Switch MAC table by SSH'
+      description: |
+        Tabela MAC do switch pelo SSH ("show mac-address all" no Intelbras SG 2404 MR; "show mac-address-table" em Cisco/Ruijie), para os switches que não entregam a BRIDGE-MIB
+        por SNMP (ex.: Intelbras SG 2404 MR). Use no lugar do template SNMP nesses switches.
+        Preencha {$HUB.SSH.USER} e {$HUB.SSH.PASSWORD} (secreta) no host ou no template com um usuário só de leitura.
+        O item usa o endereço da interface do host (a SNMP serve) e a porta 22.
+      groups:
+        - name: Templates/HUB GTI
+      items:
+        - uuid: 05d160bf4cea4940872efa5012ccb4e8
+          name: 'Tabela MAC (FDB) para o HUB - SSH'
+          type: SSH
+          key: 'ssh.run[hub.switch.fdb,,,,"HostkeyAlgorithms=+ssh-rsa;KexAlgorithms=+diffie-hellman-group14-sha1,diffie-hellman-group1-sha1"]'
+          timeout: 15s
+          delay: 15m
+          history: 1d
+          value_type: TEXT
+          params: 'show mac-address all'
+          username: '{$HUB.SSH.USER}'
+          password: '{$HUB.SSH.PASSWORD}'
+          description: 'Lido pelo HUB GTI (item.get, lastvalue). A chave precisa começar com ssh.run[hub.switch.fdb.'
+          tags:
+            - tag: component
+              value: hub
+      macros:
+        - macro: '{$HUB.SSH.USER}'
+          description: 'Usuário só de leitura do switch'
+        - macro: '{$HUB.SSH.PASSWORD}'
+          type: SECRET_TEXT
+          description: 'Senha do usuário do switch'
     - uuid: 2a21480ca0aa47a99ad2205e93592534
       template: 'HUB - Windows MAC'
       name: 'HUB - Windows MAC'

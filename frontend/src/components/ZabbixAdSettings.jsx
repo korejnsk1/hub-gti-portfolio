@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, ExternalLink, KeyRound, Network, PlugZap, Save, Server, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, KeyRound, Network, PlugZap, RefreshCw, Router, Save, Server, ShieldCheck } from "lucide-react";
 import { api } from "../lib/api";
 import { Spinner } from "./ui";
 import SwitchRow from "./SwitchRow";
@@ -123,7 +123,7 @@ function ZabbixSection() {
           </select>
         </div>
         <Field id="zbx-switch-group" label="Grupos de switches" placeholder="Switches" value={draft.switchGroups} onChange={set("switchGroups")}
-          hint='Switches com o template "HUB - Switch MAC table by SNMP" (docs/zabbix). Cada computador vai para a bolha do switch em que está ligado. Vazio = sem switches.' />
+          hint='Switches com o template "HUB - Switch MAC table by SNMP" (docs/zabbix) ou lidos pela web (abaixo). Cada computador vai para a bolha do switch em que está ligado. Vazio = sem switches.' />
       </div>
 
       <div className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-gray-700">
@@ -220,8 +220,128 @@ export default function ZabbixAdSettings() {
 
       <ZabbixSection />
 
+      <SwitchWebSection />
+
       <AdSection />
     </div>
+  );
+}
+
+const fmtWhen = (iso) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Manaus", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+// Switches sem a tabela MAC no Zabbix (Intelbras SG 2404 MR): o HUB entra no site deles e lê a tabela
+function SwitchWebSection() {
+  const [saved, setSaved] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState({ type: "", text: "" });
+  const [test, setTest] = useState(null);
+
+  const fill = (s) => {
+    setSaved(s);
+    setDraft({ hosts: s.hosts.join(", "), user: s.user, password: "", testIp: s.hosts[0] ?? "" });
+  };
+  const load = () => api.get("/admin/switch-web").then((r) => fill(r.data));
+
+  useEffect(() => {
+    load().catch(() => setMsg({ type: "error", text: "Erro ao carregar a configuração dos switches" }));
+  }, []);
+
+  if (!draft) {
+    return (
+      <Section icon={Router} title="Switches pela web">
+        {msg.text ? <p className="text-sm text-red-600 dark:text-red-400">{msg.text}</p> : <div className="flex justify-center py-6"><Spinner className="h-6 w-6" /></div>}
+      </Section>
+    );
+  }
+
+  const set = (k) => (v) => { setDraft((d) => ({ ...d, [k]: v })); setMsg({ type: "", text: "" }); };
+  const hosts = toGroups(draft.hosts);
+  const dirty = draft.password !== "" || draft.user.trim() !== saved.user || hosts.join(",") !== saved.hosts.join(",");
+
+  async function run(kind, fn) {
+    setBusy(kind);
+    setMsg({ type: "", text: "" });
+    try {
+      await fn();
+    } catch (ex) {
+      setMsg({ type: "error", text: ex.response?.data?.error || "Erro ao falar com o servidor" });
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const save = () => run("save", async () => {
+    const r = await api.put("/admin/switch-web", { hosts, user: draft.user.trim(), password: draft.password });
+    fill(r.data);
+    setMsg({ type: "ok", text: "Configuração salva. A primeira leitura sai em instantes (Atualizar)." });
+  });
+
+  const runTest = () => run("test", async () => {
+    setTest(null);
+    const r = await api.post("/admin/switch-web/test", { ip: draft.testIp.trim(), user: draft.user.trim(), password: draft.password });
+    setTest(r.data);
+  });
+
+  return (
+    <Section icon={Router} title="Switches pela web">
+      <p className="text-xs text-slate-500 dark:text-gray-400">
+        Para switches que não entregam a tabela MAC ao Zabbix (Intelbras SG 2404 MR: sem BRIDGE-MIB no SNMP). O HUB entra no site de cada um a
+        cada {saved.intervalMin} min, roda <code className="font-mono">{saved.command}</code> (o mesmo da tela "Tabela MAC") e sai. Os switches
+        continuam no grupo de switches do Zabbix, que dá o nome e o status; aqui vai só o IP.
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <Field id="sw-web-hosts" label="IPs dos switches" placeholder="10.0.2.2, 10.0.2.3" mono value={draft.hosts} onChange={set("hosts")}
+            hint="Separe por vírgula. O mesmo IP da interface do switch no Zabbix." />
+        </div>
+        <Field id="sw-web-user" label="Usuário da web" placeholder="user" value={draft.user} onChange={set("user")}
+          hint="Use uma conta só de leitura, de preferência exclusiva do HUB." />
+        <Field id="sw-web-pass" label="Senha da web" type="password" value={draft.password} onChange={set("password")}
+          placeholder={saved.passwordSet ? "•••••••• (definida; deixe vazio para manter)" : "Senha da conta"} />
+      </div>
+
+      <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+        <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+        O site desses switches é HTTP: a senha passa pela rede praticamente aberta, como quando alguém entra pelo navegador. Não use a conta de administrador.
+      </p>
+
+      {saved.status.length > 0 && (
+        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-xs dark:divide-gray-800 dark:border-gray-700">
+          {saved.status.map((s) => (
+            <li key={s.ip} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2">
+              <span className="font-mono text-slate-700 dark:text-gray-200">{s.ip}</span>
+              {s.at && <span className="text-slate-500 dark:text-gray-400">{s.macs} MACs, lida em {fmtWhen(s.at)}</span>}
+              {s.error && <span className="text-red-600 dark:text-red-400">{s.error} ({fmtWhen(s.errorAt)})</span>}
+              {!s.at && !s.error && <span className="text-slate-400 dark:text-gray-500">ainda não lido</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {test && (
+        <div role="status" className="flex gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-300 dark:ring-emerald-800">
+          <CheckCircle2 size={14} className="mt-px shrink-0" />
+          <span>{test.ip}: entrou e leu {test.macs} MACs em {test.ports} portas{test.sample[0] ? ` (ex.: ${test.sample[0].mac} na ${test.sample[0].port})` : ""}.</span>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {msg.text && <span role="status" className={`mr-auto text-xs ${msg.type === "error" ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{msg.text}</span>}
+        <input aria-label="IP para testar" value={draft.testIp} onChange={(e) => set("testIp")(e.target.value)} placeholder="IP para testar"
+          className="field-input w-36 py-1.5 font-mono text-xs" />
+        <button type="button" onClick={runTest} disabled={!!busy || !draft.testIp.trim() || !draft.user.trim() || (!saved.passwordSet && !draft.password)}
+          className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50">
+          {busy === "test" ? <Spinner className="h-3.5 w-3.5" /> : <PlugZap size={13} />} Testar
+        </button>
+        <button type="button" onClick={() => run("reload", load)} disabled={!!busy} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50">
+          {busy === "reload" ? <Spinner className="h-3.5 w-3.5" /> : <RefreshCw size={13} />} Atualizar
+        </button>
+        <button type="button" onClick={save} disabled={!!busy || !dirty} className="btn-primary px-3 py-1.5 text-xs disabled:opacity-40">
+          {busy === "save" ? <Spinner className="h-3.5 w-3.5" /> : <Save size={13} />} Salvar
+        </button>
+      </div>
+    </Section>
   );
 }
 

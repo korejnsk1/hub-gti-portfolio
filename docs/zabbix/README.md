@@ -1,11 +1,12 @@
 # Templates do Zabbix para o HUB GTI
 
-`hub_templates.yaml` traz dois templates para a aba **Hosts** separar os computadores pelo switch em que estão
+`hub_templates.yaml` traz três templates para a aba **Hosts** separar os computadores pelo switch em que estão
 ligados (ORGAO → switch → computadores):
 
 | Template | Onde ligar | O que coleta |
 |---|---|---|
 | **HUB - Switch MAC table by SNMP** | Cada switch gerenciável, com interface SNMP | Tabela MAC (`walk[]` de Q-BRIDGE / BRIDGE-MIB + nome das portas) no item `hub.switch.fdb`, a cada 15 min |
+| **HUB - Switch MAC table by SSH** | Switches que não entregam a BRIDGE-MIB por SNMP (Intelbras SG 2404 MR) | O texto do `show mac-address all` (Intelbras; `show mac-address-table` em Cisco/Ruijie) no item `ssh.run[hub.switch.fdb]`, a cada 15 min |
 | **HUB - Windows MAC** | Os computadores do grupo `PCs` | MAC das placas ativas (`wmi.getall … Win32_NetworkAdapterConfiguration`), a cada 1 h |
 
 ## Passo a passo
@@ -24,6 +25,46 @@ ligados (ORGAO → switch → computadores):
 O usuário da API do HUB não precisa de permissão nova (só `hostgroup.get`, `host.get` e `item.get`), mas
 precisa enxergar o grupo `Switches` (permissão de leitura no grupo, na função ou no grupo de usuários dele).
 
+## Switch sem BRIDGE-MIB (tabela pelo SSH)
+
+Para saber se o switch entrega a tabela por SNMP, teste num item SNMP o OID `get[1.3.6.1.2.1.17.1.2.0]`: "No Such
+Object" = não entrega (é o caso do Intelbras SG 2404 MR, mesmo com a view SNMP liberando tudo). Nesses switches:
+
+1. Troque o template *HUB - Switch MAC table by SNMP* por *HUB - Switch MAC table by SSH* (o switch continua com a
+   interface SNMP, que serve para o status e para o endereço do SSH).
+2. Em **Macros** do host (ou do template, se o usuário for o mesmo em todos), preencha `{$HUB.SSH.USER}` e
+   `{$HUB.SSH.PASSWORD}` (tipo *Secret text*). Use um usuário só de leitura, com o OK de quem cuida da rede.
+3. Teste o item **Tabela MAC (FDB) para o HUB - SSH** (Test › Get value and test). Deve vir o texto com uma linha
+   por MAC: VLAN, MAC, tipo e porta.
+
+Se der erro:
+- **Erro de chave/algoritmo** (`no match for method server host key algo`): o template já aceita `ssh-rsa` e as
+  trocas de chave SHA-1 dos switches antigos (5º parâmetro da chave, `HostkeyAlgorithms=+ssh-rsa;KexAlgorithms=+…`). Se o
+  switch oferecer outro método, acrescente-o ali.
+- **Texto cortado em `--More--`**: o switch paginou. Troque o comando do item por `terminal length 0` numa linha e
+  `show mac-address-table` na outra (ou o equivalente do modelo).
+- **"exec request failed" ou vazio**: o switch não aceita comando direto pelo SSH; aí só firmware novo (com
+  BRIDGE-MIB) resolve.
+
+O HUB lê as linhas que têm um MAC (`00.17.c8.6b.f1.b9`, `0017.c86b.f1b9`, `00:17:…`) e uma porta
+(`GigabitEthernet 0/9`, `Gi1/0/3`, `0/9`, `AggregatePort 1`); cabeçalho, prompt e linhas da CPU ficam de fora
+(`parseMacTable` em `backend/src/utils/switchMap.js`). Se o switch tiver os dois itens, vale o coletado por último
+com conteúdo.
+
+## Intelbras SG 2404 MR: tabela pelo site do switch
+
+Nesse modelo (firmware 1.00.74) nem o SNMP (sem BRIDGE-MIB) nem o SSH resolvem: o `show mac-address all` não existe no
+modo `>` do SSH, e o switch derruba o comando direto (`ssh.run`: "Socket error: disconnected"). O HUB lê a tabela
+pelo site, do mesmo jeito que a tela **Tabela MAC**:
+
+1. Deixe o switch no grupo **Switches** do Zabbix (nome, IP e status continuam vindo de lá), sem template de tabela MAC.
+2. No HUB, **Configurações › Sistema › Zabbix / AD › Switches pela web**: IPs dos switches, usuário e senha da web
+   (conta de leitura, de preferência só do HUB) e **Testar**.
+3. A cada 15 min o HUB entra, roda `show mac-address all` e sai. O painel do switch no mapa mostra "pelo site do switch"
+   e, se falhar, o motivo.
+
+O site é HTTP: a senha vai pela rede só com uma cifra de chave fixa (a mesma do navegador).
+
 ## Como o HUB decide a porta
 
 - O computador fica na porta que vê **menos MACs**: a porta de acesso dele, não a ligação entre switches.
@@ -36,6 +77,5 @@ precisa enxergar o grupo `Switches` (permissão de leitura no grupo, na função
 
 ## Ainda a conferir no Zabbix da ORGAO
 
-- Se os switches respondem à **Q-BRIDGE-MIB** (`1.3.6.1.2.1.17.7`). Os que só têm a BRIDGE-MIB antiga também
-  funcionam, mas sem a VLAN; alguns Cisco só entregam a tabela de outras VLANs com a comunidade `comunidade@vlan`.
+- Intelbras SG 2404 MR (10.0.2.2 e 10.0.2.3): sem BRIDGE-MIB pelo SNMP (`No Such Object`), tabela pelo SSH.
 - O tamanho do texto do item em switches de core (milhares de MACs): o HUB lê o `lastvalue` do `item.get`.

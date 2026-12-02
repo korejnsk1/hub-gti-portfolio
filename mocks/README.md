@@ -34,7 +34,9 @@ dentro do Docker não o alcança como `zabbix-mock`: use `http://host.docker.int
   `SRV-ZBX01` (Linux), na faixa `10.20.x.x` (PAC Leste em `10.40.1.x`).
 - Grupo `Switches` com 5 switches (`src/switches.js`): o core da sede (`SW-SEDE-CORE`, com a sub-rede 8 numa
   porta de acesso), três de andar (`SW-SEDE-1ANDAR`, `-2ANDAR`, `-TERREO`) com os computadores nas portas e a
-  ligação com o core aprendendo tudo (para provar que a ligação entre switches não conta), e o `SW-PACLESTE` sem
+  ligação com o core aprendendo tudo (para provar que a ligação entre switches não conta; o do térreo manda a
+  tabela como texto do `show mac-address-table` no item `ssh.run[hub.switch.fdb]`, como os Intelbras sem
+  BRIDGE-MIB), e o `SW-PACLESTE` sem
   o template do HUB e com SNMP sem resposta. Cada computador tem o MAC no item WMI do template *HUB - Windows MAC*.
 - 4 desligados. Os de mais de 24h vêm sem últimos valores, como no Zabbix real.
 - 5 com aviso de segurança, com as tags `scope=security`, `mitre_tactic` e `mitre_technique`. Os demais

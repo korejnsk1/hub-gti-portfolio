@@ -1,7 +1,9 @@
 // Em que switch e porta cada computador está, pela tabela MAC (FDB) que o switch aprende. O Zabbix coleta
-// a tabela por SNMP num item de texto (walk[] do template "HUB - Switch MAC table by SNMP", em
-// docs/zabbix/) e o MAC do computador pelo agente do Windows. Funções puras, testadas em tests/switchMap.test.js.
+// a tabela num item de texto: por SNMP (walk[] do template "HUB - Switch MAC table by SNMP") ou, nos switches
+// sem BRIDGE-MIB (Intelbras SG 2404 MR), pelo "show mac-address-table" via SSH (template "... by SSH"), ambos
+// em docs/zabbix/. O MAC do computador vem do agente do Windows. Funções puras, testadas em tests/switchMap.test.js.
 
+// SNMP: a chave é exatamente esta; SSH: ssh.run[hub.switch.fdb,...] (o Zabbix exige ssh.run na chave)
 export const FDB_ITEM_KEY = "hub.switch.fdb";
 
 // A porta que liga um switch a outro aprende os MACs de tudo o que está atrás dela. Computador visto só
@@ -42,10 +44,35 @@ const macFromOid = (parts) => (parts.length === 6 && parts.every((n) => n >= 0 &
   ? normMac(parts.map((n) => n.toString(16).padStart(2, "0")).join(""))
   : null);
 
-// Tabela MAC de um switch: [{ mac, port (nome da interface), vlan }]. Q-BRIDGE (com VLAN) quando o switch
-// tem; senão a BRIDGE-MIB antiga. Porta 0 é o próprio switch e fica de fora.
+const CLI_MAC = /\b(?:[0-9a-f]{2}(?:[.:-][0-9a-f]{2}){5}|[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})\b/i;
+// "GigabitEthernet 0/9", "Gi0/9", "0/9", "Te1/1/1", "AggregatePort 1", "Ag1"
+const CLI_PORT = /\b(?:([A-Za-z][A-Za-z-]*)\s?)?(\d+(?:\/\d+)+)\b|\b(Ag(?:gregate-?port)?)\s?(\d+)\b/i;
+
+// Texto do "show mac-address-table" (Cisco, Ruijie, Intelbras): uma linha por MAC, com VLAN, MAC, tipo e
+// porta em qualquer ordem. Linhas sem MAC (cabeçalho, prompt, --More--) e sem porta (CPU) ficam de fora.
+export function parseMacTable(text) {
+  const out = [];
+  for (const line of String(text ?? "").split(/\r?\n/)) {
+    const m = CLI_MAC.exec(line);
+    const mac = m && normMac(m[0]);
+    if (!mac) continue;
+    const rest = line.slice(0, m.index) + " " + line.slice(m.index + m[0].length);
+    const p = CLI_PORT.exec(rest);
+    if (!p) continue;
+    const port = p[2] ? `${p[1] ?? ""}${p[2]}` : `${p[3]}${p[4]}`;
+    const vlanTok = (rest.slice(0, p.index) + " " + rest.slice(p.index + p[0].length)).split(/\s+/).find((t) => /^\d{1,4}$/.test(t));
+    const vlan = vlanTok && Number(vlanTok) >= 1 && Number(vlanTok) <= 4094 ? Number(vlanTok) : null;
+    out.push({ mac, port, vlan });
+  }
+  return out;
+}
+
+// Tabela MAC de um switch: [{ mac, port (nome da interface), vlan }]. Pelo walk: Q-BRIDGE (com VLAN) quando
+// o switch tem, senão a BRIDGE-MIB antiga; porta 0 é o próprio switch e fica de fora. Sem linhas de OID, é o
+// texto do SSH.
 export function fdbOf(text) {
   const rows = parseWalk(text);
+  if (!rows.length) return dedupe(parseMacTable(text));
   const ifIndexOf = new Map();
   const ifName = new Map();
   const q = [];
@@ -65,18 +92,20 @@ export function fdbOf(text) {
       ifName.set(Number(oid.slice(OID.ifName.length)), value);
     }
   }
-  const seen = new Set();
-  const out = [];
-  for (const e of q.length ? q : plain) {
-    if (!(e.bridgePort > 0)) continue;
+  return dedupe((q.length ? q : plain).filter((e) => e.bridgePort > 0).map((e) => {
     const ifIndex = ifIndexOf.get(e.bridgePort) ?? e.bridgePort;
-    const port = ifName.get(ifIndex) || `Porta ${e.bridgePort}`;
-    const key = `${e.mac}|${port}`;
-    if (seen.has(key)) continue;
+    return { mac: e.mac, port: ifName.get(ifIndex) || `Porta ${e.bridgePort}`, vlan: e.vlan };
+  }));
+}
+
+function dedupe(list) {
+  const seen = new Set();
+  return list.filter((e) => {
+    const key = `${e.mac}|${e.port}`;
+    if (seen.has(key)) return false;
     seen.add(key);
-    out.push({ mac: e.mac, port, vlan: e.vlan });
-  }
-  return out;
+    return true;
+  });
 }
 
 // hosts: [{ id, macs }]; switches: [{ id, fdb }] → Map(id do host → { switchId, port, vlan, mac }).

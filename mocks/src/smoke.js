@@ -60,8 +60,11 @@ const swGroups = (await rpc("hostgroup.get", { output: ["groupid"], filter: { na
 const sws = (await rpc("host.get", { groupids: swGroups.map((g) => g.groupid), output: ["hostid", "host", "name"], filter: { status: 0 }, selectInterfaces: ["ip", "type", "available"] })).result;
 check(sws.length === 5 && sws.every((s) => s.interfaces[0].type === "2"), `switches: ${sws.map((s) => s.host).join(", ")}`);
 check(!sws.some((s) => hostids.includes(s.hostid)), "switches não aparecem entre os computadores");
-const fdb = (await rpc("item.get", { hostids: sws.map((s) => s.hostid), output: ["hostid", "lastvalue", "lastclock"], monitored: true, filter: { key_: "hub.switch.fdb" } })).result;
-check(fdb.length === 4 && fdb.every((i) => /^\.1\.3\.6\.1\.2\.1\.17\.7\.1\.2\.2\.1\.2\./m.test(i.lastvalue)), `tabela MAC em ${fdb.length} switches (o do PAC Leste está sem o template)`);
+const fdb = (await rpc("item.get", { hostids: sws.map((s) => s.hostid), output: ["hostid", "key_", "lastvalue", "lastclock"], monitored: true, search: { key_: "hub.switch.fdb" } })).result;
+const snmpFdb = fdb.filter((i) => i.key_ === "hub.switch.fdb");
+const sshFdb = fdb.filter((i) => i.key_.startsWith("ssh.run[hub.switch.fdb"));
+check(snmpFdb.length === 3 && snmpFdb.every((i) => /^\.1\.3\.6\.1\.2\.1\.17\.7\.1\.2\.2\.1\.2\./m.test(i.lastvalue)), `tabela MAC por SNMP em ${snmpFdb.length} switches`);
+check(sshFdb.length === 1 && /DYNAMIC\s+GigabitEthernet \d/.test(sshFdb[0].lastvalue), "tabela MAC por SSH no switch do térreo (o do PAC Leste está sem o template)");
 
 const now = Math.floor(Date.now() / 1000);
 const pings = items.filter((i) => i.key_ === "agent.ping");

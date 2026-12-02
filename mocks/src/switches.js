@@ -3,15 +3,17 @@
 // o que está atrás, mais os telefones IP) e tem a sub-rede 8 numa porta de acesso com um switch de mesa. Cada
 // switch de andar tem os computadores dele nas portas de acesso e a ligação com o core na Gi1/0/48. O do
 // PAC Leste não tem o template do HUB: aparece sem tabela, e os computadores de lá ficam no grupo do setor.
+// O do térreo imita os Intelbras sem BRIDGE-MIB: a tabela vem pelo SSH (ssh.run, texto do show mac-address-table).
 
 export const SWITCH_GROUP = { groupid: "24", name: "Switches" };
 export const FDB_KEY = "hub.switch.fdb";
+export const FDB_SSH_KEY = "ssh.run[hub.switch.fdb]";
 
 const DEFS = [
   { host: "SW-SEDE-CORE", name: "Core da sede", ip: "10.20.0.2", subnets: [8], uplinks: { "Te1/1/1": "SW-SEDE-1ANDAR", "Te1/1/2": "SW-SEDE-2ANDAR", "Te1/1/3": "SW-SEDE-TERREO" } },
   { host: "SW-SEDE-1ANDAR", name: "1º andar", ip: "10.20.0.11", subnets: [1, 2, 3] },
   { host: "SW-SEDE-2ANDAR", name: "2º andar", ip: "10.20.0.12", subnets: [4, 5, 6] },
-  { host: "SW-SEDE-TERREO", name: "Térreo e CPD", ip: "10.20.0.13", subnets: [7, 0] },
+  { host: "SW-SEDE-TERREO", name: "Térreo e CPD", ip: "10.20.0.13", subnets: [7, 0], ssh: true },
   { host: "SW-PACLESTE", name: "PAC Leste", ip: "10.40.1.2", subnets: [40], noTemplate: true },
 ];
 
@@ -69,10 +71,21 @@ export function walkText(s) {
   return lines.join("\n");
 }
 
+// Texto do "show mac-address-table" de um Intelbras/Ruijie pelo SSH
+export function cliText(s) {
+  const dotted = (mac) => mac.replace(/:/g, "").toLowerCase().match(/.{4}/g).join(".");
+  const port = (p) => p.replace(/^Gi/, "GigabitEthernet ");
+  return [
+    "Vlan        MAC Address          Type     Interface                      Live Time",
+    "---------- -------------------- -------- ------------------------------ -------------",
+    ...s.fdb.map((e) => `${String(VLAN).padEnd(10)} ${dotted(e.mac).padEnd(20)} DYNAMIC  ${port(e.port).padEnd(30)} 0d 00:12:34`),
+  ].join("\n");
+}
+
 export function switchItems(s, now) {
   if (s.def.noTemplate) return [];
   return [{
-    itemid: String(Number(s.hostid) * 100), hostid: s.hostid, key_: FDB_KEY, name: "Tabela MAC (FDB) para o HUB",
-    status: "0", value_type: "4", lastvalue: walkText(s), lastclock: String(now - 240),
+    itemid: String(Number(s.hostid) * 100), hostid: s.hostid, key_: s.def.ssh ? FDB_SSH_KEY : FDB_KEY, name: "Tabela MAC (FDB) para o HUB",
+    status: "0", value_type: "4", lastvalue: s.def.ssh ? cliText(s) : walkText(s), lastclock: String(now - 240),
   }];
 }

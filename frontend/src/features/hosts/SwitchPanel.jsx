@@ -28,12 +28,20 @@ export function SwitchDetails({ sw, hosts, onPick, onClose }) {
         <Row icon={Router} label="Host no Zabbix" mono>{sw.hostname}</Row>
         <Row icon={Network} label="IP" mono>{sw.ip}</Row>
         <Row icon={EthernetPort} label="MACs na tabela">{sw.collectedAt ? String(sw.macs) : null}</Row>
-        <Row icon={Clock} label="Tabela lida em">{fmt(sw.collectedAt) ?? "Ainda não coletada"}</Row>
+        <Row icon={Clock} label="Tabela lida em">
+          {sw.collectedAt ? `${fmt(sw.collectedAt)}${sw.source === "web" ? " (pelo site do switch)" : ""}` : "Ainda não coletada"}
+        </Row>
       </Block>
-      {!sw.collectedAt && (
+      {sw.webError && (
+        <p className="flex gap-2 rounded-lg bg-red-50 p-3 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">
+          <AlertTriangle size={15} className="shrink-0" />
+          Leitura pelo site: {sw.webError}{sw.collectedAt ? " Mostrando a última tabela lida." : ""}
+        </p>
+      )}
+      {!sw.collectedAt && !sw.webError && (
         <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
           <AlertTriangle size={15} className="shrink-0" />
-          O Zabbix ainda não tem a tabela MAC deste switch. Ligue nele o template "HUB - Switch MAC table by SNMP" (docs/zabbix).
+          Ainda não há tabela MAC deste switch. Ligue nele o template "HUB - Switch MAC table by SNMP" (docs/zabbix) ou, se ele não a entrega por SNMP, cadastre o IP em Configurações › Sistema › Zabbix / AD › Switches pela web.
         </p>
       )}
       <Block title={`Computadores nas portas (${attached.length})`}>

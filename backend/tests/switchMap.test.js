@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { UPLINK_MIN_MACS, fdbOf, locateHosts, macsOf, normMac, parseWalk } from "../src/utils/switchMap.js";
-import { applyLastSeen, attachSwitches, mapSwitch } from "../src/utils/zabbix.js";
+import { UPLINK_MIN_MACS, fdbOf, locateHosts, macsOf, normMac, parseMacTable, parseWalk } from "../src/utils/switchMap.js";
+import { applyLastSeen, attachSwitches, mapSwitch, newestPerHost } from "../src/utils/zabbix.js";
 
 const macOid = (mac) => mac.split(":").map((h) => parseInt(h, 16)).join(".");
 
@@ -36,6 +36,62 @@ describe("Tabela MAC do switch (walk[] do Zabbix)", () => {
   it("sem Q-BRIDGE usa a BRIDGE-MIB; sem nome da interface, Porta N", () => {
     expect(fdbOf(`.1.3.6.1.2.1.17.4.3.1.2.${macOid("AA:BB:CC:00:11:22")} = INTEGER: 12`))
       .toEqual([{ mac: "AA:BB:CC:00:11:22", port: "Porta 12", vlan: null }]);
+  });
+});
+
+describe("Tabela MAC pelo SSH (show mac-address-table)", () => {
+  it("formato Ruijie/Intelbras: VLAN, MAC com pontos, tipo, interface com espaço e tempo", () => {
+    const text = [
+      "SW-2-2#show mac-address-table",
+      "Vlan        MAC Address          Type     Interface                      Live Time",
+      "---------- -------------------- -------- ------------------------------ -------------",
+      "1          0017.c86b.f1b9       DYNAMIC  GigabitEthernet 0/9            0d 00:01:23",
+      "1          00d7.6d7d.98f3       DYNAMIC  GigabitEthernet 0/27           0d 02:10:00",
+      "20         00e0.4c16.a11e       STATIC   AggregatePort 1                0d 00:00:10",
+      " --More-- ",
+    ].join("\r\n");
+    expect(parseMacTable(text)).toEqual([
+      { mac: "00:17:C8:6B:F1:B9", port: "GigabitEthernet0/9", vlan: 1 },
+      { mac: "00:D7:6D:7D:98:F3", port: "GigabitEthernet0/27", vlan: 1 },
+      { mac: "00:E0:4C:16:A1:1E", port: "AggregatePort1", vlan: 20 },
+    ]);
+  });
+
+  it("formato da tela web (MAC com pontos a cada 2) e Cisco (porta antes, sem tempo)", () => {
+    expect(fdbOf("00.17.C8.6B.F1.B9   0/9   Dinâmico   1\n  10    0050.56a3.5f12    DYNAMIC     Gi1/0/3"))
+      .toEqual([
+        { mac: "00:17:C8:6B:F1:B9", port: "0/9", vlan: 1 },
+        { mac: "00:50:56:A3:5F:12", port: "Gi1/0/3", vlan: 10 },
+      ]);
+  });
+
+  it("Intelbras SG 2404 MR (show mac-address all): colunas com | e porta gi0/9", () => {
+    const text = [
+      " VID  |    MAC Address    |       Type        |   Interface    ",
+      "------+-------------------+-------------------+----------------",
+      "    1 |    443B.324B.C88A |       MANAGEMENT  | CPU",
+      "    1 |    0017.C86B.F1B9 |       DYNAMIC     | gi0/9 ",
+      "    1 |    00D7.6D86.EB88 |       DYNAMIC     | gi0/27 ",
+      "@@@@@@",
+    ].join("\n");
+    expect(fdbOf(text)).toEqual([
+      { mac: "00:17:C8:6B:F1:B9", port: "gi0/9", vlan: 1 },
+      { mac: "00:D7:6D:86:EB:88", port: "gi0/27", vlan: 1 },
+    ]);
+  });
+
+  it("linha sem porta (CPU) fica de fora; texto vazio = tabela vazia", () => {
+    expect(parseMacTable("1  0017.c86b.f1b9  STATIC  CPU")).toEqual([]);
+    expect(fdbOf("")).toEqual([]);
+  });
+
+  it("switch com item SNMP vazio e item SSH com dados: vale o SSH", () => {
+    const items = [
+      { hostid: "1", key_: "hub.switch.fdb", lastvalue: "", lastclock: "200" },
+      { hostid: "1", key_: "ssh.run[hub.switch.fdb]", lastvalue: "1 0017.c86b.f1b9 DYNAMIC Gi0/9", lastclock: "100" },
+      { hostid: "2", key_: "hub.switch.fdb", lastvalue: "x", lastclock: "50" },
+    ];
+    expect(newestPerHost(items).map((i) => i.key_)).toEqual(["ssh.run[hub.switch.fdb]", "hub.switch.fdb"]);
   });
 });
 

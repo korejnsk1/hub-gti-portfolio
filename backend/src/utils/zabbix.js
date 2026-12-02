@@ -2,6 +2,7 @@ import { prisma } from "../config/prisma.js";
 import { isValidCpf, stripCpf } from "./cpf.js";
 import { hubDepartmentIndex, sectorOfHostname } from "./hostGroups.js";
 import { FDB_ITEM_KEY, fdbOf, locateHosts, macsOf } from "./switchMap.js";
+import { switchWebSnapshot, switchWebVersion } from "./switchWeb.js";
 
 // Integração com o Zabbix (Configurações › Sistema › Zabbix / AD). Só leitura: o usuário da API precisa
 // de hostgroup.get, host.get, item.get, problem.get e trigger.get. O token nunca volta para o navegador.
@@ -344,9 +345,22 @@ async function fetchSwitches(cfg) {
   });
   if (!switches.length) return { switches, items: [] };
   const items = await zabbixCall(cfg, "item.get", {
-    hostids: switches.map((s) => s.hostid), output: ["hostid", "lastvalue", "lastclock"], monitored: true, filter: { key_: FDB_ITEM_KEY },
+    hostids: switches.map((s) => s.hostid), output: ["hostid", "key_", "lastvalue", "lastclock"], monitored: true, search: { key_: FDB_ITEM_KEY },
   });
-  return { switches, items };
+  return { switches, items: newestPerHost(items.filter((it) => isFdbKey(it.key_))) };
+}
+
+const isFdbKey = (key) => key === FDB_ITEM_KEY || /^ssh\.run\[\s*"?hub\.switch\.fdb"?\s*[,\]]/.test(key ?? "");
+
+// Switch com os dois itens (SNMP e SSH): vale o coletado por último que tenha conteúdo
+export function newestPerHost(items) {
+  const best = new Map();
+  for (const it of items) {
+    const cur = best.get(it.hostid);
+    const score = (x) => (String(x.lastvalue ?? "").trim() ? Number(x.lastclock) || 0 : -1);
+    if (!cur || score(it) > score(cur)) best.set(it.hostid, it);
+  }
+  return [...best.values()];
 }
 
 // SNMP = interface tipo 2; available 1 = respondendo, 2 = sem resposta (0 = ainda não testado)
@@ -362,7 +376,17 @@ export function mapSwitch(h, item) {
     // Sem o item do template não há como saber quem está ligado nele
     collectedAt: clock ? new Date(clock * 1000).toISOString() : null,
     fdb: clock ? fdbOf(item.lastvalue) : null,
+    source: clock ? "zabbix" : null,
+    webError: null,
   };
+}
+
+// Switch lido pelo site (utils/switchWeb.js): vale quando o Zabbix não trouxe tabela com MACs
+export function applyWebTable(sw, snap) {
+  if (!snap || sw.fdb?.length) return sw;
+  const out = { ...sw, webError: snap.error ?? null };
+  if (snap.text) Object.assign(out, { fdb: fdbOf(snap.text), collectedAt: snap.at, source: "web" });
+  return out;
 }
 
 // Liga os computadores aos switches (host.switchPort) e devolve a lista de switches para a tela
@@ -497,7 +521,10 @@ export async function buildHosts(cfg, now = Math.floor(Date.now() / 1000)) {
   }
   const fdbItem = new Map(sw.items.map((it) => [it.hostid, it]));
   const macsByHost = new Map(hosts.map((h) => [Number(h.hostid), macsOf(data[h.hostid]?.mac?.value)]));
-  out.switches = attachSwitches(out.hosts, macsByHost, sw.switches.map((s) => mapSwitch(s, fdbItem.get(s.hostid))));
+  out.switches = attachSwitches(out.hosts, macsByHost, sw.switches.map((s) => {
+    const mapped = mapSwitch(s, fdbItem.get(s.hostid));
+    return applyWebTable(mapped, mapped.ip ? switchWebSnapshot(mapped.ip) : null);
+  }));
   if (out.switches.length) await rememberSwitchPorts(out.hosts, out.switches);
   const people = await hubUsersByLogin(out.hosts.map((h) => h.user).filter(Boolean));
   for (const h of out.hosts) h.hubUser = people.get(stripCpf(h.user)) ?? null;
@@ -520,12 +547,14 @@ export async function getHosts({ refresh = false } = {}) {
   const key = cacheKey(cfg);
   const cur = hostsCache.get(key);
   if (cur?.pending) return cur.pending;
-  if (cur?.data && !refresh && Date.now() - cur.at < cfg.interval * 60000) return cur.data;
+  // Tabela nova lida pelo site de um switch também renova (switchWeb.js)
+  if (cur?.data && !refresh && cur.web === switchWebVersion() && Date.now() - cur.at < cfg.interval * 60000) return cur.data;
 
+  const web = switchWebVersion();
   const pending = buildHosts(cfg)
     .then((built) => {
       const data = { ...built, syncedAt: new Date().toISOString(), intervalMin: cfg.interval, groups: cfg.groups };
-      hostsCache.set(key, { at: Date.now(), data });
+      hostsCache.set(key, { at: Date.now(), web, data });
       return data;
     })
     .catch((err) => {

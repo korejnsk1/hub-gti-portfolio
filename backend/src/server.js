@@ -7,6 +7,7 @@ import { startApprovalTimeoutJob } from "./jobs/approvalTimeoutJob.js";
 import { startNotificationCleanupJob } from "./jobs/notificationCleanupJob.js";
 import { startSlaJob } from "./jobs/slaJob.js";
 import { startDiscordJob } from "./jobs/discordJob.js";
+import { startSwitchWebJob } from "./jobs/switchWebJob.js";
 import { syncSectors } from "./sectors/index.js";
 
 if (!process.env.JWT_SECRET) {
@@ -55,5 +56,6 @@ server.listen(PORT, () => {
   startNotificationCleanupJob();
   startSlaJob(io);
   startDiscordJob();
+  startSwitchWebJob();
   syncSectors().catch((err) => console.error("[setores] falha ao sincronizar módulos:", err));
 });
