@@ -17,7 +17,7 @@ export const fold = (s) => (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").to
 export function hostMatches(host, text) {
   const words = fold(text).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = fold([host.hostname, host.ip, host.user, host.hubUser?.name, host.department, host.nucleo].join(" "));
+  const hay = fold([host.hostname, host.ip, host.user, host.hubUser?.name, host.department, host.nucleo, host.mac, host.switchPort?.switchName, host.switchPort?.port].join(" "));
   return words.every((w) => hay.includes(w));
 }
 
@@ -334,6 +334,74 @@ export function groupsFromServer(serverGroups, hosts) {
   }));
 }
 
+// ── Switches (vêm do Zabbix pela tabela MAC; não ficam no banco) ─────────────────────────────────
+
+export const SWITCH_COLOR = "#0f766e";
+export const SWITCH_OFFLINE_COLOR = "#64748b";
+export const switchGroupId = (switchId) => `sw:${switchId}`;
+export const isSwitchGroup = (g) => g?.kind === "switch";
+
+// O que o mapa desenha como bolha: cada switch com os computadores ligados nele (ORGAO → switch → PCs) e,
+// para quem o Zabbix ainda não sabe o switch, os grupos de setor como antes. Os grupos de setor continuam
+// inteiros para a cor, o filtro e a ficha do computador.
+export function mapGroups(groups, switches, hosts) {
+  const bySwitch = new Map();
+  for (const h of hosts) {
+    const id = h.switchPort?.switchId;
+    if (id != null) bySwitch.set(id, [...(bySwitch.get(id) ?? []), h.id]);
+  }
+  const onSwitch = new Set([...bySwitch.values()].flat());
+  const sw = (switches ?? [])
+    .filter((s) => bySwitch.has(s.id))
+    .map((s) => ({
+      id: switchGroupId(s.id), kind: "switch", switchId: s.id, name: s.name, color: s.status === "offline" ? SWITCH_OFFLINE_COLOR : SWITCH_COLOR,
+      hostIds: bySwitch.get(s.id),
+    }));
+  const sector = groups.map((g) => ({ ...g, hostIds: g.hostIds.filter((id) => !onSwitch.has(id)) })).filter((g) => g.hostIds.length);
+  return [...sw, ...sector];
+}
+
+// Em que bolha cada computador está: { idDoHost: "sw:12" | "7" }
+export function bubbleIndex(groups) {
+  return Object.fromEntries(groups.flatMap((g) => g.hostIds.map((id) => [id, String(g.id)])));
+}
+
+// Computador que entrou ou saiu de um switch (o Zabbix achou a porta, ou ele mudou de lugar) perde a
+// posição salva: vai para perto dos outros da bolha nova, ou o withDefaults o põe no lugar automático
+// (bolha nova inteira). Mudança entre grupos de setor é da pessoa e já é tratada na tela.
+// before = índice salvo da última vez; null = mapa salvo antes dos switches existirem.
+export function relocateSwitchMoves(positions, before, groups) {
+  if (!positions) return positions;
+  const now = bubbleIndex(groups);
+  const isSw = (b) => typeof b === "string" && b.startsWith("sw:");
+  const existed = new Set(Object.values(before ?? {}));
+  const out = { ...positions };
+  const moved = [];
+  for (const id of new Set([...Object.keys(now), ...Object.keys(before ?? {})])) {
+    const a = before ? before[id] ?? null : null;
+    const b = now[id] ?? null;
+    if (before ? a !== b && (isSw(a) || isSw(b)) : isSw(b)) moved.push([id, b]);
+  }
+  if (!moved.length) return positions;
+  const movedIds = new Set(moved.map(([id]) => id));
+  for (const [id] of moved) delete out[id];
+  const peersOf = new Map();
+  for (const [id, b] of moved) {
+    if (!b) continue;
+    if (!peersOf.has(b)) {
+      peersOf.set(b, groups.find((g) => String(g.id) === b).hostIds.filter((h) => !movedIds.has(String(h)) && isPoint(out[h])).map((h) => out[h]));
+    }
+    const peers = peersOf.get(b);
+    if (existed.has(b) && peers.length) {
+      out[id] = placeInGroup(peers);
+      peers.push(out[id]);
+    } else {
+      delete out[hubKey(b)];
+    }
+  }
+  return out;
+}
+
 export const hostnamesOf = (hostIds, hosts) => {
   const byId = new Map(hosts.map((h) => [h.id, h.hostname]));
   return hostIds.map((id) => byId.get(id)).filter(Boolean);
@@ -359,7 +427,10 @@ export function sanitizeState(raw) {
     }) : [];
   const v = raw.view;
   const view = v && finite(v.x) && finite(v.y) && finite(v.k) ? { x: v.x, y: v.y, k: clampZoom(v.k) } : null;
-  return { positions, groups, view, prefs: sanitizePrefs(raw.prefs) };
+  const bubbles = raw.bubbles && typeof raw.bubbles === "object"
+    ? Object.fromEntries(Object.entries(raw.bubbles).filter(([, b]) => typeof b === "string"))
+    : null;
+  return { positions, groups, view, prefs: sanitizePrefs(raw.prefs), ...(bubbles ? { bubbles } : {}) };
 }
 
 // Jeito de ver o mapa (só o mapa existe; a visualização "padrão" com painel lateral saiu)
@@ -369,7 +440,7 @@ export const DEFAULT_PREFS = { colorBy: "status", collapsed: [], tv: false, mini
 export function sanitizePrefs(raw) {
   return {
     colorBy: COLOR_BY.includes(raw?.colorBy) ? raw.colorBy : "status",
-    collapsed: Array.isArray(raw?.collapsed) ? [...new Set(raw.collapsed.filter(Number.isInteger))] : [],
+    collapsed: Array.isArray(raw?.collapsed) ? [...new Set(raw.collapsed.filter((id) => Number.isInteger(id) || /^sw:\d+$/.test(id)))] : [],
     tv: raw?.tv === true,
     minimap: raw?.minimap !== false,
   };

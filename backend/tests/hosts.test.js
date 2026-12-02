@@ -16,17 +16,30 @@ let fail = null;
 const now = () => Math.floor(Date.now() / 1000);
 const RESULT = {
   "apiinfo.version": () => "7.0.30",
-  "hostgroup.get": (p) => (p.selectHosts ? [{ name: "PCs", hosts: "2" }] : [{ groupid: "23", name: "PCs" }]),
-  "host.get": () => [
-    { hostid: "101", host: "GTI-001", status: "0", interfaces: [{ ip: "10.0.4.10" }], hostgroups: [{ name: "PCs" }] },
-    { hostid: "102", host: "ORG-ADM001", status: "0", interfaces: [{ ip: "10.0.2.20" }], hostgroups: [{ name: "PCs" }] },
-  ],
-  "item.get": () => [
+  "hostgroup.get": (p) => {
+    if (p.selectHosts) return [{ name: "PCs", hosts: "2" }];
+    return [{ groupid: "23", name: "PCs" }, { groupid: "30", name: "Switches" }].filter((g) => !p.filter?.name || p.filter.name.includes(g.name));
+  },
+  "host.get": (p) => (p.groupids.includes("30")
+    ? [{ hostid: "900", host: "SW-2ANDAR", name: "Switch 2º andar", interfaces: [{ ip: "10.0.0.2", type: "2", available: "1" }] }]
+    : [
+      { hostid: "101", host: "GTI-001", status: "0", interfaces: [{ ip: "10.0.4.10" }], hostgroups: [{ name: "PCs" }] },
+      { hostid: "102", host: "ORG-ADM001", status: "0", interfaces: [{ ip: "10.0.2.20" }], hostgroups: [{ name: "PCs" }] },
+    ]),
+  "item.get": (p) => (p.filter?.key_ === "hub.switch.fdb" ? [{
+    hostid: "900", lastclock: String(now() - 120),
+    lastvalue: [
+      ".1.3.6.1.2.1.17.7.1.2.2.1.2.10.0.80.86.163.95.18 = INTEGER: 7",
+      ".1.3.6.1.2.1.17.1.4.1.2.7 = INTEGER: 10107",
+      '.1.3.6.1.2.1.31.1.1.1.1.10107 = STRING: "Gi1/0/7"',
+    ].join("\n"),
+  }] : [
+    { hostid: "101", key_: 'wmi.getall[root\\cimv2,"select MACAddress from Win32_NetworkAdapterConfiguration where IPEnabled=True"]', lastvalue: '[{"MACAddress":"00:50:56:A3:5F:12"}]', lastclock: String(now() - 60) },
     { hostid: "101", key_: "agent.ping", lastvalue: "1", lastclock: String(now() - 30) },
     { hostid: "101", key_: "system.uname", lastvalue: "Windows GTI-001 10.0.26100 Microsoft Windows 11 Pro x64", lastclock: String(now() - 60) },
     { hostid: "101", key_: 'wmi.get[root\\cimv2,"Select UserName from Win32_ComputerSystem"]', lastvalue: `ORG\\${USERS.user.cpf}`, lastclock: String(now() - 60) },
     { hostid: "102", key_: 'wmi.get[root\\cimv2,"Select UserName from Win32_ComputerSystem"]', lastvalue: "ORG\\00000000000", lastclock: String(now() - 60) },
-  ],
+  ]),
   "problem.get": () => [
     { eventid: "900", objectid: "5001", name: "Firewall do Windows desligado (perfil Domínio) em GTI-001", severity: "3", clock: String(now() - 100), tags: [{ tag: "scope", value: "security" }, { tag: "mitre_technique", value: "T1562.004" }] },
   ],
@@ -49,7 +62,7 @@ beforeEach(async () => {
   calls = [];
   fail = null;
   clearHostsCache();
-  await prisma.configFlag.deleteMany({ where: { key: { in: [HOSTS_ENABLED_FLAG, "ZABBIX_URL", "ZABBIX_TOKEN", "ZABBIX_GROUPS", "ZABBIX_INTERVAL"] } } });
+  await prisma.configFlag.deleteMany({ where: { key: { in: [HOSTS_ENABLED_FLAG, "ZABBIX_URL", "ZABBIX_TOKEN", "ZABBIX_GROUPS", "ZABBIX_INTERVAL", "ZABBIX_SWITCH_GROUPS"] } } });
 });
 
 describe("Configuração do Zabbix (Sistema › Zabbix / AD)", () => {
@@ -125,6 +138,12 @@ describe("GET /hosts", () => {
     expect(gti.hubUser.cpf).toBeUndefined();
     expect(org.hubUser).toBeNull();
     expect(r.body.alerts[gti.id]).toEqual([expect.objectContaining({ name: "Firewall do Windows desligado (perfil Domínio)", technique: expect.objectContaining({ id: "T1562.004" }) })]);
+
+    // Switch do grupo "Switches": o GTI-001 está na porta Gi1/0/7 pela tabela MAC; o outro não tem MAC
+    expect(gti).toMatchObject({ mac: "00:50:56:A3:5F:12", switchPort: { switchId: 900, switchName: "Switch 2º andar", port: "Gi1/0/7", vlan: 10 } });
+    expect(org.switchPort).toBeNull();
+    expect(r.body.switches).toEqual([expect.objectContaining({ id: 900, hostname: "SW-2ANDAR", ip: "10.0.0.2", status: "online", hosts: 1, macs: 1 })]);
+    expect(r.body.switchError).toBeNull();
 
     // segunda chamada dentro do intervalo usa o cache
     const before = calls.length;

@@ -1,5 +1,6 @@
 import { assignPeople } from "./people.js";
 import { nowSec, seeded } from "./util.js";
+import { SWITCH_GROUP, buildSwitches, macFor } from "./switches.js";
 
 // Frota fictícia da ORGAO. Os hostnames seguem o padrão da sede (ORG-<SETOR><nº>) e batem com setores
 // reais do HUB (GTI, ASCOM, GERH…), inclusive as variantes que o HUB traduz (ASCOMM → ASCOM, GTRANS → GTRAN).
@@ -8,6 +9,7 @@ export const GROUPS = [
   { groupid: "21", name: "PCs" },
   { groupid: "22", name: "Servidores" },
   { groupid: "23", name: "Impressoras" },
+  SWITCH_GROUP,
 ];
 
 const GB = 1024 ** 3;
@@ -103,6 +105,8 @@ export const ITEM_KEYS = {
   serial: WMI("SerialNumber from Win32_BIOS"),
   chassis: WMI("ChassisTypes from Win32_SystemEnclosure"),
   ip: 'wmi.getall[root\\cimv2,"select IPAddress from Win32_NetworkAdapterConfiguration where IPEnabled=True"]',
+  // Item do template "HUB - Windows MAC" (docs/zabbix): liga o computador à porta do switch
+  mac: 'wmi.getall[root\\cimv2,"select MACAddress from Win32_NetworkAdapterConfiguration where IPEnabled=True"]',
   diskModel: WMI("Model from Win32_DiskDrive where Index=0"),
   // Fora dos padrões que o HUB pede: provam que o filtro de busca funciona
   cpuUtil: "system.cpu.util",
@@ -134,6 +138,7 @@ function build(people, now) {
       kind: d.kind,
       ip,
       ips: [ip, ...(d.virtualbox ? ["fe80::1c2a:5bff:fe10:2a1", "192.168.56.1"] : ["fe80::a00:27ff:fe4e:66a1"])],
+      macs: [macFor(hostid), ...(d.virtualbox ? [macFor(hostid, 1)] : [])],
       uname: d.linux
         ? `Linux srv-zbx01 5.15.0-118-generic #128-Ubuntu SMP x86_64`
         : `Windows ${d.host} ${d.os ?? pick(WIN).uname}`,
@@ -166,7 +171,7 @@ function build(people, now) {
     }
   }
 
-  state = { hosts, problems: [], nextEventId: 905000, nextTriggerId: 41000, peopleSource: people[0]?.source ?? "gerado" };
+  state = { hosts, switches: buildSwitches(hosts), problems: [], nextEventId: 905000, nextTriggerId: 41000, peopleSource: people[0]?.source ?? "gerado" };
   HOSTS.forEach((d, i) => {
     const h = hosts[i];
     for (const preset of d.problems) addProblem(h.host, preset, now - Math.floor((10 + rand() * 600) * 60));
@@ -244,6 +249,7 @@ export function itemsOf(h, now = nowSec()) {
     serial: h.serial,
     chassis: h.chassis,
     ip: h.ips.join(", "),
+    mac: JSON.stringify(h.macs.map((m) => ({ MACAddress: m }))),
     diskModel: h.diskModel,
     cpuUtil: String((5 + ((Number(h.hostid) * 13 + now) % 40)).toFixed(4)),
     procs: String(80 + (Number(h.hostid) % 60)),

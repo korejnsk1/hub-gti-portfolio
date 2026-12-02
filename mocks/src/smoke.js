@@ -52,7 +52,16 @@ const items = (await rpc("item.get", {
 check(!items.some((i) => /^proc\.num|^system\.cpu\.util|service\.discovery/.test(i.key_)), "item.get: itens fora dos padrões não vieram");
 check(items.every((i) => typeof i.lastvalue === "string" && typeof i.lastclock === "string"), "item.get: valores e horários como string");
 const perHost = items.filter((i) => i.hostid === hostids[0]).length;
-check(perHost === 15, `item.get: ${perHost} itens por host (esperado 15)`);
+check(perHost === 16, `item.get: ${perHost} itens por host (esperado 16)`);
+check(items.some((i) => /select MACAddress/.test(i.key_) && /MACAddress/.test(i.lastvalue)), "item.get: MAC das placas (template HUB - Windows MAC)");
+
+// fetchSwitches: grupo Switches, interface SNMP e o item da tabela MAC
+const swGroups = (await rpc("hostgroup.get", { output: ["groupid"], filter: { name: ["Switches"] } })).result;
+const sws = (await rpc("host.get", { groupids: swGroups.map((g) => g.groupid), output: ["hostid", "host", "name"], filter: { status: 0 }, selectInterfaces: ["ip", "type", "available"] })).result;
+check(sws.length === 5 && sws.every((s) => s.interfaces[0].type === "2"), `switches: ${sws.map((s) => s.host).join(", ")}`);
+check(!sws.some((s) => hostids.includes(s.hostid)), "switches não aparecem entre os computadores");
+const fdb = (await rpc("item.get", { hostids: sws.map((s) => s.hostid), output: ["hostid", "lastvalue", "lastclock"], monitored: true, filter: { key_: "hub.switch.fdb" } })).result;
+check(fdb.length === 4 && fdb.every((i) => /^\.1\.3\.6\.1\.2\.1\.17\.7\.1\.2\.2\.1\.2\./m.test(i.lastvalue)), `tabela MAC em ${fdb.length} switches (o do PAC Leste está sem o template)`);
 
 const now = Math.floor(Date.now() / 1000);
 const pings = items.filter((i) => i.key_ === "agent.ping");

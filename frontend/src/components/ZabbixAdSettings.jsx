@@ -55,7 +55,10 @@ function ZabbixSection() {
 
   const fill = (s) => {
     setSaved(s);
-    setDraft({ url: s.url, token: "", groups: s.groups.join(", "), interval: s.interval, notify: { ...NOTIFY_FALLBACK, ...s.notify } });
+    setDraft({
+      url: s.url, token: "", groups: s.groups.join(", "), switchGroups: (s.switchGroups ?? []).join(", "), interval: s.interval,
+      notify: { ...NOTIFY_FALLBACK, ...s.notify },
+    });
   };
 
   useEffect(() => {
@@ -71,8 +74,12 @@ function ZabbixSection() {
   }
 
   const set = (k) => (v) => { setDraft((d) => ({ ...d, [k]: v })); setMsg({ type: "", text: "" }); };
-  const payload = () => ({ url: draft.url.trim(), token: draft.token.trim(), groups: toGroups(draft.groups), interval: Number(draft.interval), notify: draft.notify });
+  const payload = () => ({
+    url: draft.url.trim(), token: draft.token.trim(), groups: toGroups(draft.groups), switchGroups: toGroups(draft.switchGroups),
+    interval: Number(draft.interval), notify: draft.notify,
+  });
   const dirty = draft.token.trim() !== "" || draft.url.trim() !== saved.url || toGroups(draft.groups).join(",") !== saved.groups.join(",") || Number(draft.interval) !== saved.interval
+    || toGroups(draft.switchGroups).join(",") !== (saved.switchGroups ?? []).join(",")
     || !sameNotify(draft.notify, { ...NOTIFY_FALLBACK, ...saved.notify });
   const setNotify = (k) => (v) => set("notify")({ ...draft.notify, [k]: v });
 
@@ -115,6 +122,8 @@ function ZabbixSection() {
             {saved.intervals.map((m) => <option key={m} value={m}>{m} min</option>)}
           </select>
         </div>
+        <Field id="zbx-switch-group" label="Grupos de switches" placeholder="Switches" value={draft.switchGroups} onChange={set("switchGroups")}
+          hint='Switches com o template "HUB - Switch MAC table by SNMP" (docs/zabbix). Cada computador vai para a bolha do switch em que está ligado. Vazio = sem switches.' />
       </div>
 
       <div className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-gray-700">
@@ -139,6 +148,8 @@ function ZabbixSection() {
           <span>
             Conectado ao Zabbix {test.version}: {test.hosts} hosts em {test.groups.map((g) => `${g.name} (${g.hosts})`).join(", ") || "nenhum grupo"}.
             {test.missing.length > 0 && <span className="font-semibold text-amber-700 dark:text-amber-300"> Grupo não encontrado: {test.missing.join(", ")}.</span>}
+            {test.switches != null && <> {test.switches} switch{test.switches === 1 ? "" : "es"}.</>}
+            {test.missingSwitchGroups?.length > 0 && <span className="font-semibold text-amber-700 dark:text-amber-300"> Grupo de switches não encontrado: {test.missingSwitchGroups.join(", ")}.</span>}
           </span>
         </div>
       )}

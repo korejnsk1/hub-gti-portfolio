@@ -1,12 +1,17 @@
 import { prisma } from "../config/prisma.js";
 import { isValidCpf, stripCpf } from "./cpf.js";
 import { hubDepartmentIndex, sectorOfHostname } from "./hostGroups.js";
+import { FDB_ITEM_KEY, fdbOf, locateHosts, macsOf } from "./switchMap.js";
 
 // Integração com o Zabbix (Configurações › Sistema › Zabbix / AD). Só leitura: o usuário da API precisa
 // de hostgroup.get, host.get, item.get, problem.get e trigger.get. O token nunca volta para o navegador.
 
-const KEYS = { url: "ZABBIX_URL", token: "ZABBIX_TOKEN", groups: "ZABBIX_GROUPS", interval: "ZABBIX_INTERVAL", notify: "ZABBIX_NOTIFY" };
+const KEYS = {
+  url: "ZABBIX_URL", token: "ZABBIX_TOKEN", groups: "ZABBIX_GROUPS", interval: "ZABBIX_INTERVAL", notify: "ZABBIX_NOTIFY",
+  switchGroups: "ZABBIX_SWITCH_GROUPS",
+};
 export const ZABBIX_DEFAULT_GROUPS = ["PCs"];
+export const ZABBIX_DEFAULT_SWITCH_GROUPS = ["Switches"];
 export const ZABBIX_INTERVALS = [1, 2, 5, 10, 15, 30, 60];
 const ONLINE_SEC = 10 * 60;
 const TIMEOUT_MS = 20000;
@@ -36,7 +41,8 @@ export function parseNotify(raw) {
 export async function getZabbixConfig() {
   const rows = await prisma.configFlag.findMany({ where: { key: { in: Object.values(KEYS) } } });
   const db = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  const groups = String(db[KEYS.groups] ?? "").split(",").map((g) => g.trim()).filter(Boolean);
+  const list = (v) => String(v ?? "").split(",").map((g) => g.trim()).filter(Boolean);
+  const groups = list(db[KEYS.groups]);
   const interval = Number(db[KEYS.interval]);
   return {
     url: db[KEYS.url] || "",
@@ -44,6 +50,8 @@ export async function getZabbixConfig() {
     groups: groups.length ? groups : ZABBIX_DEFAULT_GROUPS,
     interval: ZABBIX_INTERVALS.includes(interval) ? interval : 5,
     notify: parseNotify(db[KEYS.notify]),
+    // Sem linha = padrão; linha vazia = não ler switches
+    switchGroups: db[KEYS.switchGroups] === undefined ? ZABBIX_DEFAULT_SWITCH_GROUPS : list(db[KEYS.switchGroups]),
   };
 }
 
@@ -54,6 +62,7 @@ export async function saveZabbixConfig(patch) {
   if (patch.groups) data[KEYS.groups] = patch.groups.join(",");
   if (patch.interval !== undefined) data[KEYS.interval] = String(patch.interval);
   if (patch.notify) data[KEYS.notify] = JSON.stringify(patch.notify);
+  if (patch.switchGroups) data[KEYS.switchGroups] = patch.switchGroups.join(",");
   await prisma.$transaction(
     Object.entries(data).map(([key, value]) => prisma.configFlag.upsert({ where: { key }, update: { value }, create: { key, value } }))
   );
@@ -116,6 +125,7 @@ const ITEM_FIELD = [
   ["user", (k) => /UserName from Win32_ComputerSystem/i.test(k)],
   ["serial", (k) => /SerialNumber from Win32_BIOS/i.test(k)],
   ["chassis", (k) => /ChassisTypes/i.test(k)],
+  ["mac", (k) => /select MACAddress from Win32_NetworkAdapterConfiguration/i.test(k)],
   ["ip", (k) => /Win32_NetworkAdapterConfiguration/i.test(k)],
   ["diskModel", (k) => /Model from Win32_DiskDrive/i.test(k)],
 ];
@@ -250,7 +260,7 @@ export function mapHost(h, data, { now, groupNames, asset, maintenance, problems
       id: Number(h.hostid),
       hostname: h.host,
       ip,
-      mac: null,
+      mac: macsOf(val("mac"))[0] ?? null,
       kind: kindOf({ chassis: val("chassis"), os, groups: groupNames }),
       status: online ? (other.some((o) => o.severity >= 4) ? "warning" : "online") : "offline",
       lastSeen: pingClock ? new Date(pingClock * 1000).toISOString() : null,
@@ -322,6 +332,96 @@ async function fetchHosts(cfg) {
   return { hosts, items, problems, triggerHost };
 }
 
+// Switches dos grupos configurados, com a tabela MAC do item do template do HUB. Falha aqui não derruba o
+// mapa: os computadores aparecem sem switch e a tela mostra o motivo.
+async function fetchSwitches(cfg) {
+  if (!cfg.switchGroups?.length) return { switches: [], items: [] };
+  const groups = await zabbixCall(cfg, "hostgroup.get", { output: ["groupid"], filter: { name: cfg.switchGroups } });
+  if (!groups.length) return { switches: [], items: [], error: `Grupo de switches não encontrado no Zabbix: ${cfg.switchGroups.join(", ")}` };
+  const switches = await zabbixCall(cfg, "host.get", {
+    groupids: groups.map((g) => g.groupid), output: ["hostid", "host", "name"], filter: { status: 0 },
+    selectInterfaces: ["ip", "type", "available"],
+  });
+  if (!switches.length) return { switches, items: [] };
+  const items = await zabbixCall(cfg, "item.get", {
+    hostids: switches.map((s) => s.hostid), output: ["hostid", "lastvalue", "lastclock"], monitored: true, filter: { key_: FDB_ITEM_KEY },
+  });
+  return { switches, items };
+}
+
+// SNMP = interface tipo 2; available 1 = respondendo, 2 = sem resposta (0 = ainda não testado)
+export function mapSwitch(h, item) {
+  const snmp = (h.interfaces ?? []).find((i) => String(i.type) === "2") ?? h.interfaces?.[0];
+  const clock = Number(item?.lastclock) || 0;
+  return {
+    id: Number(h.hostid),
+    hostname: h.host,
+    name: h.name || h.host,
+    ip: snmp?.ip ?? null,
+    status: String(snmp?.available) === "2" ? "offline" : "online",
+    // Sem o item do template não há como saber quem está ligado nele
+    collectedAt: clock ? new Date(clock * 1000).toISOString() : null,
+    fdb: clock ? fdbOf(item.lastvalue) : null,
+  };
+}
+
+// Liga os computadores aos switches (host.switchPort) e devolve a lista de switches para a tela
+export function attachSwitches(hosts, macsByHost, rawSwitches) {
+  const located = locateHosts(
+    hosts.map((h) => ({ id: h.id, macs: macsByHost.get(h.id) ?? [] })),
+    rawSwitches.filter((s) => s.fdb).map((s) => ({ id: s.id, fdb: s.fdb })),
+  );
+  const byId = new Map(rawSwitches.map((s) => [s.id, s]));
+  for (const h of hosts) {
+    const at = located.get(h.id);
+    h.switchPort = at ? { switchId: at.switchId, switchName: byId.get(at.switchId).name, port: at.port, vlan: at.vlan } : null;
+    if (at) h.mac = at.mac;
+  }
+  return rawSwitches.map(({ fdb, ...s }) => ({
+    ...s,
+    macs: fdb?.length ?? 0,
+    hosts: hosts.filter((h) => h.switchPort?.switchId === s.id).length,
+  }));
+}
+
+export const LAST_SEEN_DAYS = 30;
+
+// Computador fora da tabela agora (desligado, ou o switch não foi lido) fica na última porta em que foi visto,
+// marcado com lastSeenAt, por até 30 dias e só se o switch ainda está no Zabbix
+export function applyLastSeen(hosts, rows, switches, nowMs = Date.now()) {
+  const byName = new Map(rows.map((r) => [r.hostname, r]));
+  const swById = new Map(switches.map((s) => [s.id, s]));
+  for (const h of hosts) {
+    if (h.switchPort) continue;
+    const r = byName.get(h.hostname.toUpperCase());
+    const sw = r && swById.get(r.switchId);
+    if (!sw || nowMs - new Date(r.seenAt).getTime() > LAST_SEEN_DAYS * 86400000) continue;
+    h.switchPort = { switchId: sw.id, switchName: sw.name, port: r.port, vlan: r.vlan, lastSeenAt: new Date(r.seenAt).toISOString() };
+    h.mac ??= r.mac;
+  }
+  for (const s of switches) s.hosts = hosts.filter((h) => h.switchPort?.switchId === s.id).length;
+}
+
+// Grava quem foi achado agora; só escreve o que mudou ou tem mais de 1 hora, para não regravar tudo a cada coleta
+async function rememberSwitchPorts(hosts, switches) {
+  const names = hosts.map((h) => h.hostname.toUpperCase());
+  const rows = names.length ? await prisma.hostSwitchSeen.findMany({ where: { hostname: { in: names } } }) : [];
+  const byName = new Map(rows.map((r) => [r.hostname, r]));
+  const now = new Date();
+  const writes = [];
+  for (const h of hosts) {
+    const at = h.switchPort;
+    if (!at) continue;
+    const name = h.hostname.toUpperCase();
+    const r = byName.get(name);
+    if (r && r.switchId === at.switchId && r.port === at.port && now - r.seenAt < 3600000) continue;
+    const data = { switchId: at.switchId, port: at.port, vlan: at.vlan ?? null, mac: h.mac, seenAt: now };
+    writes.push(prisma.hostSwitchSeen.upsert({ where: { hostname: name }, update: data, create: { hostname: name, ...data } }));
+  }
+  if (writes.length) await prisma.$transaction(writes);
+  applyLastSeen(hosts, rows, switches);
+}
+
 // Tombo e setor do parqueamento, ligados pelo hostname; OS de manutenção aberta do ativo
 async function hubContext(hostnames) {
   const assets = await prisma.asset.findMany({
@@ -372,7 +472,10 @@ export async function hubUsersByLogin(logins) {
 }
 
 export async function buildHosts(cfg, now = Math.floor(Date.now() / 1000)) {
-  const { hosts, items, problems, triggerHost } = await fetchHosts(cfg);
+  const [{ hosts, items, problems, triggerHost }, sw] = await Promise.all([
+    fetchHosts(cfg),
+    fetchSwitches(cfg).catch((err) => ({ switches: [], items: [], error: err.message })),
+  ]);
   const data = itemsByHost(items);
   const problemsByHost = {};
   for (const p of problems) {
@@ -381,7 +484,7 @@ export async function buildHosts(cfg, now = Math.floor(Date.now() / 1000)) {
   }
   const [hub, deptIndex] = await Promise.all([hubContext(hosts.map((h) => h.host)), hubDepartmentIndex()]);
 
-  const out = { hosts: [], alerts: {}, problems: {} };
+  const out = { hosts: [], alerts: {}, problems: {}, switches: [], switchError: sw.error ?? null };
   for (const h of hosts) {
     const ctx = hub.get(h.host.toUpperCase());
     const { host, alerts, problems: open } = mapHost(h, data[h.hostid], {
@@ -392,6 +495,10 @@ export async function buildHosts(cfg, now = Math.floor(Date.now() / 1000)) {
     if (alerts.length) out.alerts[host.id] = alerts;
     if (open.length) out.problems[host.id] = open;
   }
+  const fdbItem = new Map(sw.items.map((it) => [it.hostid, it]));
+  const macsByHost = new Map(hosts.map((h) => [Number(h.hostid), macsOf(data[h.hostid]?.mac?.value)]));
+  out.switches = attachSwitches(out.hosts, macsByHost, sw.switches.map((s) => mapSwitch(s, fdbItem.get(s.hostid))));
+  if (out.switches.length) await rememberSwitchPorts(out.hosts, out.switches);
   const people = await hubUsersByLogin(out.hosts.map((h) => h.user).filter(Boolean));
   for (const h of out.hosts) h.hubUser = people.get(stripCpf(h.user)) ?? null;
   out.hosts.sort((a, b) => a.hostname.localeCompare(b.hostname));
@@ -404,7 +511,7 @@ export async function buildHosts(cfg, now = Math.floor(Date.now() / 1000)) {
   return out;
 }
 
-const cacheKey = (cfg) => `${cfg.url}|${cfg.groups.join(",")}`;
+const cacheKey = (cfg) => `${cfg.url}|${cfg.groups.join(",")}|${cfg.switchGroups.join(",")}`;
 
 // refresh ignora o cache, mas nunca chama o Zabbix duas vezes ao mesmo tempo
 export async function getHosts({ refresh = false } = {}) {

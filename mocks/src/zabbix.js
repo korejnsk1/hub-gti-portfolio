@@ -1,5 +1,6 @@
 import { GROUPS, PRESETS, addProblem, findHost, getState, itemsOf, resolveProblem, setOnline } from "./fleet.js";
 import { nowSec, searchMatcher } from "./util.js";
+import { SWITCH_GROUP, switchItems } from "./switches.js";
 
 export const VERSION = "7.0.5";
 
@@ -46,7 +47,8 @@ function finish(rows, params) {
   return limit > 0 ? rows.slice(0, limit) : rows;
 }
 
-const visibleHosts = () => getState().hosts;
+const visibleHosts = () => [...getState().hosts, ...getState().switches];
+const isSwitch = (h) => h.groupid === SWITCH_GROUP.groupid;
 const hostGroupIds = (h) => [h.groupid];
 
 const METHODS = {
@@ -76,7 +78,10 @@ const METHODS = {
       .map((h) => {
         const out = pickOutput({ hostid: h.hostid, host: h.host, name: h.name, status: h.status, description: "" }, params.output, "hostid");
         if (params.selectInterfaces) {
-          const iface = { interfaceid: String(Number(h.hostid) + 5000), hostid: h.hostid, main: "1", type: "1", useip: "1", ip: h.ip, dns: "", port: "10050" };
+          // Switch: interface SNMP (tipo 2), available 2 = sem resposta
+          const iface = isSwitch(h)
+            ? { interfaceid: String(Number(h.hostid) + 5000), hostid: h.hostid, main: "1", type: "2", useip: "1", ip: h.ip, dns: "", port: "161", available: h.snmpAvailable }
+            : { interfaceid: String(Number(h.hostid) + 5000), hostid: h.hostid, main: "1", type: "1", useip: "1", ip: h.ip, dns: "", port: "10050", available: "1" };
           out.interfaces = [pickOutput(iface, params.selectInterfaces, "interfaceid")];
         }
         const groups = GROUPS.filter((g) => hostGroupIds(h).includes(g.groupid));
@@ -94,7 +99,7 @@ const METHODS = {
     const rows = visibleHosts()
       .filter((h) => !hostIds || hostIds.includes(h.hostid))
       .filter((h) => !params.monitored || h.status === "0")
-      .flatMap((h) => itemsOf(h, now))
+      .flatMap((h) => (isSwitch(h) ? switchItems(h, now) : itemsOf(h, now)))
       .filter((it) => passesFilter(it, params.filter) && passesSearch(it, params))
       .map((it) => pickOutput(it, params.output, "itemid"));
     return finish(rows, params);
@@ -168,7 +173,8 @@ function summary() {
   return {
     version: VERSION,
     people: s.peopleSource,
-    groups: GROUPS.map((g) => ({ ...g, hosts: s.hosts.filter((h) => h.groupid === g.groupid).length })),
+    groups: GROUPS.map((g) => ({ ...g, hosts: visibleHosts().filter((h) => h.groupid === g.groupid).length })),
+    switches: s.switches.map((w) => ({ hostid: w.hostid, hostname: w.host, name: w.name, ip: w.ip, snmp: w.snmpAvailable === "1", macs: w.fdb.length })),
     presets: Object.keys(PRESETS),
     hosts: s.hosts.map((h) => ({
       hostid: h.hostid,

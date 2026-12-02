@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle, Building2, Clock, Cpu, ExternalLink, HardDrive, History, Info, MapPin, MemoryStick, Monitor,
-  Network, ShieldAlert, User, UserRound, Usb, Wifi, WifiOff, X,
+  Network, Router, ShieldAlert, User, UserRound, Usb, Wifi, WifiOff, X,
 } from "lucide-react";
 import Tabs from "../../components/kit/Tabs";
 import Segmented from "../../components/kit/Segmented";
@@ -111,6 +111,11 @@ function InfoTab({ host, signals, groups, people, onGroup, onOpenUser, onShowZab
       <Block title="Rede">
         <Row icon={Network} label="IP" mono>{host.ip}</Row>
         <Row icon={Usb} label="MAC" mono>{host.mac}</Row>
+        <Row icon={Router} label="Switch">
+          {host.switchPort
+            ? `${host.switchPort.switchName} · porta ${host.switchPort.port}${host.switchPort.vlan != null ? ` · VLAN ${host.switchPort.vlan}` : ""}${host.switchPort.lastSeenAt ? ` (visto por último em ${fmtDate(host.switchPort.lastSeenAt)})` : ""}`
+            : null}
+        </Row>
         <Row icon={host.status === "offline" ? WifiOff : Wifi} label="Última vez">{host.lastSeen ? fmtDate(host.lastSeen) : "sem coleta nas últimas 24h"}</Row>
         <Row icon={Clock} label="Ligado há">{host.uptime ?? "desligado"}</Row>
       </Block>

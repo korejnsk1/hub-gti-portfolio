@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Building2, Check, ChevronsDownUp, ChevronsUpDown, Map as MapIcon, Maximize, Minus, Monitor, Network, Plus } from "lucide-react";
-import { bounds, centerOn, groupCircle, groupHub, groupNetworkId, hubKey, netKey, zoomAt } from "./hostMap";
+import { Building2, Check, ChevronsDownUp, ChevronsUpDown, Map as MapIcon, Maximize, Minus, Monitor, Network, Plus, Router } from "lucide-react";
+import { bounds, centerOn, groupCircle, groupHub, groupNetworkId, hubKey, isSwitchGroup, netKey, zoomAt } from "./hostMap";
 import {
   COLOR_MODES, TONE, colorOf, detailLevel, groupSummary, hiddenHosts, legendCounts, miniToWorld, miniTransform, visibleRect,
 } from "./hostView";
@@ -178,7 +178,7 @@ function Legend({ colorBy, counts, tv }) {
 }
 
 export default function NetworkMap({
-  hub, hosts, networks = [], signals = {}, groups, positions, view, size, matchIds = null, selected, marked = [], className = "",
+  hub, hosts, networks = [], signals = {}, groups, colorGroups = groups, positions, view, size, matchIds = null, selected, marked = [], className = "",
   colorBy = "status", collapsed = [], minimap = true, tv = false, showLegend = true, children,
   onPositions, onView, onResize, onSelectHost, onSelectGroup, onSelectCenter, onSelectNetwork, onClear, onFit, onToggleCollapse, onToggleMinimap,
 }) {
@@ -271,7 +271,8 @@ export default function NetworkMap({
   const center = positions.center;
   const markedSet = new Set(marked);
   const hostById = useMemo(() => new Map(hosts.map((h) => [h.id, h])), [hosts]);
-  const groupByHost = useMemo(() => new Map(groups.flatMap((g) => g.hostIds.map((id) => [id, g]))), [groups]);
+  // Cor "Grupo" = grupo de setor, mesmo com o computador desenhado dentro da bolha do switch
+  const groupByHost = useMemo(() => new Map(colorGroups.flatMap((g) => g.hostIds.map((id) => [id, g]))), [colorGroups]);
   const hidden = useMemo(() => hiddenHosts(groups, collapsed), [groups, collapsed]);
   const collapsedSet = new Set(collapsed);
   const paintOf = (h) => colorOf(h, colorBy, { signals: signals[h.id], group: groupByHost.get(h.id) });
@@ -371,7 +372,8 @@ export default function NetworkMap({
           </svg>
 
           {clusters.map((c) => {
-            const on = selected?.type === "group" && selected.id === c.group.id;
+            const sw = isSwitchGroup(c.group);
+            const on = sw ? selected?.type === "switch" && selected.id === c.group.switchId : selected?.type === "group" && selected.id === c.group.id;
             const sm = c.summary;
             return (
               <div key={c.group.id} className="absolute z-10" style={{ left: c.hub.x, top: c.hub.y, transform: `translate(-50%, -50%) scale(${bubbleScale})` }}>
@@ -380,11 +382,12 @@ export default function NetworkMap({
                   onPointerDown={(e) => dragGroup(e, c)}
                   onClick={clickUnlessDragged(() => onSelectGroup(c.group.id))}
                   style={{ backgroundColor: c.group.color }}
-                  className={`flex h-24 w-24 flex-col items-center justify-center rounded-full border-4 text-white shadow-lg outline-none transition focus-visible:ring-4 focus-visible:ring-brand-300
+                  className={`flex h-24 w-24 flex-col items-center justify-center border-4 text-white shadow-lg outline-none transition focus-visible:ring-4 focus-visible:ring-brand-300 ${sw ? "rounded-2xl" : "rounded-full"}
                     ${on ? "border-white ring-4 ring-brand-400/60" : c.matches ? "border-white ring-4 ring-amber-300/80" : "border-white/70 dark:border-gray-900/70"} ${draggingIds.has(c.key) ? "scale-105 cursor-grabbing" : "cursor-move"} ${c.dim ? "opacity-40" : ""}`}
-                  aria-label={`Grupo ${c.group.name}: ${sm.total} computadores, ${sm.offline} offline${c.folded ? ", recolhido" : ""}`}
-                  title="Clique para ver o grupo · arraste para levar o grupo inteiro"
+                  aria-label={`${sw ? "Switch" : "Grupo"} ${c.group.name}: ${sm.total} computadores, ${sm.offline} offline${c.folded ? ", recolhido" : ""}`}
+                  title={sw ? "Clique para ver o switch e as portas · arraste para levar tudo junto" : "Clique para ver o grupo · arraste para levar o grupo inteiro"}
                 >
+                  {sw && <Router size={16} className="mb-0.5" />}
                   <span className="max-w-[80px] truncate px-1 text-[13px] font-bold leading-tight">{c.group.name}</span>
                   <span className="mt-0.5 rounded-full bg-white/25 px-2 text-[11px] font-semibold tabular-nums">{sm.total}</span>
                   {sm.offline > 0 && <span className="mt-0.5 text-[9.5px] text-white/85">{sm.offline} offline</span>}

@@ -1443,3 +1443,14 @@ model HostProblemView {
   @@id([userId, eventId])
   @@index([viewedAt])
 }
+
+// Última porta de switch em que cada computador foi visto (hostname em maiúsculas). O switch esquece o MAC
+// minutos depois do computador desligar: sem isto, o mapa tiraria da bolha do switch todo PC desligado.
+model HostSwitchSeen {
+  hostname String   @id @db.VarChar(100)
+  switchId Int
+  port     String   @db.VarChar(64)
+  vlan     Int?
+  mac      String   @db.VarChar(17)
+  seenAt   DateTime
+}

@@ -1,0 +1,48 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+    - uuid: f35016803d1b4872a88d69386947a5e7
+      name: Templates/HUB GTI
+  templates:
+    - uuid: 8c14aa20bc8d45b4bf3c19633e26efed
+      template: 'HUB - Switch MAC table by SNMP'
+      name: 'HUB - Switch MAC table by SNMP'
+      description: |
+        Tabela MAC (FDB) do switch para a aba Hosts do HUB GTI: em que porta cada computador está ligado.
+        Lê Q-BRIDGE (MAC + VLAN), BRIDGE-MIB (switches sem VLAN), porta da bridge -> ifIndex e o nome das interfaces.
+        Precisa da interface SNMP no host e do host no grupo "Switches" (ou no grupo configurado no HUB).
+      groups:
+        - name: Templates/HUB GTI
+      items:
+        - uuid: 76b1c3680c52437dbf04a062e089d55e
+          name: 'Tabela MAC (FDB) para o HUB'
+          type: SNMP_AGENT
+          snmp_oid: 'walk[1.3.6.1.2.1.17.7.1.2.2.1.2,1.3.6.1.2.1.17.4.3.1.2,1.3.6.1.2.1.17.1.4.1.2,1.3.6.1.2.1.31.1.1.1.1]'
+          key: hub.switch.fdb
+          delay: 15m
+          history: 1d
+          value_type: TEXT
+          description: 'Lido pelo HUB GTI (item.get, lastvalue). Não mude a chave: o HUB procura por hub.switch.fdb.'
+          tags:
+            - tag: component
+              value: hub
+    - uuid: 2a21480ca0aa47a99ad2205e93592534
+      template: 'HUB - Windows MAC'
+      name: 'HUB - Windows MAC'
+      description: |
+        MAC das placas de rede ativas do computador, para o HUB GTI achar a porta do switch em que ele está.
+        Ligue nos mesmos computadores do grupo "PCs". Se os PCs usam o agente ativo, troque o tipo do item para
+        "Zabbix agent (active)", como os outros itens WMI da ORGAO.
+      groups:
+        - name: Templates/HUB GTI
+      items:
+        - uuid: 119dda170ed84edf95eadfad90c6ae62
+          name: 'MAC das placas de rede (HUB)'
+          key: 'wmi.getall[root\cimv2,"select MACAddress from Win32_NetworkAdapterConfiguration where IPEnabled=True"]'
+          delay: 1h
+          history: 7d
+          value_type: TEXT
+          description: 'Lido pelo HUB GTI para ligar o computador à porta do switch.'
+          tags:
+            - tag: component
+              value: hub

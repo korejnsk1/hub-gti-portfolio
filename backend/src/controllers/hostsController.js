@@ -151,6 +151,8 @@ const settingsSchema = z.object({
   token: z.string().trim().max(200),
   groups: z.array(z.string().trim().min(1).max(100)).min(1, "Informe pelo menos um grupo de hosts").max(20),
   interval: z.coerce.number().refine((v) => ZABBIX_INTERVALS.includes(v), "Intervalo inválido"),
+  // Vazio = não ler switches
+  switchGroups: z.array(z.string().trim().min(1).max(100)).max(20),
   notify: z.object({
     blink: z.boolean(),
     minSeverity: z.number().int().min(1).max(5),
@@ -178,6 +180,9 @@ export async function setZabbixSettings(req, res) {
   if (input.url !== undefined && input.url !== before.url) changed.push(`URL: ${input.url || "vazia"}`);
   if (input.token && input.token !== before.token) changed.push("token trocado");
   if (input.groups && input.groups.join(",") !== before.groups.join(",")) changed.push(`grupos: ${input.groups.join(", ")}`);
+  if (input.switchGroups && input.switchGroups.join(",") !== before.switchGroups.join(",")) {
+    changed.push(input.switchGroups.length ? `grupos de switches: ${input.switchGroups.join(", ")}` : "sem switches");
+  }
   if (input.interval !== undefined && input.interval !== before.interval) changed.push(`atualiza a cada ${input.interval} min`);
   if (input.notify && JSON.stringify(input.notify) !== JSON.stringify(before.notify)) {
     const n = input.notify;
@@ -201,13 +206,21 @@ export async function testZabbix(req, res) {
   if (!urlSchema.safeParse(url).success || !url) return res.status(400).json({ error: "Informe a URL da API do Zabbix" });
   if (!token) return res.status(400).json({ error: "Informe o token de API" });
 
+  const switchGroups = Array.isArray(req.body?.switchGroups) ? req.body.switchGroups.map((g) => String(g).trim()).filter(Boolean) : saved.switchGroups;
   const cfg = { url, token, groups };
   try {
     const version = await zabbixCall(cfg, "apiinfo.version");
     const found = await zabbixCall(cfg, "hostgroup.get", { output: ["name"], filter: { name: groups }, selectHosts: "count" });
     const missing = groups.filter((g) => !found.some((f) => f.name === g));
     const hosts = found.reduce((sum, g) => sum + Number(g.hosts || 0), 0);
-    res.json({ ok: true, version, hosts, groups: found.map((g) => ({ name: g.name, hosts: Number(g.hosts || 0) })), missing });
+    const swFound = switchGroups.length
+      ? await zabbixCall(cfg, "hostgroup.get", { output: ["name"], filter: { name: switchGroups }, selectHosts: "count" })
+      : [];
+    res.json({
+      ok: true, version, hosts, groups: found.map((g) => ({ name: g.name, hosts: Number(g.hosts || 0) })), missing,
+      switches: swFound.reduce((sum, g) => sum + Number(g.hosts || 0), 0),
+      missingSwitchGroups: switchGroups.filter((g) => !swFound.some((f) => f.name === g)),
+    });
   } catch (err) {
     zabbixFailure(res, err, "teste");
   }
