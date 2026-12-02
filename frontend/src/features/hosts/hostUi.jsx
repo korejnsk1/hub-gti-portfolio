@@ -53,11 +53,28 @@ export function SecurityBadge({ size = 18, title = "Aviso de segurança do Zabbi
 }
 
 // Os dois lado a lado quando a máquina tem manutenção e aviso de segurança
+// Losango na cor da severidade: problema do Zabbix que pede aviso (fica até ser resolvido)
+const SEVERITY_COLOR = { 5: "#e45959", 4: "#e97659", 3: "#ffa059", 2: "#ffc859", 1: "#7499ff" };
+export function ProblemBadge({ severity, count, size = 16 }) {
+  const title = `Problema no Zabbix (${count})`;
+  return (
+    <span role="img" aria-label={title} title={title} className="inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <span className="flex items-center justify-center rounded-[3px] ring-2 ring-white dark:ring-gray-900"
+        style={{ width: size * 0.72, height: size * 0.72, transform: "rotate(45deg)", backgroundColor: SEVERITY_COLOR[severity] ?? "#97aab3" }}>
+        <span className="font-extrabold leading-none text-slate-900" style={{ transform: "rotate(-45deg)", fontSize: Math.round(size * 0.62) }}>!</span>
+      </span>
+    </span>
+  );
+}
+
 export function HostIndicators({ signals, size = 16 }) {
-  if (!signals?.maintenance && !signals?.open.length) return null;
+  // Os de segurança já têm o triângulo; o losango é para os demais que pedem aviso
+  const other = signals?.flagged?.filter((p) => !p.security) ?? [];
+  if (!signals?.maintenance && !signals?.open.length && !other.length) return null;
   return (
     <span className="inline-flex items-center gap-0.5">
       {signals.maintenance && <MaintenanceBadge size={size} />}
+      {other.length > 0 && <ProblemBadge size={size} count={other.length} severity={other.reduce((m, p) => Math.max(m, p.severity), 0)} />}
       {signals.open.length > 0 && <SecurityBadge size={size + 3} title={`Aviso de segurança do Zabbix (${signals.open.length})`} />}
     </span>
   );

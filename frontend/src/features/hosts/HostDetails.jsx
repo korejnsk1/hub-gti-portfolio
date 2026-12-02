@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle, Building2, Clock, Cpu, ExternalLink, HardDrive, History, Info, MapPin, MemoryStick, Monitor,
   Network, ShieldAlert, User, UserRound, Usb, Wifi, WifiOff, X,
@@ -8,7 +8,7 @@ import Segmented from "../../components/kit/Segmented";
 import { ACCESSORY_LABEL, KIND_LABEL } from "./hostMocks";
 import { groupOf } from "./hostMap";
 import { OS_STATUS_LABEL, SEVERITY, loginLabel, mitreUrl, personOf } from "./hostSignals";
-import { ACCESSORY_ICON, GroupDot, KIND_ICON, MaintenanceBadge, STATUS, SecurityBadge } from "./hostUi";
+import { ACCESSORY_ICON, GroupDot, KIND_ICON, MaintenanceBadge, ProblemBadge, STATUS, SecurityBadge } from "./hostUi";
 
 export const fmtDate = (iso) => new Date(iso).toLocaleString("pt-BR", {
   timeZone: "America/Manaus", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
@@ -244,16 +244,34 @@ function MitreLink({ id, name, kind }) {
   );
 }
 
-function ZabbixTab({ signals }) {
-  const [filter, setFilter] = useState(signals.open.length ? "open" : "all");
-  const list = filter === "open" ? signals.open : signals.alerts;
-  const resolved = signals.alerts.length - signals.open.length;
+const SCOPE_LABEL = { security: "Segurança", availability: "Disponibilidade", capacity: "Capacidade", performance: "Desempenho", notice: "Aviso" };
 
-  if (!signals.alerts.length) {
+function ageOf(iso, now = Date.now()) {
+  const min = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
+  if (min < 60) return `há ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 48) return `há ${h} h`;
+  return `há ${Math.floor(h / 24)} dias`;
+}
+
+// Todos os problemas abertos do computador no Zabbix; os que pedem aviso primeiro. Ao aparecer, marca os
+// novos como vistos (o computador para de piscar para quem abriu, e o sinal fica até resolver)
+function ProblemsTab({ signals, onSeen }) {
+  const flaggedIds = new Set(signals.flagged.map((p) => p.eventId));
+  const unseenIds = new Set(signals.unseen.map((p) => p.eventId));
+  const [filter, setFilter] = useState(signals.flagged.length ? "flagged" : "all");
+  const list = filter === "flagged" ? signals.flagged : signals.problems;
+  const unseenKey = signals.unseen.map((p) => p.eventId).join(",");
+
+  useEffect(() => {
+    if (unseenKey) onSeen?.(unseenKey.split(","));
+  }, [unseenKey, onSeen]);
+
+  if (!signals.problems.length) {
     return (
       <div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-slate-500 dark:text-gray-400">
         <ShieldAlert size={22} className="text-emerald-500" />
-        Nenhum aviso de segurança do Zabbix para este computador.
+        Nenhum problema aberto no Zabbix para este computador.
       </div>
     );
   }
@@ -262,37 +280,38 @@ function ZabbixTab({ signals }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-slate-500 dark:text-gray-400">
-          <span className="font-semibold text-slate-700 dark:text-gray-200">{signals.open.length}</span> aberto{signals.open.length === 1 ? "" : "s"} · {resolved} resolvido{resolved === 1 ? "" : "s"}
+          <span className="font-semibold text-slate-700 dark:text-gray-200">{signals.problems.length}</span> aberto{signals.problems.length === 1 ? "" : "s"}
+          {signals.flagged.length > 0 && <> · <span className="font-semibold text-red-600 dark:text-red-400">{signals.flagged.length}</span> com aviso</>}
         </p>
-        <Segmented options={[{ key: "open", label: "Abertos" }, { key: "all", label: "Todos" }]} value={filter} onChange={setFilter} />
+        <Segmented options={[{ key: "flagged", label: `Com aviso (${signals.flagged.length})` }, { key: "all", label: "Todos" }]} value={filter} onChange={setFilter} />
       </div>
 
-      {list.length === 0 && <p className="py-4 text-center text-sm text-slate-500 dark:text-gray-400">Nenhum aviso aberto.</p>}
+      {list.length === 0 && <p className="py-4 text-center text-sm text-slate-500 dark:text-gray-400">Nenhum problema com aviso. Veja "Todos".</p>}
 
       <ul className="space-y-2.5">
         {list.map((a) => {
           const sev = SEVERITY[a.severity] ?? SEVERITY[0];
-          const open = a.status === "PROBLEM";
+          const fresh = unseenIds.has(a.eventId);
           return (
-            <li key={a.eventId} className={`space-y-2 rounded-xl border-l-4 bg-slate-50 p-3 dark:bg-gray-800/60 ${open ? "" : "opacity-75"}`} style={{ borderLeftColor: sev.color }}>
+            <li key={a.eventId} className={`space-y-2 rounded-xl border-l-4 bg-slate-50 p-3 dark:bg-gray-800/60 ${fresh ? "ring-2 ring-red-400/70" : ""}`} style={{ borderLeftColor: sev.color }}>
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 <span className="rounded px-1.5 py-0.5 font-semibold text-slate-900" style={{ backgroundColor: sev.color }}>{sev.label}</span>
-                <span className={`rounded px-1.5 py-0.5 font-medium ${open ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"}`}>
-                  {open ? "Problema" : "Resolvido"}
-                </span>
-                <time dateTime={a.at} className="ml-auto tabular-nums text-slate-400 dark:text-gray-500">{fmtShort(a.at)}</time>
+                {fresh && <span className="rounded bg-red-600 px-1.5 py-0.5 font-bold text-white">Novo</span>}
+                {!fresh && flaggedIds.has(a.eventId) && <span className="rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-700 dark:bg-red-900/40 dark:text-red-300">Com aviso</span>}
+                {a.scopes?.map((sc) => (
+                  <span key={sc} className="rounded bg-white px-1.5 py-0.5 text-slate-600 ring-1 ring-inset ring-slate-200 dark:bg-gray-900 dark:text-gray-300 dark:ring-gray-700">{SCOPE_LABEL[sc] ?? sc}</span>
+                ))}
+                {a.acknowledged && <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300" title="Alguém já reconheceu no Zabbix">Reconhecido</span>}
+                <time dateTime={a.at} title={fmtShort(a.at)} className="ml-auto tabular-nums text-slate-400 dark:text-gray-500">{ageOf(a.at)}</time>
               </div>
               <p className="text-sm font-medium text-slate-800 dark:text-gray-100">{a.name}</p>
-              {a.detail && <p className="text-xs text-slate-500 dark:text-gray-400">{a.detail}</p>}
               {(a.tactic || a.technique) && (
                 <div className="flex flex-col items-start gap-1">
                   {a.tactic && <MitreLink kind="Tática" id={a.tactic.id} name={a.tactic.name} />}
                   {a.technique && <MitreLink kind="Técnica" id={a.technique.id} name={a.technique.name} />}
                 </div>
               )}
-              <p className="text-[11px] text-slate-400 dark:text-gray-500">
-                Evento #{a.eventId}{a.resolvedAt ? ` · resolvido em ${fmtShort(a.resolvedAt)}` : ""}
-              </p>
+              <p className="text-[11px] text-slate-400 dark:text-gray-500">Evento #{a.eventId} · desde {fmtShort(a.at)}</p>
             </li>
           );
         })}
@@ -301,8 +320,9 @@ function ZabbixTab({ signals }) {
   );
 }
 
-export default function HostDetails({ host, signals, groups, people, onGroup, onOpenUser, onClose }) {
-  const [tab, setTab] = useState("info");
+export default function HostDetails({ host, signals, groups, people, onGroup, onOpenUser, onSeen, onClose }) {
+  // Computador piscando abre direto nos problemas: é ali que o aviso é visto
+  const [tab, setTab] = useState(() => (signals.unseen?.length ? "zabbix" : "info"));
   const Icon = KIND_ICON[host.kind] ?? Monitor;
   return (
     <div className="space-y-4">
@@ -323,6 +343,13 @@ export default function HostDetails({ host, signals, groups, people, onGroup, on
                 <SecurityBadge size={14} /> Segurança
               </span>
             )}
+            {signals.flagged?.length > 0 && (
+              <button type="button" onClick={() => setTab("zabbix")}
+                className={`inline-flex items-center gap-1 rounded-full py-0.5 pl-1 pr-2 text-[11px] font-medium ring-1 ring-inset ${signals.blink ? "host-blink-dot bg-red-600 text-white ring-red-600" : "bg-red-50 text-red-700 ring-red-200 dark:bg-red-900/20 dark:text-red-300 dark:ring-red-900"}`}>
+                <ProblemBadge size={14} count={signals.flagged.length} severity={signals.worstFlagged} />
+                {signals.blink ? "Problema novo" : `${signals.flagged.length} problema${signals.flagged.length > 1 ? "s" : ""}`}
+              </button>
+            )}
           </div>
         </div>
         <button type="button" onClick={onClose} aria-label="Fechar detalhes" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-white/10 dark:hover:text-gray-200">
@@ -336,14 +363,14 @@ export default function HostDetails({ host, signals, groups, people, onGroup, on
         items={[
           { key: "info", label: "Detalhes", icon: Info },
           { key: "access", label: "Acessos", icon: History },
-          { key: "zabbix", label: "Zabbix", icon: ShieldAlert, count: signals.open.length },
+          { key: "zabbix", label: "Problemas", icon: ShieldAlert, count: signals.problems?.length ?? signals.open.length },
         ]}
       />
 
       <div role="tabpanel">
         {tab === "info" && <InfoTab host={host} signals={signals} groups={groups} people={people} onGroup={onGroup} onOpenUser={onOpenUser} onShowZabbix={() => setTab("zabbix")} />}
         {tab === "access" && <AccessTab host={host} people={people} onOpenUser={onOpenUser} />}
-        {tab === "zabbix" && <ZabbixTab signals={signals} />}
+        {tab === "zabbix" && <ProblemsTab signals={signals} onSeen={onSeen} />}
       </div>
     </div>
   );

@@ -43,7 +43,7 @@ import {
 import { getAdminFlags, setAdminFlags } from "../controllers/configController.js";
 import { getDiscordSettings, retryDiscord, sendDigestNow, setDiscordSettings, testDiscord } from "../controllers/discordController.js";
 import {
-  autoGroupHosts, createHostGroup, createHostNetwork, deleteHostGroup, deleteHostNetwork, getZabbixSettings, listHosts, setHostGroup, setZabbixSettings, testZabbix, updateHostGroup, updateHostNetwork,
+  autoGroupHosts, createHostGroup, createHostNetwork, deleteHostGroup, deleteHostNetwork, getZabbixSettings, listHosts, markProblemsSeen, setHostGroup, setZabbixSettings, testZabbix, updateHostGroup, updateHostNetwork,
 } from "../controllers/hostsController.js";
 import { getAdSettings, setAdSettings } from "../controllers/adController.js";
 import { discordInteractions, linkDiscord, peekDiscordLink, unlinkDiscord } from "../controllers/discordInteractionController.js";
@@ -427,6 +427,7 @@ router.post("/admin/zabbix/test",  authRequired, requireRole("ADMIN"), testZabbi
 router.get("/admin/ad",            authRequired, requireRole("ADMIN"), getAdSettings);
 router.put("/admin/ad",            authRequired, requireRole("ADMIN"), setAdSettings);
 router.get("/hosts",               authRequired, requireRole("ADMIN"), listHosts);
+router.post("/hosts/problems/seen", authRequired, requireRole("ADMIN"), markProblemsSeen);
 router.post("/hosts/groups/auto",   authRequired, requireRole("ADMIN"), autoGroupHosts);
 router.post("/hosts/groups",        authRequired, requireRole("ADMIN"), createHostGroup);
 router.patch("/hosts/groups/:id",   authRequired, requireRole("ADMIN"), updateHostGroup);

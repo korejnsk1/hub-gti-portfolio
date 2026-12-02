@@ -29,6 +29,21 @@ function Field({ id, label, type = "text", placeholder, mono, value, onChange, d
   );
 }
 
+const SEVERITIES = [[1, "Informação"], [2, "Atenção"], [3, "Média"], [4, "Alta"], [5, "Desastre"]];
+const NOTIFY_FALLBACK = { blink: true, minSeverity: 4, securityMinSeverity: 3 };
+const sameNotify = (a, b) => a.blink === b.blink && a.minSeverity === b.minSeverity && a.securityMinSeverity === b.securityMinSeverity;
+
+function SeveritySelect({ id, label, value, onChange, disabled }) {
+  return (
+    <div className="space-y-1">
+      <label className="field-label" htmlFor={id}>{label}</label>
+      <select id={id} className="field-input" value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
+        {SEVERITIES.map(([v, l]) => <option key={v} value={v}>{l} ou pior</option>)}
+      </select>
+    </div>
+  );
+}
+
 const toGroups = (text) => text.split(",").map((g) => g.trim()).filter(Boolean);
 
 function ZabbixSection() {
@@ -40,7 +55,7 @@ function ZabbixSection() {
 
   const fill = (s) => {
     setSaved(s);
-    setDraft({ url: s.url, token: "", groups: s.groups.join(", "), interval: s.interval });
+    setDraft({ url: s.url, token: "", groups: s.groups.join(", "), interval: s.interval, notify: { ...NOTIFY_FALLBACK, ...s.notify } });
   };
 
   useEffect(() => {
@@ -56,8 +71,10 @@ function ZabbixSection() {
   }
 
   const set = (k) => (v) => { setDraft((d) => ({ ...d, [k]: v })); setMsg({ type: "", text: "" }); };
-  const payload = () => ({ url: draft.url.trim(), token: draft.token.trim(), groups: toGroups(draft.groups), interval: Number(draft.interval) });
-  const dirty = draft.token.trim() !== "" || draft.url.trim() !== saved.url || toGroups(draft.groups).join(",") !== saved.groups.join(",") || Number(draft.interval) !== saved.interval;
+  const payload = () => ({ url: draft.url.trim(), token: draft.token.trim(), groups: toGroups(draft.groups), interval: Number(draft.interval), notify: draft.notify });
+  const dirty = draft.token.trim() !== "" || draft.url.trim() !== saved.url || toGroups(draft.groups).join(",") !== saved.groups.join(",") || Number(draft.interval) !== saved.interval
+    || !sameNotify(draft.notify, { ...NOTIFY_FALLBACK, ...saved.notify });
+  const setNotify = (k) => (v) => set("notify")({ ...draft.notify, [k]: v });
 
   async function run(kind, fn) {
     setBusy(kind);
@@ -98,6 +115,22 @@ function ZabbixSection() {
             {saved.intervals.map((m) => <option key={m} value={m}>{m} min</option>)}
           </select>
         </div>
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-gray-700">
+        <SwitchRow
+          title="Avisar problemas no mapa"
+          description="O computador pisca na aba Hosts até alguém abrir e ver o problema; depois fica com o sinal até o problema ser resolvido no Zabbix. Cada pessoa vê piscar o que ela ainda não abriu."
+          checked={draft.notify.blink}
+          onChange={setNotify("blink")}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SeveritySelect id="zbx-notify-min" label="Problemas em geral" value={draft.notify.minSeverity} onChange={setNotify("minSeverity")} />
+          <SeveritySelect id="zbx-notify-sec" label="Avisos de segurança" value={draft.notify.securityMinSeverity} onChange={setNotify("securityMinSeverity")} />
+        </div>
+        <p className="text-[11px] text-slate-400 dark:text-gray-500">
+          Os problemas abaixo do limite continuam na aba Problemas de cada computador, sem sinal no mapa. Com o aviso desligado, o sinal fica, mas nada pisca.
+        </p>
       </div>
 
       {test && (

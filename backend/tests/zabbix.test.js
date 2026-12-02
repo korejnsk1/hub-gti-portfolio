@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commonNetwork, formatUptime, itemsByHost, kindOf, loginOf, mapHost, osFromUname, pickIp, splitProblems } from "../src/utils/zabbix.js";
+import { commonNetwork, formatUptime, itemsByHost, kindOf, loginOf, mapHost, osFromUname, pickIp, splitProblems, toProblems, parseNotify, ZABBIX_NOTIFY_DEFAULT } from "../src/utils/zabbix.js";
 
 const NOW = 1_800_000_000;
 const item = (hostid, key_, lastvalue, ago = 30) => ({ hostid, key_, lastvalue, lastclock: String(ago == null ? 0 : NOW - ago) });
@@ -80,5 +80,25 @@ describe("conversão dos dados do Zabbix", () => {
 
     const off = mapHost({ hostid: "8", host: "ORG-ADM001", interfaces: [{ ip: "10.0.2.8" }] }, undefined, { now: NOW, groupNames: ["PCs"] }).host;
     expect(off).toMatchObject({ status: "offline", lastSeen: null, uptime: null, department: "ADM", disk: null, ram: null });
+  });
+});
+
+describe("problemas abertos e regra de aviso no mapa", () => {
+  it("lista todos os problemas, do mais grave e mais novo para o mais leve", () => {
+    const list = toProblems([
+      { eventid: "11", name: "Velocidade de rede caiu em PC1", severity: "1", clock: String(NOW - 50), tags: [{ tag: "scope", value: "capacity" }] },
+      { eventid: "12", name: "Antivírus desligado", severity: "4", clock: String(NOW - 100), acknowledged: "1", tags: [] },
+      { eventid: "13", name: "Chave Run alterada", severity: "2", clock: String(NOW), tags: [{ tag: "scope", value: "security" }, { tag: "mitre_technique", value: "T1547.001" }] },
+    ], "PC1");
+    expect(list.map((p) => p.eventId)).toEqual(["12", "13", "11"]);
+    expect(list[0]).toMatchObject({ severity: 4, acknowledged: true, security: false, scopes: [] });
+    expect(list[1]).toMatchObject({ security: true, scopes: ["security"], technique: { id: "T1547.001" } });
+    expect(list[2].name).toBe("Velocidade de rede caiu");
+  });
+
+  it("lê a configuração do aviso com padrões seguros", () => {
+    expect(parseNotify("")).toEqual(ZABBIX_NOTIFY_DEFAULT);
+    expect(parseNotify("{quebrado")).toEqual(ZABBIX_NOTIFY_DEFAULT);
+    expect(parseNotify('{"blink":false,"minSeverity":3,"securityMinSeverity":9}')).toEqual({ blink: false, minSeverity: 3, securityMinSeverity: 3 });
   });
 });

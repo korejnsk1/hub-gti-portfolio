@@ -225,3 +225,31 @@ describe("Redes do mapa (faixas de IP / switch)", () => {
     expect((await req().post("/api/hosts/networks").set(await authFor("tech")).send({ name: "X", color: "#000000", cidrs: ["10.0.0.0/8"] })).status).toBe(403);
   });
 });
+
+describe("Problemas vistos e aviso no mapa", () => {
+  it("cada pessoa marca o que viu; o GET devolve só o que está aberto", async () => {
+    await setFlag(HOSTS_ENABLED_FLAG, "true");
+    await setFlag("ZABBIX_URL", URL);
+    await setFlag("ZABBIX_TOKEN", TOKEN);
+    const auth = await authFor("admin");
+
+    const before = await req().get("/api/hosts").set(auth);
+    const gti = before.body.hosts.find((h) => h.hostname === "GTI-001");
+    expect(before.body.problems[gti.id]).toEqual([expect.objectContaining({ eventId: "900", security: true })]);
+    expect(before.body.seen).toEqual([]);
+    expect(before.body.notify).toEqual({ blink: true, minSeverity: 4, securityMinSeverity: 3 });
+
+    expect((await req().post("/api/hosts/problems/seen").set(auth).send({ eventIds: ["abc"] })).status).toBe(400);
+    expect((await req().post("/api/hosts/problems/seen").set(auth).send({ eventIds: ["900", "777"] })).status).toBe(200);
+    const after = await req().get("/api/hosts").set(auth);
+    expect(after.body.seen).toEqual(["900"]);
+  });
+
+  it("o ADMIN ajusta quais problemas piscam (vai para a auditoria)", async () => {
+    const auth = await authFor("admin");
+    const r = await req().put("/api/admin/zabbix").set(auth).send({ notify: { blink: true, minSeverity: 3, securityMinSeverity: 2 } });
+    expect(r.body.notify).toEqual({ blink: true, minSeverity: 3, securityMinSeverity: 2 });
+    expect((await req().put("/api/admin/zabbix").set(auth).send({ notify: { blink: true, minSeverity: 7, securityMinSeverity: 2 } })).status).toBe(400);
+    expect((await prisma.auditLog.findFirst({ where: { action: "ZABBIX_CONFIG" }, orderBy: { id: "desc" } })).details).toContain("Média ou pior");
+  });
+});

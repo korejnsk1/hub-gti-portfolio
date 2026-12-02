@@ -1432,3 +1432,14 @@ model HostNetwork {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 }
+
+// Problemas do Zabbix que cada pessoa já abriu na tela Hosts: o computador para de piscar para ela (o sinal
+// continua até o problema ser resolvido). eventId = eventid do Zabbix.
+model HostProblemView {
+  userId   Int
+  eventId  String   @db.VarChar(24)
+  viewedAt DateTime @default(now())
+
+  @@id([userId, eventId])
+  @@index([viewedAt])
+}

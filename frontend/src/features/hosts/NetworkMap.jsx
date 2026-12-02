@@ -25,7 +25,7 @@ export function Overlay({ className = "", style, children, ...rest }) {
 
 function hostLabel(host, signals, marked) {
   const s = STATUS[host.status];
-  return `${host.hostname}, ${host.ip}, ${s.label}${signals?.maintenance ? ", em manutenção" : ""}${signals?.open.length ? ", aviso de segurança" : ""}${marked ? ", selecionado" : ""}`;
+  return `${host.hostname}, ${host.ip}, ${s.label}${signals?.blink ? ", problema novo no Zabbix" : signals?.flagged?.length ? ", com problema no Zabbix" : ""}${signals?.maintenance ? ", em manutenção" : ""}${signals?.open.length ? ", aviso de segurança" : ""}${marked ? ", selecionado" : ""}`;
 }
 
 // Longe e no meio do zoom: um ponto com tamanho fixo na tela (escala 1/k), com o nome no meio do zoom
@@ -49,7 +49,7 @@ function HostDot({ host, signals, pos, k, level, paint, selected, marked, dimmed
       <span className="relative flex items-center">
         <span className="absolute right-full mr-0.5"><HostIndicators signals={signals} size={11} /></span>
         <span
-          className={`block rounded-full ring-2 transition ${ring ? "ring-brand-500" : "ring-white/90 dark:ring-gray-900/90"} ${host.status === "offline" && paint.tone !== "gray" ? "opacity-60" : ""}`}
+          className={`block rounded-full ring-2 transition ${ring ? "ring-brand-500" : "ring-white/90 dark:ring-gray-900/90"} ${host.status === "offline" && paint.tone !== "gray" && !signals?.blink ? "opacity-60" : ""} ${signals?.blink ? "host-blink-dot" : ""}`}
           style={{ width: DOT, height: DOT, backgroundColor: paint.color }}
         />
       </span>
@@ -96,7 +96,7 @@ function HostCard({ host, signals, pos, paint, colorBy, selected, marked, dimmed
           className={`relative flex h-12 w-12 items-center justify-center rounded-xl border-2 bg-white shadow-sm transition dark:bg-gray-900
             ${dragging ? "scale-105 shadow-lg" : "group-hover:-translate-y-0.5 group-hover:shadow-md"}
             ${highlight ? "border-brand-500 text-brand-600 dark:text-brand-400" : tinted ? "text-slate-600 dark:text-gray-300" : "border-slate-200 text-slate-600 dark:border-gray-700 dark:text-gray-300"}
-            ${host.status === "offline" ? "opacity-60" : ""}`}
+            ${host.status === "offline" && !signals?.blink ? "opacity-60" : ""} ${signals?.blink ? "host-blink" : ""}`}
           style={tinted && !highlight ? { borderColor: paint.color, borderWidth: 3 } : undefined}
         >
           <Icon size={24} />
@@ -301,7 +301,7 @@ export default function NetworkMap({
       const matches = matchIds ? members.filter((id) => matchIds.has(id)).length : null;
       return {
         ...c, group: g, members, hub: hubPos, key: hubKey(g.id), folded, matches, dim: matches === 0,
-        origin: originOf(groupNetworkId(g, hostById)), summary: groupSummary(g, hostById, signals),
+        origin: originOf(groupNetworkId(g, hostById)), summary: groupSummary(g, hostById, signals), blinking: members.filter((id) => signals[id]?.blink).length,
       };
     })
     .filter(Boolean);
@@ -389,6 +389,12 @@ export default function NetworkMap({
                   <span className="mt-0.5 rounded-full bg-white/25 px-2 text-[11px] font-semibold tabular-nums">{sm.total}</span>
                   {sm.offline > 0 && <span className="mt-0.5 text-[9.5px] text-white/85">{sm.offline} offline</span>}
                 </button>
+                {c.blinking > 0 && (
+                  <span className="host-blink-dot pointer-events-none absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white ring-2 ring-white dark:ring-gray-900"
+                    title={`${c.blinking} computador${c.blinking > 1 ? "es" : ""} com problema novo`}>
+                    {c.blinking}
+                  </span>
+                )}
                 {/* Recolhido: o que está dentro aparece como selos em volta da bolha */}
                 {c.folded && (sm.maintenance > 0 || sm.security > 0 || c.matches) ? (
                   <span className="pointer-events-none absolute -top-2 left-1/2 flex -translate-x-1/2 items-center gap-1">

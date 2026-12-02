@@ -18,14 +18,31 @@ export function alertsOf(hostId, source) {
 
 export const openAlerts = (alerts) => alerts.filter((a) => a.status === "PROBLEM");
 
-export function signalsOf(host, source) {
+// Quais problemas fazem o computador piscar (Sistema › Zabbix / AD); segurança tem limite próprio
+export const NOTIFY_DEFAULT = { blink: true, minSeverity: 4, securityMinSeverity: 3 };
+
+export const isNotifiable = (p, notify = NOTIFY_DEFAULT) =>
+  p.severity >= (p.security ? notify.securityMinSeverity : notify.minSeverity);
+
+// problems = todos os abertos por computador (GET /hosts › problems); seen = eventIds que quem olha já abriu.
+// flagged: os que pedem aviso (sinal no mapa até serem resolvidos); unseen: desses, os que a pessoa ainda
+// não abriu (o computador pisca enquanto houver algum)
+export function signalsOf(host, source, { problems = null, notify = NOTIFY_DEFAULT, seen = null } = {}) {
   const alerts = alertsOf(host.id, source);
   const open = openAlerts(alerts);
+  const list = problems?.[host.id] ?? [];
+  const flagged = list.filter((p) => isNotifiable(p, notify));
+  const unseen = flagged.filter((p) => !seen?.has(p.eventId));
   return {
     maintenance: maintenanceOf(host),
     alerts,
     open,
     worst: open.reduce((max, a) => Math.max(max, a.severity), 0),
+    problems: list,
+    flagged,
+    unseen,
+    blink: notify.blink !== false && unseen.length > 0,
+    worstFlagged: flagged.reduce((max, p) => Math.max(max, p.severity), 0),
   };
 }
 

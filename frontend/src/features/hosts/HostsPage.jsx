@@ -10,7 +10,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useSidebar } from "../../context/SidebarContext";
 import { useToast } from "../../context/ToastContext";
 import { api } from "../../lib/api";
-import { signalsOf } from "./hostSignals";
+import { NOTIFY_DEFAULT, signalsOf } from "./hostSignals";
 import { useHostsData } from "./useHostsData";
 import HostDetails, { Block, Row } from "./HostDetails";
 import {
@@ -49,6 +49,8 @@ function CenterDetails({ center, hosts, signals, onPick, onClose, children }) {
   const count = (st) => hosts.filter((h) => h.status === st).length;
   const inMaintenance = hosts.filter((h) => signals[h.id]?.maintenance);
   const withAlerts = hosts.filter((h) => signals[h.id]?.open.length);
+  const fresh = hosts.filter((h) => signals[h.id]?.blink);
+  const flagged = hosts.filter((h) => signals[h.id]?.flagged?.length && !signals[h.id]?.blink);
   return (
     <div className="space-y-5">
       <header className="flex items-center gap-3">
@@ -77,6 +79,8 @@ function CenterDetails({ center, hosts, signals, onPick, onClose, children }) {
           ))}
         </div>
       </Block>
+      <AttentionList title="Problema novo" badge={<span className="host-blink-dot inline-block h-3 w-3 rounded-full bg-red-600" />} hosts={fresh} onPick={onPick} />
+      <AttentionList title="Com problema no Zabbix" badge={<span className="inline-block h-3 w-3 rotate-45 rounded-[2px] bg-orange-400" />} hosts={flagged} onPick={onPick} />
       <AttentionList title="Em manutenção" badge={<MaintenanceBadge size={14} />} hosts={inMaintenance} onPick={onPick} />
       <AttentionList title="Avisos de segurança" badge={<SecurityBadge size={16} />} hosts={withAlerts} onPick={onPick} />
       {children}
@@ -372,13 +376,31 @@ function HostsMapPage() {
   }
   return (
     <HostsView hosts={state.data.hosts} alerts={state.data.alerts} center={state.data.center} serverGroups={state.data.groups}
+      problems={state.data.problems ?? NO_PROBLEMS} notify={state.data.notify ?? NOTIFY_DEFAULT} serverSeen={state.data.seen ?? NO_SEEN}
       networks={state.data.networks ?? NO_NETWORKS} onReload={state.reload} sync={<SyncInfo state={state} />} syncedAt={state.data.syncedAt} />
   );
 }
 
 const NO_NETWORKS = [];
+const NO_PROBLEMS = {};
+const NO_SEEN = [];
 
-function HostsView({ hosts, alerts, center, serverGroups, networks, onReload, sync, syncedAt }) {
+// O que quem olha já viu: vem do servidor e cresce na hora ao abrir um computador (sem esperar o GET)
+function useSeenProblems(serverSeen) {
+  const [local, setLocal] = useState(() => new Set());
+  const seen = useMemo(() => new Set([...serverSeen, ...local]), [serverSeen, local]);
+  const markSeen = useCallback((eventIds) => {
+    const fresh = eventIds.filter((id) => !seen.has(id));
+    if (!fresh.length) return;
+    setLocal((prev) => new Set([...prev, ...fresh]));
+    api.post("/hosts/problems/seen", { eventIds: fresh }).catch(() => {
+      setLocal((prev) => { const next = new Set(prev); fresh.forEach((id) => next.delete(id)); return next; });
+    });
+  }, [seen]);
+  return { seen, markSeen };
+}
+
+function HostsView({ hosts, alerts, problems, notify, serverSeen, center, serverGroups, networks, onReload, sync, syncedAt }) {
   const auth = useAuth();
   const userId = auth?.user?.id ?? null;
   const [, setTab] = useHostsTab();
@@ -392,7 +414,11 @@ function HostsView({ hosts, alerts, center, serverGroups, networks, onReload, sy
   const [marked, setMarked] = useState([]);
   const [openUserId, setOpenUserId] = useState(null);
   const [people, setPeople] = useState({ status: "loading", users: [] });
-  const signals = useMemo(() => Object.fromEntries(hosts.map((h) => [h.id, signalsOf(h, alerts)])), [hosts, alerts]);
+  const { seen, markSeen } = useSeenProblems(serverSeen);
+  const signals = useMemo(
+    () => Object.fromEntries(hosts.map((h) => [h.id, signalsOf(h, alerts, { problems, notify, seen })])),
+    [hosts, alerts, problems, notify, seen],
+  );
   const tv = prefs.tv;
 
   // Pessoas reais do HUB GTI para o histórico de acessos (a tela é só do ADMIN, que pode listar)
@@ -614,6 +640,7 @@ function HostsView({ hosts, alerts, center, serverGroups, networks, onReload, sy
       people={people}
       onGroup={(gid) => moveHostToGroup(selectedHost.id, gid)}
       onOpenUser={setOpenUserId}
+      onSeen={markSeen}
       onClose={() => setSelected(null)}
     />
   );

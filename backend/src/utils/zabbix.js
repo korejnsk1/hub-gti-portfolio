@@ -5,7 +5,7 @@ import { hubDepartmentIndex, sectorOfHostname } from "./hostGroups.js";
 // Integração com o Zabbix (Configurações › Sistema › Zabbix / AD). Só leitura: o usuário da API precisa
 // de hostgroup.get, host.get, item.get, problem.get e trigger.get. O token nunca volta para o navegador.
 
-const KEYS = { url: "ZABBIX_URL", token: "ZABBIX_TOKEN", groups: "ZABBIX_GROUPS", interval: "ZABBIX_INTERVAL" };
+const KEYS = { url: "ZABBIX_URL", token: "ZABBIX_TOKEN", groups: "ZABBIX_GROUPS", interval: "ZABBIX_INTERVAL", notify: "ZABBIX_NOTIFY" };
 export const ZABBIX_DEFAULT_GROUPS = ["PCs"];
 export const ZABBIX_INTERVALS = [1, 2, 5, 10, 15, 30, 60];
 const ONLINE_SEC = 10 * 60;
@@ -18,6 +18,21 @@ export class ZabbixError extends Error {
   }
 }
 
+// Quais problemas fazem o computador piscar no mapa até alguém abrir (severidade do Zabbix: 1 Informação ·
+// 2 Atenção · 3 Média · 4 Alta · 5 Desastre). Segurança tem limite próprio: costuma importar antes.
+export const ZABBIX_NOTIFY_DEFAULT = { blink: true, minSeverity: 4, securityMinSeverity: 3 };
+
+export function parseNotify(raw) {
+  let v = {};
+  try { v = JSON.parse(raw || "{}") ?? {}; } catch { v = {}; }
+  const sev = (x, d) => (Number.isInteger(x) && x >= 1 && x <= 5 ? x : d);
+  return {
+    blink: typeof v.blink === "boolean" ? v.blink : ZABBIX_NOTIFY_DEFAULT.blink,
+    minSeverity: sev(v.minSeverity, ZABBIX_NOTIFY_DEFAULT.minSeverity),
+    securityMinSeverity: sev(v.securityMinSeverity, ZABBIX_NOTIFY_DEFAULT.securityMinSeverity),
+  };
+}
+
 export async function getZabbixConfig() {
   const rows = await prisma.configFlag.findMany({ where: { key: { in: Object.values(KEYS) } } });
   const db = Object.fromEntries(rows.map((r) => [r.key, r.value]));
@@ -28,6 +43,7 @@ export async function getZabbixConfig() {
     token: db[KEYS.token] || "",
     groups: groups.length ? groups : ZABBIX_DEFAULT_GROUPS,
     interval: ZABBIX_INTERVALS.includes(interval) ? interval : 5,
+    notify: parseNotify(db[KEYS.notify]),
   };
 }
 
@@ -37,6 +53,7 @@ export async function saveZabbixConfig(patch) {
   if (patch.token) data[KEYS.token] = patch.token;
   if (patch.groups) data[KEYS.groups] = patch.groups.join(",");
   if (patch.interval !== undefined) data[KEYS.interval] = String(patch.interval);
+  if (patch.notify) data[KEYS.notify] = JSON.stringify(patch.notify);
   await prisma.$transaction(
     Object.entries(data).map(([key, value]) => prisma.configFlag.upsert({ where: { key }, update: { value }, create: { key, value } }))
   );
@@ -164,6 +181,26 @@ const cleanName = (name, hostname) => String(name ?? "").replace(new RegExp(`\\s
 
 // Problemas com a tag scope=security viram os avisos de segurança (com MITRE, quando o trigger tem as
 // tags); os demais, de Atenção para cima, viram o texto de alerta do computador
+// Todos os problemas abertos do computador, para a aba Problemas e o aviso no mapa (scopes = tags scope
+// do template: security, availability, capacity, performance, notice)
+export function toProblems(problems, hostname) {
+  return (problems ?? [])
+    .map((p) => {
+      const tacticTag = tagValue(p.tags, "mitre_tactic");
+      const tacticId = /^TA\d{4}/.exec(tacticTag ?? "")?.[0] ?? null;
+      const techniqueId = /^T\d{4}(?:\.\d{3})?/.exec(tagValue(p.tags, "mitre_technique") ?? "")?.[0] ?? null;
+      const scopes = [...new Set((p.tags ?? []).filter((t) => t.tag === "scope").map((t) => t.value))];
+      return {
+        eventId: String(p.eventid), severity: Number(p.severity) || 0, name: cleanName(p.name, hostname),
+        at: new Date(Number(p.clock) * 1000).toISOString(), scopes, security: scopes.includes("security"),
+        acknowledged: String(p.acknowledged ?? "0") === "1",
+        tactic: tacticId ? { id: tacticId, name: TACTIC_PT[tacticId] ?? tacticTag.replace(/^TA\d{4}\s*/, "") } : null,
+        technique: techniqueId ? { id: techniqueId, name: "" } : null,
+      };
+    })
+    .sort((a, b) => b.severity - a.severity || b.at.localeCompare(a.at));
+}
+
 export function splitProblems(problems, hostname) {
   const security = [];
   const other = [];
@@ -237,6 +274,7 @@ export function mapHost(h, data, { now, groupNames, asset, maintenance, problems
       accessories: null,
     },
     alerts: security,
+    problems: toProblems(problems, h.host),
   };
 }
 
@@ -274,7 +312,7 @@ async function fetchHosts(cfg) {
       hostids, output: ["hostid", "key_", "lastvalue", "lastclock"], monitored: true,
       search: { key_: ITEM_PATTERNS }, searchByAny: true, searchWildcardsEnabled: true,
     }),
-    zabbixCall(cfg, "problem.get", { hostids, output: ["eventid", "objectid", "name", "severity", "clock"], selectTags: "extend" }),
+    zabbixCall(cfg, "problem.get", { hostids, output: ["eventid", "objectid", "name", "severity", "clock", "acknowledged"], selectTags: "extend" }),
   ]);
   const triggerIds = [...new Set(problems.map((p) => p.objectid))];
   const triggers = triggerIds.length
@@ -343,15 +381,16 @@ export async function buildHosts(cfg, now = Math.floor(Date.now() / 1000)) {
   }
   const [hub, deptIndex] = await Promise.all([hubContext(hosts.map((h) => h.host)), hubDepartmentIndex()]);
 
-  const out = { hosts: [], alerts: {} };
+  const out = { hosts: [], alerts: {}, problems: {} };
   for (const h of hosts) {
     const ctx = hub.get(h.host.toUpperCase());
-    const { host, alerts } = mapHost(h, data[h.hostid], {
+    const { host, alerts, problems: open } = mapHost(h, data[h.hostid], {
       now, groupNames: (h.hostgroups ?? []).map((g) => g.name), asset: ctx?.asset, maintenance: ctx?.maintenance, deptIndex,
       problems: problemsByHost[h.hostid],
     });
     out.hosts.push(host);
     if (alerts.length) out.alerts[host.id] = alerts;
+    if (open.length) out.problems[host.id] = open;
   }
   const people = await hubUsersByLogin(out.hosts.map((h) => h.user).filter(Boolean));
   for (const h of out.hosts) h.hubUser = people.get(stripCpf(h.user)) ?? null;

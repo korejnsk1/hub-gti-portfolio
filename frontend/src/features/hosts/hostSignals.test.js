@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessHistory, accessPeople, alertsOf, hubUserForLogin, loginLabel, maintenanceOf, mitreUrl, personOf, signalsOf } from "./hostSignals";
+import { NOTIFY_DEFAULT, accessHistory, accessPeople, alertsOf, isNotifiable, hubUserForLogin, loginLabel, maintenanceOf, mitreUrl, personOf, signalsOf } from "./hostSignals";
 import { HOSTS, ZABBIX_ALERTS } from "./hostMocks";
 
 const byId = (id) => HOSTS.find((h) => h.id === id);
@@ -110,5 +110,42 @@ describe("quem está no computador", () => {
     expect(loginLabel("52601815906")).toBe("526.018.159-06");
     expect(loginLabel("maria.souza")).toBe("maria.souza");
     expect(loginLabel(null)).toBeNull();
+  });
+});
+
+describe("aviso de problema no mapa (pisca até ser visto)", () => {
+  const host = { id: 7 };
+  const problems = { 7: [
+    { eventId: "1", severity: 5, security: false },
+    { eventId: "2", severity: 3, security: true },
+    { eventId: "3", severity: 3, security: false },
+    { eventId: "4", severity: 2, security: true },
+  ] };
+
+  it("pede aviso conforme a severidade, com limite próprio para segurança", () => {
+    expect(isNotifiable({ severity: 4, security: false })).toBe(true);
+    expect(isNotifiable({ severity: 3, security: false })).toBe(false);
+    expect(isNotifiable({ severity: 3, security: true })).toBe(true);
+    expect(isNotifiable({ severity: 2, security: true }, { minSeverity: 4, securityMinSeverity: 2 })).toBe(true);
+  });
+
+  it("pisca enquanto houver aviso não visto; depois fica só o sinal", () => {
+    const s = signalsOf(host, {}, { problems, notify: NOTIFY_DEFAULT, seen: new Set() });
+    expect(s.problems).toHaveLength(4);
+    expect(s.flagged.map((p) => p.eventId)).toEqual(["1", "2"]);
+    expect(s.blink).toBe(true);
+    expect(s.worstFlagged).toBe(5);
+
+    const seen = signalsOf(host, {}, { problems, notify: NOTIFY_DEFAULT, seen: new Set(["1", "2"]) });
+    expect(seen.blink).toBe(false);
+    expect(seen.flagged).toHaveLength(2);
+  });
+
+  it("com o piscar desligado, mantém o sinal; sem problemas, nada", () => {
+    const off = signalsOf(host, {}, { problems, notify: { ...NOTIFY_DEFAULT, blink: false }, seen: new Set() });
+    expect(off.blink).toBe(false);
+    expect(off.flagged).toHaveLength(2);
+    expect(signalsOf({ id: 8 }, {}, { problems }).flagged).toEqual([]);
+    expect(signalsOf(host, {}).problems).toEqual([]);
   });
 });

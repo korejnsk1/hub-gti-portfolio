@@ -33,11 +33,28 @@ export async function listHosts(req, res) {
     else lastForced = Date.now();
   }
   try {
-    const [data, groups, networks] = await Promise.all([getHosts({ refresh }), listGroups(), listNetworks()]);
-    res.json({ ...data, hosts: withNetworks(data.hosts, networks), groups, networks });
+    const [data, groups, networks, cfg] = await Promise.all([getHosts({ refresh }), listGroups(), listNetworks(), getZabbixConfig()]);
+    // O cache do Zabbix é o mesmo para todos; o que cada pessoa já viu vem do banco a cada pedido
+    const openIds = Object.values(data.problems ?? {}).flat().map((p) => p.eventId);
+    const seen = openIds.length
+      ? (await prisma.hostProblemView.findMany({ where: { userId: req.user.id, eventId: { in: openIds } }, select: { eventId: true } })).map((v) => v.eventId)
+      : [];
+    res.json({ ...data, hosts: withNetworks(data.hosts, networks), groups, networks, notify: cfg.notify, seen });
   } catch (err) {
     zabbixFailure(res, err, "hosts");
   }
+}
+
+// POST /hosts/problems/seen { eventIds } — quem abriu o computador viu os problemas: para de piscar para ela
+export async function markProblemsSeen(req, res) {
+  if (!(await hostsEnabled())) return disabled(res);
+  const parsed = z.object({ eventIds: z.array(z.string().trim().regex(/^\d{1,24}$/)).min(1).max(500) }).safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: "Lista de problemas inválida" });
+  const eventIds = [...new Set(parsed.data.eventIds)];
+  await prisma.hostProblemView.createMany({ data: eventIds.map((eventId) => ({ userId: req.user.id, eventId })), skipDuplicates: true });
+  // Problema resolvido some da tela; o registro de visto dele não serve para mais nada depois de um tempo
+  await prisma.hostProblemView.deleteMany({ where: { userId: req.user.id, viewedAt: { lt: new Date(Date.now() - 90 * 86400000) } } });
+  res.json({ ok: true, seen: eventIds });
 }
 
 // ── Grupos do mapa ───────────────────────────────────────────────────────────────────────────────
@@ -134,7 +151,14 @@ const settingsSchema = z.object({
   token: z.string().trim().max(200),
   groups: z.array(z.string().trim().min(1).max(100)).min(1, "Informe pelo menos um grupo de hosts").max(20),
   interval: z.coerce.number().refine((v) => ZABBIX_INTERVALS.includes(v), "Intervalo inválido"),
+  notify: z.object({
+    blink: z.boolean(),
+    minSeverity: z.number().int().min(1).max(5),
+    securityMinSeverity: z.number().int().min(1).max(5),
+  }),
 }).partial();
+
+const SEVERITY_PT = { 1: "Informação", 2: "Atenção", 3: "Média", 4: "Alta", 5: "Desastre" };
 
 // GET /admin/zabbix — o token nunca volta para o navegador, só se está definido
 export async function getZabbixSettings(req, res) {
@@ -155,6 +179,10 @@ export async function setZabbixSettings(req, res) {
   if (input.token && input.token !== before.token) changed.push("token trocado");
   if (input.groups && input.groups.join(",") !== before.groups.join(",")) changed.push(`grupos: ${input.groups.join(", ")}`);
   if (input.interval !== undefined && input.interval !== before.interval) changed.push(`atualiza a cada ${input.interval} min`);
+  if (input.notify && JSON.stringify(input.notify) !== JSON.stringify(before.notify)) {
+    const n = input.notify;
+    changed.push(n.blink ? `aviso no mapa: ${SEVERITY_PT[n.minSeverity]} ou pior, segurança ${SEVERITY_PT[n.securityMinSeverity]} ou pior` : "aviso no mapa desligado");
+  }
   if (changed.length) {
     await createAuditLog(prisma, {
       actorId: req.user.id, actorName: req.user.name, action: "ZABBIX_CONFIG", targetType: "Config",
