@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  SWITCH_COLOR, SWITCH_OFFLINE_COLOR, bubbleIndex, hostMatches, hubKey, mapGroups, relocateSwitchMoves, sanitizePrefs, sanitizeState,
+  SWITCH_COLOR, SWITCH_OFFLINE_COLOR, autoLayout, bubbleIndex, groupNetworkId, hostMatches, hubKey, mapLayout, netKey, relocateSwitchMoves, sanitizePrefs, sanitizeState,
 } from "./hostMap";
 
 const at = (switchId, port = "Gi1/0/1") => ({ switchId, switchName: `SW ${switchId}`, port, vlan: 10 });
@@ -17,20 +17,49 @@ const switches = [
 ];
 const groups = [{ id: 7, name: "GTI", color: "#111", hostIds: [1, 2, 3] }, { id: 8, name: "RH", color: "#222", hostIds: [4] }];
 
-describe("Bolhas dos switches", () => {
-  it("ORGAO → switch → PCs; quem não tem switch fica no grupo do setor", () => {
-    const out = mapGroups(groups, switches, hosts);
-    expect(out).toEqual([
-      { id: "sw:50", kind: "switch", switchId: 50, name: "Core", color: SWITCH_COLOR, hostIds: [1, 2] },
-      { id: "sw:60", kind: "switch", switchId: 60, name: "2º andar", color: SWITCH_OFFLINE_COLOR, hostIds: [4] },
-      { id: 7, name: "GTI", color: "#111", hostIds: [3] },
+const groups2 = [...groups, { id: 9, name: "SEM", color: "#333", hostIds: [] }];
+const lay = (hs = hosts) => mapLayout(groups, switches, hs);
+const ix = (l) => bubbleIndex(l.groups, l.hosts);
+
+describe("Hierarquia ORGAO → switch → grupos → computadores", () => {
+  it("cada switch com computador vira uma bolha ligada à ORGAO; o grupo aparece dentro do switch", () => {
+    const l = lay();
+    expect(l.networks).toEqual([
+      { id: "sw:50", kind: "switch", switchId: 50, name: "Core", cidrs: [], color: SWITCH_COLOR },
+      { id: "sw:60", kind: "switch", switchId: 60, name: "2º andar", cidrs: [], color: SWITCH_OFFLINE_COLOR },
     ]);
+    expect(l.groups).toEqual([
+      { id: "7@sw:50", baseId: 7, switchId: 50, name: "GTI", color: "#111", hostIds: [1, 2] },
+      { id: 7, name: "GTI", color: "#111", hostIds: [3] },
+      { id: "8@sw:60", baseId: 8, switchId: 60, name: "RH", color: "#222", hostIds: [4] },
+    ]);
+    expect(l.hosts.map((h) => h.networkId ?? null)).toEqual(["sw:50", "sw:50", null, "sw:60"]);
+    const byId = new Map(l.hosts.map((h) => [h.id, h]));
+    expect(groupNetworkId(l.groups[0], byId)).toBe("sw:50");
+    expect(groupNetworkId(l.groups[1], byId)).toBeNull();
     // os grupos de setor não mudam (cor e filtro usam eles inteiros)
     expect(groups[0].hostIds).toEqual([1, 2, 3]);
   });
 
+  it("computador num switch e sem grupo liga direto no switch; grupo vazio some", () => {
+    const l = mapLayout(groups2.map((g) => (g.id === 8 ? { ...g, hostIds: [] } : g)), switches, hosts);
+    expect(l.groups.map((g) => g.id)).toEqual(["7@sw:50", 7]);
+    expect(ix(l)).toEqual({ 1: "7@sw:50", 2: "7@sw:50", 3: "7", 4: "sw:60" });
+  });
+
+  it("o automático põe o switch em volta da ORGAO e o grupo em volta do switch", () => {
+    const l = lay();
+    const pos = autoLayout(l.hosts, l.groups, l.networks);
+    const sw = pos[netKey("sw:50")];
+    const g = pos[hubKey("7@sw:50")];
+    expect(Math.hypot(sw.x, sw.y)).toBeGreaterThan(300);
+    expect(Math.hypot(g.x - sw.x, g.y - sw.y)).toBeLessThan(Math.hypot(g.x, g.y));
+  });
+
   it("sem switches, o mapa fica como antes", () => {
-    expect(mapGroups(groups, [], hosts.map((h) => ({ ...h, switchPort: null })))).toEqual(groups);
+    const l = mapLayout(groups, [], hosts.map((h) => ({ ...h, switchPort: null })));
+    expect(l.groups).toEqual(groups);
+    expect(l.networks).toEqual([]);
   });
 
   it("a busca acha pelo switch, pela porta e pelo MAC", () => {
@@ -40,7 +69,7 @@ describe("Bolhas dos switches", () => {
   });
 
   it("recolher a bolha do switch fica salvo", () => {
-    expect(sanitizePrefs({ collapsed: [7, "sw:50", "x", "sw:abc"] }).collapsed).toEqual([7, "sw:50"]);
+    expect(sanitizePrefs({ collapsed: [7, "sw:50", "7@sw:50", "x", "sw:abc"] }).collapsed).toEqual([7, "sw:50", "7@sw:50"]);
     expect(sanitizeState({ bubbles: { 1: "sw:50", 2: 9 } }).bubbles).toEqual({ 1: "sw:50" });
   });
 });
@@ -49,13 +78,13 @@ describe("Posições quando o computador entra ou sai de um switch", () => {
   const pos = { center: { x: 0, y: 0 }, 1: { x: 500, y: 0 }, 2: { x: 600, y: 0 }, 3: { x: 700, y: 0 }, 4: { x: 0, y: 900 }, [hubKey(7)]: { x: 600, y: -100 } };
 
   it("nada mudou: devolve o mesmo objeto", () => {
-    const layout = mapGroups(groups, switches, hosts);
-    expect(relocateSwitchMoves(pos, bubbleIndex(layout), layout)).toBe(pos);
+    const l = lay();
+    expect(relocateSwitchMoves(pos, ix(l), l.groups, l.hosts)).toBe(pos);
   });
 
   it("mapa salvo antes dos switches: quem caiu num switch perde a posição (o automático põe a bolha nova)", () => {
-    const layout = mapGroups(groups, switches, hosts);
-    const out = relocateSwitchMoves(pos, null, layout);
+    const l = lay();
+    const out = relocateSwitchMoves(pos, null, l.groups, l.hosts);
     expect(out[1]).toBeUndefined();
     expect(out[2]).toBeUndefined();
     expect(out[4]).toBeUndefined();
@@ -64,18 +93,17 @@ describe("Posições quando o computador entra ou sai de um switch", () => {
   });
 
   it("entrou num switch que já existia: vai para perto dos outros dele", () => {
-    const before = { 1: "sw:50", 2: "sw:50", 3: "7", 4: "sw:60" };
-    const moved = hosts.map((h) => (h.id === 3 ? { ...h, switchPort: at(50) } : h));
-    const layout = mapGroups(groups, switches, moved);
-    const out = relocateSwitchMoves(pos, before, layout);
+    const before = { 1: "7@sw:50", 2: "7@sw:50", 3: "7", 4: "8@sw:60" };
+    const l = lay(hosts.map((h) => (h.id === 3 ? { ...h, switchPort: at(50) } : h)));
+    const out = relocateSwitchMoves(pos, before, l.groups, l.hosts);
     expect(out[3]).not.toEqual(pos[3]);
     expect(Math.hypot(out[3].x - 550, out[3].y)).toBeLessThan(400);
     expect(out[1]).toEqual(pos[1]);
   });
 
   it("mudar entre grupos de setor é da pessoa: não mexe", () => {
-    const before = { 1: "sw:50", 2: "sw:50", 3: "8", 4: "sw:60" };
-    const layout = mapGroups(groups, switches, hosts);
-    expect(relocateSwitchMoves(pos, before, layout)).toBe(pos);
+    const l = mapLayout(groups.map((g) => ({ ...g, hostIds: g.hostIds.filter((id) => id !== 3) })).concat({ id: 9, name: "X", color: "#999", hostIds: [3] }), switches, hosts);
+    const before = { ...ix(lay()), 3: "7" };
+    expect(relocateSwitchMoves(pos, before, l.groups, l.hosts)).toBe(pos);
   });
 });

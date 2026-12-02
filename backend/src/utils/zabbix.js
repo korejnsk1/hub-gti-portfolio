@@ -15,6 +15,8 @@ export const ZABBIX_DEFAULT_GROUPS = ["PCs"];
 export const ZABBIX_DEFAULT_SWITCH_GROUPS = ["Switches"];
 export const ZABBIX_INTERVALS = [1, 2, 5, 10, 15, 30, 60];
 const ONLINE_SEC = 10 * 60;
+// Sem ping há tanto tempo não é "desligado agora": PC fora da rede, formatado, renomeado ou abandonado
+const STALE_SEC = 24 * 60 * 60;
 const TIMEOUT_MS = 20000;
 
 export class ZabbixError extends Error {
@@ -265,6 +267,7 @@ export function mapHost(h, data, { now, groupNames, asset, maintenance, problems
       kind: kindOf({ chassis: val("chassis"), os, groups: groupNames }),
       status: online ? (other.some((o) => o.severity >= 4) ? "warning" : "online") : "offline",
       lastSeen: pingClock ? new Date(pingClock * 1000).toISOString() : null,
+      stale: !online && (!pingClock || now - pingClock >= STALE_SEC),
       department: asset?.setor || sectorOfHostname(h.host, deptIndex) || "Sem setor",
       nucleo: null,
       user: loginOf(val("user")),

@@ -20,6 +20,7 @@ describe("cores por critério", () => {
     expect(colorOf(host(), "status").color).toBe(TONE.green);
     expect(colorOf(host({ status: "warning" }), "status").tone).toBe("amber");
     expect(colorOf(host({ status: "offline" }), "status").tone).toBe("gray");
+    expect(colorOf(host({ status: "offline", stale: true }), "status").tone).toBe("dark");
   });
 
   it("disco pelo uso, com o valor", () => {
@@ -82,7 +83,7 @@ describe("grupos recolhidos", () => {
   it("resume a bolha", () => {
     const byId = new Map([[1, host({ id: 1, status: "offline" })], [2, host({ id: 2 })]]);
     const signals = { 1: { maintenance: { status: "ABERTA" }, open: [] }, 2: { maintenance: null, open: [{}] } };
-    expect(groupSummary(groups[0], byId, signals)).toEqual({ total: 2, offline: 1, maintenance: 1, security: 1 });
+    expect(groupSummary(groups[0], byId, signals)).toEqual({ total: 2, offline: 1, stale: 0, maintenance: 1, security: 1 });
   });
 });
 

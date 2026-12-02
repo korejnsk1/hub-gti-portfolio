@@ -31,7 +31,8 @@ export const filtersOn = (f) => f.status !== "all" || f.maintenance || f.securit
 export function hostPasses(host, text, f, { signals, group } = {}) {
   if (!hostMatches(host, text)) return false;
   if (f.status === "online" && host.status === "offline") return false;
-  if (f.status === "offline" && host.status !== "offline") return false;
+  if (f.status === "offline" && (host.status !== "offline" || host.stale)) return false;
+  if (f.status === "stale" && !host.stale) return false;
   if (f.maintenance && !signals?.maintenance) return false;
   if (f.security && !signals?.open?.length) return false;
   if (f.alert && !(host.alert || host.status === "warning")) return false;
@@ -341,46 +342,58 @@ export const SWITCH_OFFLINE_COLOR = "#64748b";
 export const switchGroupId = (switchId) => `sw:${switchId}`;
 export const isSwitchGroup = (g) => g?.kind === "switch";
 
-// O que o mapa desenha como bolha: cada switch com os computadores ligados nele (ORGAO → switch → PCs) e,
-// para quem o Zabbix ainda não sabe o switch, os grupos de setor como antes. Os grupos de setor continuam
-// inteiros para a cor, o filtro e a ficha do computador.
-export function mapGroups(groups, switches, hosts) {
-  const bySwitch = new Map();
-  for (const h of hosts) {
-    const id = h.switchPort?.switchId;
-    if (id != null) bySwitch.set(id, [...(bySwitch.get(id) ?? []), h.id]);
+export const splitGroupId = (groupId, switchId) => `${groupId}@sw:${switchId}`;
+const isSwBubble = (b) => typeof b === "string" && b.includes("sw:");
+
+// Hierarquia do mapa: ORGAO → switch → grupos de setor → computadores. Cada switch com computador achado
+// numa porta vira uma bolha ligada à ORGAO (entra como uma "rede" do mapa, com networkId "sw:<id>" nos
+// computadores dele); o grupo de setor que tem computadores em switches diferentes aparece uma vez em cada
+// um ("<grupo>@sw:<id>", baseId = o grupo de verdade). Computador sem switch fica como antes (no grupo, na
+// ORGAO ou na rede da faixa de IP). Os grupos inteiros continuam valendo para a cor, o filtro e a ficha.
+export function mapLayout(groups, switches, hosts, networks = []) {
+  const swOf = new Map();
+  for (const h of hosts) if (h.switchPort?.switchId != null) swOf.set(h.id, h.switchPort.switchId);
+  const used = new Set(swOf.values());
+  const swNets = (switches ?? []).filter((s) => used.has(s.id)).map((s) => ({
+    id: switchGroupId(s.id), kind: "switch", switchId: s.id, name: s.name, cidrs: [],
+    color: s.status === "offline" ? SWITCH_OFFLINE_COLOR : SWITCH_COLOR,
+  }));
+  const layoutHosts = swOf.size ? hosts.map((h) => (swOf.has(h.id) ? { ...h, networkId: switchGroupId(swOf.get(h.id)) } : h)) : hosts;
+  const layoutGroups = [];
+  for (const g of groups) {
+    const parts = new Map();
+    for (const id of g.hostIds) {
+      const k = swOf.get(id) ?? null;
+      parts.set(k, [...(parts.get(k) ?? []), id]);
+    }
+    for (const [sw, ids] of parts) {
+      layoutGroups.push(sw == null ? { ...g, hostIds: ids } : { ...g, id: splitGroupId(g.id, sw), baseId: g.id, switchId: sw, hostIds: ids });
+    }
   }
-  const onSwitch = new Set([...bySwitch.values()].flat());
-  const sw = (switches ?? [])
-    .filter((s) => bySwitch.has(s.id))
-    .map((s) => ({
-      id: switchGroupId(s.id), kind: "switch", switchId: s.id, name: s.name, color: s.status === "offline" ? SWITCH_OFFLINE_COLOR : SWITCH_COLOR,
-      hostIds: bySwitch.get(s.id),
-    }));
-  const sector = groups.map((g) => ({ ...g, hostIds: g.hostIds.filter((id) => !onSwitch.has(id)) })).filter((g) => g.hostIds.length);
-  return [...sw, ...sector];
+  return { groups: layoutGroups, networks: [...networks, ...swNets], hosts: layoutHosts };
 }
 
-// Em que bolha cada computador está: { idDoHost: "sw:12" | "7" }
-export function bubbleIndex(groups) {
-  return Object.fromEntries(groups.flatMap((g) => g.hostIds.map((id) => [id, String(g.id)])));
+// Em que bolha cada computador está: { idDoHost: "7" | "7@sw:12" | "sw:12" (no switch, sem grupo) }
+export function bubbleIndex(groups, hosts = []) {
+  const out = Object.fromEntries(groups.flatMap((g) => g.hostIds.map((id) => [id, String(g.id)])));
+  for (const h of hosts) if (out[h.id] == null && isSwBubble(h.networkId)) out[h.id] = h.networkId;
+  return out;
 }
 
 // Computador que entrou ou saiu de um switch (o Zabbix achou a porta, ou ele mudou de lugar) perde a
 // posição salva: vai para perto dos outros da bolha nova, ou o withDefaults o põe no lugar automático
-// (bolha nova inteira). Mudança entre grupos de setor é da pessoa e já é tratada na tela.
+// (bolha nova inteira). Mudança entre grupos de setor fora dos switches é da pessoa e já é tratada na tela.
 // before = índice salvo da última vez; null = mapa salvo antes dos switches existirem.
-export function relocateSwitchMoves(positions, before, groups) {
+export function relocateSwitchMoves(positions, before, groups, hosts = []) {
   if (!positions) return positions;
-  const now = bubbleIndex(groups);
-  const isSw = (b) => typeof b === "string" && b.startsWith("sw:");
+  const now = bubbleIndex(groups, hosts);
   const existed = new Set(Object.values(before ?? {}));
   const out = { ...positions };
   const moved = [];
   for (const id of new Set([...Object.keys(now), ...Object.keys(before ?? {})])) {
     const a = before ? before[id] ?? null : null;
     const b = now[id] ?? null;
-    if (before ? a !== b && (isSw(a) || isSw(b)) : isSw(b)) moved.push([id, b]);
+    if (before ? a !== b && (isSwBubble(a) || isSwBubble(b)) : isSwBubble(b)) moved.push([id, b]);
   }
   if (!moved.length) return positions;
   const movedIds = new Set(moved.map(([id]) => id));
@@ -389,7 +402,7 @@ export function relocateSwitchMoves(positions, before, groups) {
   for (const [id, b] of moved) {
     if (!b) continue;
     if (!peersOf.has(b)) {
-      peersOf.set(b, groups.find((g) => String(g.id) === b).hostIds.filter((h) => !movedIds.has(String(h)) && isPoint(out[h])).map((h) => out[h]));
+      peersOf.set(b, Object.keys(now).filter((h) => now[h] === b && !movedIds.has(h) && isPoint(out[h])).map((h) => out[h]));
     }
     const peers = peersOf.get(b);
     if (existed.has(b) && peers.length) {
@@ -440,7 +453,7 @@ export const DEFAULT_PREFS = { colorBy: "status", collapsed: [], tv: false, mini
 export function sanitizePrefs(raw) {
   return {
     colorBy: COLOR_BY.includes(raw?.colorBy) ? raw.colorBy : "status",
-    collapsed: Array.isArray(raw?.collapsed) ? [...new Set(raw.collapsed.filter((id) => Number.isInteger(id) || /^sw:\d+$/.test(id)))] : [],
+    collapsed: Array.isArray(raw?.collapsed) ? [...new Set(raw.collapsed.filter((id) => Number.isInteger(id) || /^(\d+@)?sw:\d+$/.test(id)))] : [],
     tv: raw?.tv === true,
     minimap: raw?.minimap !== false,
   };

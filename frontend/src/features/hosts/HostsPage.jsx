@@ -15,7 +15,7 @@ import { useHostsData } from "./useHostsData";
 import HostDetails, { Block, Row } from "./HostDetails";
 import {
   DEFAULT_PREFS, NODE_HALF, NO_FILTERS, autoLayout, bounds, centerOn, fitView, filtersOn, gather, groupCircle, groupHub, groupsFromServer, netKey,
-  hostPasses, hostnamesOf, nextMatch, loadMapState, bubbleIndex, mapGroups, placeInGroup, relocateSwitchMoves, saveMapState, toggleId, withDefaults,
+  hostPasses, hostnamesOf, nextMatch, loadMapState, bubbleIndex, mapLayout, placeInGroup, relocateSwitchMoves, saveMapState, toggleId, withDefaults,
 } from "./hostMap";
 import { SwitchDetails, SwitchList } from "./SwitchPanel";
 import { COLOR_MODES, toggleCollapsed } from "./hostView";
@@ -47,7 +47,7 @@ function AttentionList({ title, badge, hosts, onPick }) {
 }
 
 function CenterDetails({ center, hosts, signals, onPick, onClose, children }) {
-  const count = (st) => hosts.filter((h) => h.status === st).length;
+  const count = (st) => hosts.filter((h) => (st === "stale" ? h.stale : h.status === st && !h.stale)).length;
   const inMaintenance = hosts.filter((h) => signals[h.id]?.maintenance);
   const withAlerts = hosts.filter((h) => signals[h.id]?.open.length);
   const fresh = hosts.filter((h) => signals[h.id]?.blink);
@@ -71,8 +71,8 @@ function CenterDetails({ center, hosts, signals, onPick, onClose, children }) {
         <Row icon={Wifi} label="Gateway" mono>{center.gateway}</Row>
       </Block>
       <Block title="Hosts conectados">
-        <div className="grid grid-cols-3 gap-2 text-center">
-          {["online", "warning", "offline"].map((st) => (
+        <div className="grid grid-cols-4 gap-2 text-center">
+          {["online", "warning", "offline", "stale"].map((st) => (
             <div key={st} className="rounded-xl bg-slate-50 py-2 dark:bg-gray-800/60">
               <div className={`text-xl font-semibold tabular-nums ${STATUS[st].text}`}>{count(st)}</div>
               <div className="text-[11px] text-slate-500 dark:text-gray-400">{STATUS[st].label}</div>
@@ -136,7 +136,7 @@ function Chip({ on, onClick, children, count, tone = "brand" }) {
   );
 }
 
-const STATUS_FILTERS = [{ key: "all", label: "Todos" }, { key: "online", label: "Online" }, { key: "offline", label: "Offline" }];
+const STATUS_FILTERS = [{ key: "all", label: "Todos" }, { key: "online", label: "Online" }, { key: "offline", label: "Offline" }, { key: "stale", label: "Sem contato 24h+" }];
 
 function FilterBar({ filters, onChange, counts, groups, className = "" }) {
   const set = (k, v) => onChange({ ...filters, [k]: v });
@@ -248,6 +248,7 @@ function TvBoard({ counts, total, sync }) {
       {item(total, "Computadores", "text-slate-800 dark:text-gray-100")}
       {item(counts.online, "Online", "text-emerald-600 dark:text-emerald-400")}
       {item(counts.offline, "Offline", "text-slate-500 dark:text-gray-400")}
+      {item(counts.stale, "Sem contato 24h+", "text-slate-600 dark:text-gray-500")}
       {item(counts.maintenance, "Em manutenção", "text-red-600 dark:text-red-400")}
       {item(counts.security, "Segurança", "text-amber-600 dark:text-amber-400")}
       <span className="px-3 text-xs text-slate-500 dark:text-gray-400">{sync}</span>
@@ -257,12 +258,12 @@ function TvBoard({ counts, total, sync }) {
 
 // Fica salvo só neste navegador, por usuário: onde cada computador foi colocado, o zoom e o jeito de
 // ver o mapa. Os grupos ficam no banco, iguais para todos os administradores.
-function useHostMapState(userId, hosts, groups, networks) {
+function useHostMapState(userId, { hosts, groups, networks }) {
   const saved = useMemo(() => loadMapState(userId), [userId]);
-  const [positions, setPositions] = useState(() => withDefaults(relocateSwitchMoves(saved?.positions, saved?.bubbles ?? null, groups), hosts, groups, networks));
+  const [positions, setPositions] = useState(() => withDefaults(relocateSwitchMoves(saved?.positions, saved?.bubbles ?? null, groups, hosts), hosts, groups, networks));
   const [view, setView] = useState(() => saved?.view ?? null);
   const [prefs, setPrefs] = useState(() => saved?.prefs ?? DEFAULT_PREFS);
-  const bubblesRef = useRef(bubbleIndex(groups));
+  const bubblesRef = useRef(bubbleIndex(groups, hosts));
 
   // Computador que entrou no Zabbix depois de "Atualizar" ganha lugar sem mexer no que já foi arrumado;
   // o que mudou de switch vai para a bolha nova
@@ -270,9 +271,9 @@ function useHostMapState(userId, hosts, groups, networks) {
   groupsRef.current = groups;
   useEffect(() => {
     const before = bubblesRef.current;
-    bubblesRef.current = bubbleIndex(groups);
+    bubblesRef.current = bubbleIndex(groups, hosts);
     setPositions((prev) => {
-      const next = relocateSwitchMoves(prev, before, groups);
+      const next = relocateSwitchMoves(prev, before, groups, hosts);
       return hosts.every((h) => next[h.id]) && networks.every((n) => next[netKey(n.id)]) && next === prev
         ? prev : withDefaults(next, hosts, groups, networks);
     });
@@ -414,9 +415,10 @@ function HostsView({ hosts, alerts, problems, notify, serverSeen, center, server
   const userId = auth?.user?.id ?? null;
   const [, setTab] = useHostsTab();
   const { groups, call } = useHostGroups(serverGroups, hosts);
-  // Bolhas do mapa: switches (quem o Zabbix achou numa porta) e, para o resto, os grupos de setor
-  const layoutGroups = useMemo(() => mapGroups(groups, switches, hosts), [groups, switches, hosts]);
-  const { positions, setPositions, view, setView, prefs, setPrefs } = useHostMapState(userId, hosts, layoutGroups, networks);
+  // ORGAO → switch → grupos de setor → computadores (o switch entra no mapa como uma "rede")
+  const layout = useMemo(() => mapLayout(groups, switches, hosts, networks), [groups, switches, hosts, networks]);
+  const layoutGroups = layout.groups;
+  const { positions, setPositions, view, setView, prefs, setPrefs } = useHostMapState(userId, layout);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const sizeRef = useRef(size);
   const [search, setSearch] = useState("");
@@ -464,7 +466,8 @@ function HostsView({ hosts, alerts, problems, notify, serverSeen, center, server
   const matchIds = useMemo(() => (searching ? new Set(listed.map((h) => h.id)) : null), [searching, listed]);
   const counts = useMemo(() => ({
     online: hosts.filter((h) => h.status !== "offline").length,
-    offline: hosts.filter((h) => h.status === "offline").length,
+    offline: hosts.filter((h) => h.status === "offline" && !h.stale).length,
+    stale: hosts.filter((h) => h.stale).length,
     maintenance: hosts.filter((h) => signals[h.id]?.maintenance).length,
     security: hosts.filter((h) => signals[h.id]?.open.length).length,
     alert: hosts.filter((h) => h.alert || h.status === "warning").length,
@@ -543,7 +546,7 @@ function HostsView({ hosts, alerts, problems, notify, serverSeen, center, server
   const openNewGroup = () => setSelected({ type: "new-group", seed: marked });
 
   // Computador achado num switch fica desenhado no switch: entrar num grupo de setor não o tira de lá
-  const onSwitch = (hid) => bubbleByHost.get(hid)?.kind === "switch";
+  const onSwitch = (hid) => hosts.find((h) => h.id === hid)?.switchPort != null;
 
   const saveGroup = async (data) => {
     const before = (selectedGroup?.hostIds ?? []).filter((hid) => !onSwitch(hid));
@@ -592,14 +595,14 @@ function HostsView({ hosts, alerts, problems, notify, serverSeen, center, server
         ? `${d.assigned} computadores agrupados${d.created ? `, ${d.created} grupos novos` : ""}${d.removed ? `, ${d.removed} grupos vazios apagados` : ""}`
         : "Todos os computadores já estão no grupo certo"));
     if (!res?.assigned) return;
-    const next = mapGroups(groupsFromServer(res.groups, hosts), switches, hosts);
-    const pos = autoLayout(hosts, next, networks);
+    const next = mapLayout(groupsFromServer(res.groups, hosts), switches, hosts, networks);
+    const pos = autoLayout(next.hosts, next.groups, next.networks);
     setPositions(pos);
-    fitAll(pos, next);
+    fitAll(pos, next.groups);
   };
 
   const relayout = () => {
-    const pos = autoLayout(hosts, layoutGroups, networks);
+    const pos = autoLayout(layout.hosts, layoutGroups, layout.networks);
     setPositions(pos);
     fitAll(pos, layoutGroups);
   };
@@ -675,9 +678,12 @@ function HostsView({ hosts, alerts, problems, notify, serverSeen, center, server
     <div className={full ? "fixed inset-0 z-40 bg-canvas dark:bg-gray-950" : "h-[calc(100vh-5.75rem)] bg-canvas dark:bg-gray-950 md:h-[calc(100vh-2.25rem)]"}>
       <NetworkMap
         hub={center}
-        networks={networks}
-        onSelectNetwork={(id) => setSelected({ type: "network", id })}
-        hosts={hosts}
+        networks={layout.networks}
+        onSelectNetwork={(id) => {
+          const sw = layout.networks.find((n) => n.id === id && n.kind === "switch");
+          setSelected(sw ? { type: "switch", id: sw.switchId } : { type: "network", id });
+        }}
+        hosts={layout.hosts}
         signals={signals}
         groups={layoutGroups}
         colorGroups={groups}
@@ -699,7 +705,7 @@ function HostsView({ hosts, alerts, problems, notify, serverSeen, center, server
         onSelectHost={onHostClick}
         onSelectGroup={(id) => {
           const g = layoutGroups.find((x) => x.id === id);
-          setSelected(g?.kind === "switch" ? { type: "switch", id: g.switchId } : { type: "group", id });
+          setSelected({ type: "group", id: g?.baseId ?? id });
         }}
         onSelectCenter={() => setSelected({ type: "center" })}
         onClear={() => { setSelected(null); setMarked([]); }}

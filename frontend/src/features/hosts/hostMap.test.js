@@ -211,6 +211,10 @@ describe("filtros rápidos", () => {
   it("status: online inclui quem está com alerta", () => {
     expect([on, warn, off].filter((h) => pass(h, { status: "online" })).map((h) => h.id)).toEqual([1, 2]);
     expect([on, warn, off].filter((h) => pass(h, { status: "offline" })).map((h) => h.id)).toEqual([3]);
+    const old = { ...off, id: 4, stale: true };
+    expect([on, off, old].filter((h) => pass(h, { status: "offline" })).map((h) => h.id)).toEqual([3]);
+    expect([on, off, old].filter((h) => pass(h, { status: "stale" })).map((h) => h.id)).toEqual([4]);
+    expect([on, off, old].filter((h) => pass(h, { status: "online" })).map((h) => h.id)).toEqual([1]);
   });
 
   it("manutenção, segurança e alerta usam os sinais do computador", () => {

@@ -8,6 +8,7 @@ export const STATUS = {
   online:  { label: "Online",  dot: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-400", pill: "bg-emerald-50 ring-emerald-200 dark:bg-emerald-900/20 dark:ring-emerald-800", line: "#10b981" },
   warning: { label: "Alerta",  dot: "bg-amber-500",   text: "text-amber-700 dark:text-amber-400",     pill: "bg-amber-50 ring-amber-200 dark:bg-amber-900/20 dark:ring-amber-800",         line: "#f59e0b" },
   offline: { label: "Offline", dot: "bg-slate-400",   text: "text-slate-500 dark:text-gray-400",      pill: "bg-slate-100 ring-slate-200 dark:bg-gray-800 dark:ring-gray-700",             line: "#94a3b8" },
+  stale:   { label: "Sem contato 24h+", dot: "bg-slate-600", text: "text-slate-600 dark:text-gray-500", pill: "bg-slate-200 ring-slate-300 dark:bg-gray-800 dark:ring-gray-600", line: "#475569" },
 };
 
 export function AccessoryIcons({ items, size = 12 }) {

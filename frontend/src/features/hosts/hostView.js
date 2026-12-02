@@ -8,7 +8,7 @@ export const LOD = { dot: 0.35, name: 0.6 };
 export const detailLevel = (k) => (k < LOD.dot ? "dot" : k < LOD.name ? "name" : "full");
 
 // ── Cores por critério ────────────────────────────────────────────────────────────────────────────
-export const TONE = { green: "#10b981", amber: "#f59e0b", red: "#ef4444", gray: "#94a3b8", blue: "#3b82f6" };
+export const TONE = { green: "#10b981", amber: "#f59e0b", red: "#ef4444", gray: "#94a3b8", blue: "#3b82f6", dark: "#475569" };
 
 // "3d 4h" → 76; "12h" → 12; "40min" → 0.67 (o backend já manda formatado)
 export function uptimeHours(text) {
@@ -42,7 +42,7 @@ export function osClass(os) {
 const STATUS_TONE = { online: "green", warning: "amber", offline: "gray" };
 
 export const COLOR_MODES = [
-  { key: "status", label: "Situação", legend: [["green", "Online"], ["amber", "Com alerta grave"], ["gray", "Offline"]] },
+  { key: "status", label: "Situação", legend: [["green", "Online"], ["amber", "Com alerta grave"], ["gray", "Offline"], ["dark", "Sem contato 24h+"]] },
   { key: "security", label: "Segurança", legend: [["green", "Sem aviso"], ["amber", "Atenção ou média"], ["red", "Alta ou desastre"]] },
   { key: "disk", label: "Disco", legend: [["green", "Até 74%"], ["amber", "75% a 89%"], ["red", "90% ou mais"], ["gray", "Sem dado"]] },
   { key: "ram", label: "Memória", legend: [["red", "4 GB ou menos"], ["amber", "Até 8 GB"], ["green", "Mais de 8 GB"], ["gray", "Sem dado"]] },
@@ -83,7 +83,7 @@ export function colorOf(host, mode, { signals = null, group = null } = {}) {
     case "group":
       return group ? { color: group.color, tone: null, value: null } : tone("gray");
     default:
-      return tone(STATUS_TONE[host.status] ?? "gray");
+      return tone(host.stale ? "dark" : STATUS_TONE[host.status] ?? "gray");
   }
 }
 
@@ -112,6 +112,7 @@ export function groupSummary(group, hostsById, signals) {
   return {
     total: members.length,
     offline: members.filter((h) => h.status === "offline").length,
+    stale: members.filter((h) => h.stale).length,
     maintenance: members.filter((h) => signals[h.id]?.maintenance).length,
     security: members.filter((h) => signals[h.id]?.open?.length).length,
   };

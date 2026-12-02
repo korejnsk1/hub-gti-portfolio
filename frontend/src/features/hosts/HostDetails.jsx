@@ -116,7 +116,7 @@ function InfoTab({ host, signals, groups, people, onGroup, onOpenUser, onShowZab
             ? `${host.switchPort.switchName} · porta ${host.switchPort.port}${host.switchPort.vlan != null ? ` · VLAN ${host.switchPort.vlan}` : ""}${host.switchPort.lastSeenAt ? ` (visto por último em ${fmtDate(host.switchPort.lastSeenAt)})` : ""}`
             : null}
         </Row>
-        <Row icon={host.status === "offline" ? WifiOff : Wifi} label="Última vez">{host.lastSeen ? fmtDate(host.lastSeen) : "sem coleta nas últimas 24h"}</Row>
+        <Row icon={host.status === "offline" ? WifiOff : Wifi} label="Última vez">{host.lastSeen ? fmtDate(host.lastSeen) : "sem coleta nas últimas 24h"}{host.stale && host.lastSeen ? " · sem contato há mais de 24h" : ""}</Row>
         <Row icon={Clock} label="Ligado há">{host.uptime ?? "desligado"}</Row>
       </Block>
 

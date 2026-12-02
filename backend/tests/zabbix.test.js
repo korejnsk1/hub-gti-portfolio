@@ -79,7 +79,12 @@ describe("conversão dos dados do Zabbix", () => {
     expect(alerts).toEqual([]);
 
     const off = mapHost({ hostid: "8", host: "ORG-ADM001", interfaces: [{ ip: "10.0.2.8" }] }, undefined, { now: NOW, groupNames: ["PCs"] }).host;
-    expect(off).toMatchObject({ status: "offline", lastSeen: null, uptime: null, department: "ADM", disk: null, ram: null });
+    expect(off).toMatchObject({ status: "offline", stale: true, lastSeen: null, uptime: null, department: "ADM", disk: null, ram: null });
+    expect(host.stale).toBe(false);
+
+    const ping = (age) => mapHost({ hostid: "9", host: "GTI-009", interfaces: [] }, itemsByHost([item("9", "agent.ping", "1", age)])[9], { now: NOW, groupNames: [] }).host;
+    expect(ping(5 * 3600)).toMatchObject({ status: "offline", stale: false });
+    expect(ping(25 * 3600)).toMatchObject({ status: "offline", stale: true });
   });
 });
 

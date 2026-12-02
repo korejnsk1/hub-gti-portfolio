@@ -215,7 +215,7 @@ const World = memo(function World({
         ))}
         {clusters.map((c) => (
           <g key={c.group.id} opacity={c.dim ? 0.3 : 1}>
-            <circle cx={c.cx} cy={c.cy} r={c.r} fill={c.group.color} fillOpacity={selected?.type === "group" && selected.id === c.group.id ? 0.12 : c.folded ? 0.1 : 0.05}
+            <circle cx={c.cx} cy={c.cy} r={c.r} fill={c.group.color} fillOpacity={selected?.type === "group" && selected.id === (c.group.baseId ?? c.group.id) ? 0.12 : c.folded ? 0.1 : 0.05}
               stroke={c.group.color} strokeOpacity={c.folded ? 0.6 : 0.35} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeDasharray={c.folded ? "none" : "8 8"} />
             {/* Faixa invisível na borda: também arrasta o grupo inteiro */}
             <circle cx={c.cx} cy={c.cy} r={c.r} fill="none" stroke="transparent" strokeWidth={18 / k}
@@ -244,7 +244,7 @@ const World = memo(function World({
 
       {clusters.map((c) => {
         const sw = isSwitchGroup(c.group);
-        const on = sw ? selected?.type === "switch" && selected.id === c.group.switchId : selected?.type === "group" && selected.id === c.group.id;
+        const on = sw ? selected?.type === "switch" && selected.id === c.group.switchId : selected?.type === "group" && selected.id === (c.group.baseId ?? c.group.id);
         const sm = c.summary;
         return (
           <div key={c.group.id} className="absolute z-10" style={{ left: c.hub.x, top: c.hub.y, transform: `translate(-50%, -50%) scale(${bubbleScale})` }}>
@@ -292,7 +292,8 @@ const World = memo(function World({
       })}
 
       {nets.map((n) => {
-        const on = selected?.type === "network" && selected.id === n.net.id;
+        const sw = n.net.kind === "switch";
+        const on = sw ? selected?.type === "switch" && selected.id === n.net.switchId : selected?.type === "network" && selected.id === n.net.id;
         return (
           <button
             key={n.key}
@@ -300,14 +301,16 @@ const World = memo(function World({
             onPointerDown={(e) => begin(e, "nodes", [n.key], undefined, { [n.key]: n.pos })}
             onClick={guard(() => act("onSelectNetwork", n.net.id))}
             style={{ left: n.pos.x, top: n.pos.y, backgroundColor: n.net.color, transform: `translate(-50%, -50%) scale(${bubbleScale})` }}
-            className={`absolute z-10 flex h-28 w-28 flex-col items-center justify-center gap-0.5 rounded-full border-4 text-white shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-brand-300
+            className={`absolute z-10 flex h-28 w-28 flex-col items-center justify-center gap-0.5 ${sw ? "rounded-3xl" : "rounded-full"} border-4 text-white shadow-lg outline-none focus-visible:ring-4 focus-visible:ring-brand-300
               ${on ? "border-white ring-4 ring-brand-400/60" : "border-white/70 dark:border-gray-900/70"} ${draggingIds.has(n.key) ? "cursor-grabbing" : "cursor-move"}`}
-            aria-label={`Rede ${n.net.name}: ${n.net.cidrs.join(", ")}, ${n.count} computadores`}
-            title={`${n.net.cidrs.join(", ")}${n.net.switchHost ? ` · switch ${n.net.switchHost}` : ""}`}
+            aria-label={sw ? `Switch ${n.net.name}: ${n.count} computadores` : `Rede ${n.net.name}: ${n.net.cidrs.join(", ")}, ${n.count} computadores`}
+            title={sw ? "Clique para ver o switch e as portas · arraste para mover" : `${n.net.cidrs.join(", ")}${n.net.switchHost ? ` · switch ${n.net.switchHost}` : ""}`}
           >
-            <Network size={20} />
+            {sw ? <Router size={20} /> : <Network size={20} />}
             <span className="max-w-[92px] truncate px-1 text-[13px] font-bold leading-tight">{n.net.name}</span>
-            <span className="font-mono text-[9.5px] text-white/85">{n.net.cidrs[0]}{n.net.cidrs.length > 1 ? ` +${n.net.cidrs.length - 1}` : ""}</span>
+            {sw
+              ? <span className="text-[9.5px] text-white/85">switch</span>
+              : <span className="font-mono text-[9.5px] text-white/85">{n.net.cidrs[0]}{n.net.cidrs.length > 1 ? ` +${n.net.cidrs.length - 1}` : ""}</span>}
             <span className="rounded-full bg-white/25 px-2 text-[10.5px] font-semibold tabular-nums">{n.count}</span>
           </button>
         );
