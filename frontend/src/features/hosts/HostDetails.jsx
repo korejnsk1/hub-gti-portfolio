@@ -258,7 +258,9 @@ function ageOf(iso, now = Date.now()) {
 // novos como vistos (o computador para de piscar para quem abriu, e o sinal fica até resolver)
 function ProblemsTab({ signals, onSeen }) {
   const flaggedIds = new Set(signals.flagged.map((p) => p.eventId));
-  const unseenIds = new Set(signals.unseen.map((p) => p.eventId));
+  // Guardado na abertura: marcar como visto tira da lista na hora, mas o "Novo" fica enquanto a aba estiver aberta
+  const [openedUnseen] = useState(() => signals.unseen.map((p) => p.eventId));
+  const unseenIds = new Set([...openedUnseen, ...signals.unseen.map((p) => p.eventId)]);
   const [filter, setFilter] = useState(signals.flagged.length ? "flagged" : "all");
   const list = filter === "flagged" ? signals.flagged : signals.problems;
   const unseenKey = signals.unseen.map((p) => p.eventId).join(",");
