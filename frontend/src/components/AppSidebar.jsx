@@ -10,12 +10,14 @@ import {
   LayoutDashboard, BarChart2, LogOut, Users, Crown, Sun, Moon, Building2,
   ChevronDown, ChevronsLeft, ChevronsRight, UserCircle, Ticket, KeyRound,
   ClipboardList, Settings, Tag, Shield, Package, SlidersHorizontal, Monitor,
-  Settings2, Search, X, Calendar, Menu, Store, Lock, Megaphone, Palette, LifeBuoy, GitBranch, Flag, Timer, Network,
+  Settings2, Search, X, Calendar, Menu, Store, Lock, Palette, LifeBuoy, GitBranch, Flag, Timer, Network, LayoutGrid, Snowflake,
 } from "lucide-react";
 import QuickSearch from "./QuickSearch";
 import { SECTORS_CHANGED, homePath, sectorPath } from "../features/sector/sectorUtils";
 import { sectorIcon } from "../features/sector/sectorIcons";
 import { useHostsModule } from "../features/hosts/hostsModule";
+import { useSeason } from "../features/seasonal/useSeason";
+import { SeasonLights, SeasonSnow } from "../features/seasonal/SeasonalDecor";
 
 // (movido de AppHeader.jsx, inalterado)
 function LogoMark() {
@@ -26,6 +28,15 @@ function LogoMark() {
   return (
     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white text-xs font-bold shadow-sm">
       GTI
+    </span>
+  );
+}
+
+function BrandName({ festive }) {
+  return (
+    <span className="flex flex-col leading-tight">
+      <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">HUB <span className="text-slate-400 dark:text-gray-500 font-normal">GTI</span></span>
+      {festive && <span className="season-greeting text-[10.5px] font-medium">Boas festas</span>}
     </span>
   );
 }
@@ -50,13 +61,19 @@ const sectorPages = (s) => SECTOR_PAGES
 const sectorPageActive = (loc, base, sub) =>
   sub ? loc.pathname === `${base}${sub}` : loc.pathname === base || loc.pathname.startsWith(`${base}/solicitacao`);
 
+// Só regras e catálogos ficam no dropdown; filas com pendência (redefinições, bloqueios) e telas de
+// consulta (auditoria, setores, módulos) ficam visíveis nos grupos do menu
+const CONFIG_LINKS = [
+  { to: "/painel/sistema",                label: "Sistema",            icon: SlidersHorizontal },
+  { to: "/painel/categorias",             label: "Categorias",         icon: Tag },
+  { to: "/painel/admin/tipos-os",         label: "Tipos de OS",        icon: Settings2 },
+  { to: "/painel/sla",                    label: "SLA",                icon: Timer },
+  { to: "/painel/flags",                  label: "Flags",              icon: Flag },
+  { to: "/painel/admin/catalogo-ativos",  label: "Catálogo de ativos", icon: Store },
+];
+
 const isActive       = (loc, path)         => loc.pathname === path;
 const isActiveSearch = (loc, path, search) => loc.pathname === path && loc.search.includes(search);
-
-function SectorGlyph({ name, size }) {
-  const Icon = sectorIcon(name);
-  return <Icon size={size} />;
-}
 
 // ── Item de nav reutilizável (desktop expandido/colapsado + drawer mobile) ────
 // Módulo ainda em rascunho: só quem o monta vê o atalho, com este selo
@@ -79,15 +96,20 @@ function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = 
       <Icon size={18} className="shrink-0" />
       {expanded && <span className="flex-1 truncate">{label}</span>}
       {tag && expanded && <DraftTag active={active} />}
-      {badge > 0 && expanded && (
-        <span className={`flex h-5 min-w-[1.25rem] items-center justify-center rounded-full text-white text-[10px] font-bold px-1 ${badgeColor === "amber" ? "bg-amber-500" : "bg-red-500 animate-pulse"}`}>
-          {badge > 99 ? "99+" : badge}
-        </span>
-      )}
+      {expanded && <CountPill n={badge} color={badgeColor} />}
       {badge > 0 && !expanded && (
         <span className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ${badgeColor === "amber" ? "bg-amber-500" : "bg-red-500 animate-pulse"}`} />
       )}
     </Link>
+  );
+}
+
+function CountPill({ n, color = "red" }) {
+  if (!(n > 0)) return null;
+  return (
+    <span className={`flex h-5 min-w-[1.25rem] items-center justify-center rounded-full text-white text-[10px] font-bold px-1 ${color === "amber" ? "bg-amber-500" : "bg-red-500 animate-pulse"}`}>
+      {n > 99 ? "99+" : n}
+    </span>
   );
 }
 
@@ -106,15 +128,8 @@ function SidebarNavContent({
 }) {
   const loc = useLocation();
   const [configOpen, setConfigOpen] = useState(false);
-  const [supervisionOpen, setSupervisionOpen] = useState(false);
-  const supervisionActive = loc.pathname.startsWith("/setor");
-  useEffect(() => { if (supervisionActive) setSupervisionOpen(true); }, [supervisionActive]);
 
-  const configActive =
-    isActive(loc, "/painel/setores") || isActive(loc, "/painel/categorias") || isActive(loc, "/painel/modulos") ||
-    isActive(loc, "/painel/auditoria") || isActive(loc, "/painel/sistema") ||
-    isActiveSearch(loc, "/painel/usuarios", "tab=resets") || isActiveSearch(loc, "/painel/usuarios", "tab=bloqueios") ||
-    isActive(loc, "/painel/admin/tipos-os") || isActive(loc, "/painel/admin/catalogo-ativos") || isActive(loc, "/painel/flags") || isActive(loc, "/painel/sla");
+  const configActive = CONFIG_LINKS.some((l) => isActive(loc, l.to));
 
   useEffect(() => { if (configActive) setConfigOpen(true); }, [configActive]);
 
@@ -146,6 +161,11 @@ function SidebarNavContent({
     <div className={`flex items-center gap-1.5 px-3 pb-1 ${top ? "pt-0.5" : "pt-0"} text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500`}>{text}</div>
   );
   const divider = <div className="my-2 border-t border-slate-200 dark:border-white/10" />;
+  const collapsedRule = <div className="mx-1 my-2 border-t border-slate-200 dark:border-white/10" />;
+  // Recolhido, o rótulo do grupo vira um traço para os grupos continuarem separados
+  const section = (text, first) => expanded
+    ? <div className={`px-3 pb-1 ${first ? "pt-1" : "pt-4"} text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500`}>{text}</div>
+    : !first && collapsedRule;
 
   // Quem é de um módulo (lotado nele ou da equipe) vê as telas dele no topo, como itens próprios, e
   // à parte os pedidos que fez à GTI e aos outros módulos — nesses, só as próprias solicitações
@@ -214,20 +234,11 @@ function SidebarNavContent({
           icon={Ticket} label="Meus chamados" onNavigate={onNavigate} />
       )}
 
+      {isStaff && section("Atendimento", true)}
+
       {isStaff && (
         <NavItem to="/painel" active={isActive(loc, "/painel")} expanded={expanded}
           icon={LayoutDashboard} label="Painel" onNavigate={onNavigate} />
-      )}
-
-      {/* A agenda é da GTI: quem é de um módulo usa o calendário do próprio módulo, lá em cima */}
-      {teamModules.length === 0 && (
-        <NavItem to="/painel/calendario" active={isActive(loc, "/painel/calendario")} expanded={expanded}
-          icon={Calendar} label="Calendário" badge={0} onNavigate={onNavigate} />
-      )}
-
-      {isFullStaff && (
-        <NavItem to="/painel/relatorios" active={isActive(loc, "/painel/relatorios")} expanded={expanded}
-          icon={BarChart2} label="Relatórios" badge={0} onNavigate={onNavigate} />
       )}
 
       {isFullStaff && (
@@ -235,24 +246,61 @@ function SidebarNavContent({
           icon={ClipboardList} label="OS" badge={osOpenCount} badgeColor="amber" onNavigate={onNavigate} />
       )}
 
-      {isFullStaff && (
-        <NavItem to="/painel/ativos" active={loc.pathname.startsWith("/painel/ativos")} expanded={expanded}
-          icon={Monitor} label="Parqueamento" badge={0} onNavigate={onNavigate} />
+      {/* A agenda é da GTI: quem é de um módulo usa o calendário do próprio módulo, lá em cima */}
+      {teamModules.length === 0 && (
+        <NavItem to="/painel/calendario" active={isActive(loc, "/painel/calendario")} expanded={expanded}
+          icon={Calendar} label="Calendário" onNavigate={onNavigate} />
       )}
 
       {isFullStaff && (
-        <NavItem
-          to="/painel/inventario"
-          active={loc.pathname.startsWith("/painel/inventario")}
-          expanded={expanded} icon={Package} label="Estoque"
-          onNavigate={onNavigate}
-        />
-      )}
-
-      {isStaff && !isAdmin && sectors.length > 0 && (
         <>
-          {expanded && <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Setores</div>}
-          {!expanded && <div className="my-1 border-t border-slate-200 dark:border-white/10" />}
+          {section("Ativos")}
+          <NavItem to="/painel/ativos" active={loc.pathname.startsWith("/painel/ativos")} expanded={expanded}
+            icon={Monitor} label="Parqueamento" onNavigate={onNavigate} />
+          <NavItem to="/painel/inventario" active={loc.pathname.startsWith("/painel/inventario")} expanded={expanded}
+            icon={Package} label="Estoque" onNavigate={onNavigate} />
+          {isAdmin && <HostsNavItem active={isActive(loc, "/painel/hosts")} expanded={expanded} onNavigate={onNavigate} />}
+        </>
+      )}
+
+      {isFullStaff && (
+        <>
+          {section("Gestão")}
+          <NavItem to="/painel/relatorios" active={isActive(loc, "/painel/relatorios")} expanded={expanded}
+            icon={BarChart2} label="Relatórios" onNavigate={onNavigate} />
+          {isAdmin && (
+            <>
+              {/* Recolhido, as pendências de acesso viram o ponto do item Usuários */}
+              <NavItem to="/painel/usuarios"
+                active={isActive(loc, "/painel/usuarios") && (!expanded || (!loc.search.includes("tab=resets") && !loc.search.includes("tab=bloqueios")))}
+                expanded={expanded} icon={Users} label="Usuários" badge={expanded ? 0 : resetCount + blockCount} onNavigate={onNavigate} />
+              {expanded && (
+                <div className="mt-0.5 ml-4 pl-3 border-l border-slate-200 dark:border-white/10 space-y-0.5">
+                  <Link to="/painel/usuarios?tab=resets" onClick={onNavigate} className={subLinkCls(isActiveSearch(loc, "/painel/usuarios", "tab=resets"))}>
+                    <KeyRound size={14} />
+                    <span className="flex-1">Redefinições</span>
+                    <CountPill n={resetCount} />
+                  </Link>
+                  <Link to="/painel/usuarios?tab=bloqueios" onClick={onNavigate} className={subLinkCls(isActiveSearch(loc, "/painel/usuarios", "tab=bloqueios"))}>
+                    <Lock size={14} />
+                    <span className="flex-1">Bloqueios</span>
+                    <CountPill n={blockCount} />
+                  </Link>
+                </div>
+              )}
+              <NavItem to="/painel/setores" active={isActive(loc, "/painel/setores")} expanded={expanded}
+                icon={Building2} label="Setores" onNavigate={onNavigate} />
+              <NavItem to="/painel/auditoria" active={isActive(loc, "/painel/auditoria")} expanded={expanded}
+                icon={Shield} label="Auditoria" onNavigate={onNavigate} />
+            </>
+          )}
+        </>
+      )}
+
+      {/* Técnico e chefe atendem os módulos; o ADMIN supervisiona (somente leitura) e os gerencia */}
+      {isStaff && (isAdmin || sectors.length > 0) && (
+        <>
+          {section("Módulos")}
           {sectors.map((s) => (
             <Fragment key={s.code}>
               <NavItem to={sectorPath(s.code)} active={loc.pathname.startsWith(sectorPath(s.code))} expanded={expanded}
@@ -260,121 +308,40 @@ function SidebarNavContent({
               {sectorSubLinks(s)}
             </Fragment>
           ))}
+          {isAdmin && (
+            <NavItem to="/painel/modulos" active={loc.pathname.startsWith("/painel/modulos")} expanded={expanded}
+              icon={LayoutGrid} label="Gerenciar módulos" onNavigate={onNavigate} />
+          )}
         </>
       )}
 
       {isAdmin && (
-        <HostsNavItem active={isActive(loc, "/painel/hosts")} expanded={expanded} onNavigate={onNavigate} />
-      )}
-
-      {isAdmin && (
-        <NavItem to="/painel/usuarios" active={isActive(loc, "/painel/usuarios") && !loc.search.includes("tab=resets")}
-          expanded={expanded} icon={Users} label="Usuários" badge={0} onNavigate={onNavigate} />
-      )}
-
-      {isAdmin && (
-        <div>
+        <div className={expanded ? "pt-3" : ""}>
+          {!expanded && collapsedRule}
           <button
             onClick={() => {
               if (!expanded) onToggleCollapse?.();
               setConfigOpen((o) => !o);
             }}
-            title={!expanded ? "Config" : undefined}
+            title={!expanded ? "Configurações" : undefined}
+            aria-expanded={expanded ? configOpen : undefined}
             className={`w-full relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${expanded ? "" : "justify-center"} ${
-              configActive
+              configActive && !(expanded && configOpen)
                 ? "bg-brand-600 text-white"
                 : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-white/10"
             }`}
           >
             <Settings size={18} className="shrink-0" />
-            {expanded && <span className="flex-1 text-left truncate">Config</span>}
+            {expanded && <span className="flex-1 text-left truncate">Configurações</span>}
             {expanded && <ChevronDown size={14} className={`shrink-0 transition-transform duration-200 ${configOpen ? "rotate-180" : ""}`} />}
-            {!expanded && (resetCount > 0 || blockCount > 0) && (
-              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-            )}
           </button>
 
           {expanded && configOpen && (
             <div className="mt-0.5 ml-4 pl-3 border-l border-slate-200 dark:border-white/10 space-y-0.5">
-              <Link to="/painel/sistema" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/sistema"))}>
-                <SlidersHorizontal size={14} /> Sistema
-              </Link>
-              <Link to="/painel/setores" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/setores"))}>
-                <Building2 size={14} /> Setores
-              </Link>
-              <Link to="/painel/modulos" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/modulos"))}>
-                <Megaphone size={14} /> Módulos
-              </Link>
-              <Link to="/painel/categorias" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/categorias"))}>
-                <Tag size={14} /> Categorias
-              </Link>
-              <Link to="/painel/admin/tipos-os" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/admin/tipos-os"))}>
-                <Settings2 size={14} /> Tipos de OS
-              </Link>
-              <Link to="/painel/sla" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/sla"))}>
-                <Timer size={14} /> SLA
-              </Link>
-              <Link to="/painel/flags" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/flags"))}>
-                <Flag size={14} /> Flags
-              </Link>
-              <Link to="/painel/admin/catalogo-ativos" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/admin/catalogo-ativos"))}>
-                <Store size={14} /> Catálogo de Ativos
-              </Link>
-              <Link to="/painel/usuarios?tab=resets" onClick={onNavigate} className={subLinkCls(isActiveSearch(loc, "/painel/usuarios", "tab=resets"))}>
-                <KeyRound size={14} />
-                <span className="flex-1">Redefinições</span>
-                {resetCount > 0 && (
-                  <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold px-1">
-                    {resetCount > 9 ? "9+" : resetCount}
-                  </span>
-                )}
-              </Link>
-              <Link to="/painel/usuarios?tab=bloqueios" onClick={onNavigate} className={subLinkCls(isActiveSearch(loc, "/painel/usuarios", "tab=bloqueios"))}>
-                <Lock size={14} />
-                <span className="flex-1">Bloqueios</span>
-                {blockCount > 0 && (
-                  <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold px-1">
-                    {blockCount > 9 ? "9+" : blockCount}
-                  </span>
-                )}
-              </Link>
-              <Link to="/painel/auditoria" onClick={onNavigate} className={subLinkCls(isActive(loc, "/painel/auditoria"))}>
-                <Shield size={14} /> Auditoria
-              </Link>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Admin: supervisão dos módulos de setor (somente leitura), no fim do menu */}
-      {isAdmin && sectors.length > 0 && (
-        <div>
-          <button
-            onClick={() => {
-              if (!expanded) onToggleCollapse?.();
-              setSupervisionOpen((o) => !o);
-            }}
-            title={!expanded ? "Supervisão" : undefined}
-            className={`w-full relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${expanded ? "" : "justify-center"} ${
-              supervisionActive
-                ? "bg-brand-600 text-white"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-white/10"
-            }`}
-          >
-            <Megaphone size={18} className="shrink-0" />
-            {expanded && <span className="flex-1 text-left truncate">Supervisão</span>}
-            {expanded && <ChevronDown size={14} className={`shrink-0 transition-transform duration-200 ${supervisionOpen ? "rotate-180" : ""}`} />}
-          </button>
-
-          {expanded && supervisionOpen && (
-            <div className="mt-0.5 ml-4 pl-3 border-l border-slate-200 dark:border-white/10 space-y-0.5">
-              {sectors.map((s) => (
-                <Fragment key={s.code}>
-                  <Link to={sectorPath(s.code)} onClick={onNavigate} className={subLinkCls(loc.pathname.startsWith(sectorPath(s.code)))}>
-                    <SectorGlyph name={s.icon} size={14} /> <span className="flex-1 truncate">{s.name}</span>{s.published === false && <DraftTag />}
-                  </Link>
-                  {sectorSubLinks(s)}
-                </Fragment>
+              {CONFIG_LINKS.map(({ to, label, icon: Icon }) => (
+                <Link key={to} to={to} onClick={onNavigate} className={subLinkCls(isActive(loc, to))}>
+                  <Icon size={14} /> {label}
+                </Link>
               ))}
             </div>
           )}
@@ -384,43 +351,45 @@ function SidebarNavContent({
   );
 }
 
-// ── Rodapé compartilhado (tema, conexão, usuário, sair) ────────────────────────
-function SidebarFooter({ expanded, onNavigate, isStaff, isFullStaff, onOpenSearch, showCollapseToggle, collapsed, onToggleCollapse }) {
+// ── Busca de chamados (Ctrl+K), logo abaixo do topo ─────────────────────────────
+function SidebarSearch({ expanded, onOpenSearch }) {
+  return (
+    <div className="px-2 pt-2">
+      <button onClick={onOpenSearch} title="Buscar chamado (Ctrl+K)" aria-label="Buscar chamado"
+        className={`w-full flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:border-white/10 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-gray-100 transition ${expanded ? "" : "justify-center"}`}>
+        <Search size={16} className="shrink-0" />
+        {expanded && <span className="flex-1 text-left">Buscar chamado</span>}
+        {expanded && <kbd className="text-[10px] text-slate-400 dark:text-gray-500 border border-slate-200 dark:border-white/10 rounded px-1.5 py-0.5 font-mono">Ctrl K</kbd>}
+      </button>
+    </div>
+  );
+}
+
+// ── Rodapé compartilhado (usuário com a conexão, sair, tema, recolher) ─────────
+function SidebarFooter({ expanded, onNavigate, isStaff, season, showCollapseToggle, collapsed, onToggleCollapse }) {
   const { user, logout } = useAuth();
   const { dark, toggle } = useTheme();
   const navigate = useNavigate();
   const socketConnected = useSocketConnected();
   const isAdmin = user?.role === "ADMIN";
+  const connection = socketConnected ? "Atualizações em tempo real ativas" : "Sem conexão em tempo real";
+  const iconBtn = "flex items-center justify-center rounded-lg p-2 transition";
+  const row = expanded ? "flex items-center gap-1" : "flex flex-col items-stretch gap-1";
 
   return (
     <div className="border-t border-slate-200 dark:border-white/10 p-2 space-y-1">
-      {isStaff && (
-        <div className={`flex items-center gap-2 px-3 py-1.5 ${expanded ? "" : "justify-center"}`} title={socketConnected ? "Atualizações em tempo real ativas" : "Sem conexão em tempo real"}>
-          <span className={`h-2 w-2 rounded-full shrink-0 ${socketConnected ? "bg-emerald-500 shadow-[0_0_4px_rgba(16,185,129,0.6)]" : "bg-red-400"}`} />
-          {expanded && <span className="text-[11px] text-slate-400 dark:text-gray-500">{socketConnected ? "Online" : "Offline"}</span>}
-        </div>
-      )}
-
-      {isFullStaff && (
-        <button onClick={onOpenSearch} title="Buscar chamado (Ctrl+K)"
-          className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/10 transition ${expanded ? "" : "justify-center"}`}>
-          <Search size={16} className="shrink-0" />
-          {expanded && <span className="flex-1 text-left">Buscar</span>}
-          {expanded && <kbd className="text-[10px] text-slate-400 dark:text-gray-500 border border-slate-200 dark:border-white/10 rounded px-1.5 py-0.5 font-mono">Ctrl K</kbd>}
-        </button>
-      )}
-
-      <button onClick={toggle} title={dark ? "Modo claro" : "Modo escuro"}
-        className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/10 transition ${expanded ? "" : "justify-center"}`}>
-        {dark ? <Sun size={16} className="shrink-0" /> : <Moon size={16} className="shrink-0" />}
-        {expanded && <span>{dark ? "Modo claro" : "Modo escuro"}</span>}
-      </button>
-
-      <Link to="/perfil" onClick={onNavigate} title="Meu perfil e configurações"
-        className={`group flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-slate-100 dark:hover:bg-white/10 transition ${expanded ? "" : "justify-center"}`}>
-        <UserCircle size={16} className="text-slate-500 dark:text-gray-400 shrink-0" />
-        {expanded && (
-          <>
+      <div className={row}>
+        <Link to="/perfil" onClick={onNavigate} title={isStaff ? `Meu perfil · ${connection}` : "Meu perfil e configurações"}
+          className={`group flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 hover:bg-slate-100 dark:hover:bg-white/10 transition ${expanded ? "" : "justify-center"}`}>
+          <span className="relative shrink-0">
+            <UserCircle size={18} className="text-slate-500 dark:text-gray-400" />
+            {isStaff && (
+              <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-navy dark:ring-gray-900 ${socketConnected ? "bg-emerald-500" : "bg-red-400"}`}>
+                <span className="sr-only">{connection}</span>
+              </span>
+            )}
+          </span>
+          {expanded && (
             <div className="leading-tight min-w-0 flex-1">
               <div className="flex items-center gap-1 text-sm font-medium text-slate-800 dark:text-gray-100">
                 <span className="truncate">{user?.name?.split(" ")[0]}</span>
@@ -430,27 +399,38 @@ function SidebarFooter({ expanded, onNavigate, isStaff, isFullStaff, onOpenSearc
                 {user?.role === "SECTOR_STAFF" ? (user.sectorInfo?.name ?? user.sector) : (ROLE_LABEL[user?.role] || user?.role)}
               </div>
             </div>
-            <Settings
-              size={15}
-              className="shrink-0 text-slate-400 dark:text-gray-500 group-hover:text-slate-700 dark:group-hover:text-gray-200 group-hover:rotate-45 transition duration-300"
-            />
-          </>
-        )}
-      </Link>
-
-      <button
-        onClick={async () => { await logout(); navigate("/login"); }}
-        className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition ${expanded ? "" : "justify-center"}`}>
-        <LogOut size={16} className="shrink-0" />
-        {expanded && <span>Sair</span>}
-      </button>
-
-      {showCollapseToggle && (
-        <button onClick={onToggleCollapse} title={collapsed ? "Expandir" : "Recolher"}
-          className="w-full flex items-center justify-center rounded-lg px-3 py-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-gray-500 dark:hover:bg-white/10 dark:hover:text-gray-200 transition">
-          {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+          )}
+        </Link>
+        <button
+          onClick={async () => { await logout(); navigate("/login"); }}
+          title="Sair" aria-label="Sair"
+          className={`${iconBtn} text-slate-400 hover:bg-red-50 hover:text-red-600 dark:text-gray-500 dark:hover:bg-red-900/20 dark:hover:text-red-400`}>
+          <LogOut size={16} />
         </button>
-      )}
+      </div>
+
+      <div className={row}>
+        <button onClick={toggle} title={dark ? "Modo claro" : "Modo escuro"} aria-label={dark ? "Modo claro" : "Modo escuro"}
+          className={`flex flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-gray-100 transition ${expanded ? "" : "justify-center"}`}>
+          {dark ? <Sun size={16} className="shrink-0" /> : <Moon size={16} className="shrink-0" />}
+          {expanded && <span>{dark ? "Modo claro" : "Modo escuro"}</span>}
+        </button>
+        {/* Só aparece na época do tema; cada pessoa pode desligar os enfeites */}
+        {season.season && (
+          <button onClick={season.toggle} aria-pressed={season.on}
+            title={`${season.season.label}: ${season.on ? "ligado (clique para desligar)" : "desligado (clique para ligar)"}`}
+            aria-label={season.season.label}
+            className={`${iconBtn} ${season.on ? "season-greeting hover:bg-white/10" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-gray-500 dark:hover:bg-white/10 dark:hover:text-gray-200"}`}>
+            <Snowflake size={16} />
+          </button>
+        )}
+        {showCollapseToggle && (
+          <button onClick={onToggleCollapse} title={collapsed ? "Expandir menu" : "Recolher menu"} aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+            className={`${iconBtn} text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-gray-500 dark:hover:bg-white/10 dark:hover:text-gray-200`}>
+            {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -469,6 +449,8 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
   const isStaff     = STAFF_ROLES.includes(user?.role);
   const isFullStaff = FULL_STAFF_ROLES.includes(user?.role);
   const isAdmin     = user?.role === "ADMIN";
+  const season = useSeason();
+  const xmas = season.on && season.season.id === "natal";
 
   // Clicar no logo várias vezes rápido (ex: duplo clique) dispara navegações repetidas
   // pro mesmo destino em sequência — sem efeito visível na maioria das vezes, mas às
@@ -522,20 +504,25 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
   }, [isFullStaff]);
 
   const navProps = { isStaff, isFullStaff, isAdmin, sectors, user, osOpenCount, resetCount, blockCount };
-  const footerProps = { isStaff, isFullStaff, onOpenSearch: () => setSearchOpen(true) };
+  const footerProps = { isStaff, season };
+  const openSearch = () => setSearchOpen(true);
 
   return (
     <>
       {/* ── Desktop: aside fixo ── */}
-      <aside className={`hidden md:flex flex-col fixed left-0 top-0 h-screen z-30 dark bg-navy dark:bg-gray-900 border-r border-navy-line dark:border-gray-800 transition-[width] duration-200 ${collapsed ? "w-16" : "w-64"}`}>
+      <aside className={`hidden md:flex flex-col fixed left-0 top-0 h-screen z-30 dark bg-navy dark:bg-gray-900 border-r border-navy-line dark:border-gray-800 transition-[width] duration-200 ${collapsed ? "w-16" : "w-64"} app-sidebar`}>
+        {xmas && <SeasonSnow />}
         <div className={`flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 dark:border-white/10 ${collapsed ? "justify-center px-0" : "px-4"}`}>
           <Link to={logoTarget} onClick={handleLogoClick} className="flex min-w-0 items-center gap-2">
             <LogoMark />
-            {!collapsed && <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">HUB <span className="text-slate-400 dark:text-gray-500 font-normal">GTI</span></span>}
+            {!collapsed && <BrandName festive={xmas} />}
           </Link>
           {!collapsed && <NotificationBell className="ml-auto" />}
         </div>
         {collapsed && <div className="flex justify-center border-b border-slate-200 py-1.5 dark:border-white/10"><NotificationBell /></div>}
+        {xmas && <SeasonLights compact={collapsed} />}
+
+        {isFullStaff && <SidebarSearch expanded={!collapsed} onOpenSearch={openSearch} />}
 
         <SidebarNavContent expanded={!collapsed} onToggleCollapse={onToggleCollapse} {...navProps} />
 
@@ -543,13 +530,13 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
       </aside>
 
       {/* ── Mobile: barra superior sticky ── */}
-      <div className="md:hidden sticky top-0 z-30 h-14 flex items-center gap-3 px-4 dark bg-navy dark:bg-gray-900 border-b border-navy-line dark:border-gray-800">
+      <div className={`md:hidden sticky top-0 z-30 h-14 flex items-center gap-3 px-4 dark bg-navy dark:bg-gray-900 border-b border-navy-line dark:border-gray-800 app-sidebar`}>
         <button onClick={() => setMobileOpen(true)} aria-label="Abrir menu" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/10">
           <Menu size={20} />
         </button>
         <Link to={logoTarget} onClick={handleLogoClick} className="flex items-center gap-2">
           <LogoMark />
-          <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">HUB <span className="text-slate-400 dark:text-gray-500 font-normal">GTI</span></span>
+          <BrandName festive={xmas} />
         </Link>
         <NotificationBell className="ml-auto" />
       </div>
@@ -559,13 +546,18 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
         className={`fixed inset-0 z-40 md:hidden bg-black/40 transition-opacity duration-200 ${mobileOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
         onClick={() => setMobileOpen(false)}
       />
-      <aside className={`fixed left-0 top-0 h-full w-72 z-40 md:hidden dark bg-navy dark:bg-gray-900 shadow-2xl border-r border-navy-line dark:border-gray-800 flex flex-col transition-transform duration-200 ease-out ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}>
+      <aside className={`fixed left-0 top-0 h-full w-72 z-40 md:hidden dark bg-navy dark:bg-gray-900 shadow-2xl border-r border-navy-line dark:border-gray-800 flex flex-col transition-transform duration-200 ease-out ${mobileOpen ? "translate-x-0" : "-translate-x-full"} app-sidebar`}>
+        {xmas && <SeasonSnow />}
         <div className="flex items-center justify-between gap-2 h-14 px-4 border-b border-slate-200 dark:border-white/10 shrink-0">
-          <div className="flex items-center gap-2"><LogoMark /><span className="text-sm font-semibold text-slate-800 dark:text-gray-100">HUB <span className="text-slate-400 dark:text-gray-500 font-normal">GTI</span></span></div>
+          <div className="flex items-center gap-2"><LogoMark /><BrandName festive={xmas} /></div>
           <button onClick={() => setMobileOpen(false)} aria-label="Fechar menu" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/10">
             <X size={18} />
           </button>
         </div>
+
+        {xmas && <SeasonLights />}
+
+        {isFullStaff && <SidebarSearch expanded onOpenSearch={() => { setMobileOpen(false); openSearch(); }} />}
 
         <SidebarNavContent expanded onNavigate={() => setMobileOpen(false)} {...navProps} />
 

@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import { SeasonProvider } from "./features/seasonal/useSeason";
 import { SocketProvider } from "./context/SocketContext";
 import { UserPhotosProvider } from "./context/UserPhotosContext";
 import { NotificationsProvider } from "./context/NotificationsContext";
@@ -178,6 +179,7 @@ fetchServerOffset();
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <ThemeProvider>
+    <SeasonProvider>
       <BrowserRouter>
         <AuthProvider>
           <SocketProvider>
@@ -266,6 +268,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           </SocketProvider>
         </AuthProvider>
       </BrowserRouter>
+    </SeasonProvider>
     </ThemeProvider>
   </React.StrictMode>
 );

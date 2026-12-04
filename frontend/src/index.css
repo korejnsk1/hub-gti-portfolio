@@ -259,3 +259,108 @@ html:not(.dark) .auth-scope .field-input:focus {
   background-color: #0b1120;
   background-image: radial-gradient(circle, #1f2937 1px, transparent 1.2px);
 }
+
+/* ── Tema de Natal (features/seasonal) ─────────────────────────────────────────
+   Liga com <html data-season="natal"> (SeasonProvider). Elegante e discreto: verde-pinheiro no lugar
+   do azul em ações e seleção, fundo creme quente, superfícies escuras verde-grafite e dourado só nos
+   enfeites. Vermelho continua sendo só erro/pendência. As cores entram pelas variáveis do Tailwind. */
+html[data-season="natal"] {
+  --brand-50: 241 246 242;
+  --brand-100: 220 234 223;
+  --brand-200: 188 214 195;
+  --brand-300: 143 185 156;
+  --brand-400: 94 150 114;
+  --brand-500: 59 122 84;
+  --brand-600: 42 99 67;
+  --brand-700: 33 79 54;
+  --brand-800: 28 64 45;
+  --brand-900: 23 52 38;
+  --brand-950: 12 29 21;
+  --gray-50: 247 246 242;
+  --gray-100: 239 237 230;
+  --gray-200: 225 222 212;
+  --gray-300: 203 199 186;
+  --gray-400: 174 171 158;
+  --gray-500: 143 141 129;
+  --gray-600: 94 98 89;
+  --gray-700: 45 53 48;
+  --gray-800: 31 39 35;
+  --gray-900: 22 29 26;
+  --gray-950: 13 18 16;
+  --canvas: 239 235 226;
+  --canvas-deep: 228 222 209;
+  --navy: 18 41 31;
+  --navy-line: 30 58 45;
+  --season-gold: 214 182 104;
+  --season-light: 255 238 190;
+}
+
+/* Modo escuro do tema: as superfícies-base do index.css usam hex fixo; aqui seguem a paleta */
+html[data-season="natal"].dark body { background-color: rgb(var(--gray-950)); color: rgb(var(--gray-100)); }
+html[data-season="natal"].dark .card { background-color: rgb(var(--gray-900)); border-color: rgb(37 48 42); }
+html[data-season="natal"].dark .field-input,
+html[data-season="natal"].dark .btn-secondary { background-color: rgb(var(--gray-800)); border-color: rgb(var(--gray-700)); }
+html[data-season="natal"].dark .field-input::placeholder { color: rgb(var(--gray-500)); }
+html[data-season="natal"].dark .btn-secondary:hover,
+html[data-season="natal"].dark .btn-primary:disabled { background-color: rgb(var(--gray-700)); }
+html[data-season="natal"].dark ::-webkit-scrollbar-thumb { background-color: rgb(56 70 62); }
+html[data-season="natal"] .field-input:focus { border-color: rgb(var(--brand-500)); }
+html[data-season="natal"] button:focus-visible,
+html[data-season="natal"] a:focus-visible { outline-color: rgb(var(--brand-500)); }
+html[data-season="natal"]:not(.dark) .auth-scope .field-input { background-color: rgb(var(--gray-50)); }
+
+/* Gráficos (Recharts) usam o azul fixo no JS: o tema troca pelo verde da paleta */
+html[data-season="natal"] .recharts-wrapper [stroke="#2563eb"] { stroke: rgb(var(--brand-600)); }
+html[data-season="natal"] .recharts-wrapper [fill="#2563eb"] { fill: rgb(var(--brand-600)); }
+html[data-season="natal"] .recharts-wrapper [stop-color="#2563eb"] { stop-color: rgb(var(--brand-600)); }
+html[data-season="natal"] .recharts-wrapper [stroke="#3b82f6"] { stroke: rgb(var(--brand-500)); }
+html[data-season="natal"] .recharts-wrapper [fill="#3b82f6"] { fill: rgb(var(--brand-500)); }
+html[data-season="natal"] .recharts-wrapper [stop-color="#3b82f6"] { stop-color: rgb(var(--brand-500)); }
+html[data-season="natal"] .recharts-wrapper [stroke="#1d4ed8"] { stroke: rgb(var(--brand-700)); }
+html[data-season="natal"] .recharts-wrapper [fill="#1d4ed8"] { fill: rgb(var(--brand-700)); }
+html[data-season="natal"] .recharts-wrapper [stop-color="#1d4ed8"] { stop-color: rgb(var(--brand-700)); }
+html[data-season="natal"] .recharts-wrapper [stroke="#60a5fa"] { stroke: rgb(var(--brand-400)); }
+html[data-season="natal"] .recharts-wrapper [fill="#60a5fa"] { fill: rgb(var(--brand-400)); }
+html[data-season="natal"] .recharts-wrapper [stop-color="#60a5fa"] { stop-color: rgb(var(--brand-400)); }
+html[data-season="natal"] .recharts-wrapper [stroke="#93c5fd"] { stroke: rgb(var(--brand-300)); }
+html[data-season="natal"] .recharts-wrapper [fill="#93c5fd"] { fill: rgb(var(--brand-300)); }
+html[data-season="natal"] .recharts-wrapper [stop-color="#93c5fd"] { stop-color: rgb(var(--brand-300)); }
+html[data-season="natal"] .recharts-wrapper [stroke="#bfdbfe"] { stroke: rgb(var(--brand-200)); }
+html[data-season="natal"] .recharts-wrapper [fill="#bfdbfe"] { fill: rgb(var(--brand-200)); }
+html[data-season="natal"] .recharts-wrapper [stop-color="#bfdbfe"] { stop-color: rgb(var(--brand-200)); }
+
+/* Na barra (sempre escura), o verde do item ativo precisa se destacar do fundo pinheiro */
+html[data-season="natal"] .app-sidebar {
+  --brand-400: 143 185 156;
+  --brand-600: 59 122 84;
+}
+html[data-season="natal"].dark .app-sidebar { background-color: rgb(16 32 25); border-color: rgb(30 52 42); }
+
+/* A neve fica atrás do menu: os filhos da barra sobem uma camada */
+.app-sidebar > :not(.season-snow) { position: relative; z-index: 1; }
+
+.season-lights { color: rgb(var(--season-gold) / .45); }
+.season-bulb {
+  width: 5px; height: 5px; border-radius: 9999px;
+  background: rgb(var(--season-light));
+  box-shadow: 0 0 6px 2px rgb(var(--season-light) / .55);
+  animation: season-glow 4s ease-in-out infinite;
+}
+@keyframes season-glow { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+
+.season-flake { background: rgb(255 255 255 / .55); animation: season-fall linear infinite; }
+html:not(.dark) .season-snow.fixed .season-flake { background: #fff; box-shadow: 0 0 3px rgb(var(--brand-800) / .45); }
+@keyframes season-fall {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { transform: translate3d(14px, 100vh, 0); opacity: 0; }
+}
+
+.season-greeting { color: rgb(var(--season-gold)); }
+html:not(.dark) .auth-season .season-greeting { color: rgb(122 92 26); }
+
+@media (prefers-reduced-motion: reduce) {
+  .season-bulb { animation: none; }
+  .season-snow { display: none; }
+}

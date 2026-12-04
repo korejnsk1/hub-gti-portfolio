@@ -7,6 +7,8 @@ import PeekPanel from "../features/peek/PeekPanel";
 import { DockProvider } from "../features/dock/DockContext";
 import ChatDock from "../features/dock/ChatDock";
 import PhotoTutorial from "../features/profile/PhotoTutorial";
+import { useSeason } from "../features/seasonal/useSeason";
+import { SeasonSnow } from "../features/seasonal/SeasonalDecor";
 
 function ContentSpinner() {
   return (
@@ -19,11 +21,13 @@ function ContentSpinner() {
 export default function AppLayout() {
   const { collapsed, toggleCollapsed, hidden } = useSidebar();
   const { pathname } = useLocation();
+  const { on: festive } = useSeason();
 
   return (
     <PeekProvider>
       <DockProvider>
         <div className="min-h-screen bg-canvas dark:bg-gray-950">
+          {festive && <SeasonSnow full />}
           {!hidden && <AppSidebar collapsed={collapsed} onToggleCollapse={toggleCollapsed} />}
           <div className={`transition-[padding] duration-200 ${hidden ? "" : collapsed ? "md:pl-16" : "md:pl-64"}`}>
             <Suspense fallback={<ContentSpinner />}>

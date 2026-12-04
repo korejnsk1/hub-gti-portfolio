@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { AlertTriangle, BookOpen, Headset, Moon, Sun } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext";
+import { useSeason } from "../seasonal/useSeason";
+import { SeasonSnow } from "../seasonal/SeasonalDecor";
 
 // Moldura das telas de acesso (entrar, criar conta, esqueci a senha, trocar senha): tudo centralizado
 // numa coluna só — marca no alto, título, formulário e, no pé, a identificação da secretaria.
@@ -22,8 +24,10 @@ function ThemeToggle() {
 }
 
 export default function AuthShell({ title, subtitle, children, wide = false, footer, notice }) {
+  const { on: festive } = useSeason();
   return (
-    <div className="relative flex min-h-[calc(100vh-2.25rem)] flex-col overflow-hidden bg-canvas dark:bg-gray-950">
+    <div className={`relative flex min-h-[calc(100vh-2.25rem)] flex-col overflow-hidden bg-canvas dark:bg-gray-950${festive ? " auth-season" : ""}`}>
+      {festive && <SeasonSnow full />}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[28rem] bg-gradient-to-b from-brand-100/90 via-brand-50/40 to-transparent dark:from-brand-900/25 dark:via-brand-950/10" />
 
       {/* Aviso geral do sistema (configurado pela GTI): fixo no topo da tela, acima de tudo */}
@@ -50,6 +54,7 @@ export default function AuthShell({ title, subtitle, children, wide = false, foo
             </span>
             <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-gray-50">HUB GTI</p>
             <p className="text-sm text-slate-500 dark:text-gray-400">Central de suporte de TI</p>
+            {festive && <p className="season-greeting mt-1 text-xs font-medium tracking-wide">Boas festas · Equipe GTI</p>}
             <h1 className="mt-6 text-lg font-semibold text-slate-800 dark:text-gray-100">{title}</h1>
             {subtitle && <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-gray-400">{subtitle}</p>}
           </div>
