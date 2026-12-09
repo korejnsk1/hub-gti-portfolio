@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma.js";
+import { STAFF_ROOM } from "../utils/socketRooms.js";
 import { getSlaPolicy, formatSla } from "../utils/sla.js";
 import { compileCalendar, slaView } from "../utils/slaCore.js";
 import { notifyUsers } from "../utils/notifications.js";
@@ -72,7 +73,7 @@ async function checkDeadlines(io, now, alerts) {
       if (policy.notify.breach) {
         await notifyUsers(io, await recipients(t, policy.notify.escalate), { ...notice, title: `SLA estourado — ${t.ticketNumber}`, body: `${brief} · prazo era ${when(t.slaDeadline)}` });
       }
-      io?.emit("ticket:sla", { ticketId: t.id, ticketNumber: t.ticketNumber });
+      io?.to(STAFF_ROOM).emit("ticket:sla", { ticketId: t.id, ticketNumber: t.ticketNumber });
       continue; // o aviso do estouro da solução já diz tudo
     }
     if (view.response?.status === "late" && !t.slaResponseBreachedAt && await claim(t, "slaResponseBreachedAt", t.slaResponseDeadline, "RESPONSE_BREACH", t.slaResponseDeadline, now)) {
@@ -81,7 +82,7 @@ async function checkDeadlines(io, now, alerts) {
       if (policy.notify.breach) {
         await notifyUsers(io, await recipients(t, policy.notify.escalate), { ...notice, title: `1º atendimento atrasado — ${t.ticketNumber}`, body: `${brief} · ninguém assumiu até ${when(t.slaResponseDeadline)}` });
       }
-      io?.emit("ticket:sla", { ticketId: t.id, ticketNumber: t.ticketNumber });
+      io?.to(STAFF_ROOM).emit("ticket:sla", { ticketId: t.id, ticketNumber: t.ticketNumber });
     }
     if (view.resolve?.status === "warn" && !t.slaWarnedAt && await claim(t, "slaWarnedAt", now, "WARN", t.slaDeadline, now)) {
       done.warned++;

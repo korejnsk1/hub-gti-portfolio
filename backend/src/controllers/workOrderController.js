@@ -5,6 +5,7 @@ import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 import { prisma } from "../config/prisma.js";
+import { emitTicket, STAFF_ROOM, userRoom } from "../utils/socketRooms.js";
 import { getSlaPolicy, slaPause, slaResume } from "../utils/sla.js";
 import { allowedOsNext, canOsTransition, canOsReopen } from "../utils/osStateMachine.js";
 import { nextOsSeq } from "../utils/nextSequence.js";
@@ -536,7 +537,7 @@ export async function createWorkOrder(req, res) {
     notifyUser(req.app.get("io"), data.recipientId, { type: "os_term", title: `Termo de recebimento pendente — ${os.osNumber}`, body: tipo.name, href: `/painel/os/${os.id}` }).catch(() => {});
   }
   if (authorizationStatus === "PENDING") {
-    req.app.get("io")?.emit("workorder:authorization-needed", {
+    req.app.get("io")?.to([STAFF_ROOM, userRoom(data.authorizerId)]).emit("workorder:authorization-needed", {
       osId: os.id,
       osNumber: os.osNumber,
       authorizerId: data.authorizerId,
@@ -544,7 +545,7 @@ export async function createWorkOrder(req, res) {
     });
   }
   if (deliveryTermStatus === "PENDING") {
-    req.app.get("io")?.emit("workorder:delivery-term-needed", {
+    req.app.get("io")?.to([STAFF_ROOM, userRoom(data.recipientId)]).emit("workorder:delivery-term-needed", {
       osId: os.id,
       osNumber: os.osNumber,
       recipientId: data.recipientId,
@@ -1004,7 +1005,7 @@ export async function transitionWorkOrder(req, res) {
     req.app.get("io")?.emit("workorder:updated", { id });
     discordOsChanged(id);
     for (const ticketId of ticketsToNotify) {
-      req.app.get("io")?.emit("ticket:updated", { id: ticketId });
+      emitTicket(req.app.get("io"), "ticket:updated", { id: ticketId });
       discordTicketChanged(ticketId);
     }
     res.json(formatOs(updated));
@@ -1066,7 +1067,7 @@ export async function startWork(req, res) {
     req.app.get("io")?.emit("workorder:updated", { id });
     discordOsChanged(id);
     for (const ticketId of ticketsToNotify) {
-      req.app.get("io")?.emit("ticket:updated", { id: ticketId });
+      emitTicket(req.app.get("io"), "ticket:updated", { id: ticketId });
       discordTicketChanged(ticketId);
     }
     res.json(formatOs(updated));
@@ -1195,7 +1196,7 @@ export async function authorizeWorkOrder(req, res) {
       include: osInclude,
     });
 
-    req.app.get("io")?.emit("workorder:authorization-decided", { osId: id, authorizationStatus: status, authorizerId: req.user.id });
+    req.app.get("io")?.to(STAFF_ROOM).emit("workorder:authorization-decided", { osId: id, authorizationStatus: status, authorizerId: req.user.id });
     req.app.get("io")?.emit("workorder:updated", { id });
     discordOsChanged(id);
     res.json(formatOs(updated));
@@ -1244,7 +1245,7 @@ export async function setWorkOrderAuthorizer(req, res) {
       include: osInclude,
     });
 
-    req.app.get("io")?.emit("workorder:authorization-needed", {
+    req.app.get("io")?.to([STAFF_ROOM, userRoom(authorizerId)]).emit("workorder:authorization-needed", {
       osId: os.id,
       osNumber: os.osNumber,
       authorizerId,
@@ -1299,7 +1300,7 @@ export async function confirmDeliveryTerm(req, res) {
       include: osInclude,
     });
 
-    req.app.get("io")?.emit("workorder:delivery-term-decided", { osId: id, recipientId: req.user.id });
+    req.app.get("io")?.to(STAFF_ROOM).emit("workorder:delivery-term-decided", { osId: id, recipientId: req.user.id });
     req.app.get("io")?.emit("workorder:updated", { id });
     discordOsChanged(id);
     res.json(formatOs(updated));
@@ -1344,7 +1345,7 @@ export async function setWorkOrderRecipient(req, res) {
       include: osInclude,
     });
 
-    req.app.get("io")?.emit("workorder:delivery-term-needed", {
+    req.app.get("io")?.to([STAFF_ROOM, userRoom(recipientId)]).emit("workorder:delivery-term-needed", {
       osId: os.id,
       osNumber: os.osNumber,
       recipientId,
@@ -1396,7 +1397,7 @@ export async function confirmGuestDelivery(req, res) {
       include: osInclude,
     });
 
-    req.app.get("io")?.emit("workorder:delivery-term-decided", { osId: id });
+    req.app.get("io")?.to(STAFF_ROOM).emit("workorder:delivery-term-decided", { osId: id });
     req.app.get("io")?.emit("workorder:updated", { id });
     discordOsChanged(id);
     res.json(formatOs(updated));

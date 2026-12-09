@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma.js";
+import { emitTicket } from "../utils/socketRooms.js";
 import { STATUS } from "../utils/ticketStateMachine.js";
 import { notifyUsers } from "../utils/notifications.js";
 import { approverRecipients } from "../utils/notificationRecipients.js";
@@ -53,8 +54,7 @@ export async function checkExpiredApprovals(io) {
       }),
     ]);
 
-    io?.emit("ticket:updated", { id: ticket.id });
-    io?.emit("ticket:approval", { ticketId: ticket.id, approvalStatus: "REJECTED" });
+    emitTicket(io, "ticket:updated", { id: ticket.id });
 
     notifyUsers(io, chiefIds, {
       type: "approval",

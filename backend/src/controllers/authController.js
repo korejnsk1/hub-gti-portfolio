@@ -150,9 +150,7 @@ export async function forgotPassword(req, res) {
     },
   });
 
-  // Avisa a administração. O push já sai filtrado pela preferência de cada admin; o evento do
-  // socket vai para todos e o frontend filtra por papel e preferência.
-  req.app.get("io")?.emit("password-reset:requested", { name: user.name });
+  // Avisa a administração (o push já sai filtrado pela preferência de cada admin)
   notifyUsers(req.app.get("io"), await adminRecipients(), {
     type: "password_reset",
     title: "Redefinição de senha solicitada",
@@ -298,7 +296,6 @@ export async function logLoginBlock(req, { limit, resetTime, windowMs, key, stor
 // Avisa o dono da conta que a senha foi redefinida. Nunca leva a senha provisória: ela é
 // entregue pela equipe, e notificação fica armazenada no dispositivo.
 export function notifyPasswordReset(req, user) {
-  req.app.get("io")?.emit("password-reset:resolved", { userId: user.id });
   notifyUser(req.app.get("io"), user.id, {
     type: "password_reset",
     title: "Senha redefinida",

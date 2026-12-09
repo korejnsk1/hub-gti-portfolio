@@ -15,6 +15,7 @@ import { staffRecipients, ticketStaffRecipients, approverRecipients, approversBy
 import { extractInventoryRequests } from "../utils/inventoryRequests.js";
 import { effectiveRole, SECTOR_STAFF_ROLE } from "../utils/sector.js";
 import { createAuditLog } from "./auditController.js";
+import { emitTicket, STAFF_ROOM, CHEFE_ROOM } from "../utils/socketRooms.js";
 import { clientIp } from "../utils/clientIp.js";
 import {
   SLA_SELECT, formatSla, getSlaPolicy, mergeSla, requesterDeadline, slaComplete, slaPause, slaReopen, slaRespond,
@@ -145,6 +146,24 @@ async function canUseComments(user, ticket, { write }) {
   if (user.role === "TECHNICIAN") return isTicketInTechnicianScope(ticket, user.id);
   if (!write && user.role === "CHEFE_SETOR") return isTicketInChiefScope(ticket, user.id);
   return false;
+}
+
+const CONFLICT_MSG = "Este chamado acabou de ser alterado por outra pessoa. Atualize a tela e tente de novo.";
+
+// Grava só se o chamado ainda está como foi lido (status e responsável): dois técnicos assumindo ou
+// movendo ao mesmo tempo não sobrescrevem um ao outro nem duplicam histórico e avisos. O updateMany
+// trava a linha até o fim da transação; quem chega depois não encontra mais o estado antigo.
+// writes: funções (db) => escrita, executadas na mesma transação. null = conflito (responder 409).
+export async function guardedTicketUpdate(ticket, data, writes = []) {
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.ticket.updateMany({
+      where: { id: ticket.id, status: ticket.status, assignedTechId: ticket.assignedTechId },
+      data: { status: data.status ?? ticket.status, assignedTechId: data.assignedTechId ?? ticket.assignedTechId },
+    });
+    if (count === 0) return null;
+    for (const write of writes) await write(tx);
+    return tx.ticket.update({ where: { id: ticket.id }, data });
+  });
 }
 
 // ── Notificações (central/sino) ─────────────────────────────────────────────────
@@ -379,7 +398,7 @@ export async function createTicket(req, res) {
   const ticket        = await prisma.ticket.create({ data: { ticketNumber, trackToken, ...ticketPayload } });
 
   const io = req.app.get("io");
-  io?.emit("ticket:created", {
+  io?.to([STAFF_ROOM, CHEFE_ROOM]).emit("ticket:created", {
     ticketNumber:      ticket.ticketNumber,
     department:        ticket.department,
     category:          category.name,
@@ -389,7 +408,7 @@ export async function createTicket(req, res) {
   });
 
   if (requiresApproval && !selfApproval) {
-    io?.emit("ticket:approval-needed", {
+    io?.to(CHEFE_ROOM).emit("ticket:approval-needed", {
       ticketNumber: ticket.ticketNumber,
       department:   ticket.department,
       departmentId: isEvento ? deptId : approvalDeptId,
@@ -397,7 +416,7 @@ export async function createTicket(req, res) {
       subcategory:  selectedSub?.name ?? null,
     });
     if (isEvento) {
-      io?.emit("ticket:gti-approval-needed", {
+      io?.to(CHEFE_ROOM).emit("ticket:gti-approval-needed", {
         ticketNumber: ticket.ticketNumber,
         department:   ticket.department,
         category:     category.name,
@@ -910,7 +929,7 @@ export async function approveTicket(req, res) {
           tickets: { create: { ticketId: ticket.id } },
         },
       });
-      io?.emit("work-order:created", { osNumber });
+      io?.to(STAFF_ROOM).emit("workorder:created", { osNumber });
       fire(discordOsCreated(os.id));
     }
   }
@@ -932,7 +951,6 @@ export async function approveTicket(req, res) {
     },
   });
 
-  io?.emit("ticket:approval", { ticketId: id, approvalStatus: newApprovalStatus });
   fire(newApprovalStatus === "APPROVED" ? discordTicketCreated(id) : discordTicketChanged(id));
 
   res.json({ ok: true, approvalStatus: newApprovalStatus });
@@ -1024,6 +1042,8 @@ export async function transitionTicket(req, res) {
     }
   }
 
+  // Baixas de estoque da conclusão: rodam na mesma transação da troca de status
+  const writes = [];
   if (toStatus === STATUS.EN_ROUTE)   updateData.enRouteAt   = now;
   if (toStatus === STATUS.IN_SERVICE) updateData.inServiceAt = now;
   if (toStatus === STATUS.COMPLETED) {
@@ -1036,7 +1056,6 @@ export async function transitionTicket(req, res) {
     const inventoryRequests = extractInventoryRequests(ticket.extraData);
 
     if (inventoryRequests.length > 0) {
-      const writes = [];
       for (const r of inventoryRequests) {
         const qty = Number(r.quantity) || 0;
         const item = await prisma.inventoryItem.findUnique({ where: { id: r.itemId } });
@@ -1059,7 +1078,7 @@ export async function transitionTicket(req, res) {
         // decrescendo sem nunca aparecer em lugar nenhum da UI.
         if (item.trackingMode !== "UNITS") {
           const newQty = Math.max(0, item.quantity - qty);
-          writes.push(prisma.inventoryItem.update({ where: { id: r.itemId }, data: { quantity: newQty } }));
+          writes.push((db) => db.inventoryItem.update({ where: { id: r.itemId }, data: { quantity: newQty } }));
         }
 
         let allowedKeys = new Set();
@@ -1069,7 +1088,7 @@ export async function transitionTicket(req, res) {
         }
 
         writes.push(
-          prisma.inventoryMovement.create({
+          (db) => db.inventoryMovement.create({
             data: {
               itemId:        r.itemId,
               type:          "SAIDA",
@@ -1091,7 +1110,7 @@ export async function transitionTicket(req, res) {
             }
           }
           writes.push(
-            prisma.asset.create({
+            (db) => db.asset.create({
               data: {
                 tombo:           unit?.tombo ?? null,
                 hostname:        r.itemName || item.name,
@@ -1110,18 +1129,15 @@ export async function transitionTicket(req, res) {
           );
           if (unit) {
             writes.push(
-              prisma.inventoryUnit.update({ where: { id: unit.id }, data: { status: "EM_USO" } }),
+              (db) => db.inventoryUnit.update({ where: { id: unit.id }, data: { status: "EM_USO" } }),
             );
           }
         }
       }
-      if (writes.length > 0) await prisma.$transaction(writes);
     }
   }
 
-  const updated = await prisma.ticket.update({
-    where: { id },
-    data: {
+  const updated = await guardedTicketUpdate(ticket, {
       ...updateData,
       history: {
         create: {
@@ -1132,10 +1148,13 @@ export async function transitionTicket(req, res) {
           internalNoteImage: internalNoteImageFilename,
         },
       },
-    },
-  });
+  }, writes);
+  if (!updated) {
+    if (internalNoteImageFilename) await deleteSingleImage(id, internalNoteImageFilename);
+    return res.status(409).json({ error: CONFLICT_MSG, code: "TICKET_CHANGED" });
+  }
 
-  req.app.get("io")?.emit("ticket:updated", {
+  emitTicket(req.app.get("io"), "ticket:updated", {
     ticketId:     updated.id,
     ticketNumber: updated.ticketNumber,
     status:       updated.status,
@@ -1209,12 +1228,12 @@ export async function startTicketService(req, res) {
     "Atendimento iniciado",
   ].filter(Boolean).join(" · ");
 
-  const updated = await prisma.ticket.update({
-    where: { id },
-    data: { ...data, history: { create: { fromStatus: ticket.status, toStatus: STATUS.IN_SERVICE, actorId: req.user.id, internalNote: note } } },
+  const updated = await guardedTicketUpdate(ticket, {
+    ...data, history: { create: { fromStatus: ticket.status, toStatus: STATUS.IN_SERVICE, actorId: req.user.id, internalNote: note } },
   });
+  if (!updated) return res.status(409).json({ error: CONFLICT_MSG, code: "TICKET_CHANGED" });
 
-  req.app.get("io")?.emit("ticket:updated", {
+  emitTicket(req.app.get("io"), "ticket:updated", {
     ticketId: updated.id, ticketNumber: updated.ticketNumber, status: updated.status, openedById: ticket.openedById,
   });
   fire(discordTicketChanged(updated.id));
@@ -1313,7 +1332,7 @@ export async function deleteHistoryNote(req, res) {
     },
   });
 
-  req.app.get("io")?.emit("ticket:updated", { ticketId: id });
+  emitTicket(req.app.get("io"), "ticket:updated", { ticketId: id });
   res.json({ ok: true });
 }
 
@@ -1340,7 +1359,7 @@ export async function deleteTicket(req, res) {
     },
   });
 
-  req.app.get("io")?.emit("ticket:deleted", { id });
+  emitTicket(req.app.get("io"), "ticket:deleted", { id }, ticket.openedById);
   fire(discordTicketDeleted(id, ticket.ticketNumber));
   res.json({ ok: true });
 }
@@ -1439,12 +1458,12 @@ export async function reopenTicket(req, res) {
   });
 
   const io = req.app.get("io");
-  io?.emit("ticket:updated", { ticketNumber: ticket.ticketNumber, status: STATUS.OPEN });
+  emitTicket(io, "ticket:updated", { ticketId: ticket.id, ticketNumber: ticket.ticketNumber, status: STATUS.OPEN }, ticket.openedById);
   fire(discordTicketChanged(ticket.id));
   if (wasRejected) {
-    io?.emit("ticket:approval-needed", { ticketNumber: ticket.ticketNumber, department: ticket.department, departmentId: ticket.departmentId });
+    io?.to(CHEFE_ROOM).emit("ticket:approval-needed", { ticketNumber: ticket.ticketNumber, department: ticket.department, departmentId: ticket.departmentId });
     if (ticket.approvals.some((a) => a.isGtiApproval)) {
-      io?.emit("ticket:gti-approval-needed", { ticketNumber: ticket.ticketNumber, department: ticket.department });
+      io?.to(CHEFE_ROOM).emit("ticket:gti-approval-needed", { ticketNumber: ticket.ticketNumber, department: ticket.department });
     }
     notifyApprovalNeeded(io, ticket, null, null);
     if (ticket.approvals.some((a) => a.isGtiApproval)) notifyApprovalNeeded(io, ticket, null, null, true);
@@ -1510,7 +1529,7 @@ export async function assignTicket(req, res) {
     include: { assignedTech: { select: { id: true, name: true } }, unit: true },
   });
 
-  req.app.get("io")?.emit("ticket:updated", {
+  emitTicket(req.app.get("io"), "ticket:updated", {
     ticketNumber: updated.ticketNumber, status: updated.status, ticketId: updated.id, assignedTechId: updated.assignedTechId,
   });
   fire(discordTicketChanged(updated.id));
@@ -1576,7 +1595,7 @@ export async function recategorizeTicket(req, res) {
     include: { category: true, subcategory: true },
   });
 
-  req.app.get("io")?.emit("ticket:updated", { ticketNumber: updated.ticketNumber, status: updated.status });
+  emitTicket(req.app.get("io"), "ticket:updated", { ticketId: updated.id, ticketNumber: updated.ticketNumber, status: updated.status }, updated.openedById);
   fire(discordTicketChanged(updated.id));
   res.json({ category: updated.category, subcategory: updated.subcategory });
 }
@@ -1618,7 +1637,6 @@ export async function addComment(req, res) {
     include: { author: { select: { id: true, name: true, role: true } } },
   });
 
-  req.app.get("io")?.emit("ticket:comment", { ticketId: id });
   res.status(201).json(comment);
 }
 
@@ -1803,7 +1821,7 @@ export async function sendMessage(req, res) {
     include: { author: { select: { id: true, name: true, role: true } } },
   });
 
-  req.app.get("io")?.emit("ticket:message", {
+  emitTicket(req.app.get("io"), "ticket:message", {
     ticketId: id,
     ticketNumber: ticket.ticketNumber,
     fromUserId: req.user.id,
@@ -1840,7 +1858,7 @@ export async function deleteMessage(req, res) {
   // fromUserId presente (é sempre mensagem de staff, ver checagem acima) — sem isso o
   // payload incompleto passava direto pelo filtro "só notifica resposta do solicitante"
   // no frontend (fromUserId undefined não é "!= null"), soando como mensagem nova pra todo mundo
-  req.app.get("io")?.emit("ticket:message", { ticketId: id, fromUserId: req.user.id });
+  emitTicket(req.app.get("io"), "ticket:message", { ticketId: id, fromUserId: req.user.id });
   res.json({ ok: true });
 }
 
@@ -1929,7 +1947,7 @@ export async function sendMessagePublic(req, res) {
     data: { ticketId: ticket.id, fromUser: true, content: prepared.content },
   });
 
-  req.app.get("io")?.emit("ticket:message", {
+  emitTicket(req.app.get("io"), "ticket:message", {
     ticketId: ticket.id,
     ticketNumber: ticket.ticketNumber,
     fromUserId: null,
@@ -1989,7 +2007,7 @@ export async function pauseTicket(req, res) {
     },
   });
 
-  req.app.get("io")?.emit("ticket:updated", { id });
+  emitTicket(req.app.get("io"), "ticket:updated", { id });
   fire(discordTicketChanged(id));
   notifyRequesterStatus(req.app.get("io"), ticket, "PAUSADO");
   res.json({ ok: true });
@@ -2041,7 +2059,7 @@ export async function changePauseFlag(req, res) {
     },
   });
 
-  req.app.get("io")?.emit("ticket:updated", { id });
+  emitTicket(req.app.get("io"), "ticket:updated", { id });
   fire(discordTicketChanged(id));
   if (status !== ticket.status) notifyRequesterStatus(req.app.get("io"), ticket, status);
   res.json({ ok: true, status });
@@ -2078,7 +2096,7 @@ export async function setTicketMaintenance(req, res) {
     },
   });
 
-  req.app.get("io")?.emit("ticket:updated", { id });
+  emitTicket(req.app.get("io"), "ticket:updated", { id });
   fire(discordTicketChanged(id));
   notifyRequesterStatus(req.app.get("io"), ticket, "MANUTENCAO");
   res.json({ ok: true });
@@ -2120,7 +2138,7 @@ export async function resumeTicket(req, res) {
     },
   });
 
-  req.app.get("io")?.emit("ticket:updated", { id });
+  emitTicket(req.app.get("io"), "ticket:updated", { id });
   fire(discordTicketChanged(id));
   notifyRequesterStatus(req.app.get("io"), ticket, target);
   res.json({ ok: true, status: target });
@@ -2153,7 +2171,7 @@ export async function cancelTicket(req, res) {
     },
   });
 
-  req.app.get("io")?.emit("ticket:updated", { id });
+  emitTicket(req.app.get("io"), "ticket:updated", { id });
   fire(discordTicketChanged(id));
   res.json({ ok: true });
 }

@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
+import { resyncRooms, userRoom } from "../utils/socketRooms.js";
 import { stripCpf, isValidCpf, maskCpf } from "../utils/cpf.js";
 import { toTitleCase } from "../utils/name.js";
 import { computeActiveWorkOrder } from "./ticketController.js";
@@ -285,12 +286,14 @@ export async function updateUser(req, res) {
   if (data.role !== undefined || data.active !== undefined || data.nucleoResponsavel !== undefined || data.isGtiChief !== undefined || data.sector !== undefined) {
     const io = req.app.get("io");
     if (io) {
-      io.emit("user:updated", {
+      io.to(userRoom(updated.id)).emit("user:updated", {
         id: updated.id,
         role: effectiveRole(updated),
         active: updated.active,
         nucleoResponsavel: updated.nucleoResponsavel,
       });
+      // Depois do aviso: quem foi desativado precisa recebê-lo antes de ser desconectado
+      await resyncRooms(io, updated.id);
     }
   }
 
@@ -426,7 +429,7 @@ export async function updateMyProfile(req, res) {
     issueSession(res, updated);
   }
 
-  req.app.get("io")?.emit("user:updated", { id: updated.id, role: updated.role, active: updated.active, nucleoResponsavel: updated.nucleoResponsavel });
+  req.app.get("io")?.to(userRoom(updated.id)).emit("user:updated", { id: updated.id, role: updated.role, active: updated.active, nucleoResponsavel: updated.nucleoResponsavel });
   res.json({ ok: true, changed, user: await loadMe(req.user.id) });
 }
 

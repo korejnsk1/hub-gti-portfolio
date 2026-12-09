@@ -238,3 +238,58 @@ describe("escopo do técnico nas rotas do chamado", () => {
     expect(files).toEqual([]);
   });
 });
+
+describe("concorrência ao assumir", () => {
+  beforeEach(async () => {
+    await prisma.ticketHistory.deleteMany();
+    await prisma.ticketApproval.deleteMany();
+    await prisma.ticket.deleteMany();
+    await prisma.dailyCounter.deleteMany();
+  });
+
+  it("dois assumindo ao mesmo tempo: só um grava", async () => {
+    const t = (await req().post("/api/tickets").set(await authFor("user"))
+      .send({ categoryId: category.id, subcategoryId: subcategory.id })).body;
+    const claim = async (role) => req().post(`/api/tickets/${t.id}/transition`).set(await authFor(role))
+      .send({ toStatus: "VIEWED", assignedTechId: USERS[role].id });
+    const results = await Promise.all([claim("tech"), claim("admin")]);
+    // Quem chega depois recebe 409 (leu o estado antigo) ou 400 (já leu Visualizado)
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(await prisma.ticketHistory.count({ where: { ticketId: t.id, toStatus: "VIEWED" } })).toBe(1);
+  });
+
+  it("escrita com leitura desatualizada não grava (409 na rota)", async () => {
+    const { guardedTicketUpdate } = await import("../src/controllers/ticketController.js");
+    const t = (await req().post("/api/tickets").set(await authFor("user"))
+      .send({ categoryId: category.id, subcategoryId: subcategory.id })).body;
+    const stale = await prisma.ticket.findUnique({ where: { id: t.id } });
+    expect((await req().post(`/api/tickets/${t.id}/start`).set(await authFor("tech"))).status).toBe(200);
+
+    const wrote = [];
+    const result = await guardedTicketUpdate(stale, { status: "VIEWED", assignedTechId: USERS.admin.id }, [async () => wrote.push(1)]);
+    expect(result).toBeNull();
+    expect(wrote).toEqual([]);
+    expect((await prisma.ticket.findUnique({ where: { id: t.id } })).assignedTechId).toBe(USERS.tech.id);
+  });
+});
+
+describe("salas do socket", () => {
+  it("cada papel entra só nas salas dele", async () => {
+    const { roomsFor } = await import("../src/utils/socketRooms.js");
+    expect(await roomsFor(USERS.user.id)).toEqual([`user:${USERS.user.id}`]);
+    expect(await roomsFor(USERS.tech.id)).toEqual([`user:${USERS.tech.id}`, "staff"]);
+    expect(await roomsFor(USERS.admin.id)).toEqual([`user:${USERS.admin.id}`, "staff"]);
+    expect(await roomsFor(USERS.chefe.id)).toEqual([`user:${USERS.chefe.id}`, "chefe"]);
+    expect(await roomsFor(USERS.ascom.id)).toEqual([`user:${USERS.ascom.id}`]);
+  });
+
+  it("evento de chamado vai para equipe, chefes e quem abriu", async () => {
+    const { emitTicket } = await import("../src/utils/socketRooms.js");
+    const sent = [];
+    const io = { to: (rooms) => ({ emit: (event, payload) => sent.push({ rooms, event, payload }) }) };
+    const t = await prisma.ticket.findFirst({ where: { openedById: USERS.user.id } })
+      ?? (await req().post("/api/tickets").set(await authFor("user")).send({ categoryId: category.id, subcategoryId: subcategory.id })).body;
+    await emitTicket(io, "ticket:updated", { id: t.id });
+    expect(sent[0].rooms).toEqual(["staff", "chefe", `user:${USERS.user.id}`]);
+  });
+});

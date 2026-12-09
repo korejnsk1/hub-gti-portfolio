@@ -11,6 +11,7 @@ import { startSwitchWebJob } from "./jobs/switchWebJob.js";
 import { syncSectors } from "./sectors/index.js";
 import { prisma } from "./config/prisma.js";
 import { tokenVersionMatches } from "./utils/session.js";
+import { roomsFor } from "./utils/socketRooms.js";
 
 if (!process.env.JWT_SECRET) {
   console.error("FATAL: JWT_SECRET não está definido. Encerrando.");
@@ -48,8 +49,11 @@ io.use(async (socket, next) => {
 });
 
 // Cada usuário entra na própria sala: as notificações vão só para quem deve recebê-las
-io.on("connection", (socket) => {
-  if (socket.user?.id != null) socket.join(`user:${socket.user.id}`);
+io.on("connection", async (socket) => {
+  if (socket.user?.id == null) return;
+  const rooms = await roomsFor(socket.user.id).catch(() => []);
+  if (rooms.length === 0) return socket.disconnect(true);
+  socket.join(rooms);
 });
 
 app.set("io", io);

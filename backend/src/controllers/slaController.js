@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma.js";
+import { emitTicket, STAFF_ROOM, CHEFE_ROOM } from "../utils/socketRooms.js";
 import { createAuditLog } from "./auditController.js";
 import { SLA_POLICY_KEY, SLA_SELECT, formatSla, getSlaPolicy, policySchema, slaRetarget } from "../utils/sla.js";
 import { SLA_PRIORITIES, SLA_REASONS, compileCalendar, fmtBusinessMin, resolveTargets, slaSortKey, slaView } from "../utils/slaCore.js";
@@ -88,7 +89,7 @@ export async function applyToOpen(req, res) {
     updated++;
   }
   await audit(req, "SLA_APPLY", `Política aplicada a ${updated} chamado(s) em aberto (${scope === "all" ? "todos" : "só os sem SLA"})`);
-  req.app.get("io")?.emit("ticket:updated", {});
+  req.app.get("io")?.to([STAFF_ROOM, CHEFE_ROOM]).emit("ticket:updated", {});
   res.json({ updated, skipped: tickets.length - updated, open: await openCounts() });
 }
 
@@ -126,7 +127,7 @@ export function justifySla(isInScope) {
         slaEvents: { create: [{ type: "JUSTIFY", actorId: req.user.id, note: note ? `${label} — ${note}` : label }] },
       },
     });
-    req.app.get("io")?.emit("ticket:updated", { ticketId: id, ticketNumber: t.ticketNumber, status: t.status });
+    emitTicket(req.app.get("io"), "ticket:updated", { ticketId: id, ticketNumber: t.ticketNumber, status: t.status });
     res.json({ ok: true, reason, note });
   };
 }
