@@ -1,5 +1,4 @@
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
@@ -9,8 +8,7 @@ import { computeActiveWorkOrder } from "./ticketController.js";
 import { createAuditLog } from "./auditController.js";
 import { notifyPasswordReset, auditPasswordReset, loadMe } from "./authController.js";
 import { clientIp } from "../utils/clientIp.js";
-import { setAuthCookie } from "../utils/authCookie.js";
-import { DEFAULT_RESET_PASSWORD } from "../constants/index.js";
+import { issueSession, tempPasswordReset, dropSockets } from "../utils/session.js";
 import { getSlaPolicy, requesterDeadline } from "../utils/sla.js";
 import { NOTIFICATION_PREFS, formatNotificationPrefs } from "../utils/notificationPrefs.js";
 import {
@@ -350,7 +348,7 @@ export async function deleteUser(req, res) {
   res.json({ ok: true });
 }
 
-// POST /api/users/:id/reset-password — redefine senha para Troque@123
+// POST /api/users/:id/reset-password — gera uma senha provisória (24 h) e derruba as sessões da conta
 export async function resetPassword(req, res) {
   const id = Number(req.params.id);
   const user = await prisma.user.findUnique({ where: { id } });
@@ -359,17 +357,15 @@ export async function resetPassword(req, res) {
     return res.status(403).json({ error: "Não é possível resetar senha de outro administrador" });
   }
 
-  const passwordHash = await bcrypt.hash(DEFAULT_RESET_PASSWORD, 10);
-  await prisma.user.update({
-    where: { id },
-    data: { passwordHash, mustChangePassword: true },
-  });
+  const reset = await tempPasswordReset();
+  await prisma.user.update({ where: { id }, data: reset.data });
+  dropSockets(req.app.get("io"), id);
 
   await auditPasswordReset(req, user);
   notifyPasswordReset(req, user);
 
   res.setHeader("Cache-Control", "no-store");
-  res.json({ ok: true, userId: id, telefone: user.telefone ?? null });
+  res.json({ ok: true, userId: id, telefone: user.telefone ?? null, tempPassword: reset.password, expiresAt: reset.data.tempPasswordExpiresAt });
 }
 
 // ── Perfil do próprio usuário ────────────────────────────────────────────────
@@ -427,12 +423,7 @@ export async function updateMyProfile(req, res) {
 
   // O nome vai dentro do token (aparece nos registros e na auditoria): reemite para não ficar velho
   if (next.name) {
-    const token = jwt.sign(
-      { id: updated.id, role: updated.role, name: updated.name, unitId: updated.unitId, mustChangePassword: updated.mustChangePassword, nucleoResponsavel: updated.nucleoResponsavel ?? req.user.nucleoResponsavel },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || "8h" },
-    );
-    setAuthCookie(res, token);
+    issueSession(res, updated);
   }
 
   req.app.get("io")?.emit("user:updated", { id: updated.id, role: updated.role, active: updated.active, nucleoResponsavel: updated.nucleoResponsavel });
@@ -461,17 +452,11 @@ export async function changePassword(req, res) {
   const passwordHash = await bcrypt.hash(newPassword, 10);
   const updated = await prisma.user.update({
     where: { id: req.user.id },
-    data: { passwordHash, mustChangePassword: false },
+    data: { passwordHash, mustChangePassword: false, tempPasswordExpiresAt: null, tokenVersion: { increment: 1 } },
   });
 
-  // Re-emite o token com mustChangePassword: false para evitar re-login obrigatório
-  const expiresIn = process.env.JWT_EXPIRES_IN || "8h";
-  const newToken = jwt.sign(
-    { id: updated.id, role: updated.role, name: updated.name, unitId: updated.unitId, mustChangePassword: false, nucleoResponsavel: updated.nucleoResponsavel ?? req.user.nucleoResponsavel },
-    process.env.JWT_SECRET,
-    { expiresIn }
-  );
-  setAuthCookie(res, newToken);
+  // As outras sessões caem (versão nova); esta recebe um token já na versão nova
+  issueSession(res, updated);
 
   await auditProfile(req, "PROFILE_PASSWORD_CHANGE", user.mustChangePassword ? "Senha alterada (troca obrigatória após redefinição)" : "Senha alterada pelo próprio usuário");
 

@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import { prisma } from "../config/prisma.js";
 import { effectiveRole, sectorAccess } from "../utils/sector.js";
+import { tokenVersionMatches } from "../utils/session.js";
 
 function extractToken(req) {
   if (req.cookies?.hd_token) return req.cookies.hd_token;
@@ -23,10 +24,12 @@ export async function authRequired(req, res, next) {
       where: { id: req.user.id },
       select: {
         role: true, active: true, nucleoResponsavel: true, sector: true,
+        mustChangePassword: true, tokenVersion: true,
         sectorMemberships: { select: { sectorCode: true } },
       },
     });
-    if (!dbUser || !dbUser.active) {
+    // tokenVersion muda quando a senha é trocada ou redefinida: derruba as sessões antigas
+    if (!dbUser || !dbUser.active || !tokenVersionMatches(req.user, dbUser)) {
       return res.status(401).json({ error: "Token inválido ou expirado" });
     }
     // role = papel efetivo: técnico de módulo de setor vira SECTOR_STAFF e deixa de passar
@@ -37,6 +40,7 @@ export async function authRequired(req, res, next) {
       sector: dbUser.sector,
       sectors: dbUser.sectorMemberships.map((m) => m.sectorCode),
       nucleoResponsavel: dbUser.nucleoResponsavel,
+      mustChangePassword: dbUser.mustChangePassword,
     };
 
     if (req.user.mustChangePassword && !ALLOWED_WHILE_FORCED.some((p) => req.path.endsWith(p))) {

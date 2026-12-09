@@ -148,6 +148,10 @@ model User {
   isChefe            Boolean    @default(false)
   isGtiChief         Boolean    @default(false)
   mustChangePassword Boolean    @default(false)
+  // Senha provisória da redefinição vale até aqui; null = sem senha provisória pendente
+  tempPasswordExpiresAt DateTime?
+  // Vai no JWT (tv): aumentar invalida todas as sessões abertas do usuário
+  tokenVersion       Int        @default(0)
   notificationSoundFile String?
   photo              String?    @db.VarChar(255) // foto de perfil (uploads/avatars/<id>/)
   // Preferências de notificação (Perfil → Receber notificações). Valem para o push e para os

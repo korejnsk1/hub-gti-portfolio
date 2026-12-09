@@ -1,10 +1,9 @@
 import { avatarUrl } from "../utils/avatarPhoto.js";
 import bcrypt from "bcrypt";
-import jwt from "jsonwebtoken";
 import { prisma } from "../config/prisma.js";
 import { stripCpf, isValidCpf, maskCpf } from "../utils/cpf.js";
-import { RESET_STATUS, DEFAULT_RESET_PASSWORD } from "../constants/index.js";
-import { setAuthCookie } from "../utils/authCookie.js";
+import { RESET_STATUS } from "../constants/index.js";
+import { issueSession, tempPasswordReset, tempPasswordExpired, dropSockets } from "../utils/session.js";
 import { formatNotificationPrefs } from "../utils/notificationPrefs.js";
 import { clientIp } from "../utils/clientIp.js";
 import { recordFailedLogin, recentFailedLogins, LOGIN_WINDOW_MS } from "../utils/loginAttempts.js";
@@ -67,14 +66,12 @@ export async function login(req, res) {
     return res.status(401).json({ error: "Credenciais inválidas ou conta inativa" });
   }
 
-  const expiresIn = process.env.JWT_EXPIRES_IN || "8h";
-  const token = jwt.sign(
-    { id: user.id, role: user.role, name: user.name, unitId: user.unitId, mustChangePassword: user.mustChangePassword, nucleoResponsavel: user.nucleoResponsavel },
-    process.env.JWT_SECRET,
-    { expiresIn }
-  );
+  // Conferido só depois da senha certa, para não dizer a quem chuta que a conta tem redefinição pendente
+  if (tempPasswordExpired(user)) {
+    return res.status(401).json({ error: "A senha provisória expirou. Peça uma nova redefinição à GTI.", code: "TEMP_PASSWORD_EXPIRED" });
+  }
 
-  setAuthCookie(res, token);
+  issueSession(res, user);
 
   res.json({
     user: {
@@ -119,9 +116,11 @@ export async function forgotPassword(req, res) {
     return res.status(400).json({ error: "Telefone inválido" });
   }
 
+  // Resposta igual com ou sem conta: o formulário é público e não pode servir para descobrir
+  // se um par nome + CPF existe
   const user = await prisma.user.findUnique({ where: { cpf: cleanCpf } });
   if (!user || !user.active || normalize(user.name) !== normalize(name)) {
-    return res.status(400).json({ error: "CPF e nome não correspondem a nenhuma conta ativa" });
+    return res.json({ ok: true });
   }
 
   // Cancela solicitações pendentes anteriores do mesmo CPF
@@ -191,11 +190,9 @@ export async function resolveResetRequest(req, res) {
     return res.status(400).json({ error: "Usuário não encontrado ou inativo" });
   }
 
-  const passwordHash = await bcrypt.hash(DEFAULT_RESET_PASSWORD, 10);
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { passwordHash, mustChangePassword: true },
-  });
+  const reset = await tempPasswordReset();
+  await prisma.user.update({ where: { id: user.id }, data: reset.data });
+  dropSockets(req.app.get("io"), user.id);
 
   await prisma.passwordResetRequest.update({
     where: { id },
@@ -208,7 +205,11 @@ export async function resolveResetRequest(req, res) {
   res.setHeader("Cache-Control", "no-store");
   // telefone/requestPhone: o modal mostra para qual número o aviso por WhatsApp vai (sempre o
   // do cadastro) e alerta quando o informado no formulário público é outro
-  res.json({ ok: true, name: request.name, userId: user.id, telefone: user.telefone ?? null, requestPhone: request.phone });
+  // tempPassword só existe nesta resposta (no banco fica o hash): o admin entrega ou envia agora
+  res.json({
+    ok: true, name: request.name, userId: user.id, telefone: user.telefone ?? null, requestPhone: request.phone,
+    tempPassword: reset.password, expiresAt: reset.data.tempPasswordExpiresAt,
+  });
 }
 
 // Uma entrada só com as duas pontas da redefinição: o pedido (para qual conta, quando, de qual

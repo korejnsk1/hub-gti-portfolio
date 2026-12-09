@@ -90,11 +90,11 @@ export default function UsersPage() {
 
   async function doResetPassword(user) {
     const data = await u.resetPassword(user.id);
-    if (data) setResetResult({ name: user.name, userId: user.id, telefone: data.telefone });
+    if (data) setResetResult({ name: user.name, userId: user.id, telefone: data.telefone, tempPassword: data.tempPassword, expiresAt: data.expiresAt });
   }
   async function doResolve(id) {
     const data = await u.resolveRequest(id);
-    if (data) setResetResult({ name: data.name, userId: data.userId, telefone: data.telefone, requestPhone: data.requestPhone });
+    if (data) setResetResult({ name: data.name, userId: data.userId, telefone: data.telefone, requestPhone: data.requestPhone, tempPassword: data.tempPassword, expiresAt: data.expiresAt });
   }
 
   return (

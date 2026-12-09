@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Check, Crown, KeyRound, MessageCircle, Phone, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Copy, Crown, KeyRound, MessageCircle, Phone, Trash2 } from "lucide-react";
 import { api } from "../../lib/api";
 import { Spinner } from "../../components/ui";
 import { useToast } from "../../context/ToastContext";
@@ -31,12 +31,26 @@ function Dialog({ tone, icon: Icon, title, subtitle, onClose, children }) {
 
 const phoneDigits = (v) => String(v || "").replace(/\D/g, "");
 
-// Senha redefinida. Com o WhatsApp ligado, as instruções de acesso podem ser enviadas ao telefone do
+// Senha redefinida. A senha provisória só existe nesta janela (o servidor guarda o hash): fechou sem
+// entregar, é preciso redefinir de novo. Com o WhatsApp ligado, as instruções de acesso podem ser enviadas ao telefone do
 // CADASTRO — nunca ao informado no pedido público, que é avisado aqui quando for outro número.
 export function ResetResultDialog({ result, whatsappEnabled, onClose }) {
   const addToast = useToast();
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  async function copyPassword() {
+    try {
+      await navigator.clipboard.writeText(result.tempPassword);
+      setCopied(true);
+    } catch {
+      addToast({ type: "error", message: "Não foi possível copiar. Selecione a senha e copie manualmente." });
+    }
+  }
+  const expiresLabel = result.expiresAt
+    ? new Date(result.expiresAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+    : null;
 
   // Só os 8 últimos dígitos: o mesmo número pode estar salvo com ou sem DDD/nono dígito
   const requestPhoneDiffers = result.requestPhone && result.telefone
@@ -45,7 +59,7 @@ export function ResetResultDialog({ result, whatsappEnabled, onClose }) {
   async function sendWhatsapp() {
     setSending(true);
     try {
-      await api.post(`/users/${result.userId}/notify-reset`);
+      await api.post(`/users/${result.userId}/notify-reset`, { password: result.tempPassword });
       setSent(true);
       addToast({ type: "success", message: `Instruções de acesso enviadas a ${result.name} pelo WhatsApp.` });
     } catch (e) {
@@ -57,13 +71,18 @@ export function ResetResultDialog({ result, whatsappEnabled, onClose }) {
 
   return (
     <Dialog tone="green" icon={KeyRound} title="Senha redefinida" subtitle="Comunique ao usuário" onClose={onClose}>
-      <p className="text-sm text-slate-600 dark:text-gray-300">A senha de <strong>{result.name}</strong> foi redefinida para a senha padrão.</p>
+      <p className="text-sm text-slate-600 dark:text-gray-300">A senha de <strong>{result.name}</strong> foi redefinida e as sessões abertas da conta foram encerradas.</p>
       <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
-        <p className="mb-1 text-xs text-slate-500 dark:text-gray-400">Nova senha (padrão)</p>
-        <span className="font-mono text-xl font-bold tracking-widest text-slate-800 dark:text-gray-100">Troque@123</span>
+        <p className="mb-1 text-xs text-slate-500 dark:text-gray-400">Senha provisória{expiresLabel ? ` · vale até ${expiresLabel}` : ""}</p>
+        <div className="flex items-center justify-between gap-2">
+          <span className="select-all font-mono text-xl font-bold tracking-wider text-slate-800 dark:text-gray-100">{result.tempPassword}</span>
+          <button type="button" onClick={copyPassword} className="btn-secondary shrink-0 gap-1.5 px-2.5 py-1.5 text-xs" aria-label="Copiar senha provisória">
+            {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copiada" : "Copiar"}
+          </button>
+        </div>
       </div>
       <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
-        O usuário será obrigado a criar uma nova senha ao fazer login.
+        Esta senha não aparece de novo depois que esta janela fechar. O usuário será obrigado a criar uma nova senha ao entrar.
       </div>
 
       {whatsappEnabled && result.userId && (

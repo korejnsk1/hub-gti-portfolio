@@ -6,7 +6,8 @@ import {
   RESET_PLACEHOLDERS, WahaError, buildAutoMessage, clampPokesPerHour, getWahaConfig, isWahaReady,
   partialCpf, resolveChatId, sendWahaText, wahaRequest,
 } from "../utils/waha.js";
-import { DEFAULT_RESET_PASSWORD } from "../constants/index.js";
+import bcrypt from "bcrypt";
+import { tempPasswordExpired } from "../utils/session.js";
 import { createAuditLog } from "./auditController.js";
 import { PRE_SERVICE_STATUSES } from "./ticketController.js";
 
@@ -247,20 +248,29 @@ const RESET_NOTIFY_COOLDOWN_MS = 2 * 60 * 1000;
 // POST /users/:id/notify-reset — depois que o admin redefine a senha, envia por WhatsApp como
 // entrar com a senha temporária. Vai sempre para o telefone do cadastro, nunca para o informado
 // em "Esqueci minha senha": aquele formulário é público e aceita o número de qualquer pessoa.
+// A senha provisória vem do admin ({ password }, que ele acabou de receber): o banco só tem o hash.
 export async function notifyResetWhatsapp(req, res) {
   const id = Number(req.params.id);
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  if (!password) return res.status(400).json({ error: "Informe a senha provisória" });
   const cfg = await getWahaConfig();
   if (!isWahaReady(cfg)) return res.status(503).json({ error: "WhatsApp não está configurado (Sistema → WhatsApp)" });
 
   const user = await prisma.user.findUnique({
     where: { id },
-    select: { id: true, name: true, cpf: true, telefone: true, active: true, mustChangePassword: true },
+    select: { id: true, name: true, cpf: true, telefone: true, active: true, mustChangePassword: true, tempPasswordExpiresAt: true, passwordHash: true },
   });
   if (!user || !user.active) return res.status(404).json({ error: "Usuário não encontrado ou inativo" });
   // Só as redefinições ligam mustChangePassword; desligado, a senha já não é a temporária e a
   // mensagem mandaria a pessoa tentar uma senha errada
   if (!user.mustChangePassword) {
     return res.status(409).json({ error: "Este usuário já cadastrou uma nova senha. Redefina de novo para enviar o aviso." });
+  }
+  if (tempPasswordExpired(user)) {
+    return res.status(409).json({ error: "A senha provisória expirou. Redefina de novo para enviar o aviso." });
+  }
+  if (!(await bcrypt.compare(password, user.passwordHash))) {
+    return res.status(409).json({ error: "Esta não é a senha provisória atual. Redefina de novo para enviar o aviso." });
   }
   if (!user.telefone) return res.status(422).json({ error: "O usuário não tem telefone cadastrado" });
 
@@ -278,7 +288,7 @@ export async function notifyResetWhatsapp(req, res) {
     nome:    user.name.split(" ")[0],
     usuario: user.name,
     cpf:     partialCpf(user.cpf),
-    senha:   DEFAULT_RESET_PASSWORD,
+    senha:   password,
     link:    base ? `${base}/` : "o HubGTI",
     admin:   req.user.name,
   });

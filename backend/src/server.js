@@ -9,6 +9,8 @@ import { startSlaJob } from "./jobs/slaJob.js";
 import { startDiscordJob } from "./jobs/discordJob.js";
 import { startSwitchWebJob } from "./jobs/switchWebJob.js";
 import { syncSectors } from "./sectors/index.js";
+import { prisma } from "./config/prisma.js";
+import { tokenVersionMatches } from "./utils/session.js";
 
 if (!process.env.JWT_SECRET) {
   console.error("FATAL: JWT_SECRET não está definido. Encerrando.");
@@ -29,13 +31,16 @@ const io     = new SocketServer(server, {
   cors: { origin: allowedOrigin || "*", credentials: true, methods: ["GET", "POST"] },
 });
 
-io.use((socket, next) => {
+io.use(async (socket, next) => {
   const cookie = socket.handshake.headers.cookie || "";
   const match  = cookie.match(/hd_token=([^;]+)/);
   const token  = match?.[1];
   if (!token) return next(new Error("auth_required"));
   try {
-    socket.user = jwt.verify(token, process.env.JWT_SECRET);
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const dbUser = await prisma.user.findUnique({ where: { id: payload.id }, select: { active: true, tokenVersion: true } });
+    if (!dbUser || !dbUser.active || !tokenVersionMatches(payload, dbUser)) return next(new Error("auth_invalid"));
+    socket.user = payload;
     next();
   } catch {
     next(new Error("auth_invalid"));

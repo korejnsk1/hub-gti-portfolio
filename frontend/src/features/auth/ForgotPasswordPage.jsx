@@ -46,8 +46,8 @@ export default function ForgotPasswordPage() {
         <div className="card space-y-4 p-6">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400"><CheckCircle2 size={22} /></span>
           <p className="text-sm text-slate-600 dark:text-gray-300">
-            Sua solicitação foi registrada. Em breve a equipe de suporte entrará em contato pelo número{" "}
-            <span className="font-semibold">{form.phone}</span> com as instruções para acessar sua conta.
+            Se o nome e o CPF conferirem com uma conta ativa, a equipe de suporte entrará em contato com as
+            instruções para acessar sua conta.
           </p>
           <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-400">
             Aguarde o contato do suporte. Não compartilhe sua senha com ninguém.

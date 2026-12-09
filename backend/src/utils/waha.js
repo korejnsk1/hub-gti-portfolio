@@ -59,7 +59,7 @@ export const RESET_PLACEHOLDERS = [
   { key: "nome",    description: "primeiro nome do usuário",                    example: "Maria" },
   { key: "usuario", description: "nome completo do usuário",                    example: "Maria da Silva Souza" },
   { key: "cpf",     description: "CPF parcialmente oculto (login é pelo CPF)", example: "***.456.789-**" },
-  { key: "senha",   description: "senha temporária",                            example: "Troque@123" },
+  { key: "senha",   description: "senha temporária (válida por 24 h)",           example: "k7m2-p9qx-a4tn" },
   { key: "link",    description: "página de login do HubGTI",                   example: "https://hubgti.orgao.gov.br/" },
   { key: "admin",   description: "quem redefiniu a senha",                      example: "Ana Lima" },
 ];
