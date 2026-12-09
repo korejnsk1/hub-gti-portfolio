@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { OUTRO_BLOCK_MESSAGE, isOutroBlocked } from "./blockedOutro";
 import { api } from "../../lib/api";
 import { EXTRA_FORM_TYPE, PERSONAL_DATA_FORMS, buildPayload, isExtraValid } from "./forms";
 
@@ -33,9 +34,12 @@ export default function useNewTicket() {
   const isRemote = category?.code === "REMOTE";
   const subcategory = category?.subcategories?.find((s) => s.id === form.subcategoryId);
   const subCode = subcategory?.code;
+  const catTips = category?.n1Tips ? parseJson(category.n1Tips, []) : [];
+  // Texto digitado nos campos livres (campo da subcategoria ou formulário "freetext")
+  const outroText = `${extraFields.subcatFreetext || ""} ${extraFields.freetext || ""}`.trim();
+  const outroBlocked = isOutroBlocked(category, subcategory, outroText);
   // O formType do banco tem prioridade sobre o mapeamento estático
   const formType = subcategory?.formType || (subCode ? (EXTRA_FORM_TYPE[subCode] ?? null) : null);
-  const catTips = category?.n1Tips ? parseJson(category.n1Tips, []) : [];
   const subTips = subcategory?.n1Tips ? parseJson(subcategory.n1Tips, []) : [];
   const requiresApproval = subcategory?.requiresApproval ?? false;
   // Campo livre configurado na subcategoria (só aparece quando não há outro tipo de formulário)
@@ -95,6 +99,7 @@ export default function useNewTicket() {
   const toggleForOther = () => { setForOther((v) => !v); setBeneficiary(EMPTY_BENEFICIARY); };
 
   function canSubmit() {
+    if (outroBlocked) return false;
     if (forOther && (!beneficiary.name.trim() || !beneficiary.deptId)) return false;
     if (isRemote) return form.anyDeskCode.trim().length >= 3 && form.freeTextDescription.trim().length >= 5;
     if (category?.allowsFreeText) return form.freeTextDescription.trim().length >= 5;
@@ -189,5 +194,6 @@ export default function useNewTicket() {
     linkedOsType, osPreFill, setOsPreFill, similar,
     category, isRemote, subcategory, formType, catTips, subTips, requiresApproval, subcatHasFreeText, customFields, step,
     selectCategory, selectSub, canSubmit, submit,
+    outroBlocked, OUTRO_BLOCK_MESSAGE,
   };
 }
