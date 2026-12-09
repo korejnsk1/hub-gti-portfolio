@@ -8,7 +8,7 @@ import { SLA_POLICY_KEY } from "../src/utils/sla.js";
 import { DEFAULT_SLA_POLICY } from "../src/utils/slaCore.js";
 import crypto from "crypto";
 import {
-  buildChatMessage, buildSlaDigest, discordIdle, discordSla, discordTicketChanged, discordTicketCreated, escapeMd, kickDiscord, snippetOf,
+  buildChatMessage, buildSlaDigest, discordIdle, discordSla, discordTicketChanged, discordTicketCreated, escapeMd, kickDiscord, snippetOf, sweepClosedTicketNotices,
 } from "../src/utils/discord.js";
 import { digestPeriod, isWorkday, maybeSendDigest, sendDiscordDigest } from "../src/utils/discordDigest.js";
 import { discordOsChanged, discordOsCreated } from "../src/utils/discordModules.js";
@@ -379,6 +379,24 @@ describe("aviso acompanha o chamado", () => {
     expect(calls).toHaveLength(0);
     const res = await req().post("/api/admin/discord/retry").set(await authFor("admin"));
     expect(res.body.count).toBe(0);
+  });
+
+  it("varredura apaga os avisos que ficaram no canal de chamados já encerrados", async () => {
+    await prisma.discordMessage.deleteMany();
+    const done = await makeTicket({ status: "COMPLETED" });
+    const open = await makeTicket({ status: "VIEWED" });
+    const body = JSON.stringify({ content: "x", embeds: [], components: [] });
+    await prisma.discordMessage.createMany({ data: [
+      { channelId: NSS, kind: "breach", refType: "TICKET", refId: done.id, status: "SENT", messageId: "m-1", body },
+      { channelId: NSS, kind: "chat", refType: "TICKET", refId: done.id, status: "SENT", messageId: "m-2", body },
+      { channelId: NSS, kind: "breach", refType: "TICKET", refId: open.id, status: "SENT", messageId: "m-3", body },
+    ] });
+    expect(await sweepClosedTicketNotices()).toBe(2);
+    await discordIdle();
+    expect(calls.map((c) => `${c.method} ${c.path}`).sort()).toEqual([`DELETE /channels/${NSS}/messages/m-1`, `DELETE /channels/${NSS}/messages/m-2`]);
+    calls = [];
+    expect(await sweepClosedTicketNotices()).toBe(0);
+    expect(calls).toHaveLength(0);
   });
 
   it("apagado à mão no Discord: dá como apagado sem erro", async () => {

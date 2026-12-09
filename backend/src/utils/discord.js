@@ -634,6 +634,32 @@ async function clearTicketNotices(rows) {
   if (never.length) await prisma.discordMessage.updateMany({ where: { id: { in: never } }, data: { status: "DELETED", version: { increment: 1 } } });
 }
 
+// Varredura: avisos ainda no canal de chamados já encerrados (os de antes da limpeza existir, ou de um caminho que
+// encerrou sem chamar discordTicketChanged) saem pela mesma fila
+export async function sweepClosedTicketNotices() {
+  try {
+    const rows = await prisma.discordMessage.findMany({
+      where: {
+        refType: "TICKET", kind: { in: Object.keys(TICKET_KINDS) },
+        status: { notIn: ["DELETE", "DELETED"] }, createdAt: { gte: new Date(Date.now() - KEEP_MS) },
+      },
+      orderBy: { id: "asc" },
+    });
+    if (rows.length === 0) return 0;
+    const closed = await prisma.ticket.findMany({
+      where: { id: { in: [...new Set(rows.map((r) => r.refId))] }, status: { in: CLOSED } },
+      select: { id: true },
+    });
+    const ids = new Set(closed.map((t) => t.id));
+    const stale = rows.filter((r) => ids.has(r.refId));
+    if (stale.length) await clearTicketNotices(stale);
+    return stale.length;
+  } catch (err) {
+    console.error("[discord]", err.message);
+    return 0;
+  }
+}
+
 export async function discordTicketMessage(ticketId, message) {
   try {
     const cfg = await getDiscordConfig();
