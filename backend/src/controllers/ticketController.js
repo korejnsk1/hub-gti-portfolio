@@ -403,7 +403,9 @@ export async function createTicket(req, res) {
 
   const io = req.app.get("io");
   io?.to([STAFF_ROOM, CHEFE_ROOM]).emit("ticket:created", {
+    id:                ticket.id,
     ticketNumber:      ticket.ticketNumber,
+    requesterName:     ticket.requesterName,
     department:        ticket.department,
     category:          category.name,
     subcategory:       selectedSub?.name ?? null,

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { useSocket } from "../../context/SocketContext";
 import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
 import { ACTIVE_STATUSES } from "./constants";
+import NewTicketToast from "./components/NewTicketToast";
 
 // Carrega os chamados do painel (ativos + concluídos do dia + reabertos), o histórico
 // paginado e mantém tudo atualizado pelo socket. Não conhece filtros de tela além dos
@@ -124,10 +125,16 @@ export default function useTicketsData({ categoryFilter, historyActive, history:
     // Mesmas regras de escopo do SocketContext (som/notificação do SO): técnico só é avisado
     // do próprio núcleo e só de chamados que ele atende. Sem isso o toast e o badge de não
     // lidos disparavam para qualquer chamado de qualquer núcleo.
-    const onCreated = ({ ticketNumber, fromUserId, nucleoResponsavel }) => {
+    const onCreated = ({ id, ticketNumber, fromUserId, nucleoResponsavel, requesterName, department }) => {
       if (fromUserId != null && Number(fromUserId) === user?.id) { load(); return; }
       if (isTechnician && user?.nucleoResponsavel && nucleoResponsavel && nucleoResponsavel !== user.nucleoResponsavel) { load(); return; }
-      addToast({ message: `Novo chamado: ${ticketNumber}`, type: "info" });
+      addToast({
+        type: "info",
+        duration: 10000,
+        message: createElement(NewTicketToast, {
+          id, ticketNumber, nucleo: nucleoResponsavel, requesterName, department,
+        }),
+      });
       load();
     };
     const onUpdated = () => {
