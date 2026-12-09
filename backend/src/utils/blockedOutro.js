@@ -20,13 +20,20 @@ const both = (a, b, n) => [
 
 const USUARIO = "usuarios?|contas?|logins?";
 const ACESSO = "acessos?|permiss(?:ao|oes)|credenciais?|perfi(?:l|s)";
+const SENHA = "senhas?";
 const RECURSOS =
-  "grupos?|diretorios?|pastas?\\s+compartilhadas?|servidor(?:es)?|redes?|vpns?|modulos?|" +
+  "grupos?|diretorios?|pastas?(?:\\s+compartilhadas?)?|servidor(?:es)?|redes?|vpns?|modulos?|" +
   "sistemas?|e-?mails?|licencas?";
 const ACOES_GESTAO =
-  "inclu\\w*|adicion\\w*|vincul\\w*|associ\\w*|atribu\\w*|bloque\\w*|desbloque\\w*|" +
-  "reativ\\w*|desativ\\w*|renov\\w*|redefin\\w*|transfer\\w*|migr\\w*";
+  "cria(?:r|cao|m)?|crie|cadastr\\w*|gerar|gere|inclu\\w*|adicion\\w*|vincul\\w*|" +
+  "associ\\w*|atribu\\w*|bloque\\w*|desbloque\\w*|reativ\\w*|desativ\\w*|renov\\w*|" +
+  "redefin\\w*|reset\\w*|transfer\\w*|migr\\w*|exclu\\w*|apag\\w*|remov\\w*|delet\\w*|" +
+  "atualiz\\w*|alter\\w*|modific\\w*|edit\\w*|troc\\w*|mud\\w*|mape\\w*|solicit\\w*|" +
+  "ped\\w*|precis\\w*|necessit\\w*|configur\\w*|liber\\w*";
 const SETOR   = "setor(?:es)?|departamentos?|depto|dpto";
+const TRUST_FAILURE = /\bfalhas?\s+(?:de\s+)?confianca\b/;
+const ISSUE_REPORT =
+  /\b(?:nao\s+(?:consigo|consegue|conseguimos|conseguem|posso|pode|podemos|podem)|(?:erro|falha|problema|dificuldade)s?\s+(?:ao|para|em|com)|nao\s+(?:esta|estao)\s+(?:funcionando|funcionar|abre|abrindo|mapeia|mapeando|acessa|acessando))\b/;
 
 const PADROES = [
   // criar usuário ou conta
@@ -43,6 +50,8 @@ const PADROES = [
   ),
   ...both("nov[oa]s?", ACESSO, 1),
   ...both(`${ACOES_GESTAO}|liber\\w*`, `${USUARIO}|${RECURSOS}`, 4),
+  ...both(ACOES_GESTAO, SENHA, 4),
+  ...both(ACOES_GESTAO, SETOR, 4),
   // realocar / mudar alguém de setor ou departamento
   ...both("realoc\\w*|remaneja\\w*|transfer\\w*|transfir\\w*", SETOR, 5),
   ...both("mud\\w*|troc\\w*|alter\\w*", SETOR, 1),
@@ -51,13 +60,14 @@ const PADROES = [
 
 export function textRequestsRestrictedAction(text) {
   const t = strip(text);
+  if (TRUST_FAILURE.test(t)) return true;
+  if (ISSUE_REPORT.test(t)) return false;
   return PADROES.some((re) => re.test(t));
 }
 
 export const OUTRO_BLOCK_MESSAGE =
-  "Pedidos para administrar contas, grupos ou acessos a sistemas e recursos, ou realocar alguém " +
-  'de setor/departamento, não podem ser feitos pela opção "Outro". Esses pedidos exigem aprovação: ' +
-  "use o chamado já existente para essa solicitação.";
+  'Esta solicitação não pode ser aberta pela opção "Outro". Volte e escolha a subcategoria específica; ' +
+  'para falha de confiança, selecione "Falha de confiança".';
 
 export function isOutroBlocked(category, subcategory, text) {
   if (!category || !subcategory || !text) return false;
