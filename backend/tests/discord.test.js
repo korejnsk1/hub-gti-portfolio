@@ -310,6 +310,26 @@ describe("fila persistente", () => {
     await discordIdle();
     expect(calls).toHaveLength(1);
   });
+
+  it("aviso de SLA na fila de chamado já concluído não sai, nem no reenvio das falhas", async () => {
+    await prisma.discordMessage.deleteMany();
+    const t = await makeTicket({ slaDeadline: new Date(), status: "COMPLETED" });
+    await discordSla([{ kind: "breach", ticketId: t.id }]);
+    await discordIdle();
+    expect(calls).toHaveLength(0);
+
+    await prisma.ticket.update({ where: { id: t.id }, data: { status: "VIEWED" } });
+    reply = () => json(404, { code: 10003 });
+    await discordSla([{ kind: "breach", ticketId: t.id }]);
+    await discordIdle();
+    await prisma.ticket.update({ where: { id: t.id }, data: { status: "COMPLETED" } });
+    reply = null;
+    calls = [];
+    await req().post("/api/admin/discord/retry").set(await authFor("admin"));
+    await discordIdle();
+    expect(calls).toHaveLength(0);
+    expect((await prisma.discordMessage.findFirst({ where: { refId: t.id } })).lastError).toMatch(/encerrado antes do envio/);
+  });
 });
 
 describe("aviso acompanha o chamado", () => {

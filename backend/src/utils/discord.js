@@ -244,6 +244,17 @@ async function finish(row, data) {
   }
 }
 
+// Aviso de SLA que ainda não saiu (fila atrasada, Discord fora, "reenviar falhas") e cujo chamado já foi concluído ou
+// cancelado não é mais publicado: sairia como mensagem nova, marcando o cargo, por um chamado já resolvido
+async function slaAlertOutdated(row) {
+  let ids = null;
+  if (row.kind === "slaDigest") ids = parse(row.state)?.ticketIds;
+  else if (row.refType === "TICKET" && SLA_KIND[row.kind]) ids = [row.refId];
+  if (!ids?.length) return false;
+  const open = await prisma.ticket.count({ where: { id: { in: ids }, status: { notIn: CLOSED } } });
+  return open === 0;
+}
+
 const retryable = (err) => err instanceof DiscordError && (err.status === 0 || err.status === 429 || err.status >= 500);
 
 async function sendRow(row) {
@@ -251,6 +262,9 @@ async function sendRow(row) {
   const fail = (text) => finish(row, { status: "FAILED", lastError: cut(text, 300) });
   if (!cfg.enabled || !cfg.token) return fail("Bot desligado ou sem token");
   if (!row.messageId && Date.now() - row.createdAt.getTime() > EXPIRE_MS) return fail("Expirou sem conseguir enviar");
+  if (!row.messageId && await slaAlertOutdated(row)) {
+    return finish(row, { status: "SENT", lastError: "Descartado: o chamado foi encerrado antes do envio" });
+  }
 
   const body = JSON.parse(row.body);
   try {
@@ -533,7 +547,10 @@ export async function discordSla(alerts) {
     const ctx = await ctxOf(cfg);
     const tickets = await prisma.ticket.findMany({ where: { id: { in: wanted.map((a) => a.ticketId) } }, select: TICKET_SELECT });
     const byId = new Map(tickets.map((t) => [t.id, t]));
-    const found = wanted.map((a) => ({ kind: a.kind, ticket: byId.get(a.ticketId) }));
+    // O chamado pode ter sido concluído entre a marca do estouro e agora
+    const found = wanted
+      .map((a) => ({ kind: a.kind, ticket: byId.get(a.ticketId) }))
+      .filter((i) => i.ticket && !CLOSED.includes(i.ticket.status));
     const at = new Date();
 
     for (const nucleo of DISCORD_NUCLEOS) {
@@ -543,7 +560,8 @@ export async function discordSla(alerts) {
       const role = cfg.mentions.slaBreach ? cfg.roles[nucleo] || null : null;
       if (items.length >= DIGEST_FROM) {
         const mention = items.some((i) => isSevere(i.kind)) ? role : null;
-        await queueDiscord({ channelId, kind: "slaDigest", body: buildSlaDigest(nucleo, items, ctx.base, { at, mention }) });
+        const state = { ticketIds: items.map((i) => i.ticket.id) };
+        await queueDiscord({ channelId, kind: "slaDigest", body: buildSlaDigest(nucleo, items, ctx.base, { at, mention }), state });
         continue;
       }
       for (const i of items) {
