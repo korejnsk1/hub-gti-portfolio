@@ -340,13 +340,12 @@ describe("aviso acompanha o chamado", () => {
     await discordIdle();
     expect(calls[0].body.components[0].components.map((c) => c.label)).toEqual(["Assumir", "Abrir chamado"]);
 
-    await prisma.ticket.update({ where: { id: t.id }, data: { status: "COMPLETED", completedAt: new Date(), assignedTechId: USERS.tech.id } });
+    await prisma.ticket.update({ where: { id: t.id }, data: { status: "IN_SERVICE", assignedTechId: USERS.tech.id } });
     await discordTicketChanged(t.id);
     await discordIdle();
     expect(calls[1]).toMatchObject({ method: "PATCH", path: `/channels/${NSS}/messages/msg-1` });
     const embed = calls[1].body.embeds[0];
-    expect(embed.color).toBe(0x94a3b8);
-    expect(embed.fields.find((f) => f.name === "Situação").value).toMatch(/Concluído/);
+    expect(embed.fields.find((f) => f.name === "Situação").value).toMatch(/Em atendimento/);
     expect(embed.fields.find((f) => f.name === "Responsável").value).toBe("Tech Teste");
     expect(embed.timestamp).toBe(calls[0].body.embeds[0].timestamp);
     expect(calls[1].body.components[0].components.map((c) => c.label)).toEqual(["Abrir chamado"]);
@@ -355,6 +354,42 @@ describe("aviso acompanha o chamado", () => {
     await discordTicketChanged(t.id);
     await discordIdle();
     expect(calls).toHaveLength(0);
+  });
+
+  it("concluído: os avisos saem do canal e não chega mais nada do chamado", async () => {
+    await setup({ events: { message: true } });
+    const t = await makeTicket({ slaDeadline: new Date(), status: "VIEWED" });
+    await discordSla([{ kind: "breach", ticketId: t.id }]);
+    await discordIdle();
+    // Um aviso que falhou e nunca saiu não vira chamada ao Discord
+    await prisma.discordMessage.create({ data: { channelId: NSS, kind: "warn", refType: "TICKET", refId: t.id, status: "FAILED", body: "{}" } });
+
+    calls = [];
+    await prisma.ticket.update({ where: { id: t.id }, data: { status: "COMPLETED", completedAt: new Date() } });
+    await discordTicketChanged(t.id);
+    await discordIdle();
+    expect(calls).toEqual([expect.objectContaining({ method: "DELETE", path: `/channels/${NSS}/messages/msg-1` })]);
+    const rows = await prisma.discordMessage.findMany({ where: { refId: t.id } });
+    expect(rows.map((r) => r.status)).toEqual(["DELETED", "DELETED"]);
+
+    calls = [];
+    await discordTicketChanged(t.id);
+    await techSays(t);
+    await say(t, "Obrigado!");
+    expect(calls).toHaveLength(0);
+    const res = await req().post("/api/admin/discord/retry").set(await authFor("admin"));
+    expect(res.body.count).toBe(0);
+  });
+
+  it("apagado à mão no Discord: dá como apagado sem erro", async () => {
+    const t = await makeTicket({ slaDeadline: new Date(), status: "VIEWED" });
+    await discordSla([{ kind: "breach", ticketId: t.id }]);
+    await discordIdle();
+    reply = (c) => (c.method === "DELETE" ? json(404, { code: 10008 }) : null);
+    await prisma.ticket.update({ where: { id: t.id }, data: { status: "CANCELADO" } });
+    await discordTicketChanged(t.id);
+    await discordIdle();
+    expect(await prisma.discordMessage.findFirst({ where: { refId: t.id } })).toMatchObject({ status: "DELETED", messageId: null, lastError: null });
   });
 });
 

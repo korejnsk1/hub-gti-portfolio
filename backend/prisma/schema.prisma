@@ -565,7 +565,7 @@ model DiscordMessage {
   state         String?   @db.Text
   version       Int       @default(0)
   messageId     String?   @db.VarChar(20)
-  // PENDING | SENT | FAILED
+  // PENDING | SENT | FAILED | DELETE (na fila para apagar do canal) | DELETED
   status        String    @default("PENDING") @db.VarChar(10)
   attempts      Int       @default(0)
   nextAttemptAt DateTime  @default(now())

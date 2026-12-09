@@ -165,6 +165,8 @@ const EXPIRE_MS = 6 * 3600 * 1000;
 // Espera curta (ex.: limite de envio) é feita aqui mesmo; mais longa fica para a próxima passada do job
 const WAIT_MAX_MS = 5_000;
 const CHAT_KINDS = ["chat", "sectorChat"];
+// DELETE = na fila para ser apagado do canal; DELETED = apagado (ou nunca chegou a sair)
+const QUEUED = ["PENDING", "DELETE"];
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 export const cut = (text, max) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
@@ -223,12 +225,12 @@ async function drain() {
   for (;;) {
     again = false;
     const now = new Date();
-    const row = await prisma.discordMessage.findFirst({ where: { status: "PENDING", nextAttemptAt: { lte: now } }, orderBy: { id: "asc" } });
+    const row = await prisma.discordMessage.findFirst({ where: { status: { in: QUEUED }, nextAttemptAt: { lte: now } }, orderBy: { id: "asc" } });
     if (row) {
       await sendRow(row);
       continue;
     }
-    const next = await prisma.discordMessage.findFirst({ where: { status: "PENDING" }, orderBy: { nextAttemptAt: "asc" }, select: { nextAttemptAt: true } });
+    const next = await prisma.discordMessage.findFirst({ where: { status: { in: QUEUED } }, orderBy: { nextAttemptAt: "asc" }, select: { nextAttemptAt: true } });
     const wait = next ? next.nextAttemptAt.getTime() - now.getTime() : Infinity;
     if (wait > WAIT_MAX_MS) return;
     await sleep(Math.max(wait, 10));
@@ -259,6 +261,7 @@ const retryable = (err) => err instanceof DiscordError && (err.status === 0 || e
 
 async function sendRow(row) {
   const cfg = await getDiscordConfig();
+  if (row.status === "DELETE") return removeRow(row, cfg);
   const fail = (text) => finish(row, { status: "FAILED", lastError: cut(text, 300) });
   if (!cfg.enabled || !cfg.token) return fail("Bot desligado ou sem token");
   if (!row.messageId && Date.now() - row.createdAt.getTime() > EXPIRE_MS) return fail("Expirou sem conseguir enviar");
@@ -287,10 +290,30 @@ async function sendRow(row) {
   }
 }
 
+// Apagar não marca FAILED: o "reenviar falhas" publicaria de novo o aviso que devia sumir
+async function removeRow(row, cfg) {
+  const gone = (lastError = null) => finish(row, { status: "DELETED", messageId: null, lastError: lastError && cut(lastError, 300) });
+  if (!row.messageId) return gone();
+  if (!cfg.enabled || !cfg.token) return gone("Bot desligado: não foi possível apagar do canal");
+  try {
+    await discordRequest(cfg.token, `/channels/${row.channelId}/messages/${row.messageId}`, { method: "DELETE" });
+    return gone();
+  } catch (err) {
+    if (err.code === 10008) return gone();
+    console.error("[discord]", err.message);
+    const attempts = row.attempts + 1;
+    if (!retryable(err) || attempts > RETRY_MS.length) return gone(err.message);
+    await finish(row, {
+      attempts, lastError: cut(err.message, 300),
+      nextAttemptAt: new Date(Date.now() + Math.min(err.retryMs ?? RETRY_MS[attempts - 1], 3600 * 1000)),
+    });
+  }
+}
+
 export async function discordDeliveryStatus() {
   const since = new Date(Date.now() - DAY_MS);
   const [pending, failed24h, sent24h, lastSent, lastFail] = await Promise.all([
-    prisma.discordMessage.count({ where: { status: "PENDING" } }),
+    prisma.discordMessage.count({ where: { status: { in: QUEUED } } }),
     prisma.discordMessage.count({ where: { status: "FAILED", updatedAt: { gte: since } } }),
     prisma.discordMessage.count({ where: { status: "SENT", sentAt: { gte: since } } }),
     prisma.discordMessage.findFirst({ where: { sentAt: { not: null } }, orderBy: { sentAt: "desc" }, select: { sentAt: true } }),
@@ -316,7 +339,7 @@ export async function retryFailedDiscord() {
 }
 
 export async function cleanupDiscord(now = new Date()) {
-  await prisma.discordMessage.deleteMany({ where: { createdAt: { lt: new Date(now - KEEP_MS) }, status: { not: "PENDING" } } });
+  await prisma.discordMessage.deleteMany({ where: { createdAt: { lt: new Date(now - KEEP_MS) }, status: { notIn: QUEUED } } });
 }
 
 // ── Mensagens ─────────────────────────────────────────────────────────────────
@@ -519,7 +542,7 @@ export async function discordTicketDeleted(ticketId, ticketNumber) {
   try {
     if (!ticketId) return;
     const rows = await prisma.discordMessage.findMany({
-      where: { refType: "TICKET", refId: Number(ticketId), createdAt: { gte: new Date(Date.now() - KEEP_MS) } },
+      where: { refType: "TICKET", refId: Number(ticketId), status: { notIn: ["DELETE", "DELETED"] }, createdAt: { gte: new Date(Date.now() - KEEP_MS) } },
       orderBy: { id: "asc" },
     });
     if (rows.length === 0) return;
@@ -596,13 +619,28 @@ export async function discordTicketCreated(ticketId) {
   }
 }
 
+// Publicado ou ainda na fila (inclusive no meio do envio: a versão nova faz o drain apagar depois de publicar) vai
+// para DELETE; o que falhou e nunca saiu só é dado como apagado
+async function clearTicketNotices(rows) {
+  const queued = rows.filter((r) => r.messageId || r.status === "PENDING").map((r) => r.id);
+  const never = rows.filter((r) => !queued.includes(r.id)).map((r) => r.id);
+  if (queued.length) {
+    await prisma.discordMessage.updateMany({
+      where: { id: { in: queued } },
+      data: { status: "DELETE", attempts: 0, nextAttemptAt: new Date(), lastError: null, version: { increment: 1 } },
+    });
+    kickDiscord();
+  }
+  if (never.length) await prisma.discordMessage.updateMany({ where: { id: { in: never } }, data: { status: "DELETED", version: { increment: 1 } } });
+}
+
 export async function discordTicketMessage(ticketId, message) {
   try {
     const cfg = await getDiscordConfig();
     if (!discordReady(cfg, "message")) return;
     const [ticket, ctx] = await Promise.all([prisma.ticket.findUnique({ where: { id: ticketId }, select: TICKET_SELECT }), ctxOf(cfg)]);
     const channelId = cfg.channels[ticket?.nucleoResponsavel];
-    if (!channelId) return;
+    if (!channelId || CLOSED.includes(ticket.status)) return;
     await discordChat({
       channelId, kind: "chat", refType: "TICKET", refId: ticket.id, at: message.createdAt, snippet: snippetOf(message.content),
       answeredSince: (since) => prisma.ticketMessage.findFirst({ where: { ticketId: ticket.id, fromUser: false, createdAt: { gte: since } }, select: { id: true } }),
@@ -613,20 +651,24 @@ export async function discordTicketMessage(ticketId, message) {
   }
 }
 
-// O chamado andou (assumido, pausado, concluído, transferido...): os avisos dele no Discord passam a mostrar a
-// situação atual (e perdem o botão "Assumir"). Editar não notifica ninguém.
+// O chamado andou (assumido, pausado, transferido...): os avisos dele no Discord passam a mostrar a situação atual
+// (e perdem o botão "Assumir"). Editar não notifica ninguém. Concluído ou cancelado: os avisos saem do canal.
 export async function discordTicketChanged(ticketId) {
   try {
     if (!ticketId) return;
     const rows = await prisma.discordMessage.findMany({
-      where: { refType: "TICKET", refId: Number(ticketId), kind: { in: Object.keys(TICKET_KINDS) }, createdAt: { gte: new Date(Date.now() - KEEP_MS) } },
+      where: {
+        refType: "TICKET", refId: Number(ticketId), kind: { in: Object.keys(TICKET_KINDS) },
+        status: { notIn: ["DELETE", "DELETED"] }, createdAt: { gte: new Date(Date.now() - KEEP_MS) },
+      },
       orderBy: { id: "asc" },
     });
     if (rows.length === 0) return;
-    const cfg = await getDiscordConfig();
-    if (!cfg.enabled || !cfg.token) return;
     const ticket = await prisma.ticket.findUnique({ where: { id: Number(ticketId) }, select: TICKET_SELECT });
     if (!ticket) return;
+    if (CLOSED.includes(ticket.status)) return await clearTicketNotices(rows);
+    const cfg = await getDiscordConfig();
+    if (!cfg.enabled || !cfg.token) return;
     const ctx = await ctxOf(cfg);
     for (const row of rows) await reviseDiscord(row, TICKET_KINDS[row.kind](ticket, ctx, parse(row.state)));
   } catch (err) {
