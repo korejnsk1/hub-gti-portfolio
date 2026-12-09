@@ -952,7 +952,7 @@ export default function TicketDetailPage() {
               onPoke={whatsappEnabled && !["COMPLETED", "CANCELADO"].includes(ticket.status) ? pokeRequester : undefined}
             />
           )}
-          {tab === "comments" && <CommentsTab comments={comments} canWrite={ticket.status !== "COMPLETED"} onAdd={addComment} />}
+          {tab === "comments" && <CommentsTab comments={comments} canWrite={ticket.status !== "COMPLETED" && (user?.role !== "CHEFE_SETOR" || ticket.requesterId === user?.id)} onAdd={addComment} />}
           {tab === "activity" && (
             <ActivityTab ticket={ticket} ticketId={id} canDeleteNotes={canTransition} onDeleteNote={setConfirmDeleteNote} onLightbox={setLightbox} />
           )}

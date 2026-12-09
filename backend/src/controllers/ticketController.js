@@ -84,6 +84,53 @@ export async function isTicketInTechnicianScope(ticket, techUserId) {
   return false;
 }
 
+// Alçada do chefe de setor: os chamados dos setores que chefia, os que esperam a aprovação de um
+// deles (no remanejamento com aprovação dupla, o setor de destino), os que ele mesmo abriu e, para
+// o chefe da GTI, os que passam pela aprovação da GTI
+export async function isTicketInChiefScope(ticket, userId) {
+  if (ticket.openedById === userId) return true;
+  const actor = await prisma.user.findUnique({ where: { id: userId }, select: { departmentId: true, isGtiChief: true } });
+  if (!actor) return false;
+  const deptIds = await getChiefDeptIds(userId, actor.departmentId);
+  if (ticket.departmentId != null && deptIds.includes(ticket.departmentId)) return true;
+
+  const approvalWhere = [];
+  if (deptIds.length) approvalWhere.push({ chefDeptId: { in: deptIds } });
+  if (actor.isGtiChief) approvalWhere.push({ isGtiApproval: true });
+  if (!approvalWhere.length) return false;
+  const approval = await prisma.ticketApproval.findFirst({
+    where: { ticketId: ticket.id, OR: approvalWhere },
+    select: { id: true },
+  });
+  return !!approval;
+}
+
+const SCOPE_SELECT = {
+  id: true, status: true, openedById: true, assignedTechId: true,
+  unitId: true, nucleoResponsavel: true, departmentId: true,
+};
+
+// Rotas que o chefe de setor também usa (pausa/manutenção/retomada): só nos chamados da alçada dele
+export async function chiefTicketScope(req, res, next) {
+  if (req.user.role !== "CHEFE_SETOR") return next();
+  const ticket = await prisma.ticket.findUnique({ where: { id: Number(req.params.id) }, select: SCOPE_SELECT });
+  if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
+  if (!(await isTicketInChiefScope(ticket, req.user.id))) {
+    return res.status(403).json({ error: "Este chamado não é de um setor sob sua chefia" });
+  }
+  next();
+}
+
+// Comentários: quem abriu, o ADMIN e o técnico da GTI no escopo. O chefe de setor só lê, e só na
+// alçada dele. Equipe de módulo de setor (SECTOR_STAFF) não entra nos chamados da GTI.
+async function canUseComments(user, ticket, { write }) {
+  if (ticket.openedById === user.id) return true;
+  if (user.role === "ADMIN") return true;
+  if (user.role === "TECHNICIAN") return isTicketInTechnicianScope(ticket, user.id);
+  if (!write && user.role === "CHEFE_SETOR") return isTicketInChiefScope(ticket, user.id);
+  return false;
+}
+
 // ── Notificações (central/sino) ─────────────────────────────────────────────────
 // Disparadas sem await: avisar nunca atrasa nem derruba a ação que gerou o aviso.
 const fire = (promise) => { Promise.resolve(promise).catch((err) => console.error("Erro ao notificar:", err)); };
@@ -702,6 +749,9 @@ export async function getTicket(req, res) {
 
   if (req.user.role === "TECHNICIAN" && !(await isTicketInTechnicianScope(ticket, req.user.id))) {
     return res.status(403).json({ error: "Este chamado não está no seu escopo de atendimento" });
+  }
+  if (req.user.role === "CHEFE_SETOR" && !(await isTicketInChiefScope(ticket, req.user.id))) {
+    return res.status(403).json({ error: "Este chamado não é de um setor sob sua chefia" });
   }
 
   // Etapas do chefe de setor ainda pendentes: quem pode aprovar (ou o aviso de que ninguém pode)
@@ -1482,11 +1532,9 @@ export async function recategorizeTicket(req, res) {
 // ── COMMENTS ─────────────────────────────────────────────────────────────────
 export async function listComments(req, res) {
   const id = Number(req.params.id);
-  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, openedById: true } });
+  const ticket = await prisma.ticket.findUnique({ where: { id }, select: SCOPE_SELECT });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
-
-  // Usuário comum só vê comentários do próprio chamado
-  if (req.user.role === "USER" && ticket.openedById !== req.user.id) {
+  if (!(await canUseComments(req.user, ticket, { write: false }))) {
     return res.status(403).json({ error: "Acesso negado" });
   }
 
@@ -1503,13 +1551,14 @@ export async function addComment(req, res) {
   const { text } = req.body || {};
   if (!text || !text.trim()) return res.status(400).json({ error: "Comentário não pode ser vazio" });
 
-  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, openedById: true, status: true } });
+  const ticket = await prisma.ticket.findUnique({ where: { id }, select: SCOPE_SELECT });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
-
-  // Usuário comum só comenta no próprio chamado e apenas se não estiver concluído
-  if (req.user.role === "USER") {
-    if (ticket.openedById !== req.user.id) return res.status(403).json({ error: "Acesso negado" });
-    if (ticket.status === STATUS.COMPLETED) return res.status(400).json({ error: "Não é possível comentar em chamados concluídos" });
+  if (!(await canUseComments(req.user, ticket, { write: true }))) {
+    return res.status(403).json({ error: "Acesso negado" });
+  }
+  // Quem não é da equipe só comenta enquanto o chamado não está concluído
+  if (!STAFF.includes(req.user.role) && ticket.status === STATUS.COMPLETED) {
+    return res.status(400).json({ error: "Não é possível comentar em chamados concluídos" });
   }
 
   const comment = await prisma.ticketComment.create({

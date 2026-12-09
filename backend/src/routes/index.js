@@ -1,5 +1,5 @@
 import { applyToOpen, getPolicy, justifySla, setPolicy, slaCoverage, slaLive, slaReport } from "../controllers/slaController.js";
-import { isTicketInTechnicianScope } from "../controllers/ticketController.js";
+import { isTicketInTechnicianScope, chiefTicketScope } from "../controllers/ticketController.js";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import {
@@ -267,10 +267,10 @@ router.post("/ticket-flags",           authRequired, requireRole("ADMIN"), creat
 router.patch("/ticket-flags/reorder",  authRequired, requireRole("ADMIN"), reorderTicketFlags);
 router.patch("/ticket-flags/:id",      authRequired, requireRole("ADMIN"), updateTicketFlag);
 router.delete("/ticket-flags/:id",     authRequired, requireRole("ADMIN"), deleteTicketFlag);
-router.post("/tickets/:id/pause",       authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), pauseTicket);
-router.post("/tickets/:id/maintenance", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), setTicketMaintenance);
-router.patch("/tickets/:id/pause-flag", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), changePauseFlag);
-router.post("/tickets/:id/resume",      authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), resumeTicket);
+router.post("/tickets/:id/pause",       authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), chiefTicketScope, pauseTicket);
+router.post("/tickets/:id/maintenance", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), chiefTicketScope, setTicketMaintenance);
+router.patch("/tickets/:id/pause-flag", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), chiefTicketScope, changePauseFlag);
+router.post("/tickets/:id/resume",      authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), chiefTicketScope, resumeTicket);
 router.patch("/tickets/:id/assign",       authRequired, requireRole("TECHNICIAN", "ADMIN"), assignTicket);
 router.patch("/tickets/:id/recategorize", authRequired, requireRole("TECHNICIAN", "ADMIN"), recategorizeTicket);
 router.get("/notifications",         authRequired, listNotifications);
