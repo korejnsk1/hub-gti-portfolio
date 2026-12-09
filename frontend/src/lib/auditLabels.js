@@ -20,6 +20,7 @@ export const ACTION_LABELS = {
   // Chamados
   CREATE_TICKET:          "Chamado criado",
   DELETE_TICKET:          "Chamado excluído",
+  TICKET_NOTE_DELETE:     "Nota interna apagada",
   TRANSITION:             "Transição de status",
   ASSIGN:                 "Atribuição de técnico",
   REOPEN:                 "Chamado reaberto",

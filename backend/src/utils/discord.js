@@ -500,6 +500,29 @@ const TICKET_KINDS = {
 
 const isSevere = (kind) => kind !== "warn";
 
+// Chamado excluído: os avisos dele perdem botões e link (o "Assumir" apontaria para um chamado que não existe)
+export async function discordTicketDeleted(ticketId, ticketNumber) {
+  try {
+    if (!ticketId) return;
+    const rows = await prisma.discordMessage.findMany({
+      where: { refType: "TICKET", refId: Number(ticketId), createdAt: { gte: new Date(Date.now() - KEEP_MS) } },
+      orderBy: { id: "asc" },
+    });
+    if (rows.length === 0) return;
+    const cfg = await getDiscordConfig();
+    if (!cfg.enabled || !cfg.token) return;
+    const body = {
+      content: "",
+      allowed_mentions: { parse: [] },
+      embeds: [{ title: `${escapeMd(ticketNumber ?? "")} · chamado excluído`, description: "Este chamado foi excluído no HubGTI.", color: COLOR.closed }],
+      components: [],
+    };
+    for (const row of rows) await reviseDiscord(row, body, null);
+  } catch (err) {
+    console.error("[discord]", err.message);
+  }
+}
+
 // alerts: [{ kind: "warn" | "breach" | "responseBreach", ticketId }], tudo o que uma passada do SLA encontrou
 export async function discordSla(alerts) {
   try {

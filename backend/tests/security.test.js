@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import bcrypt from "bcrypt";
+import fs from "fs/promises";
+import path from "path";
 import supertest from "supertest";
 import { prisma } from "../src/config/prisma.js";
 import { getApp, authFor } from "./helpers.js";
@@ -162,5 +164,77 @@ describe("escopo do chefe de setor e comentários", () => {
     expect((await req().get(url).set(await authFor("chefe"))).status).toBe(200);
     expect((await req().post(url).set(await authFor("chefe")).send({ text: "x" })).status).toBe(403);
     expect((await req().get(`/api/tickets/${foreignTicket.id}/comments`).set(await authFor("chefe"))).status).toBe(403);
+  });
+});
+
+describe("escopo do técnico nas rotas do chamado", () => {
+  let ticket;
+
+  beforeEach(async () => {
+    await prisma.auditLog.deleteMany();
+    await prisma.ticketComment.deleteMany();
+    await prisma.ticketHistory.deleteMany();
+    await prisma.ticketApproval.deleteMany();
+    await prisma.ticket.deleteMany();
+    await prisma.dailyCounter.deleteMany();
+    // Sem núcleo nem unidade em comum com USERS.tech: fora do escopo dele enquanto não for o responsável
+    ticket = (await req().post("/api/tickets").set(await authFor("user"))
+      .send({ categoryId: category.id, subcategoryId: subcategory.id })).body;
+  });
+
+  it("técnico fora do escopo não age pela API; responsável age", async () => {
+    await prisma.ticket.update({ where: { id: ticket.id }, data: { status: "IN_SERVICE", assignedTechId: USERS.admin.id } });
+    const tech = await authFor("tech");
+    const base = `/api/tickets/${ticket.id}`;
+    expect((await req().post(`${base}/pause`).set(tech).send({ reason: "x" })).status).toBe(403);
+    expect((await req().post(`${base}/cancel`).set(tech).send({ reason: "x" })).status).toBe(403);
+    expect((await req().patch(`${base}/assign`).set(tech).send({ assignedTechId: USERS.tech.id })).status).toBe(403);
+    expect((await req().get(`${base}/messages`).set(tech)).status).toBe(403);
+    expect((await req().post(`${base}/messages`).set(tech).send({ content: "oi" })).status).toBe(403);
+    expect((await req().post(`${base}/poke`).set(tech)).status).toBe(403);
+
+    await prisma.ticket.update({ where: { id: ticket.id }, data: { assignedTechId: USERS.tech.id } });
+    expect((await req().get(`${base}/messages`).set(tech)).status).toBe(200);
+    expect((await req().post(`${base}/pause`).set(tech).send({ reason: "peça" })).status).toBe(200);
+  });
+
+  it("assumir chamado sem responsável continua livre em qualquer núcleo", async () => {
+    const res = await req().post(`/api/tickets/${ticket.id}/transition`).set(await authFor("tech"))
+      .send({ toStatus: "VIEWED", assignedTechId: USERS.tech.id });
+    expect(res.status).toBe(200);
+  });
+
+  it("reabrir: técnico fora do escopo não; quem abriu sim", async () => {
+    await prisma.ticket.update({ where: { id: ticket.id }, data: { status: "COMPLETED", completedAt: new Date(), assignedTechId: USERS.admin.id } });
+    expect((await req().post(`/api/tickets/${ticket.id}/reopen`).set(await authFor("tech")).send({ reason: "x" })).status).toBe(403);
+    expect((await req().post(`/api/tickets/${ticket.id}/reopen`).set(await authFor("ascom")).send({ reason: "x" })).status).toBe(403);
+    expect((await req().post(`/api/tickets/${ticket.id}/reopen`).set(await authFor("user")).send({ reason: "voltou" })).status).toBe(200);
+  });
+
+  it("apagar nota interna e excluir chamado ficam na auditoria", async () => {
+    const admin = await authFor("admin");
+    await req().post(`/api/tickets/${ticket.id}/transition`).set(admin)
+      .send({ toStatus: "VIEWED", assignedTechId: USERS.admin.id, internalNote: "senha do roteador: 1234" });
+    const entry = await prisma.ticketHistory.findFirst({ where: { ticketId: ticket.id, internalNote: { not: null } } });
+
+    expect((await req().delete(`/api/tickets/${ticket.id}/history/${entry.id}/note`).set(await authFor("tech"))).status).toBe(403);
+    expect((await req().delete(`/api/tickets/${ticket.id}/history/${entry.id}/note`).set(admin)).status).toBe(200);
+    const noteLog = await prisma.auditLog.findFirst({ where: { action: "TICKET_NOTE_DELETE" } });
+    expect(noteLog.metadata.texto).toBe("senha do roteador: 1234");
+    expect((await req().delete(`/api/tickets/${ticket.id}/history/${entry.id}/note`).set(admin)).status).toBe(404);
+
+    expect((await req().delete(`/api/tickets/${ticket.id}`).set(admin).send({ reason: "duplicado" })).status).toBe(200);
+    const delLog = await prisma.auditLog.findFirst({ where: { action: "DELETE_TICKET" } });
+    expect(delLog.metadata).toMatchObject({ chamado: { numero: ticket.ticketNumber }, motivo: "duplicado" });
+  });
+
+  it("transição recusada com imagem não grava a imagem", async () => {
+    const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const res = await req().post(`/api/tickets/${ticket.id}/transition`).set(await authFor("admin"))
+      .send({ toStatus: "COMPLETED", internalNoteImage: png });
+    expect(res.status).toBe(400);
+    const dir = path.join(process.env.UPLOAD_DIR || path.resolve("uploads"), "tickets", String(ticket.id));
+    const files = await fs.readdir(dir).catch(() => []);
+    expect(files).toEqual([]);
   });
 });

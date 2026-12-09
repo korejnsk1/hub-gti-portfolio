@@ -9,11 +9,13 @@ import { STATUS, canTransition, allowedNext, canReopen, canPause, canResume } fr
 import { IMG_PREFIX, saveImageFromDataUrl, resolveImagePath, mimeForFilename, deleteTicketImages, deleteSingleImage } from "../utils/messageImages.js";
 import { buildStatusPush } from "./pushController.js";
 import { notifyUser, notifyUsers } from "../utils/notifications.js";
-import { discordTicketChanged, discordTicketCreated, discordTicketMessage } from "../utils/discord.js";
+import { discordTicketChanged, discordTicketCreated, discordTicketDeleted, discordTicketMessage } from "../utils/discord.js";
 import { discordOsCreated } from "../utils/discordModules.js";
 import { staffRecipients, ticketStaffRecipients, approverRecipients, approversByDept } from "../utils/notificationRecipients.js";
 import { extractInventoryRequests } from "../utils/inventoryRequests.js";
 import { effectiveRole, SECTOR_STAFF_ROLE } from "../utils/sector.js";
+import { createAuditLog } from "./auditController.js";
+import { clientIp } from "../utils/clientIp.js";
 import {
   SLA_SELECT, formatSla, getSlaPolicy, mergeSla, requesterDeadline, slaComplete, slaPause, slaReopen, slaRespond,
   slaResume, slaRetarget, slaStart,
@@ -110,13 +112,27 @@ const SCOPE_SELECT = {
   unitId: true, nucleoResponsavel: true, departmentId: true,
 };
 
-// Rotas que o chefe de setor também usa (pausa/manutenção/retomada): só nos chamados da alçada dele
-export async function chiefTicketScope(req, res, next) {
-  if (req.user.role !== "CHEFE_SETOR") return next();
+// Quem age num chamado pela equipe: ADMIN em qualquer um, técnico no escopo, chefe de setor na alçada.
+// Quem só pede (USER, equipe de módulo de setor) não passa — as rotas dele têm regras próprias.
+export async function hasTicketAccess(user, ticket) {
+  if (user.role === "ADMIN") return true;
+  if (user.role === "TECHNICIAN") return isTicketInTechnicianScope(ticket, user.id);
+  if (user.role === "CHEFE_SETOR") return isTicketInChiefScope(ticket, user.id);
+  return false;
+}
+
+const SCOPE_DENIED = {
+  TECHNICIAN: "Este chamado não está no seu escopo de atendimento",
+  CHEFE_SETOR: "Este chamado não é de um setor sob sua chefia",
+};
+
+// Middleware das rotas /tickets/:id/* da equipe. transition e start não usam: assumir um chamado sem
+// responsável vale em qualquer núcleo, e eles conferem o escopo por conta própria.
+export async function ticketScope(req, res, next) {
   const ticket = await prisma.ticket.findUnique({ where: { id: Number(req.params.id) }, select: SCOPE_SELECT });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
-  if (!(await isTicketInChiefScope(ticket, req.user.id))) {
-    return res.status(403).json({ error: "Este chamado não é de um setor sob sua chefia" });
+  if (!(await hasTicketAccess(req.user, ticket))) {
+    return res.status(403).json({ error: SCOPE_DENIED[req.user.role] ?? "Acesso negado" });
   }
   next();
 }
@@ -747,11 +763,8 @@ export async function getTicket(req, res) {
   });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
 
-  if (req.user.role === "TECHNICIAN" && !(await isTicketInTechnicianScope(ticket, req.user.id))) {
-    return res.status(403).json({ error: "Este chamado não está no seu escopo de atendimento" });
-  }
-  if (req.user.role === "CHEFE_SETOR" && !(await isTicketInChiefScope(ticket, req.user.id))) {
-    return res.status(403).json({ error: "Este chamado não é de um setor sob sua chefia" });
+  if (!(await hasTicketAccess(req.user, ticket))) {
+    return res.status(403).json({ error: SCOPE_DENIED[req.user.role] ?? "Acesso negado" });
   }
 
   // Etapas do chefe de setor ainda pendentes: quem pode aprovar (ou o aviso de que ninguém pode)
@@ -933,15 +946,8 @@ export async function transitionTicket(req, res) {
   const ticket = await prisma.ticket.findUnique({ where: { id } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
 
-  let internalNoteImageFilename = null;
-  if (internalNoteImage) {
-    if (internalNoteImage.length > MAX_IMG_B64) {
-      return res.status(400).json({ error: "Imagem muito grande. Máximo 3 MB." });
-    }
-    internalNoteImageFilename = await saveImageFromDataUrl(internalNoteImage, id);
-    if (!internalNoteImageFilename) {
-      return res.status(400).json({ error: "Imagem inválida. Use PNG, JPEG, GIF ou WebP." });
-    }
+  if (internalNoteImage && internalNoteImage.length > MAX_IMG_B64) {
+    return res.status(400).json({ error: "Imagem muito grande. Máximo 3 MB." });
   }
 
   if (!canTransition(ticket.status, toStatus)) {
@@ -1005,12 +1011,22 @@ export async function transitionTicket(req, res) {
     }
     updateData.assignedTechId  = Number(assignedTechId);
   }
+  if (toStatus === STATUS.COMPLETED && ticket.requiresCauseSolution && (!cause || !solution)) {
+    return res.status(400).json({ error: "Causa e solução são obrigatórias para concluir" });
+  }
+
+  // Só depois de validar tudo: pedido recusado não deixa imagem órfã no disco
+  let internalNoteImageFilename = null;
+  if (internalNoteImage) {
+    internalNoteImageFilename = await saveImageFromDataUrl(internalNoteImage, id);
+    if (!internalNoteImageFilename) {
+      return res.status(400).json({ error: "Imagem inválida. Use PNG, JPEG, GIF ou WebP." });
+    }
+  }
+
   if (toStatus === STATUS.EN_ROUTE)   updateData.enRouteAt   = now;
   if (toStatus === STATUS.IN_SERVICE) updateData.inServiceAt = now;
   if (toStatus === STATUS.COMPLETED) {
-    if (ticket.requiresCauseSolution && (!cause || !solution)) {
-      return res.status(400).json({ error: "Causa e solução são obrigatórias para concluir" });
-    }
     updateData.completedAt    = now;
     Object.assign(updateData, slaComplete(ticket, now, { actorId: req.user.id }));
     updateData.cause          = cause          || null;
@@ -1266,16 +1282,35 @@ export async function getHistoryImage(req, res) {
 export async function deleteHistoryNote(req, res) {
   const id = Number(req.params.id);
   const historyId = Number(req.params.historyId);
-  const entry = await prisma.ticketHistory.findUnique({ where: { id: historyId } });
+  const entry = await prisma.ticketHistory.findUnique({
+    where: { id: historyId },
+    include: { ticket: { select: { ticketNumber: true } }, actor: { select: { id: true, name: true } } },
+  });
   if (!entry || entry.ticketId !== id) return res.status(404).json({ error: "Registro não encontrado" });
-
-  if (entry.internalNoteImage) {
-    await deleteSingleImage(id, entry.internalNoteImage);
-  }
+  if (!entry.internalNote && !entry.internalNoteImage) return res.status(404).json({ error: "Este registro não tem nota" });
 
   await prisma.ticketHistory.update({
     where: { id: historyId },
     data: { internalNote: null, internalNoteImage: null },
+  });
+  if (entry.internalNoteImage) {
+    await deleteSingleImage(id, entry.internalNoteImage);
+  }
+
+  // O texto apagado fica na auditoria (só o ADMIN lê): a nota some do chamado, mas não sem rastro
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name,
+    action: "TICKET_NOTE_DELETE", targetType: "Ticket", targetId: id,
+    ip: clientIp(req),
+    details: `Nota interna apagada do chamado ${entry.ticket.ticketNumber}`,
+    metadata: {
+      chamado: { id, numero: entry.ticket.ticketNumber },
+      registroId: historyId,
+      autorDaNota: entry.actor ? { id: entry.actor.id, nome: entry.actor.name } : null,
+      notaEm: entry.createdAt,
+      texto: entry.internalNote ?? null,
+      tinhaImagem: !!entry.internalNoteImage,
+    },
   });
 
   req.app.get("io")?.emit("ticket:updated", { ticketId: id });
@@ -1285,11 +1320,28 @@ export async function deleteHistoryNote(req, res) {
 // ── DELETE ────────────────────────────────────────────────────────────────────
 export async function deleteTicket(req, res) {
   const id = Number(req.params.id);
+  const { reason } = req.body || {};
   const ticket = await prisma.ticket.findUnique({ where: { id } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
   await prisma.ticket.delete({ where: { id } });
   await deleteTicketImages(id);
+
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name,
+    action: "DELETE_TICKET", targetType: "Ticket", targetId: id,
+    ip: clientIp(req),
+    details: `Chamado ${ticket.ticketNumber} excluído`,
+    metadata: {
+      chamado: {
+        id, numero: ticket.ticketNumber, status: ticket.status, abertoEm: ticket.createdAt,
+        solicitante: ticket.requesterName ?? null, setor: ticket.department ?? null, nucleo: ticket.nucleoResponsavel ?? null,
+      },
+      motivo: typeof reason === "string" && reason.trim() ? reason.trim().slice(0, 500) : null,
+    },
+  });
+
   req.app.get("io")?.emit("ticket:deleted", { id });
+  fire(discordTicketDeleted(id, ticket.ticketNumber));
   res.json({ ok: true });
 }
 
@@ -1330,8 +1382,8 @@ export async function reopenTicket(req, res) {
     return res.status(400).json({ error: "Apenas chamados concluídos ou cancelados podem ser reabertos" });
   }
 
-  // Usuário comum só pode reabrir o próprio chamado
-  if (req.user.role === "USER" && ticket.openedById !== req.user.id) {
+  // Quem abriu reabre o próprio; os demais só pela equipe, no escopo (técnico) ou na alçada (chefe)
+  if (ticket.openedById !== req.user.id && !(await hasTicketAccess(req.user, ticket))) {
     return res.status(403).json({ error: "Você não tem permissão para reabrir este chamado" });
   }
 

@@ -1,5 +1,5 @@
 import { applyToOpen, getPolicy, justifySla, setPolicy, slaCoverage, slaLive, slaReport } from "../controllers/slaController.js";
-import { isTicketInTechnicianScope, chiefTicketScope } from "../controllers/ticketController.js";
+import { isTicketInTechnicianScope, ticketScope } from "../controllers/ticketController.js";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import {
@@ -260,19 +260,19 @@ router.post("/tickets/:id/transition", authRequired, requireRole("TECHNICIAN", "
 router.post("/tickets/:id/start",      authRequired, requireRole("TECHNICIAN", "ADMIN"), startTicketService);
 router.post("/tickets/:id/approve",    authRequired, approveTicket);
 router.post("/tickets/:id/reopen",     authRequired, reopenTicket);
-router.post("/tickets/:id/cancel",     authRequired, requireRole("TECHNICIAN", "ADMIN"), cancelTicket);
+router.post("/tickets/:id/cancel",     authRequired, requireRole("TECHNICIAN", "ADMIN"), ticketScope, cancelTicket);
 // Flags de pausa personalizadas (além de "Pausado" e "Em manutenção")
 router.get("/ticket-flags",            authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), listTicketFlags);
 router.post("/ticket-flags",           authRequired, requireRole("ADMIN"), createTicketFlag);
 router.patch("/ticket-flags/reorder",  authRequired, requireRole("ADMIN"), reorderTicketFlags);
 router.patch("/ticket-flags/:id",      authRequired, requireRole("ADMIN"), updateTicketFlag);
 router.delete("/ticket-flags/:id",     authRequired, requireRole("ADMIN"), deleteTicketFlag);
-router.post("/tickets/:id/pause",       authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), chiefTicketScope, pauseTicket);
-router.post("/tickets/:id/maintenance", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), chiefTicketScope, setTicketMaintenance);
-router.patch("/tickets/:id/pause-flag", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), chiefTicketScope, changePauseFlag);
-router.post("/tickets/:id/resume",      authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), chiefTicketScope, resumeTicket);
-router.patch("/tickets/:id/assign",       authRequired, requireRole("TECHNICIAN", "ADMIN"), assignTicket);
-router.patch("/tickets/:id/recategorize", authRequired, requireRole("TECHNICIAN", "ADMIN"), recategorizeTicket);
+router.post("/tickets/:id/pause",       authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), ticketScope, pauseTicket);
+router.post("/tickets/:id/maintenance", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), ticketScope, setTicketMaintenance);
+router.patch("/tickets/:id/pause-flag", authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), ticketScope, changePauseFlag);
+router.post("/tickets/:id/resume",      authRequired, requireRole("TECHNICIAN", "ADMIN", "CHEFE_SETOR"), ticketScope, resumeTicket);
+router.patch("/tickets/:id/assign",       authRequired, requireRole("TECHNICIAN", "ADMIN"), ticketScope, assignTicket);
+router.patch("/tickets/:id/recategorize", authRequired, requireRole("TECHNICIAN", "ADMIN"), ticketScope, recategorizeTicket);
 router.get("/notifications",         authRequired, listNotifications);
 router.post("/notifications/read",   authRequired, markRead);
 router.delete("/notifications/:id",  authRequired, deleteNotification);
@@ -283,13 +283,13 @@ router.patch("/canned-replies/:id",  authRequired, requireRole("TECHNICIAN", "AD
 router.delete("/canned-replies/:id", authRequired, requireRole("TECHNICIAN", "ADMIN"), deleteCannedReply);
 router.get("/tickets/:id/comments",   authRequired, listComments);
 router.post("/tickets/:id/comments",  authRequired, addComment);
-router.get("/tickets/:id/messages",   authRequired, requireRole("TECHNICIAN", "ADMIN"), listMessages);
-router.get("/tickets/:id/messages/:msgId/image", authRequired, requireRole("TECHNICIAN", "ADMIN"), getMessageImage);
-router.post("/tickets/:id/messages",  authRequired, requireRole("TECHNICIAN", "ADMIN"), sendMessage);
-router.delete("/tickets/:id/messages/:msgId", authRequired, requireRole("TECHNICIAN", "ADMIN"), deleteMessage);
-router.post("/tickets/:id/poke",      authRequired, requireRole("TECHNICIAN", "ADMIN"), pokeTicket);
-router.get("/tickets/:id/history/:historyId/image", authRequired, requireRole("TECHNICIAN", "ADMIN"), getHistoryImage);
-router.delete("/tickets/:id/history/:historyId/note", authRequired, requireRole("TECHNICIAN", "ADMIN"), deleteHistoryNote);
+router.get("/tickets/:id/messages",   authRequired, requireRole("TECHNICIAN", "ADMIN"), ticketScope, listMessages);
+router.get("/tickets/:id/messages/:msgId/image", authRequired, requireRole("TECHNICIAN", "ADMIN"), ticketScope, getMessageImage);
+router.post("/tickets/:id/messages",  authRequired, requireRole("TECHNICIAN", "ADMIN"), ticketScope, sendMessage);
+router.delete("/tickets/:id/messages/:msgId", authRequired, requireRole("TECHNICIAN", "ADMIN"), ticketScope, deleteMessage);
+router.post("/tickets/:id/poke",      authRequired, requireRole("TECHNICIAN", "ADMIN"), ticketScope, pokeTicket);
+router.get("/tickets/:id/history/:historyId/image", authRequired, requireRole("TECHNICIAN", "ADMIN"), ticketScope, getHistoryImage);
+router.delete("/tickets/:id/history/:historyId/note", authRequired, requireRole("TECHNICIAN", "ADMIN"), ticketScope, deleteHistoryNote);
 router.post("/tickets/:id/feedback",  authRequired, submitFeedbackAuth);
 router.delete("/tickets/:id", authRequired, requireRole("ADMIN"), deleteTicket);
 
