@@ -45,7 +45,7 @@ import { getDiscordSettings, retryDiscord, sendDigestNow, setDiscordSettings, te
 import {
   autoGroupHosts, createHostGroup, createHostNetwork, deleteHostGroup, deleteHostNetwork, getSwitchWebSettings, getZabbixSettings, listHosts, markProblemsSeen, setHostGroup, setSwitchWebSettings, setZabbixSettings, testSwitchWeb, testZabbix, updateHostGroup, updateHostNetwork,
 } from "../controllers/hostsController.js";
-import { getAdSettings, setAdSettings } from "../controllers/adController.js";
+import { adLogin, adLogout, adResetPassword, adSessionStatus, adSetAccountState, adUsers, getAdSettings, setAdAccess, setAdSettings, testAdTls } from "../controllers/adController.js";
 import { discordInteractions, linkDiscord, peekDiscordLink, unlinkDiscord } from "../controllers/discordInteractionController.js";
 import { getWahaSettings, setWahaSettings, testWaha, pokeTicket, notifyResetWhatsapp } from "../controllers/wahaController.js";
 import {
@@ -165,6 +165,30 @@ const generalLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Muitas requisições. Tente novamente em breve." },
+});
+
+// Senha do AD errada conta no bloqueio do próprio AD: poucas tentativas por pessoa do HUB, antes do limite do domínio
+const adLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  skip: isTest,
+  skipSuccessfulRequests: true,
+  // Só senha recusada (400) conta: AD fora do ar (502) não gasta tentativa
+  requestWasSuccessful: (req, res) => res.statusCode !== 400,
+  keyGenerator: (req) => `ad:${req.user?.id ?? "?"}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Muitas tentativas de entrar no AD. Espere 15 minutos para não bloquear sua conta no domínio." },
+});
+
+const adResetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  skip: isTest,
+  keyGenerator: (req) => `ad-reset:${req.user?.id ?? "?"}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Muitas alterações seguidas no AD. Espere alguns minutos." },
 });
 
 const router = Router();
@@ -429,6 +453,14 @@ router.put("/admin/switch-web",      authRequired, requireRole("ADMIN"), setSwit
 router.post("/admin/switch-web/test", authRequired, requireRole("ADMIN"), testSwitchWeb);
 router.get("/admin/ad",            authRequired, requireRole("ADMIN"), getAdSettings);
 router.put("/admin/ad",            authRequired, requireRole("ADMIN"), setAdSettings);
+router.post("/admin/ad/test",      authRequired, requireRole("ADMIN"), testAdTls);
+router.put("/admin/ad/access",     authRequired, requireRole("ADMIN"), setAdAccess);
+router.post("/ad/session",          authRequired, requireRole("ADMIN"), adLoginLimiter, adLogin);
+router.get("/ad/session",           authRequired, requireRole("ADMIN"), adSessionStatus);
+router.delete("/ad/session",        authRequired, requireRole("ADMIN"), adLogout);
+router.get("/ad/users",             authRequired, requireRole("ADMIN"), adUsers);
+router.post("/ad/users/reset-password", authRequired, requireRole("ADMIN"), adResetLimiter, adResetPassword);
+router.post("/ad/users/account-state", authRequired, requireRole("ADMIN"), adResetLimiter, adSetAccountState);
 router.get("/hosts",               authRequired, requireRole("ADMIN"), listHosts);
 router.post("/hosts/problems/seen", authRequired, requireRole("ADMIN"), markProblemsSeen);
 router.post("/hosts/groups/auto",   authRequired, requireRole("ADMIN"), autoGroupHosts);

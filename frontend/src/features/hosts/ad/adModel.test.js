@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   accountState, adUserMatches, adUserPasses, countByFilter, fileTime, generatePassword, loginLabel, ouPath, passwordOk,
-  passwordProblems, stateBadges, uacFlags, uacOf,
+  passwordProblems, stateBadges, uacFlags, uacOf, cnOf, fromAdUsers,
 } from "./adModel";
 import { applyAdAction, buildDirectory, fakeCpf } from "./adMock";
 
@@ -142,5 +142,39 @@ describe("conta de quem usa a demonstração", () => {
       expect(dir.users.some((u) => u.lockedAt)).toBe(true);
       expect(dir.users.some((u) => !u.enabled && u.kind === "person")).toBe(true);
     }
+  });
+});
+
+describe("lista vinda do AD (modo ldaps)", () => {
+  const ad = (over = {}) => ({
+    ...base, id: "CN=Maria Souza,OU=GTI,OU=Usuarios,DC=orgao,DC=local", dn: "CN=Maria Souza,OU=GTI,OU=Usuarios,DC=orgao,DC=local",
+    pwdExpired: false, pwdExpiresAt: null, uac: 512, manager: null, memberOf: [], ...over,
+  });
+
+  it("usa o vencimento de senha calculado pelo AD, não os 90 dias do exemplo", () => {
+    const old = new Date(NOW - 200 * DAY).toISOString();
+    expect(accountState(ad({ pwdLastSet: old }), NOW).pwdExpired).toBe(false);
+    expect(accountState(ad({ pwdExpired: true }), NOW).pwdExpired).toBe(true);
+    expect(accountState(ad({ pwdExpiresAt: "2027-01-30T10:00:00.000Z" }), NOW).pwdExpiresAt).toBe("2027-01-30T10:00:00.000Z");
+    expect(uacOf(ad({ uac: 66050 }))).toBe(66050);
+  });
+
+  it("monta OU, grupos do memberOf, gestor e o vínculo com o HUB pelo CPF", () => {
+    const chefe = ad({ id: "CN=Chefe,OU=GTI,OU=Usuarios,DC=orgao,DC=local", dn: "CN=Chefe,OU=GTI,OU=Usuarios,DC=orgao,DC=local", name: "Chefe", sam: "11144477735", memberOf: ["CN=GG-GTI,OU=Grupos,DC=orgao,DC=local"] });
+    const maria = ad({ manager: chefe.dn, memberOf: ["CN=GG-GTI,OU=Grupos,DC=orgao,DC=local", "CN=VPN\\, externos,OU=Grupos,DC=orgao,DC=local"] });
+    const svc = ad({ id: "CN=svc,OU=Servicos,DC=orgao,DC=local", dn: "CN=svc,OU=Servicos,DC=orgao,DC=local", name: "svc", sam: "svc", kind: "service", manager: "CN=Fora,DC=orgao,DC=local" });
+    const dir = fromAdUsers([svc, maria, chefe], [{ id: 7, cpf: "526.018.159-06" }]);
+    expect(dir.users.map((u) => u.name)).toEqual(["Chefe", "Maria Souza", "svc"]);
+    const m = dir.users.find((u) => u.sam === "52601815906");
+    expect(m).toMatchObject({ ou: "Usuarios › GTI", hubUserId: 7, managerId: chefe.id });
+    expect(dir.users.find((u) => u.sam === "svc").managerId).toBeNull();
+    expect(dir.groups.map((g) => [g.name, g.members.length])).toEqual([["GG-GTI", 2], ["VPN, externos", 1]]);
+    expect(m.memberOf.every((id) => dir.groups.some((g) => g.id === id))).toBe(true);
+    expect(dir.ous).toEqual(["Servicos", "Usuarios › GTI"]);
+  });
+
+  it("cnOf tira o nome do DN, com vírgula escapada", () => {
+    expect(cnOf("CN=GG-GTI,OU=Grupos,DC=x")).toBe("GG-GTI");
+    expect(cnOf("CN=Souza\\, Maria,OU=GTI,DC=x")).toBe("Souza, Maria");
   });
 });

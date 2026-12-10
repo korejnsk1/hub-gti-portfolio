@@ -2,14 +2,14 @@ import { prisma } from "../config/prisma.js";
 
 // Configuração do Gerenciamento AD (Configurações › Sistema › Zabbix / AD). Nenhuma senha fica aqui:
 // cada administrador entra com a própria conta do AD na aba de Hosts, e a senha não é guardada.
-// Por enquanto só existe o modo "mock" (diretório de exemplo no navegador); a conexão LDAPS vem depois.
+// Modos: "mock" (diretório de exemplo no navegador) e "ldaps" (login e listagem de usuários no AD, utils/adSessions.js).
 
 const KEYS = {
   mode: "AD_MODE", server: "AD_SERVER", baseDn: "AD_BASE_DN", netbios: "AD_NETBIOS", upnSuffix: "AD_UPN_SUFFIX",
-  usersOu: "AD_USERS_OU", groupsOu: "AD_GROUPS_OU", verifyTls: "AD_VERIFY_TLS", idleMin: "AD_IDLE_MIN",
+  usersOu: "AD_USERS_OU", groupsOu: "AD_GROUPS_OU", verifyTls: "AD_VERIFY_TLS", idleMin: "AD_IDLE_MIN", caCert: "AD_CA_CERT", serverIp: "AD_SERVER_IP",
 };
 
-export const AD_MODES = ["mock"];
+export const AD_MODES = ["mock", "ldaps"];
 export const AD_IDLE_OPTIONS = [5, 10, 15, 30, 60];
 export const AD_DEFAULTS = {
   mode: "mock",
@@ -21,6 +21,8 @@ export const AD_DEFAULTS = {
   groupsOu: "OU=Grupos,DC=orgao,DC=local",
   verifyTls: true,
   idleMin: 15,
+  caCert: "",
+  serverIp: "",
 };
 
 export async function getAdConfig() {
@@ -37,6 +39,8 @@ export async function getAdConfig() {
     groupsOu: db[KEYS.groupsOu] || AD_DEFAULTS.groupsOu,
     verifyTls: db[KEYS.verifyTls] === undefined ? AD_DEFAULTS.verifyTls : db[KEYS.verifyTls] === "true",
     idleMin: AD_IDLE_OPTIONS.includes(idle) ? idle : AD_DEFAULTS.idleMin,
+    caCert: db[KEYS.caCert] ?? AD_DEFAULTS.caCert,
+    serverIp: db[KEYS.serverIp] ?? AD_DEFAULTS.serverIp,
   };
 }
 
@@ -49,5 +53,28 @@ export async function saveAdConfig(patch) {
 
 export const AD_FIELD_LABEL = {
   mode: "modo", server: "servidor", baseDn: "base DN", netbios: "domínio NetBIOS", upnSuffix: "sufixo UPN",
-  usersOu: "OU de usuários", groupsOu: "OU de grupos", verifyTls: "conferir certificado", idleMin: "sessão sem uso",
+  usersOu: "OU de usuários", groupsOu: "OU de grupos", verifyTls: "conferir certificado", idleMin: "sessão sem uso", caCert: "certificado da CA", serverIp: "IP do controlador",
 };
+
+// Quem pode entrar no Gerenciamento AD: ids de usuários do HUB, escolhidos pelos administradores em
+// Sistema › Zabbix / AD. Lista vazia = ninguém entra (fechado por padrão).
+export const AD_ACCESS_KEY = "AD_ALLOWED_USERS";
+
+export function parseAllowedIds(value) {
+  try {
+    const list = JSON.parse(value ?? "[]");
+    return Array.isArray(list) ? [...new Set(list.map(Number).filter((n) => Number.isInteger(n) && n > 0))] : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getAdAllowedIds() {
+  const row = await prisma.configFlag.findUnique({ where: { key: AD_ACCESS_KEY } });
+  return parseAllowedIds(row?.value);
+}
+
+export async function saveAdAllowedIds(ids) {
+  const value = JSON.stringify([...new Set(ids)].sort((a, b) => a - b));
+  await prisma.configFlag.upsert({ where: { key: AD_ACCESS_KEY }, update: { value }, create: { key: AD_ACCESS_KEY, value } });
+}

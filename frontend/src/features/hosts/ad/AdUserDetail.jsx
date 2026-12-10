@@ -30,6 +30,18 @@ export function StateBadges({ user, size = "sm" }) {
   ));
 }
 
+// Só para contas de pessoas: conta de serviço ou interna nunca tem cadastro no HUB
+export function HubBadge({ user, size = "sm" }) {
+  if (user.kind !== "person") return null;
+  const on = !!user.hubUserId;
+  return (
+    <span title={on ? "Tem cadastro ativo no HUB com este CPF" : "Nenhum cadastro ativo no HUB com este CPF"}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 ${size === "xs" ? "text-[10.5px]" : "text-[11px]"} font-semibold uppercase tracking-wide ring-1 ring-inset ${on ? TONE.green : TONE.red}`}>
+      {on ? "Cadastrado" : "Sem cadastro"}
+    </span>
+  );
+}
+
 export function Avatar({ user, size = 40 }) {
   const off = !user.enabled;
   return (
@@ -86,7 +98,8 @@ function MiniAction({ icon: Icon, children, onClick, disabled, title }) {
 
 // ── Diálogos ──────────────────────────────────────────────────────────────────────────────────────
 
-function ResetPasswordDialog({ user, who, onClose, onConfirm }) {
+// onConfirm pode ser assíncrono (AD de verdade): o diálogo espera e, se o AD recusar, mostra o motivo sem fechar
+function ResetPasswordDialog({ user, who, live, onClose, onConfirm }) {
   const locked = !!user.lockedAt;
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
@@ -94,6 +107,8 @@ function ResetPasswordDialog({ user, who, onClose, onConfirm }) {
   const [mustChange, setMustChange] = useState(user.kind === "person");
   const [unlock, setUnlock] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const rules = passwordProblems(pw, { sam: user.sam, name: user.name });
   const ok = passwordOk(pw, { sam: user.sam, name: user.name }) && pw === pw2;
 
@@ -106,12 +121,28 @@ function ResetPasswordDialog({ user, who, onClose, onConfirm }) {
   };
   // A senha nova sai da memória da tela ao fechar ou confirmar
   const close = () => { setPw(""); setPw2(""); onClose(); };
+  const confirm = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await onConfirm({ password: pw, mustChange, unlock: locked && unlock });
+      setPw("");
+      setPw2("");
+    } catch (ex) {
+      setError(ex?.message || "Não foi possível redefinir a senha");
+      setBusy(false);
+    }
+  };
 
   return (
     <BulkDialog title="Redefinir senha" subtitle={`${user.name} · ${who}`} onClose={close}
-      confirmLabel="Redefinir senha" confirmDisabled={!ok}
-      onConfirm={() => { setPw(""); setPw2(""); onConfirm({ mustChange, unlock: locked && unlock }); }}>
+      confirmLabel="Redefinir senha" confirmDisabled={!ok} busy={busy} onConfirm={confirm}>
       <div className="space-y-3">
+        {live && (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:ring-amber-800">
+            Grava no AD de verdade, com a sua conta. A senha atual da pessoa deixa de valer na hora.
+          </p>
+        )}
         <div className="space-y-1">
           <div className="flex items-center justify-between">
             <label className="field-label !mb-0" htmlFor="ad-newpw">Senha nova</label>
@@ -154,19 +185,48 @@ function ResetPasswordDialog({ user, who, onClose, onConfirm }) {
             <span>Desbloquear a conta também</span>
           </label>
         )}
+        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       </div>
     </BulkDialog>
   );
 }
 
-function DisableDialog({ user, who, onClose, onConfirm }) {
+// Confirmação que pode esperar o AD: fica aberta e mostra o motivo se ele recusar
+function useAsyncConfirm(onConfirm) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const run = async (payload) => {
+    setBusy(true);
+    setError("");
+    try {
+      await onConfirm(payload);
+    } catch (ex) {
+      setError(ex?.message || "O AD recusou a alteração");
+      setBusy(false);
+    }
+  };
+  return { busy, error, run };
+}
+
+export const DISABLE_CONFIRM_WORD = "DESATIVAR";
+
+function DisableDialog({ user, who, live, onClose, onConfirm }) {
   const [reason, setReason] = useState("");
-  const [move, setMove] = useState(user.kind === "person");
+  const [move, setMove] = useState(user.kind === "person" && !live);
+  const [typed, setTyped] = useState("");
+  const { busy, error, run } = useAsyncConfirm(onConfirm);
+  const typedOk = !live || typed.trim().toUpperCase() === DISABLE_CONFIRM_WORD;
   return (
-    <BulkDialog danger title="Desabilitar conta" subtitle={`${user.name} · ${who}`} onClose={onClose}
-      confirmLabel="Desabilitar" confirmDisabled={reason.trim().length < 5} onConfirm={() => onConfirm({ reason: reason.trim(), move })}>
+    <BulkDialog danger title={live ? "Desativar conta" : "Desabilitar conta"} subtitle={`${user.name} · ${who}`} onClose={onClose} busy={busy}
+      confirmLabel={live ? "Desativar no AD" : "Desabilitar"} confirmDisabled={reason.trim().length < 5 || !typedOk}
+      onConfirm={() => run({ reason: reason.trim(), move, confirm: typed.trim() })}>
       <div className="space-y-3">
         <p className="text-sm text-slate-600 dark:text-gray-300">A pessoa não consegue mais entrar nos computadores, no e-mail nem nos sistemas que usam o AD. Grupos e dados continuam na conta.</p>
+        {live && (
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800 ring-1 ring-inset ring-red-200 dark:bg-red-900/20 dark:text-red-300 dark:ring-red-900">
+            Grava no AD de verdade, com a sua conta, e vale na hora (sessões já abertas no Windows caem no próximo bloqueio ou logon).
+          </p>
+        )}
         {user.kind !== "person" && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:ring-amber-800">
             Conta de serviço: o que depende dela para de funcionar.
@@ -176,19 +236,30 @@ function DisableDialog({ user, who, onClose, onConfirm }) {
           <label className="field-label" htmlFor="ad-reason">Motivo *</label>
           <textarea id="ad-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="Ex.: desligamento, afastamento, conta sem uso" className="field-input resize-none" />
         </div>
-        <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-gray-200">
-          <input type="checkbox" checked={move} onChange={(e) => setMove(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600" />
-          <span>Mover para a OU <span className="font-mono text-xs">Usuarios › Desabilitados</span></span>
-        </label>
+        {live ? (
+          <div className="space-y-1">
+            <label className="field-label" htmlFor="ad-confirm">Digite <span className="font-mono font-semibold">{DISABLE_CONFIRM_WORD}</span> para confirmar</label>
+            <input id="ad-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false}
+              className="field-input font-mono uppercase" placeholder={DISABLE_CONFIRM_WORD} />
+          </div>
+        ) : (
+          <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-gray-200">
+            <input type="checkbox" checked={move} onChange={(e) => setMove(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600" />
+            <span>Mover para a OU <span className="font-mono text-xs">Usuarios › Desabilitados</span></span>
+          </label>
+        )}
+        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       </div>
     </BulkDialog>
   );
 }
 
 function SimpleConfirm({ title, user, who, text, confirmLabel, danger, onClose, onConfirm }) {
+  const { busy, error, run } = useAsyncConfirm(onConfirm);
   return (
-    <BulkDialog danger={danger} title={title} subtitle={`${user.name} · ${who}`} onClose={onClose} confirmLabel={confirmLabel} onConfirm={onConfirm}>
+    <BulkDialog danger={danger} title={title} subtitle={`${user.name} · ${who}`} onClose={onClose} confirmLabel={confirmLabel} busy={busy} onConfirm={() => run()}>
       <p className="text-sm text-slate-600 dark:text-gray-300">{text}</p>
+      {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
     </BulkDialog>
   );
 }
@@ -273,7 +344,9 @@ function EditDialog({ user, onClose, onConfirm }) {
 
 // ── Ficha ─────────────────────────────────────────────────────────────────────────────────────────
 
-export default function AdUserDetail({ user, directory, me, cfg, hubUser, onAct, onOpenGroup, onOpenHubUser, onClose }) {
+// readOnly (modo "ldaps"): das ações só fica "Redefinir senha", que grava no AD de verdade; sem "Mais ações",
+// e os grupos não levam para a aba Grupos
+export default function AdUserDetail({ user, directory, me, cfg, hubUser, onAct, onOpenGroup, onOpenHubUser, onClose, readOnly = false }) {
   const [dialog, setDialog] = useState(null);
   const [tab, setTab] = useState("conta");
   const s = accountState(user);
@@ -281,6 +354,7 @@ export default function AdUserDetail({ user, directory, me, cfg, hubUser, onAct,
   const groups = user.memberOf.map((id) => directory.groups.find((g) => g.id === id)).filter(Boolean);
   const manager = user.managerId ? directory.users.find((u) => u.id === user.managerId) : null;
   const run = (action, payload) => { setDialog(null); onAct(user.id, action, payload); };
+  const runAsync = async (action, payload) => { await onAct(user.id, action, payload); setDialog(null); };
   const who = `${cfg.netbios}\\${loginLabel(user.sam)}`;
   const uac = uacOf(user);
 
@@ -291,21 +365,31 @@ export default function AdUserDetail({ user, directory, me, cfg, hubUser, onAct,
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold text-slate-900 dark:text-gray-100">{user.name}</h2>
           <p className="truncate font-mono text-xs text-slate-500 dark:text-gray-400">{who}</p>
-          <div className="mt-1 flex flex-wrap gap-1"><StateBadges user={user} /></div>
+          <div className="mt-1 flex flex-wrap gap-1"><HubBadge user={user} /><StateBadges user={user} /></div>
         </div>
         <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-white/10 dark:hover:text-gray-200"><X size={16} /></button>
       </header>
 
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ações principais">
+      {readOnly && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ações">
+          <ActionButton icon={KeyRound} tone="primary" onClick={() => setDialog("reset")} disabled={self}
+            title={self ? "Para trocar a sua própria senha, use Ctrl+Alt+Del no Windows" : undefined}>Redefinir senha</ActionButton>
+          {s.enabled
+            ? <ActionButton icon={Ban} tone="danger" onClick={() => setDialog("disable")} disabled={self || user.kind === "builtin"}
+                title={self ? "Você não pode desativar a sua própria conta" : user.kind === "builtin" ? "Conta interna do Windows: não é desativada por aqui" : undefined}>Desativar conta</ActionButton>
+            : <ActionButton icon={UserCheck} onClick={() => setDialog("enable")} disabled={self}>Reativar conta</ActionButton>}
+        </div>
+      )}
+      {!readOnly && <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ações principais">
         <ActionButton icon={KeyRound} tone="primary" onClick={() => setDialog("reset")}>Redefinir senha</ActionButton>
         {s.locked && <ActionButton icon={LockOpen} onClick={() => setDialog("unlock")}>Desbloquear</ActionButton>}
         {s.enabled
           ? <ActionButton icon={Ban} tone="danger" onClick={() => setDialog("disable")} disabled={self} title={self ? "Você não pode desabilitar a própria conta" : undefined}>Desabilitar</ActionButton>
           : <ActionButton icon={UserCheck} onClick={() => setDialog("enable")}>Habilitar</ActionButton>}
-      </div>
+      </div>}
 
       <div className="flex gap-1 border-b border-slate-200 text-sm dark:border-gray-700" role="tablist">
-        {[["conta", "Conta"], ["grupos", `Grupos (${groups.length})`], ["acoes", "Mais ações"], ["atributos", "Atributos"]].map(([k, label]) => (
+        {[["conta", "Conta"], ["grupos", `Grupos (${groups.length})`], ["acoes", "Mais ações"], ["atributos", "Atributos"]].filter(([k]) => !readOnly || k !== "acoes").map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={`-mb-px border-b-2 px-2.5 pb-2 pt-1 font-medium transition ${tab === k ? "border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300" : "border-transparent text-slate-500 hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200"}`}>
             {label}
@@ -332,9 +416,9 @@ export default function AdUserDetail({ user, directory, me, cfg, hubUser, onAct,
           </Section>
           <Section title="Último acesso">
             <Row label="Logon">{user.lastLogon ? fmt(user.lastLogon) : "Nunca entrou"}</Row>
-            <Row label="Computador" mono>{user.lastLogonComputer}</Row>
+            {!readOnly && <Row label="Computador" mono>{user.lastLogonComputer}</Row>}
           </Section>
-          <Section title="Contato e cargo" action={<button type="button" onClick={() => setDialog("edit")} className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"><Pencil size={11} /> Editar</button>}>
+          <Section title="Contato e cargo" action={readOnly ? null : <button type="button" onClick={() => setDialog("edit")} className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"><Pencil size={11} /> Editar</button>}>
             <Row label="E-mail">{user.mail ? <span className="inline-flex items-center gap-1"><Mail size={12} className="text-slate-400" /> {user.mail}</span> : null}</Row>
             <Row label="Telefone">{user.phone ? <span className="inline-flex items-center gap-1"><Phone size={12} className="text-slate-400" /> {user.phone}</span> : null}</Row>
             <Row label="Cargo">{user.title}</Row>
@@ -352,12 +436,19 @@ export default function AdUserDetail({ user, directory, me, cfg, hubUser, onAct,
 
       {tab === "grupos" && (
         <div className="space-y-3">
-          <div className="flex justify-end">
-            <ActionButton icon={Plus} onClick={() => setDialog("addGroup")}>Adicionar a grupo</ActionButton>
-          </div>
+          {!readOnly && (
+            <div className="flex justify-end">
+              <ActionButton icon={Plus} onClick={() => setDialog("addGroup")}>Adicionar a grupo</ActionButton>
+            </div>
+          )}
           {groups.length === 0 && <p className="py-4 text-center text-sm text-slate-500 dark:text-gray-400">Não está em nenhum grupo.</p>}
           <ul className="space-y-1">
-            {groups.map((g) => (
+            {groups.map((g) => (readOnly ? (
+              <li key={g.id} className="rounded-lg bg-slate-50 px-2.5 py-2 dark:bg-gray-800/60">
+                <span className="block truncate text-sm font-medium text-slate-800 dark:text-gray-100">{g.name}</span>
+                <span className="block truncate text-xs text-slate-500 dark:text-gray-400">{g.ou || g.dn}</span>
+              </li>
+            ) : (
               <li key={g.id} className="flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2 dark:bg-gray-800/60">
                 <button type="button" onClick={() => onOpenGroup(g.id)} className="min-w-0 flex-1 text-left">
                   <span className="block truncate text-sm font-medium text-slate-800 hover:underline dark:text-gray-100">{g.name}</span>
@@ -366,7 +457,7 @@ export default function AdUserDetail({ user, directory, me, cfg, hubUser, onAct,
                 <button type="button" onClick={() => setDialog({ removeGroup: g })} aria-label={`Tirar de ${g.name}`} title="Tirar do grupo"
                   className="rounded-md p-1.5 text-slate-400 hover:bg-white hover:text-red-600 dark:hover:bg-gray-900 dark:hover:text-red-400"><X size={14} /></button>
               </li>
-            ))}
+            )))}
           </ul>
         </div>
       )}
@@ -395,11 +486,11 @@ export default function AdUserDetail({ user, directory, me, cfg, hubUser, onAct,
             ["displayName", user.name],
             ["mail", user.mail],
             ["userAccountControl", `${uac} (${uacFlags(uac).join(", ")})`],
-            ["pwdLastSet", fileTime(user.pwdLastSet)],
-            ["lastLogonTimestamp", fileTime(user.lastLogon)],
-            ["lockoutTime", fileTime(user.lockedAt)],
+            ["pwdLastSet", user.raw?.pwdLastSet ?? fileTime(user.pwdLastSet)],
+            ["lastLogonTimestamp", user.raw?.lastLogonTimestamp ?? fileTime(user.lastLogon)],
+            ["lockoutTime", user.raw?.lockoutTime ?? fileTime(user.lockedAt)],
             ["badPwdCount", String(user.badPwdCount)],
-            ["accountExpires", user.accountExpires ? fileTime(user.accountExpires) : "9223372036854775807"],
+            ["accountExpires", user.raw?.accountExpires ?? (user.accountExpires ? fileTime(user.accountExpires) : "9223372036854775807")],
             ["memberOf", groups.map((g) => g.dn).join("\n") || "—"],
           ].map(([k, v]) => (
             <div key={k} className="grid grid-cols-[9.5rem_minmax(0,1fr)] gap-2">
@@ -410,9 +501,16 @@ export default function AdUserDetail({ user, directory, me, cfg, hubUser, onAct,
         </dl>
       )}
 
-      {dialog === "reset" && <ResetPasswordDialog user={user} who={who} onClose={() => setDialog(null)} onConfirm={(p) => run("reset", p)} />}
-      {dialog === "disable" && <DisableDialog user={user} who={who} onClose={() => setDialog(null)} onConfirm={(p) => run("disable", p)} />}
-      {dialog === "enable" && <SimpleConfirm who={who} title="Habilitar conta" user={user} confirmLabel="Habilitar" text="A conta volta a entrar nos computadores e sistemas. Confira os grupos e, se for o caso, redefina a senha." onClose={() => setDialog(null)} onConfirm={() => run("enable")} />}
+      {dialog === "reset" && (
+        <ResetPasswordDialog user={user} who={who} live={readOnly} onClose={() => setDialog(null)}
+          onConfirm={async (p) => { await onAct(user.id, "reset", p); setDialog(null); }} />
+      )}
+      {dialog === "disable" && <DisableDialog user={user} who={who} live={readOnly} onClose={() => setDialog(null)} onConfirm={(p) => runAsync("disable", p)} />}
+      {dialog === "enable" && (
+        <SimpleConfirm who={who} title={readOnly ? "Reativar conta" : "Habilitar conta"} user={user} confirmLabel={readOnly ? "Reativar no AD" : "Habilitar"}
+          text={`A conta volta a entrar nos computadores e sistemas.${readOnly ? " Grava no AD de verdade, com a sua conta." : ""} Confira os grupos e, se for o caso, redefina a senha.`}
+          onClose={() => setDialog(null)} onConfirm={() => runAsync("enable")} />
+      )}}
       {dialog === "unlock" && <SimpleConfirm who={who} title="Desbloquear conta" user={user} confirmLabel="Desbloquear" text={`Bloqueada desde ${fmt(user.lockedAt)} por ${user.badPwdCount} senhas erradas. A senha continua a mesma.`} onClose={() => setDialog(null)} onConfirm={() => run("unlock")} />}
       {dialog === "mustChange" && <SimpleConfirm who={who} title="Exigir troca de senha" user={user} confirmLabel="Exigir troca" text="No próximo logon o Windows pede uma senha nova antes de entrar." onClose={() => setDialog(null)} onConfirm={() => run("mustChange")} />}
       {dialog === "neverExpires" && <SimpleConfirm who={who} title={user.pwdNeverExpires ? "Senha volta a expirar" : "Senha nunca expira"} user={user} confirmLabel="Confirmar" text={user.pwdNeverExpires ? "A senha passa a seguir a política do domínio (troca a cada 90 dias)." : "Recomendado só para contas de serviço: a senha deixa de expirar."} onClose={() => setDialog(null)} onConfirm={() => run("neverExpires", !user.pwdNeverExpires)} />}

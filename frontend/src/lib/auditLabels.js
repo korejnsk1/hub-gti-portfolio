@@ -29,6 +29,10 @@ export const ACTION_LABELS = {
   ZABBIX_CONFIG:          "Zabbix: configuração alterada",
   SWITCH_WEB_CONFIG:      "Switches pela web: configuração alterada",
   AD_CONFIG:              "AD: configuração alterada",
+  AD_LOGIN:               "AD: entrada no Gerenciamento AD",
+  AD_PASSWORD_RESET:      "AD: senha redefinida",
+  AD_ACCOUNT_STATE:       "AD: conta desativada/reativada",
+  AD_ACCESS:              "AD: lista de quem pode entrar",
   DISCORD_LINK:           "Discord: conta vinculada/desvinculada",
   // SLA
   SLA_POLICY:             "SLA: política alterada",

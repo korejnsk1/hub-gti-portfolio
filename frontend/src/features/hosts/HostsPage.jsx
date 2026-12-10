@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle, Building2, ChevronsDownUp, ChevronsUpDown, Eye, LayoutGrid, Layers, Maximize2, Minimize2, Network, Palette, RefreshCw, Search,
-  Settings, Tv, Wifi, X,
+  Settings, ShieldOff, Tv, Wifi, X,
 } from "lucide-react";
 import Segmented from "../../components/kit/Segmented";
 import UserInfoModal from "../../components/UserInfoModal";
+import { Spinner } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { useSidebar } from "../../context/SidebarContext";
 import { useToast } from "../../context/ToastContext";
@@ -24,7 +25,7 @@ import NetworkMap, { Overlay } from "./NetworkMap";
 import FloatingCard from "./FloatingCard";
 import { GroupForm, GroupList } from "./GroupsPanel";
 import { NetworkForm, NetworkList } from "./NetworksPanel";
-import HostsTabs, { HOSTS_TABS, useHostsTab } from "./HostsTabs";
+import HostsTabs, { useAdAllowed, useHostsTab, useHostsTabList } from "./HostsTabs";
 import AdManagement from "./ad/AdManagement";
 
 // Computadores que pedem atenção: um botão por máquina, que abre o detalhe dela
@@ -358,6 +359,7 @@ export default function HostsPage() {
 // O AD não depende do Zabbix: a aba abre mesmo com o Zabbix fora ou sem configuração
 function AdPage() {
   const [openUserId, setOpenUserId] = useState(null);
+  const { loaded, allowed } = useAdAllowed();
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <main className="mx-auto max-w-[1500px] space-y-4 p-4 md:p-6">
@@ -366,7 +368,20 @@ function AdPage() {
           <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">Contas e grupos do Active Directory.</p>
         </div>
         <HostsTabs />
-        <AdManagement onOpenHubUser={setOpenUserId} />
+        {!loaded ? (
+          <div className="flex justify-center py-16"><Spinner className="h-8 w-8" /></div>
+        ) : allowed ? (
+          <AdManagement onOpenHubUser={setOpenUserId} />
+        ) : (
+          <div className="card flex flex-col items-center gap-2 px-6 py-12 text-center">
+            <ShieldOff size={28} className="text-slate-300 dark:text-gray-600" />
+            <p className="font-medium text-slate-800 dark:text-gray-100">Você não tem acesso ao Gerenciamento AD</p>
+            <p className="max-w-md text-sm text-slate-500 dark:text-gray-400">
+              Só as pessoas escolhidas pelos administradores entram aqui. A lista fica em{" "}
+              <Link to="/painel/sistema?tab=zabbix" className="font-medium text-brand-600 hover:underline dark:text-brand-400">Sistema › Zabbix / AD</Link>.
+            </p>
+          </div>
+        )}
       </main>
       {openUserId && <UserInfoModal userId={openUserId} onClose={() => setOpenUserId(null)} />}
     </div>
@@ -414,6 +429,7 @@ function HostsView({ hosts, alerts, problems, notify, serverSeen, center, server
   const auth = useAuth();
   const userId = auth?.user?.id ?? null;
   const [, setTab] = useHostsTab();
+  const tabList = useHostsTabList();
   const { groups, call } = useHostGroups(serverGroups, hosts);
   // ORGAO → switch → grupos de setor → computadores (o switch entra no mapa como uma "rede")
   const layout = useMemo(() => mapLayout(groups, switches, hosts, networks), [groups, switches, hosts, networks]);
@@ -729,7 +745,7 @@ function HostsView({ hosts, alerts, problems, notify, serverSeen, center, server
           /* A faixa do topo não pega cliques: só os controles dentro dela, para o mapa seguir arrastável */
           <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2">
             <Overlay className="!static pointer-events-auto flex max-w-full flex-wrap items-center gap-2 rounded-xl bg-white/95 p-2 shadow-lg ring-1 ring-slate-200 dark:bg-gray-900/95 dark:ring-gray-700">
-              <Segmented options={HOSTS_TABS.map((t) => ({ key: t.key, label: t.label }))} value="mapa" onChange={setTab} />
+              {tabList.length > 1 && <Segmented options={tabList.map((t) => ({ key: t.key, label: t.label }))} value="mapa" onChange={setTab} />}
               <SearchBox value={search} onChange={setSearch} onEnter={goToNextMatch} onClear={clearSearch} className="w-64"
                 result={searching ? { count: listed.length, total: hosts.length } : null} />
               <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-gray-300" title="Pinta cada computador por um critério; a legenda fica no canto de baixo">

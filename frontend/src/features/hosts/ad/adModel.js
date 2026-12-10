@@ -1,5 +1,5 @@
-// Regras puras do Gerenciamento AD (por enquanto sobre o diretório de exemplo de adMock.js).
-// Quando a API LDAPS existir, ela devolve os usuários neste mesmo formato.
+// Regras puras do Gerenciamento AD: valem para o diretório de exemplo (adMock.js) e para a lista que
+// vem do AD no modo "ldaps" (GET /ad/users, montada por fromAdUsers).
 
 // Mesmo padrão de backend/src/utils/adConfig.js (AD_DEFAULTS): vale até a configuração salva chegar
 export const AD_DEFAULT_CONFIG = {
@@ -21,14 +21,18 @@ const DAY = 86400000;
 
 const fold = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+// Conta vinda do AD traz pwdExpired/pwdExpiresAt calculados pelo próprio domínio; o exemplo usa 90 dias
 export function accountState(u, now = Date.now()) {
+  const fromAd = u.pwdExpired !== undefined;
   const pwdAge = u.pwdLastSet ? now - Date.parse(u.pwdLastSet) : Infinity;
-  const pwdExpiresAt = u.pwdNeverExpires || !u.pwdLastSet ? null : Date.parse(u.pwdLastSet) + PASSWORD_MAX_AGE_DAYS * DAY;
+  const pwdExpiresAt = fromAd
+    ? (u.pwdExpiresAt ? Date.parse(u.pwdExpiresAt) : null)
+    : u.pwdNeverExpires || !u.pwdLastSet ? null : Date.parse(u.pwdLastSet) + PASSWORD_MAX_AGE_DAYS * DAY;
   const accountExpired = !!u.accountExpires && Date.parse(u.accountExpires) <= now;
   return {
     enabled: !!u.enabled,
     locked: !!u.lockedAt,
-    pwdExpired: !u.pwdNeverExpires && !u.mustChangePwd && pwdAge > PASSWORD_MAX_AGE_DAYS * DAY,
+    pwdExpired: !u.pwdNeverExpires && !u.mustChangePwd && (fromAd ? !!u.pwdExpired : pwdAge > PASSWORD_MAX_AGE_DAYS * DAY),
     mustChange: !!u.mustChangePwd,
     pwdExpiresAt: pwdExpiresAt ? new Date(pwdExpiresAt).toISOString() : null,
     accountExpired,
@@ -141,6 +145,7 @@ const UAC_BITS = [
 ];
 
 export function uacOf(u) {
+  if (Number.isInteger(u.uac)) return u.uac;
   let v = 0x200;
   if (!u.enabled) v |= 0x2;
   if (u.pwdNeverExpires) v |= 0x10000;
@@ -154,4 +159,37 @@ export const uacFlags = (v) => UAC_BITS.filter(([bit]) => (v & bit) === bit).map
 export function fileTime(iso) {
   if (!iso) return "0";
   return `${Date.parse(iso) + 11644473600000}0000`;
+}
+
+// "CN=GG-GTI,OU=Grupos,DC=orgao,DC=local" → "GG-GTI"
+export function cnOf(dn) {
+  const m = /^CN=((?:[^,\\]|\\.)+)/i.exec(String(dn ?? ""));
+  return m ? m[1].replace(/\\(.)/g, "$1") : String(dn ?? "");
+}
+
+// Lista do GET /ad/users → diretório da tela (mesmo formato de buildDirectory em adMock.js). Os grupos saem
+// do memberOf de cada conta (sem consulta a mais); o cadastro do HUB é casado pelo CPF do login.
+export function fromAdUsers(adUsers = [], hubUsers = []) {
+  const hubByCpf = new Map(hubUsers.map((h) => [String(h.cpf ?? "").replace(/\D/g, ""), h.id]).filter(([cpf]) => cpf.length === 11));
+  const ids = new Set(adUsers.map((u) => u.id));
+  const groupsByDn = new Map();
+  const users = adUsers.map((u) => {
+    for (const dn of u.memberOf ?? []) {
+      const key = dn.toLowerCase();
+      if (!groupsByDn.has(key)) groupsByDn.set(key, { id: key, name: cnOf(dn), dn, ou: ouPath(dn), description: "", type: null, scope: null, members: [] });
+      groupsByDn.get(key).members.push(u.id);
+    }
+    return {
+      ...u,
+      ou: ouPath(u.dn),
+      hubUserId: hubByCpf.get(String(u.sam ?? "").replace(/\D/g, "")) ?? null,
+      managerId: u.manager && ids.has(u.manager) ? u.manager : null,
+      memberOf: (u.memberOf ?? []).map((dn) => dn.toLowerCase()),
+      role: null,
+    };
+  });
+  users.sort((a, b) => (a.kind === "person" ? 0 : 1) - (b.kind === "person" ? 0 : 1) || a.name.localeCompare(b.name));
+  const groups = [...groupsByDn.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const ous = [...new Set(users.map((u) => u.ou))].sort((a, b) => a.localeCompare(b));
+  return { users, groups, ous };
 }

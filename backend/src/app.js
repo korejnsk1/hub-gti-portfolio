@@ -22,7 +22,7 @@ export function createApp() {
   app.use(cors({
     origin: process.env.CORS_ORIGIN || "*",
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-AD-Session"],
     credentials: true,
   }));
   app.use(cookieParser());
