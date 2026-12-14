@@ -177,6 +177,7 @@ model User {
   cannedReplies      CannedReply[]
   notifications      Notification[]
   resolvedRequests   PasswordResetRequest[] @relation("ResolvedRequests")
+  backupRequests     BackupRequest[]
   createdWorkOrders  WorkOrder[]      @relation("OsCreator")
   authorizedWorkOrders WorkOrder[]    @relation("OsAuthorizer")
   deliveryRecipientFor WorkOrder[]    @relation("OsRecipient")
@@ -1460,6 +1461,27 @@ model HostSwitchSeen {
   seenAt   DateTime
 }
 
+enum BackupRequestStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+  EXPIRED
+}
+
+model BackupRequest {
+  id            Int                 @id @default(autoincrement())
+  target        String?             @db.VarChar(40) // null = todos os destinos
+  status        BackupRequestStatus @default(PENDING)
+  requestedById Int
+  requestedBy   User                @relation(fields: [requestedById], references: [id])
+  requestedAt   DateTime            @default(now())
+  claimedAt     DateTime?
+  finishedAt    DateTime?
+
+  @@index([status, requestedAt])
+}
+
 enum BackupRunStatus {
   SUCCESS
   FAILED
@@ -1477,6 +1499,8 @@ model BackupRun {
   fileName    String?         @db.VarChar(160)
   message     String?         @db.Text
   host        String?         @db.VarChar(80)
+  forced      Boolean         @default(false)
+  requestId   Int?
   createdAt   DateTime        @default(now())
 
   @@index([target, finishedAt])

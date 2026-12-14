@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatDuration, formatFinishedAt, relativeTime, sizeChange } from "./backupView";
+import {
+  activeRequest, expiredNotice, formatBytes, formatDuration, formatFinishedAt, isBusy,
+  relativeTime, requestLabel, sizeChange, trackRequests,
+} from "./backupView";
 
 describe("formatBytes", () => {
   it("exibe tamanhos em unidades binárias com vírgula decimal", () => {
@@ -71,5 +74,62 @@ describe("horário do último backup bom", () => {
   it("não mostra tempo decorrido para datas ausentes ou inválidas", () => {
     expect(relativeTime(null, finishedAt)).toBe("—");
     expect(relativeTime("inválida", finishedAt)).toBe("—");
+  });
+});
+
+describe("pedidos de backup", () => {
+  const timeZone = "America/Manaus";
+  const requestedAt = "2026-12-14T13:05:00Z";
+  const hub = { target: "hub-gti", label: "HUB GTi", lastRun: null, lastSuccess: null };
+  const rh = { target: "orgao-rh", label: "ORGAO RH", lastSuccess: { finishedAt: requestedAt } };
+  const single = { id: 1, target: hub.target, status: "PENDING", requestedAt };
+  const all = { ...single, id: 2, target: null };
+
+  it("ocupa só o banco pedido, sem bloquear a ação de todos", () => {
+    expect(isBusy(hub.target, [single])).toBe(true);
+    expect(isBusy(rh.target, [single])).toBe(false);
+    expect(isBusy(null, [single])).toBe(false);
+    expect(isBusy(hub.target, [])).toBe(false);
+  });
+
+  it("ocupa todos com pedido global e exibe primeiro o que está rodando", () => {
+    const running = { ...single, status: "RUNNING" };
+    expect(isBusy(null, [all])).toBe(true);
+    expect(isBusy(rh.target, [all])).toBe(true);
+    expect(activeRequest(hub.target, [all, running])).toBe(running);
+    expect(requestLabel(single.status)).toBe("Aguardando o servidor…");
+    expect(requestLabel(running.status)).toBe("Fazendo backup…");
+  });
+
+  it("avisa no fuso do agendamento enquanto algum banco do pedido não teve sucesso", () => {
+    const notice = "O servidor não respondeu ao pedido de backup de 09:05. Verifique se o agendador do servidor (orgao-db-backup-poll.timer) está ativo.";
+    expect(expiredNotice(null, [hub], timeZone)).toBeNull();
+    expect(expiredNotice(all, [hub, rh], timeZone)).toBe(notice);
+    expect(expiredNotice(single, [hub, rh], timeZone)).toBe(notice);
+    expect(expiredNotice({ ...single, target: rh.target }, [hub, rh], timeZone)).toBeNull();
+    const older = { ...hub, lastSuccess: { finishedAt: "2026-12-14T08:00:00-04:00" } };
+    expect(expiredNotice(single, [older], timeZone)).toBe(notice);
+    expect(expiredNotice(all, [rh, { ...hub, lastSuccess: { finishedAt: "2026-12-14T10:00:00-04:00" } }], timeZone)).toBeNull();
+  });
+
+  it("notifica cada resultado só ao sumir o pedido, mesmo com execuções em etapas", () => {
+    const { tracking } = trackRequests([], { requests: [all], targets: [hub, rh] });
+    const success = { ...hub, lastRun: { status: "SUCCESS", finishedAt: "2026-12-14T13:06:00Z" } };
+    const failure = { ...rh, lastRun: { status: "FAILED", finishedAt: "2026-12-14T13:07:00Z" } };
+    const partial = trackRequests(tracking, { requests: [all], targets: [success, rh] });
+    expect(partial.results).toEqual([]);
+    const done = trackRequests(partial.tracking, { requests: [], targets: [success, failure] });
+    expect(done.results).toEqual([
+      { type: "success", message: "Backup do HUB GTi concluído" },
+      { type: "error", message: "Backup do ORGAO RH falhou" },
+    ]);
+    expect(trackRequests(done.tracking, { requests: [], targets: [success, failure] }).results).toEqual([]);
+  });
+
+  it("não atribui ao pedido uma execução inalterada ou de outro banco", () => {
+    const previous = { ...hub, lastRun: { status: "SUCCESS", finishedAt: requestedAt } };
+    const { tracking } = trackRequests([], { requests: [single], targets: [previous, rh] });
+    const targets = [previous, { ...rh, lastRun: previous.lastRun }];
+    expect(trackRequests(tracking, { requests: [], targets }).results).toEqual([]);
   });
 });

@@ -11,7 +11,7 @@ export async function saveBackupRun(data, cutoff) {
 export async function listBackupRuns(since) {
   // O último sucesso pode estar fora do calendário mesmo quando há falhas recentes.
   return prisma.$queryRaw`
-    SELECT id, target, label, status, startedAt, finishedAt, sizeBytes, durationSec, fileName, message, host
+    SELECT id, target, label, status, startedAt, finishedAt, sizeBytes, durationSec, fileName, message, host, forced
     FROM (
       SELECT BackupRun.*,
         ROW_NUMBER() OVER (PARTITION BY target ORDER BY finishedAt DESC, id DESC) AS posTarget,

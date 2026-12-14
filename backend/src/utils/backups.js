@@ -17,8 +17,8 @@ function stateOf(last, now) {
   return "ok";
 }
 
-function details({ finishedAt, sizeBytes, durationSec, fileName }) {
-  return { finishedAt, sizeBytes: sizeBytes == null ? null : Number(sizeBytes), durationSec, fileName };
+function details({ finishedAt, sizeBytes, durationSec, fileName, forced }) {
+  return { finishedAt, sizeBytes: sizeBytes == null ? null : Number(sizeBytes), durationSec, fileName, forced: Boolean(forced) };
 }
 
 export function summarizeBackups(runs, now, { days = BACKUP_DAYS } = {}) {
@@ -38,7 +38,7 @@ export function summarizeBackups(runs, now, { days = BACKUP_DAYS } = {}) {
     const info = details(run);
     group.lastRun ??= { status, startedAt, ...info, message, host };
     if (status === "SUCCESS") group.lastSuccess ??= info;
-    if (!group.byDay.has(date)) group.byDay.set(date, { status, sizeBytes: info.sizeBytes });
+    if (!group.byDay.has(date)) group.byDay.set(date, { status, sizeBytes: info.sizeBytes, forced: info.forced });
   }
 
   return Array.from(groups, ([target, { label, lastRun = null, lastSuccess = null, byDay }]) => ({

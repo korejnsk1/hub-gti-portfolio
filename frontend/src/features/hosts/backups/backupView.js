@@ -5,6 +5,52 @@ const DROP_LIMIT_PCT = 30;
 const MINUTE_MS = 60_000;
 export const RUN_SUCCESS = "SUCCESS";
 export const RUN_FAILED = "FAILED";
+export const REQUEST_RUNNING = "RUNNING";
+const REQUEST_LABELS = {
+  PENDING: "Aguardando o servidor…",
+  [REQUEST_RUNNING]: "Fazendo backup…",
+};
+
+function covers(request, target) {
+  return request.target === null || request.target === target;
+}
+
+export function activeRequest(target, requests) {
+  const matching = requests.filter((request) => covers(request, target));
+  return matching.find((request) => request.status === REQUEST_RUNNING) ?? matching[0];
+}
+
+export function isBusy(target, requests) {
+  return requests.some((request) => covers(request, target));
+}
+
+export function requestLabel(status) {
+  return REQUEST_LABELS[status];
+}
+
+export function expiredNotice(lastExpired, targets, timeZone) {
+  if (!lastExpired) return null;
+  const missed = targets.some(({ target, lastSuccess }) => covers(lastExpired, target)
+    && (!lastSuccess || Date.parse(lastSuccess.finishedAt) < Date.parse(lastExpired.requestedAt)));
+  if (!missed) return null;
+  return `O servidor não respondeu ao pedido de backup de ${formatTime(lastExpired.requestedAt, timeZone)}. Verifique se o agendador do servidor (orgao-db-backup-poll.timer) está ativo.`;
+}
+
+export function trackRequests(previous, { requests, targets }) {
+  // Em um pedido de todos, um banco pode terminar vários ciclos antes dos demais.
+  const tracking = requests.map((request) => previous.find(({ id }) => id === request.id) ?? {
+    id: request.id,
+    before: Object.fromEntries(targets.filter(({ target }) => covers(request, target))
+      .map(({ target, lastRun }) => [target, lastRun?.finishedAt])),
+  });
+  const ended = previous.filter(({ id }) => !requests.some((request) => request.id === id));
+  const results = targets.filter(({ target, lastRun }) => lastRun && ended.some(({ before }) =>
+    Object.hasOwn(before, target) && before[target] !== lastRun.finishedAt))
+    .map(({ label, lastRun }) => lastRun.status === RUN_SUCCESS
+      ? { type: "success", message: `Backup do ${label} concluído` }
+      : { type: "error", message: `Backup do ${label} falhou` });
+  return { tracking, results };
+}
 
 function validMeasure(value) {
   return Number.isFinite(value) && value >= 0;
@@ -31,11 +77,13 @@ export function sizeChange(days) {
   return { pct: Math.round(change), alarming: change < -DROP_LIMIT_PCT };
 }
 
+export function formatTime(value, timeZone) {
+  return new Date(value).toLocaleTimeString("pt-BR", { timeZone, hour: "2-digit", minute: "2-digit" });
+}
+
 export function formatFinishedAt(value, timeZone) {
-  const date = new Date(value);
-  const day = date.toLocaleDateString("pt-BR", { timeZone, day: "2-digit", month: "2-digit" });
-  const time = date.toLocaleTimeString("pt-BR", { timeZone, hour: "2-digit", minute: "2-digit" });
-  return `${day} ${time}`;
+  const day = new Date(value).toLocaleDateString("pt-BR", { timeZone, day: "2-digit", month: "2-digit" });
+  return `${day} ${formatTime(value, timeZone)}`;
 }
 
 export function relativeTime(value, now = Date.now()) {

@@ -4,8 +4,10 @@ import { prisma } from "../config/prisma.js";
 // Sem linha no ConfigFlag = desligado.
 export const HOSTS_ENABLED_FLAG = "HOSTS_ENABLED";
 
-export async function hostsEnabled() {
-  const flag = await prisma.configFlag.findUnique({ where: { key: HOSTS_ENABLED_FLAG } });
+export async function hostsEnabled({ lockIn } = {}) {
+  const flag = lockIn
+    ? (await lockIn.$queryRaw`SELECT value FROM ConfigFlag WHERE \`key\` = ${HOSTS_ENABLED_FLAG} FOR UPDATE`)[0]
+    : await prisma.configFlag.findUnique({ where: { key: HOSTS_ENABLED_FLAG } });
   return flag?.value === "true";
 }
 

@@ -6,7 +6,7 @@ function run(finishedAt, changes = {}) {
   return {
     target: "hub-gti", label: "Hub", status: "SUCCESS",
     startedAt: new Date(Date.parse(finishedAt) - 60000), finishedAt: new Date(finishedAt),
-    sizeBytes: 5000000000n, durationSec: 60, fileName: "hub.sql", message: null, host: "srv",
+    sizeBytes: 5000000000n, durationSec: 60, fileName: "hub.sql", message: null, host: "srv", forced: false,
     ...changes,
   };
 }
@@ -25,13 +25,15 @@ describe("Resumo dos backups", () => {
 
   it("usa a última execução do dia em Manaus e preserva o sucesso anterior à falha", () => {
     const failure = run("2026-12-14T23:30:00-04:00", { status: "FAILED", sizeBytes: null });
-    const success = run("2026-12-14T18:00:00-04:00");
+    const success = run("2026-12-14T18:00:00-04:00", { forced: true });
     const [hub] = summarizeBackups(Object.freeze([failure, success]), now, { days: 2 });
     expect(hub.state).toBe("failed");
     expect(hub.lastRun.status).toBe("FAILED");
+    expect(hub.lastRun.forced).toBe(false);
+    expect(hub.lastSuccess.forced).toBe(true);
     expect(hub.lastSuccess.sizeBytes).toBe(5000000000);
     expect(hub.days).toEqual([
-      { date: "2026-12-14", status: "FAILED", sizeBytes: null },
+      { date: "2026-12-14", status: "FAILED", sizeBytes: null, forced: false },
       { date: "2026-12-15", status: null, sizeBytes: null },
     ]);
   });
@@ -51,10 +53,11 @@ describe("Resumo dos backups", () => {
     const instant = "2026-12-15T00:00:00-04:00";
     const [hub] = summarizeBackups([
       run(instant, { id: 1, finishedAt: instant }),
-      run(instant, { id: 2, finishedAt: "2026-12-15T04:00:00Z", status: "FAILED", sizeBytes: null }),
+      run(instant, { id: 2, finishedAt: "2026-12-15T04:00:00Z", status: "FAILED", sizeBytes: null, forced: true }),
     ], now);
     expect(hub.state).toBe("failed");
-    expect(hub.days.at(-1)).toEqual({ date: "2026-12-15", status: "FAILED", sizeBytes: null });
+    expect(hub.lastRun.forced).toBe(true);
+    expect(hub.days.at(-1)).toEqual({ date: "2026-12-15", status: "FAILED", sizeBytes: null, forced: true });
     expect(hub.lastSuccess.sizeBytes).toBe(5000000000);
   });
 
@@ -65,6 +68,6 @@ describe("Resumo dos backups", () => {
     ], now);
     expect(targets).toHaveLength(4);
     expect(targets[3]).toMatchObject({ target: "extra", label: "Novo", lastRun: { sizeBytes: 5000000000 } });
-    expect(targets[3].days.at(-1)).toEqual({ date: "2026-12-15", status: "SUCCESS", sizeBytes: 5000000000 });
+    expect(targets[3].days.at(-1)).toEqual({ date: "2026-12-15", status: "SUCCESS", sizeBytes: 5000000000, forced: false });
   });
 });
