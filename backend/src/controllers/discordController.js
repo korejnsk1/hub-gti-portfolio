@@ -8,6 +8,7 @@ import {
   discordDeliveryStatus, getDiscordConfig, isClock, isPublicKey, isSnowflake, retryFailedDiscord, saveDiscordConfig, sendDiscordTest,
 } from "../utils/discord.js";
 import { sendDiscordDigest } from "../utils/discordDigest.js";
+import { cleanDiscordChannels, cleanupChannels } from "../utils/discordCleanup.js";
 
 const cleanToken = (v) => String(v ?? "").trim().replace(/^Bot\s+/i, "");
 const snowflake = (what) => z.string().trim().refine((v) => v === "" || isSnowflake(v), `ID de ${what} inválido: copie o ID no Discord (só números)`);
@@ -26,6 +27,11 @@ const settingsSchema = z.object({
   digest: z.object({ time: z.string().refine(isClock, "Horário do resumo inválido (use HH:MM)"), skipOffDays: z.boolean() }),
   sectorChannels: z.record(z.string().regex(SECTOR_CODE_RE, "Módulo inválido"), channelId),
   publicKey: z.string().trim().refine((v) => v === "" || isPublicKey(v), "Chave pública inválida: copie a Public Key do aplicativo (64 caracteres)"),
+  cleanup: z.object({
+    enabled: z.boolean(),
+    time: z.string().refine(isClock, "Horário da limpeza inválido (use HH:MM)"),
+    extraChannels: z.array(z.string().trim().refine(isSnowflake, "ID de canal inválido: copie o ID no Discord (só números)")).max(20),
+  }),
 }).partial();
 
 const interactionsUrl = (base) => (base ? `${base}/api/discord/interactions` : null);
@@ -79,6 +85,9 @@ export async function setDiscordSettings(req, res) {
   if (!same(before.digest, next.digest)) changed.push(`resumo diário às ${next.digest.time}`);
   if (!same(before.sectorChannels, next.sectorChannels)) changed.push("canais dos módulos");
   if (before.publicKey !== next.publicKey) changed.push(next.publicKey ? "botões ligados" : "botões desligados");
+  if (!same(before.cleanup, next.cleanup)) {
+    changed.push(next.cleanup.enabled ? `limpeza diária às ${next.cleanup.time} (${next.cleanup.extraChannels.length} canal(is) extra(s))` : "limpeza diária desligada");
+  }
   if (changed.length) {
     await createAuditLog(prisma, {
       actorId: req.user.id, actorName: req.user.name, action: "DISCORD_CONFIG", targetType: "Config",
@@ -122,4 +131,21 @@ export async function sendDigestNow(req, res) {
   const sent = await sendDiscordDigest(new Date(), { cfg, only: nucleo ? [nucleo] : undefined });
   if (sent.length === 0) return res.status(400).json({ error: "Nenhum núcleo com canal salvo" });
   res.json({ ok: true, sent });
+}
+
+// POST /admin/discord/cleanup { channelId? } — apaga agora as mensagens dos canais da limpeza (ou de um deles)
+export async function cleanDiscordNow(req, res) {
+  const cfg = await getDiscordConfig();
+  if (!cfg.enabled || !cfg.token) return res.status(400).json({ error: "Ative os avisos e salve o token do bot antes" });
+  const channels = cleanupChannels(cfg);
+  const only = req.body?.channelId ? String(req.body.channelId) : null;
+  if (channels.length === 0) return res.status(400).json({ error: "Nenhum canal salvo para limpar" });
+  if (only && !channels.includes(only)) return res.status(400).json({ error: "Esse canal não está entre os canais da limpeza" });
+  const results = await cleanDiscordChannels({ cfg, only });
+  const deleted = results.reduce((sum, r) => sum + r.deleted, 0);
+  await createAuditLog(prisma, {
+    actorId: req.user.id, actorName: req.user.name, action: "DISCORD_CLEANUP", targetType: "Config",
+    ip: clientIp(req), details: `Discord: limpeza manual de ${results.length} canal(is), ${deleted} mensagem(ns) apagada(s)`,
+  });
+  res.json({ ok: results.every((r) => !r.error), deleted, results });
 }

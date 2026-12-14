@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useState, useCallback } from "react";
+import { Fragment, useState, useCallback } from "react";
 import { api } from "../lib/api";
-import { Spinner } from "../components/ui";
+import useServerSearch from "../lib/useServerSearch";
+import { Alert, Spinner } from "../components/ui";
 import UserInfoModal from "../components/UserInfoModal";
 import { ACTION_LABELS } from "../lib/auditLabels";
 import {
@@ -316,41 +317,22 @@ function TargetCell({ log, onOpenUser }) {
 }
 
 export default function AuditPage() {
-  const [logs,       setLogs]       = useState([]);
-  const [loading,    setLoading]    = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [nextCursor, setNextCursor] = useState(null);
   const [search,     setSearch]     = useState("");
   const [actionFilter, setActionFilter] = useState("");
   const [expanded,   setExpanded]   = useState(() => new Set());
   const [userModalId, setUserModalId] = useState(null);
 
-  const load = useCallback(async (cursor = null, replace = true) => {
-    if (replace) setLoading(true); else setLoadingMore(true);
-    try {
-      const params = { limit: 50 };
-      if (cursor)       params.cursor = cursor;
-      if (actionFilter) params.action = actionFilter;
-      const res = await api.get("/audit-logs", { params });
-      setLogs((prev) => replace ? res.data.logs : [...prev, ...res.data.logs]);
-      setNextCursor(res.data.nextCursor);
-    } finally {
-      if (replace) setLoading(false); else setLoadingMore(false);
-    }
+  const fetchPage = useCallback(async (q, cursor, signal) => {
+    const params = { limit: 50 };
+    if (q)            params.q = q;
+    if (cursor)       params.cursor = cursor;
+    if (actionFilter) params.action = actionFilter;
+    const { data } = await api.get("/audit-logs", { params, signal });
+    return { rows: data.logs, next: data.nextCursor, total: data.total };
   }, [actionFilter]);
 
-  useEffect(() => { load(); }, [load]);
-
-  const q = search.toLowerCase();
-  const filtered = search
-    ? logs.filter((l) =>
-        l.actorName?.toLowerCase().includes(q) ||
-        l.details?.toLowerCase().includes(q) ||
-        l.targetType?.toLowerCase().includes(q) ||
-        l.ip?.includes(q) ||
-        (l.metadata && JSON.stringify(l.metadata).toLowerCase().includes(q))
-      )
-    : logs;
+  const list = useServerSearch({ enabled: true, term: search, fetchPage });
+  const logs = list.rows;
 
   function toggle(id) {
     setExpanded((prev) => {
@@ -360,9 +342,9 @@ export default function AuditPage() {
     });
   }
 
-  const allExpanded = filtered.length > 0 && filtered.every((l) => expanded.has(l.id));
+  const allExpanded = logs.length > 0 && logs.every((l) => expanded.has(l.id));
   function toggleAll() {
-    setExpanded(allExpanded ? new Set() : new Set(filtered.map((l) => l.id)));
+    setExpanded(allExpanded ? new Set() : new Set(logs.map((l) => l.id)));
   }
 
   return (
@@ -379,18 +361,18 @@ export default function AuditPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={toggleAll}
-              disabled={loading || filtered.length === 0}
+              disabled={list.loading || logs.length === 0}
               className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-gray-700 px-3 py-1.5 text-sm text-slate-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800 transition disabled:opacity-50"
             >
               <ChevronsUpDown size={13} />
               {allExpanded ? "Recolher todos" : "Expandir todos"}
             </button>
             <button
-              onClick={() => load()}
-              disabled={loading}
+              onClick={list.reload}
+              disabled={list.pending}
               className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-gray-700 px-3 py-1.5 text-sm text-slate-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800 transition disabled:opacity-50"
             >
-              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+              <RefreshCw size={13} className={list.pending ? "animate-spin" : ""} />
               Atualizar
             </button>
           </div>
@@ -426,11 +408,18 @@ export default function AuditPage() {
           </select>
         </div>
 
-        {loading ? (
+        {search.trim() && list.total != null && (
+          <p role="status" className="text-xs text-slate-500 dark:text-gray-400">
+            {list.total} registro{list.total === 1 ? "" : "s"} encontrado{list.total === 1 ? "" : "s"}
+          </p>
+        )}
+        {list.error && <Alert message="Não foi possível carregar os registros. Tente atualizar." />}
+
+        {list.loading ? (
           <div className="flex items-center justify-center py-20">
             <Spinner className="h-7 w-7" />
           </div>
-        ) : filtered.length === 0 ? (
+        ) : logs.length === 0 ? (
           <div className="card p-12 text-center">
             <Shield size={32} className="mx-auto text-slate-300 dark:text-gray-600 mb-3" />
             <div className="font-medium text-slate-600 dark:text-gray-400">Nenhum registro encontrado</div>
@@ -452,7 +441,7 @@ export default function AuditPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-gray-800/60">
-                  {filtered.map((log) => {
+                  {logs.map((log) => {
                     const open = expanded.has(log.id);
                     return (
                       <Fragment key={log.id}>
@@ -512,14 +501,14 @@ export default function AuditPage() {
               </div>
             </div>
 
-            {nextCursor && (
+            {list.hasMore && (
               <div className="flex justify-center">
                 <button
-                  onClick={() => load(nextCursor, false)}
-                  disabled={loadingMore}
+                  onClick={list.loadMore}
+                  disabled={list.loadingMore}
                   className="flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-gray-700 px-4 py-2 text-sm text-slate-600 dark:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-800 transition disabled:opacity-50"
                 >
-                  {loadingMore ? <Spinner className="h-4 w-4" /> : <ChevronDown size={14} />}
+                  {list.loadingMore ? <Spinner className="h-4 w-4" /> : <ChevronDown size={14} />}
                   Carregar mais
                 </button>
               </div>

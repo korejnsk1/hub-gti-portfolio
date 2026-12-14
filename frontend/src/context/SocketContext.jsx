@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { useAuth } from "./AuthContext";
+import { notifySessionExpired } from "../lib/api";
 import { setCustomSoundAvailable } from "../lib/sounds";
 import { registerPushSubscription } from "../lib/pushSubscription";
 
@@ -10,12 +11,17 @@ import { registerPushSubscription } from "../lib/pushSubscription";
 
 const SocketContext = createContext(null);
 const ConnectedCtx  = createContext(false);
+const ReconnectCtx  = createContext(0);
+
+const AUTH_ERRORS = ["auth_required", "auth_invalid"]; // recusas do io.use do servidor
+const RETRY_MS = 5000; // folga para o cookie novo chegar (troca de senha) antes de tentar de novo
 
 export function SocketProvider({ children }) {
   const { user, refreshUser } = useAuth();
   const [socket, setSocket] = useState(null);
   const userRef   = useRef(user);       // evita closure stale no handler do socket
   const [connected, setConnected] = useState(false);
+  const [reconnects, setReconnects] = useState(0);
   // Quem consome lê `socket.current` dentro de efeitos com [socket] nas dependências. O objeto muda quando o
   // socket nasce: os efeitos das telas rodam antes deste (filhos primeiro) e, ao recarregar a página já logado,
   // encontrariam `current` vazio e nunca se inscreveriam nos eventos
@@ -55,14 +61,32 @@ export function SocketProvider({ children }) {
     });
     setSocket(s);
 
-    s.on("connect",    () => setConnected(true));
-    s.on("disconnect", () => setConnected(false));
+    let wasConnected = false;
+    let retry;
+    // Recusa do servidor (ou desconexão forçada) não religa sozinha no socket.io
+    const reconnectLater = () => { clearTimeout(retry); retry = setTimeout(() => s.connect(), RETRY_MS); };
+
+    s.on("connect", () => {
+      setConnected(true);
+      if (wasConnected) setReconnects((n) => n + 1);
+      wasConnected = true;
+    });
+    s.on("disconnect", (reason) => {
+      setConnected(false);
+      if (reason === "io server disconnect") reconnectLater();
+    });
+    s.on("connect_error", (err) => {
+      console.warn("Socket: falha ao conectar:", err.message);
+      if (AUTH_ERRORS.includes(err.message)) notifySessionExpired();
+      if (!s.active) reconnectLater();
+    });
 
     s.on("user:updated", (data) => {
       if (data.id === userRef.current?.id) refreshUser();
     });
 
     return () => {
+      clearTimeout(retry);
       s.disconnect();
       setSocket(null);
       setConnected(false);
@@ -72,7 +96,9 @@ export function SocketProvider({ children }) {
   return (
     <SocketContext.Provider value={value}>
       <ConnectedCtx.Provider value={connected}>
-        {children}
+        <ReconnectCtx.Provider value={reconnects}>
+          {children}
+        </ReconnectCtx.Provider>
       </ConnectedCtx.Provider>
     </SocketContext.Provider>
   );
@@ -80,3 +106,18 @@ export function SocketProvider({ children }) {
 
 export function useSocket()          { return useContext(SocketContext); }
 export function useSocketConnected() { return useContext(ConnectedCtx);  }
+
+// Chama `callback` só quando o socket volta depois de uma queda, para recarregar o que se perdeu
+export function useOnReconnect(callback) {
+  const reconnects = useContext(ReconnectCtx);
+  const seen = useRef(reconnects);
+  const cb = useRef(callback);
+  cb.current = callback;
+
+  // Efeito: reage a cada nova reconexão (nunca na montagem)
+  useEffect(() => {
+    if (seen.current === reconnects) return;
+    seen.current = reconnects;
+    cb.current();
+  }, [reconnects]);
+}

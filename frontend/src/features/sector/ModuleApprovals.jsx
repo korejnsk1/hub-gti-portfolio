@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, ChevronRight, Megaphone } from "lucide-react";
 import { api } from "../../lib/api";
 import { useToast } from "../../context/ToastContext";
-import { useSocket, useSocketConnected } from "../../context/SocketContext";
+import { useSocket, useSocketConnected, useOnReconnect } from "../../context/SocketContext";
 import RejectDialog from "../requester/RejectDialog";
 import { sectorPath } from "./sectorUtils";
 
@@ -17,6 +17,7 @@ export function useModuleApprovals() {
   const connected = useSocketConnected();
   const reload = useCallback(() => api.get("/sectors/approvals/pending").then((r) => setItems(r.data)).catch(() => {}), []);
   useEffect(() => { reload(); }, [reload]);
+  useOnReconnect(reload);
   // Qualquer mudança em solicitação de módulo pode tirar (ou pôr) algo na caixa
   useEffect(() => {
     const s = socket?.current;

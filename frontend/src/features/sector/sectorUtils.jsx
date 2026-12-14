@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
-import { useSocket } from "../../context/SocketContext";
+import { useSocket, useOnReconnect } from "../../context/SocketContext";
 import { Spinner } from "../../components/ui";
 
 // Utilitários dos módulos de setor (ASCOM e os próximos). Nada aqui conhece um setor específico:
@@ -121,6 +121,7 @@ export function useSectorLive(code, onChange) {
   const socket = useSocket();
   const cb = useRef(onChange);
   cb.current = onChange;
+  useOnReconnect(() => cb.current?.());
   useEffect(() => {
     const s = socket?.current;
     if (!s) return undefined;

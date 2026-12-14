@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import { useNotifications } from "../../context/NotificationsContext";
-import { useSocket } from "../../context/SocketContext";
+import { useSocket, useOnReconnect } from "../../context/SocketContext";
 import { useToast } from "../../context/ToastContext";
 
 // Barra de chamados fixados (estilo chat do LinkedIn): o técnico fixa os chamados que atende
@@ -106,6 +106,12 @@ export function DockProvider({ children }) {
     s.on("ticket:updated", onUpdated);
     return () => { s.off("ticket:message", onMessage); s.off("ticket:updated", onUpdated); };
   }, [socket, enabled, validate]);
+
+  useOnReconnect(() => {
+    if (!enabled) return;
+    pinnedRef.current.forEach((p) => validate(p.id));
+    setRefreshTick((prev) => Object.fromEntries(pinnedRef.current.map((p) => [p.id, (prev[p.id] ?? 0) + 1])));
+  });
 
   const openWindow = useCallback((id) => {
     setOpenIds((prev) => [...prev.filter((x) => x !== id), id].slice(-MAX_OPEN));

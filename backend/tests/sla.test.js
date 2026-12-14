@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "../src/config/prisma.js";
 import supertest from "supertest";
 import { authFor, getApp } from "./helpers.js";
@@ -238,6 +238,31 @@ describe("SLA nos chamados", () => {
     // Escalonamento: o ADMIN também recebe o estouro
     expect(await prisma.notification.count({ where: { userId: USERS.admin.id, type: "sla" } })).toBe(1);
     expect((await prisma.notification.findFirst({ where: { userId: USERS.tech.id, type: "sla" } })).title).toMatch(/SLA estourado/);
+  });
+
+  it("o job tenta de novo sem duplicar o alerta se a criação do evento falhar", async () => {
+    const t = await open();
+    expect((await assume(t)).status).toBe(200);
+    const now = new Date(t.slaDeadline.getTime() - MIN);
+    const failure = new Error("Falha ao criar evento de SLA");
+    // A extensão intercepta a criação também no cliente da transação.
+    const client = prisma.$extends({
+      query: { ticketSlaEvent: { create() { throw failure; } } },
+    });
+    const spy = vi.spyOn(await import("../src/config/prisma.js"), "prisma", "get").mockReturnValue(client);
+    try {
+      await expect(checkSla(null, now)).rejects.toThrow(failure);
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect((await getDb(t.id)).slaWarnedAt).toBeNull();
+    const [a, b] = await Promise.all([checkSla(null, now), checkSla(null, now)]);
+    expect(a.warned + b.warned).toBe(1);
+    const db = await getDb(t.id);
+    expect(db.slaWarnedAt).toEqual(now);
+    expect(db.slaEvents.filter((e) => e.type === "WARN")).toHaveLength(1);
+    expect(await prisma.notification.findMany({ where: { userId: USERS.tech.id, type: "sla" }, select: { count: true } })).toEqual([{ count: 1 }]);
   });
 
   it("pausado e desligado não geram aviso; a preferência do perfil é respeitada", async () => {

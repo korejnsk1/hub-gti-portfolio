@@ -8,7 +8,7 @@ import { SeasonProvider } from "./features/seasonal/useSeason";
 import { SocketProvider } from "./context/SocketContext";
 import { UserPhotosProvider } from "./context/UserPhotosContext";
 import { NotificationsProvider } from "./context/NotificationsContext";
-import { ToastProvider } from "./context/ToastContext";
+import { ToastProvider, useToast } from "./context/ToastContext";
 import { SidebarProvider, useSidebar } from "./context/SidebarContext";
 import Footer from "./components/Footer";
 import AppLayout from "./components/AppLayout";
@@ -147,6 +147,17 @@ function Protected({ children, adminOnly = false, staffOnly = false, fullStaffOn
   return children;
 }
 
+// Fica aqui porque o ToastProvider vem depois do AuthProvider
+function SessionExpiredNotice() {
+  const { expiredCount } = useAuth();
+  const addToast = useToast();
+  // Efeito: o aviso é disparado uma vez a cada expiração
+  useEffect(() => {
+    if (expiredCount) addToast({ message: "Sua sessão expirou", type: "info", duration: 6000 });
+  }, [expiredCount, addToast]);
+  return null;
+}
+
 // ── Rodapé fixo na base da tela, com padding lateral nas rotas com sidebar ──
 // (o conteúdo ganha pb-9, a altura do rodapé, para nada ficar escondido atrás dele).
 // O padding precisa acompanhar o mesmo estado de colapso da sidebar (AppLayout/AppSidebar),
@@ -185,6 +196,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <SocketProvider>
             <NotificationsProvider>
             <ToastProvider>
+            <SessionExpiredNotice />
             <UserPhotosProvider>
             <SidebarProvider>
               <div className="flex flex-col min-h-screen">

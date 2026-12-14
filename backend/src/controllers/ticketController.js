@@ -1,8 +1,10 @@
 import { avatarUrl } from "../utils/avatarPhoto.js";
 import { OUTRO_BLOCK_MESSAGE, isOutroBlocked } from "../utils/blockedOutro.js";
 import { z } from "zod";
+import { ApprovalStatus } from "@prisma/client";
 import crypto from "crypto";
 import { prisma } from "../config/prisma.js";
+import { searchTerm } from "../utils/search.js";
 import { maskCpf } from "../utils/cpf.js";
 import { buildTicketNumber } from "../utils/ticketNumber.js";
 import { nextTicketSeq, nextOsSeq } from "../utils/nextSequence.js";
@@ -573,6 +575,7 @@ export async function listTickets(req, res) {
   const where = {};
 
   if (status)       where.status      = status;
+  if (!status && req.query.active === "true") where.status = { notIn: [STATUS.COMPLETED, STATUS.CANCELADO] };
   if (unitId)       where.unitId      = Number(unitId);
   if (technicianId) where.assignedTechId = Number(technicianId);
   if (categoryId)   where.categoryId  = Number(categoryId);
@@ -582,10 +585,7 @@ export async function listTickets(req, res) {
   } else if (nucleoResponsavel) {
     where.nucleoResponsavel = nucleoResponsavel;
   }
-  // Chamados reabertos: openedAt continua sendo a data original (nunca é atualizada na
-  // reabertura), então a ordenação por recência do painel deixa esses chamados fora da
-  // janela de 200 registros por trás do que abriu depois — daí essa busca dedicada, sem
-  // depender de recência, usada pelo painel para exibi-los numa seção à parte.
+  // A reabertura não altera a data de abertura original.
   if (reopened === "true") where.reopenedAt = { not: null };
   if (from || to) {
     where.openedAt = {};
@@ -609,6 +609,20 @@ export async function listTickets(req, res) {
         { requesterName:       { contains: q } },
         { freeTextDescription: { contains: q } },
         { department:          { contains: q } },
+      ],
+    });
+  }
+
+  const q = searchTerm(req.query.q);
+  if (q) {
+    andClauses.push({
+      OR: [
+        { ticketNumber:        { contains: q } },
+        { requesterName:       { contains: q } },
+        { freeTextDescription: { contains: q } },
+        { department:          { contains: q } },
+        { category:            { name: { contains: q } } },
+        { subcategory:         { name: { contains: q } } },
       ],
     });
   }
@@ -675,8 +689,7 @@ export async function listTickets(req, res) {
 
   if (andClauses.length > 0) where.AND = andClauses;
 
-  // Cap de 500 pra bater com o limit pedido pelo Dashboard (chamados ativos) sem
-  // permitir que o parâmetro seja usado pra puxar volumes arbitrariamente grandes
+  // O quadro percorre as páginas de ativos sem aumentar o teto por consulta.
   const take        = Math.min(Number(limit) || 200, 500);
   const cursorClause = cursor ? { cursor: { id: Number(cursor) }, skip: 1 } : {};
 
@@ -728,12 +741,14 @@ export async function listTickets(req, res) {
       },
       workOrders: { select: { workOrder: { select: { id: true, osNumber: true, status: true, tipo: { select: { name: true, color: true } } } } } },
     },
-    // Mais recentes primeiro — evita que chamados novos "somam" da primeira
-    // página quando o total de chamados ativos ultrapassa o limite de busca
-    orderBy: { openedAt: "desc" },
+    // Desempate estável para o cursor quando várias aberturas têm a mesma data.
+    orderBy: [{ openedAt: "desc" }, { id: "desc" }],
     take:    take + 1,
     ...cursorClause,
   });
+
+  // Total do que a busca encontrou, para a tela dizer quanto falta carregar
+  const total = q ? await prisma.ticket.count({ where }) : undefined;
 
   const hasMore   = rows.length > take;
   const tickets   = hasMore ? rows.slice(0, take) : rows;
@@ -749,7 +764,7 @@ export async function listTickets(req, res) {
     return f;
   });
 
-  res.json({ tickets: formatted, nextCursor });
+  res.json({ tickets: formatted, nextCursor, total });
 }
 
 // ── DETAIL ────────────────────────────────────────────────────────────────────
@@ -831,8 +846,9 @@ export async function getTicket(req, res) {
 export async function approveTicket(req, res) {
   const id = Number(req.params.id);
   const { status, note } = req.body || {};
+  const { APPROVED, REJECTED, PENDING } = ApprovalStatus;
 
-  if (!["APPROVED", "REJECTED"].includes(status)) {
+  if (![APPROVED, REJECTED].includes(status)) {
     return res.status(400).json({ error: "Status inválido. Use APPROVED ou REJECTED." });
   }
 
@@ -851,7 +867,7 @@ export async function approveTicket(req, res) {
     include: { approvals: true, category: true, subcategory: true },
   });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
-  if (ticket.approvalStatus !== "PENDING") {
+  if (ticket.approvalStatus !== PENDING) {
     return res.status(400).json({ error: "Este chamado não está aguardando aprovação." });
   }
 
@@ -860,10 +876,10 @@ export async function approveTicket(req, res) {
 
   if (actorUser.role === "ADMIN") {
     // Admin pode aprovar qualquer pendência
-    targetApproval = ticket.approvals.find((a) => a.status === "PENDING");
+    targetApproval = ticket.approvals.find((a) => a.status === PENDING);
   } else if (actorUser.isGtiChief) {
     // Chefe da GTI: aprova o registro de aprovação GTI
-    targetApproval = ticket.approvals.find((a) => a.isGtiApproval && a.status === "PENDING");
+    targetApproval = ticket.approvals.find((a) => a.isGtiApproval && a.status === PENDING);
   } else {
     // Chefe de Setor: busca o registro de algum dos setores sob sua chefia
     const chiefDeptIds = await getChiefDeptIds(req.user.id, actorUser.departmentId);
@@ -871,7 +887,7 @@ export async function approveTicket(req, res) {
       return res.status(403).json({ error: "Você não está associado a nenhum setor." });
     }
     targetApproval = ticket.approvals.find(
-      (a) => !a.isGtiApproval && chiefDeptIds.includes(a.chefDeptId) && a.status === "PENDING"
+      (a) => !a.isGtiApproval && chiefDeptIds.includes(a.chefDeptId) && a.status === PENDING
     );
   }
 
@@ -879,87 +895,79 @@ export async function approveTicket(req, res) {
     return res.status(403).json({ error: "Você não tem uma aprovação pendente neste chamado." });
   }
 
-  await prisma.ticketApproval.update({
-    where: { id: targetApproval.id },
-    data: {
-      status,
-      note:       note || null,
-      decidedAt:  new Date(),
-      chefUserId: req.user.id,
-    },
-  });
-
-  // Recalcula o status geral de aprovação
-  const allApprovals = await prisma.ticketApproval.findMany({ where: { ticketId: id } });
-  let newApprovalStatus;
-  if (allApprovals.some((a) => a.status === "REJECTED")) {
-    newApprovalStatus = "REJECTED";
-  } else if (allApprovals.every((a) => a.status === "APPROVED")) {
-    newApprovalStatus = "APPROVED";
-  } else {
-    newApprovalStatus = "PENDING";
-  }
-
-  const ticketPatch = { approvalStatus: newApprovalStatus };
-
-  if (newApprovalStatus === "REJECTED") {
-    ticketPatch.status         = STATUS.CANCELADO;
-    ticketPatch.completionNote = note?.trim() || "Recusado";
-  }
-
-  // Aprovado: o SLA começa a contar agora (a espera pelo chefe não é da equipe)
-  if (newApprovalStatus === "APPROVED") {
-    Object.assign(ticketPatch, slaStart(await getSlaPolicy(), ticket, new Date(), { note: "Chamado aprovado" }));
-  }
-
-  // Aprovação total em Solicitação de Evento → cria OS automaticamente
-  const io = req.app.get("io");
-  if (newApprovalStatus === "APPROVED" && ticket.subcategoryId) {
-    const sub = await prisma.subcategory.findUnique({
-      where: { id: ticket.subcategoryId },
-      select: { linkedOsTypeId: true },
+  const result = await prisma.$transaction(async (tx) => {
+    // Trava o chamado antes de decidir a etapa: setor e GTI podem aprovar ao mesmo tempo.
+    const guard = await tx.ticket.updateMany({
+      where: { id, status: ticket.status, approvalStatus: PENDING },
+      data: { approvalStatus: PENDING },
     });
-    if (sub?.linkedOsTypeId) {
-      const seq      = await nextOsSeq();
-      const d        = new Date();
-      const osNumber = `OS-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${String(seq).padStart(4, "0")}`;
-      const preFill  = ticket.extraData?.osPreFill ?? {};
-      const os = await prisma.workOrder.create({
-        data: {
-          osNumber,
-          tipoId:      sub.linkedOsTypeId,
-          status:      "ABERTA",
-          problema:    preFill.problema   || null,
-          formData:    preFill.formData   || undefined,
-          createdById: ticket.openedById  || req.user.id,
-          tickets: { create: { ticketId: ticket.id } },
-        },
-      });
-      io?.to(STAFF_ROOM).emit("workorder:created", { osNumber });
-      fire(discordOsCreated(os.id));
-    }
-  }
+    if (!guard.count) return null;
 
-  await prisma.ticket.update({
-    where: { id },
-    data: {
-      ...ticketPatch,
-      ...(newApprovalStatus === "REJECTED" && {
-        history: {
-          create: {
-            fromStatus:   ticket.status,
-            toStatus:     STATUS.CANCELADO,
-            actorId:      req.user.id,
-            internalNote: ticketPatch.completionNote,
+    const decision = await tx.ticketApproval.updateMany({
+      where: { id: targetApproval.id, ticketId: id, status: PENDING },
+      data: { status, note: note || null, decidedAt: new Date(), chefUserId: req.user.id },
+    });
+    if (!decision.count) return null;
+
+    const approvals = await tx.ticketApproval.findMany({ where: { ticketId: id }, select: { status: true } });
+    const approvalStatus = approvals.some((a) => a.status === REJECTED) ? REJECTED
+      : approvals.every((a) => a.status === APPROVED) ? APPROVED : PENDING;
+    if (approvalStatus === PENDING) return { approvalStatus };
+
+    if (approvalStatus === REJECTED) {
+      const completionNote = note?.trim() || "Recusado";
+      await tx.ticket.update({
+        where: { id },
+        data: {
+          approvalStatus, status: STATUS.CANCELADO, completionNote,
+          history: {
+            create: {
+              fromStatus: ticket.status, toStatus: STATUS.CANCELADO,
+              actorId: req.user.id, internalNote: completionNote,
+            },
           },
         },
-      }),
-    },
+      });
+      return { approvalStatus };
+    }
+
+    // O SLA começa na aprovação total, sem contar a espera pelos chefes.
+    const approved = await tx.ticket.update({
+      where: { id },
+      data: {
+        approvalStatus,
+        ...slaStart(await getSlaPolicy(tx), ticket, new Date(), { note: "Chamado aprovado" }),
+      },
+      select: { subcategory: { select: { linkedOsTypeId: true } }, _count: { select: { workOrders: true } } },
+    });
+    const tipoId = approved.subcategory?.linkedOsTypeId;
+    if (!tipoId || approved._count.workOrders) return { approvalStatus };
+
+    const preFill = ticket.extraData?.osPreFill ?? {};
+    const os = await tx.workOrder.create({
+      data: {
+        osNumber: `OS-${buildTicketNumber(await nextOsSeq(tx))}`,
+        tipoId,
+        problema:    preFill.problema  || null,
+        formData:    preFill.formData  || undefined,
+        createdById: ticket.openedById || req.user.id,
+        tickets: { create: { ticketId: id } },
+      },
+      select: { id: true, osNumber: true },
+    });
+    return { approvalStatus, os };
   });
 
-  fire(newApprovalStatus === "APPROVED" ? discordTicketCreated(id) : discordTicketChanged(id));
+  if (!result) return res.status(409).json({ error: CONFLICT_MSG, code: "TICKET_CHANGED" });
 
-  res.json({ ok: true, approvalStatus: newApprovalStatus });
+  const { approvalStatus, os } = result;
+  if (os) {
+    req.app.get("io")?.to(STAFF_ROOM).emit("workorder:created", { id: os.id, osNumber: os.osNumber });
+    fire(discordOsCreated(os.id));
+  }
+  fire(approvalStatus === APPROVED ? discordTicketCreated(id) : discordTicketChanged(id));
+
+  res.json({ ok: true, approvalStatus });
 }
 
 // ── TRANSITION ────────────────────────────────────────────────────────────────
@@ -2155,27 +2163,25 @@ export async function cancelTicket(req, res) {
   const id = Number(req.params.id);
   const { reason, showToUser } = req.body || {};
 
-  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, status: true } });
+  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { id: true, status: true, assignedTechId: true } });
   if (!ticket) return res.status(404).json({ error: "Chamado não encontrado" });
-  if (ticket.status === "CANCELADO") return res.status(400).json({ error: "Chamado já está cancelado" });
-  if (ticket.status === "COMPLETED") return res.status(400).json({ error: "Não é possível cancelar um chamado concluído" });
+  if (ticket.status === STATUS.CANCELADO) return res.status(400).json({ error: "Chamado já está cancelado" });
+  if (ticket.status === STATUS.COMPLETED) return res.status(400).json({ error: "Não é possível cancelar um chamado concluído" });
 
-  await prisma.ticket.update({
-    where: { id },
-    data: {
-      status:          "CANCELADO",
-      cancelNote:      reason?.trim() || null,
-      cancelNotePublic: Boolean(showToUser),
-      history: {
-        create: {
-          fromStatus:   ticket.status,
-          toStatus:     "CANCELADO",
-          actorId:      req.user?.id ?? null,
-          internalNote: reason?.trim() || null,
-        },
+  const updated = await guardedTicketUpdate(ticket, {
+    status:           STATUS.CANCELADO,
+    cancelNote:       reason?.trim() || null,
+    cancelNotePublic: Boolean(showToUser),
+    history: {
+      create: {
+        fromStatus:   ticket.status,
+        toStatus:     STATUS.CANCELADO,
+        actorId:      req.user?.id ?? null,
+        internalNote: reason?.trim() || null,
       },
     },
   });
+  if (!updated) return res.status(409).json({ error: CONFLICT_MSG, code: "TICKET_CHANGED" });
 
   emitTicket(req.app.get("io"), "ticket:updated", { id });
   fire(discordTicketChanged(id));

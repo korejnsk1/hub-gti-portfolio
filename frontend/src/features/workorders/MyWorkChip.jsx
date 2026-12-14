@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
-import { useSocket } from "../../context/SocketContext";
+import { useSocket, useOnReconnect } from "../../context/SocketContext";
 import { shortOsNumber } from "../../lib/osConstants";
 import { serverNow, useServerTick } from "../../lib/serverTime";
 import { formatClock } from "../osDetail/workTime";
@@ -42,6 +42,7 @@ export default function MyWorkChip() {
   }, []);
 
   useEffect(() => { if (staff) load(); }, [staff, load]);
+  useOnReconnect(() => { if (staff) load(); });
 
   useEffect(() => {
     const s = socket?.current;

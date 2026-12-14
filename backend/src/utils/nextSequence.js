@@ -1,13 +1,13 @@
 import { prisma } from "../config/prisma.js";
 
-async function nextSeq(column) {
+async function nextSeq(column, transaction) {
   // Statement único e atômico: cria a linha do dia já com seq 1 ou incrementa a existente.
   // INSERT IGNORE + UPDATE separados causavam deadlock (1213) sob concorrência
   // (lock S na chave duplicada seguido de lock X na mesma linha).
   // LAST_INSERT_ID(expr) registra o valor na sessão para leitura logo em seguida —
   // a transação interativa fixa uma única conexão do pool entre os dois statements,
   // senão o SELECT poderia ler o valor de outra requisição.
-  return prisma.$transaction(async (tx) => {
+  const increment = async (tx) => {
     if (column === "ticket") {
       await tx.$executeRaw`
         INSERT INTO DailyCounter (\`date\`, ticketCount, osCount)
@@ -24,8 +24,9 @@ async function nextSeq(column) {
 
     const [{ seq }] = await tx.$queryRaw`SELECT LAST_INSERT_ID() AS seq`;
     return Number(seq);
-  });
+  };
+  return transaction ? increment(transaction) : prisma.$transaction(increment);
 }
 
 export const nextTicketSeq = () => nextSeq("ticket");
-export const nextOsSeq     = () => nextSeq("os");
+export const nextOsSeq     = (tx) => nextSeq("os", tx);

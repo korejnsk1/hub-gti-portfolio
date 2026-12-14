@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Home, MessageSquare, X } from "lucide-react";
 import { api } from "../lib/api";
-import { useSocket } from "../context/SocketContext";
+import { useSocket, useOnReconnect } from "../context/SocketContext";
 import { useAuth } from "../context/AuthContext";
 import { useReadWhileViewing } from "../context/NotificationsContext";
 import { useServerTick } from "../lib/serverTime";
@@ -108,6 +108,8 @@ export default function TrackPage() {
     s.on("ticket:message", onMessage);
     return () => { s.off("ticket:updated", onUpdated); s.off("ticket:message", onMessage); };
   }, [socket, ticketNumber]);
+
+  useOnReconnect(() => { loadRef.current(); if (user) loadMessagesRef.current(); });
 
   // Abre o pop-up de avaliação quando o chamado, ainda não avaliado, é aberto já concluído
   // — ou é concluído enquanto está aberto

@@ -5,7 +5,7 @@ import { copyText } from "../lib/clipboard";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { useReadWhileViewing } from "../context/NotificationsContext";
-import { useSocket } from "../context/SocketContext";
+import { useSocket, useOnReconnect } from "../context/SocketContext";
 import { useDock } from "../features/dock/DockContext";
 import { usePeek } from "../features/peek/PeekContext";
 import { Spinner } from "../components/ui";
@@ -196,6 +196,11 @@ export default function TicketDetailPage() {
     s.on("ticket:message", onMessage);
     return () => { s.off("ticket:updated", onUpdated); s.off("ticket:message", onMessage); };
   }, [socket, id]);
+
+  useOnReconnect(() => {
+    loadRef.current?.().catch(() => {});
+    fetchMessagesRef.current().catch(() => {});
+  });
 
   function changeTab(next) {
     tabRef.current = next;

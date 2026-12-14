@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { CalendarClock, Hourglass, LogOut, MapPin, Monitor, UserCheck } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
-import { useSocket } from "../../context/SocketContext";
+import { useSocket, useOnReconnect } from "../../context/SocketContext";
 import Avatar from "../../components/kit/Avatar";
 import Tag from "../../components/kit/Tag";
 import { OS_STATUS_LABEL } from "../../lib/osConstants";
@@ -50,6 +50,7 @@ export default function OsPeek({ id }) {
     return () => { clearTimeout(timer); s.off("workorder:updated", refresh); };
   }, [socket, load, id]);
 
+  useOnReconnect(load);
   const action = useQuickAction(load);
   const finished = os && ["CONCLUIDA", "CANCELADA"].includes(os.status);
   const iAmIn = !!os?.tecnicos?.some((t) => t.id === user?.id);

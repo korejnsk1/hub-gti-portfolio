@@ -4,7 +4,7 @@ import { AlertCircle, Plus, RefreshCw, Search, Ticket, X } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import { useReadWhileViewing } from "../../context/NotificationsContext";
-import { useSocket, useSocketConnected } from "../../context/SocketContext";
+import { useSocket, useSocketConnected, useOnReconnect } from "../../context/SocketContext";
 import { Spinner } from "../../components/ui";
 import EmptyState from "../../components/kit/EmptyState";
 import Segmented from "../../components/kit/Segmented";
@@ -51,6 +51,7 @@ export default function MyTicketsPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useOnReconnect(() => load(true));
 
   useEffect(() => {
     if (!qParam || tickets.length === 0) return;

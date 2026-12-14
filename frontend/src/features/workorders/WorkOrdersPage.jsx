@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, ClipboardList, History, Inbox, LayoutGrid, Plus, RefreshCw, Search, User } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { TicketSkeletonRow } from "../../components/ui";
+import { Alert, TicketSkeletonRow } from "../../components/ui";
+import BoardLoadError from "../boards/BoardLoadError";
+import { HISTORY_PAGE_SIZE } from "../boards/useBoardRequest";
 import ChipGroup from "../../components/kit/ChipGroup";
 import DistributionBar from "../../components/kit/DistributionBar";
 import EmptyState from "../../components/kit/EmptyState";
@@ -21,6 +23,7 @@ import { SelectionScope } from "../selection/SelectionContext";
 import OsBulkBar from "./bulk/OsBulkBar";
 import useWorkOrderFilters from "./useWorkOrderFilters";
 import useWorkOrdersData from "./useWorkOrdersData";
+import useHistorySearch from "./useHistorySearch";
 import { fmtDate, osCardMeta } from "./utils";
 import CreateOsModal from "./CreateOsModal";
 import OsAdvancedFilters from "./components/OsAdvancedFilters";
@@ -61,6 +64,11 @@ export default function WorkOrdersPage() {
   const f = useWorkOrderFilters();
   const { filters } = f;
   const data = useWorkOrdersData({ ...filters, historyActive: isHistory, histRange });
+  // Com termo digitado, o histórico vem da busca no servidor (e não só do que já foi carregado)
+  const searching = isHistory && !!filters.searchQuery.trim();
+  const found = useHistorySearch({ ...filters, active: searching, term: filters.searchQuery, histRange });
+  const historyRows = searching ? found.rows : data.history;
+  const reload = () => { if (searching) found.reload(); return data.reload(); };
   const flagTypes = useOsFlagTypes();
   const boardMoves = useOsBoardMoves({ reload: data.reload });
 
@@ -89,7 +97,11 @@ export default function WorkOrdersPage() {
   ));
 
   // O histórico já vem do servidor na ordem certa (fechadas mais recentemente primeiro)
-  const historyVisible = useMemo(() => filterOrders(data.history, { ...filters, onlyOverdue: false }), [data.history, filters]);
+  // O termo já foi aplicado pelo servidor: aqui ficam só os demais filtros
+  const historyVisible = useMemo(
+    () => filterOrders(historyRows, { ...filters, searchQuery: "", onlyOverdue: false }),
+    [historyRows, filters],
+  );
 
   const osRules = useOsRules();
   // OS travadas esperando alguém, das mais antigas para as mais novas
@@ -161,6 +173,7 @@ export default function WorkOrdersPage() {
     },
   ].filter(Boolean);
 
+  const refreshing = isHistory ? data.histLoading : data.refreshing;
   const toolbarRight = (
     <>
       {isBoard && <SelectModeButton />}
@@ -175,8 +188,8 @@ export default function WorkOrdersPage() {
           {GROUP_OPTIONS.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
         </select>
       )}
-      <button type="button" onClick={data.reload} title="Atualizar" aria-label="Atualizar" className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800">
-        <RefreshCw size={15} className={data.refreshing ? "animate-spin" : ""} />
+      <button type="button" onClick={reload} title="Atualizar" aria-label="Atualizar" className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800">
+        <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
       </button>
     </>
   );
@@ -190,8 +203,11 @@ export default function WorkOrdersPage() {
   const distributionItems = OS_COLUMNS.map((c) => ({ key: c.key, label: c.label, dot: c.dot, count: columns[c.key].length }));
   const filtered = f.hasFilters;
   const shownCount = isHistory ? historyVisible.length : isPending ? pendingItems.length : visible.length;
-  const loading = isHistory ? data.histLoading && data.history.length === 0 : data.loading;
-
+  // Com busca no histórico, a lista vem do servidor (found) e o erro dela tem aviso próprio
+  const loading = isHistory ? (searching ? found.loading : data.histLoading && data.history.length === 0) : data.loading;
+  const error = isHistory ? (searching ? null : data.histError) : data.error;
+  const hasData = (searching ? found.rows : isHistory ? data.history : data.orders).length > 0;
+  const showContent = !loading && (!error || shownCount > 0);
 
   const emptyFilters = (
     <button onClick={f.clearAll} className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Limpar filtros</button>
@@ -204,9 +220,11 @@ export default function WorkOrdersPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Ordens de Serviço</h1>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-500">
-              {shownCount} OS{data.refreshing ? " · atualizando…" : ""}
-            </p>
+            {showContent && (
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-500">
+                {shownCount} OS{refreshing ? " · atualizando…" : ""}
+              </p>
+            )}
           </div>
           <button
             onClick={() => setShowCreate(true)}
@@ -217,6 +235,8 @@ export default function WorkOrdersPage() {
         </div>
 
         <Tabs items={tabItems} value={view} onChange={setView} />
+
+        <BoardLoadError error={error} stale={hasData} onRetry={data.reload} loading={loading || refreshing} options={data.options} />
 
         <FilterToolbar
           search={filters.searchQuery}
@@ -244,7 +264,7 @@ export default function WorkOrdersPage() {
         )}
 
         {/* Quadro */}
-        {!loading && isBoard && (
+        {showContent && isBoard && (
           <>
             {/* A barra fica montada mesmo sem OS, para animar até zero ao mudar o filtro */}
             <DistributionBar items={distributionItems} noun="OS" nounPlural="OS" emptyText="Nenhuma OS com os filtros atuais" />
@@ -264,9 +284,10 @@ export default function WorkOrdersPage() {
         )}
 
         {/* Histórico */}
-        {isHistory && !loading && (
+        {isHistory && showContent && (
           <>
-            {historyVisible.length === 0 ? (
+            {searching && found.error && <Alert message="Não foi possível buscar no histórico. Tente atualizar." />}
+            {searching && found.error && historyVisible.length === 0 ? null : historyVisible.length === 0 ? (
               <EmptyState
                 icon={f.hasFilters ? Search : History}
                 title={f.hasFilters ? "Nenhuma OS com os filtros atuais" : "Nenhuma OS fechada neste período"}
@@ -278,15 +299,15 @@ export default function WorkOrdersPage() {
                 {historyVisible.map((os) => <OsRow key={os.id} os={os} />)}
               </div>
             )}
-            {data.histHasMore && (
+            {(searching ? found.hasMore : !error && data.histHasMore) && (
               <div className="flex flex-col items-center gap-1 pt-2">
-                <p className="text-xs text-slate-500 dark:text-gray-500">{data.history.length} carregadas · há mais</p>
+                <p className="text-xs text-slate-500 dark:text-gray-500">{searching ? `${found.rows.length} de ${found.total} encontradas` : `${data.history.length} carregadas · há mais`}</p>
                 <button
-                  onClick={data.loadMoreHistory}
-                  disabled={data.histLoading}
+                  onClick={searching ? found.loadMore : data.loadMoreHistory}
+                  disabled={searching ? found.loadingMore : data.histLoading}
                   className="flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700 disabled:opacity-50 dark:text-brand-400"
                 >
-                  <RefreshCw size={13} className={data.histLoading ? "animate-spin" : ""} /> Carregar mais 50
+                  <RefreshCw size={13} className={(searching ? found.loadingMore : data.histLoading) ? "animate-spin" : ""} /> Carregar mais{searching ? "" : ` ${HISTORY_PAGE_SIZE}`}
                 </button>
               </div>
             )}
@@ -294,7 +315,7 @@ export default function WorkOrdersPage() {
         )}
 
         {/* Pendências */}
-        {isPending && !data.loading && <OsPendingView items={pendingItems} />}
+        {isPending && showContent && <OsPendingView items={pendingItems} />}
       </main>
 
       {showCreate && data.types.length > 0 && (

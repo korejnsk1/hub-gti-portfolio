@@ -1,7 +1,8 @@
 import { cleanupDiscord, kickDiscord, sweepClosedTicketNotices } from "../utils/discord.js";
 import { maybeSendDigest } from "../utils/discordDigest.js";
+import { maybeCleanDiscord } from "../utils/discordCleanup.js";
 
-// Fila do Discord: retoma o que ficou pendente (reinício, Discord fora) e confere o horário do resumo do dia.
+// Fila do Discord: retoma o que ficou pendente (reinício, Discord fora) e confere o horário do resumo do dia e da limpeza.
 // Os envios em si são disparados na hora por quem gera o aviso; isto só cobre as esperas longas.
 
 const TICK_MS = 60 * 1000;
@@ -15,6 +16,7 @@ export function startDiscordJob() {
     kickDiscord();
     try {
       await maybeSendDigest();
+      await maybeCleanDiscord();
       if (Date.now() - lastSweep > SWEEP_MS) {
         lastSweep = Date.now();
         await sweepClosedTicketNotices();

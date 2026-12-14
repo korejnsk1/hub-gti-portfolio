@@ -7,12 +7,12 @@ import TicketRow from "./TicketRow";
 // Aba "Pendências": tudo o que pede uma ação do usuário e antes ficava empilhado acima do
 // quadro — chamados reabertos, aprovações (GTI e do setor) e os eventos que ele atende.
 
-export default function PendingView({ reopened, unreadMsgs, onClearUnread, gtiQueue, deptQueue, orphanQueue, showEvents }) {
+export default function PendingView({ reopened, unreadMsgs, onClearUnread, gtiQueue, deptQueue, orphanQueue, showEvents, showEmpty }) {
   const total = reopened.length + gtiQueue.items.length + deptQueue.items.length + (orphanQueue?.items.length ?? 0);
 
   return (
     <div className="space-y-6">
-      {total === 0 && (
+      {showEmpty && total === 0 && (
         <EmptyState icon={CheckCircle2} title="Nada pendente por aqui" description="Chamados reabertos e aprovações que precisarem de você aparecem nesta aba." />
       )}
 

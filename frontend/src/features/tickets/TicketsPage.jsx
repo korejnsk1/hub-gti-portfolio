@@ -4,10 +4,11 @@ import {
   AlarmClock, AlertTriangle, CheckCircle2, ChevronsUp, Download, History, Inbox, LayoutGrid,
   RefreshCw, Search, Ticket, User,
 } from "lucide-react";
-import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import { useServerTick } from "../../lib/serverTime";
-import { TicketSkeletonRow } from "../../components/ui";
+import { Alert, TicketSkeletonRow } from "../../components/ui";
+import BoardLoadError from "../boards/BoardLoadError";
+import { HISTORY_PAGE_SIZE } from "../boards/useBoardRequest";
 import ChipGroup from "../../components/kit/ChipGroup";
 import EmptyState from "../../components/kit/EmptyState";
 import Segmented from "../../components/kit/Segmented";
@@ -26,6 +27,7 @@ import TicketBulkBar from "./bulk/TicketBulkBar";
 import useApprovalQueue from "./useApprovalQueue";
 import useTicketFilters from "./useTicketFilters";
 import useTicketsData from "./useTicketsData";
+import useHistorySearch from "./useHistorySearch";
 import useTicketBoardMoves from "./useTicketBoardMoves";
 import AdvancedFilters from "./components/AdvancedFilters";
 import { useTicketFlagOptions } from "../ticketFlags/flags";
@@ -90,17 +92,14 @@ export default function TicketsPage() {
     historyActive: isHistory,
     history: { ...filters, histRange },
   });
+  // Com termo digitado, o histórico vem da busca no servidor (e não só do que já foi carregado)
+  const searching = isHistory && !!f.searchQuery.trim();
+  const found = useHistorySearch({ active: searching, term: f.searchQuery, history: { ...filters, histRange } });
+  const historyRows = searching ? found.rows : data.history;
   const boardMoves = useTicketBoardMoves({ reload: data.reload });
   const flagOptions = useTicketFlagOptions();
 
-  const [options, setOptions] = useState({ departments: [], categories: [], units: [], technicians: [] });
-  useEffect(() => {
-    Promise.all([api.get("/departments"), api.get("/categories"), api.get("/units"), api.get("/technicians")])
-      .then(([departments, categories, units, technicians]) => setOptions({
-        departments: departments.data, categories: categories.data, units: units.data, technicians: technicians.data,
-      }))
-      .catch(() => {});
-  }, []);
+  const options = data.options.data;
 
   // ── Aprovações (só para quem é chefe) ──
   const adminDeptId = isAdmin ? (user?.department?.id ?? null) : null;
@@ -111,7 +110,7 @@ export default function TicketsPage() {
   const pendingCount = data.reopenedTickets.length + deptQueue.items.length + gtiQueue.items.length + orphanQueue.items.length;
 
   // ── SLA: situação de cada chamado agora (null com o SLA desligado) ──
-  const slaViews = useSlaViews(isHistory ? data.history : data.tickets, minute);
+  const slaViews = useSlaViews(isHistory ? historyRows : data.tickets, minute);
   const slaFilter = slaViews ? filters.slaFilter : "";
   const slaCounts = useMemo(() => {
     const counts = { late: 0, warn: 0 };
@@ -127,15 +126,16 @@ export default function TicketsPage() {
   // ── Listas derivadas ──
   const visible = useMemo(() => {
     let result;
-    result = isHistory ? data.history : data.tickets;
+    result = isHistory ? historyRows : data.tickets;
 
     // Núcleo escopa só o Quadro
     if (inBoard && effectiveNucleo) result = result.filter(inBoardScope);
     result = applyFilters(result, filters, { serverFiltered: isHistory });
     if (slaFilter) result = result.filter((t) => matchesSla(slaViews.get(t.id), slaFilter));
-    result = searchTickets(result, f.searchQuery);
+    // No histórico o termo já foi aplicado pelo servidor
+    if (!isHistory) result = searchTickets(result, f.searchQuery);
     return isHistory ? result : sortByPriority(result);
-  }, [isHistory, inBoard, data.history, data.tickets, effectiveNucleo, isTechnician, user?.id, filters, f.searchQuery, slaFilter, slaViews]);
+  }, [isHistory, inBoard, historyRows, data.tickets, effectiveNucleo, isTechnician, user?.id, filters, f.searchQuery, slaFilter, slaViews]);
 
   const columns = useMemo(() => TICKET_BOARD_COLUMNS.reduce((acc, col) => {
     acc[col.key] = visible.filter((t) => STATUS_TO_COLUMN[t.status] === col.key);
@@ -214,12 +214,13 @@ export default function TicketsPage() {
   ].filter(Boolean);
   const filtersCount = activeSummary.length;
 
+  const refreshing = isHistory ? data.histLoading : data.refreshing;
   const toolbarRight = (
     <>
       {isAdmin && inBoard && <Segmented options={NUCLEO_TABS} value={nucleoTab} onChange={setNucleoTab} />}
       {inBoard && <SelectModeButton />}
-      <button type="button" onClick={data.reload} title="Atualizar" aria-label="Atualizar" className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800">
-        <RefreshCw size={15} />
+      <button type="button" onClick={() => { data.reload(); if (searching) found.reload(); }} title="Atualizar" aria-label="Atualizar" className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800">
+        <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
       </button>
       <button
         type="button"
@@ -246,7 +247,11 @@ export default function TicketsPage() {
   }
 
   // ── Renderização ──
-  const loading = data.loading || (isHistory && data.histLoading);
+  // Com busca no histórico, a lista vem do servidor (found) e o erro dela tem aviso próprio
+  const loading = searching ? found.loading : isHistory ? data.histLoading && !data.history.length : data.loading;
+  const error = isHistory ? (searching ? null : data.histError) : data.error;
+  const hasData = (searching ? found.rows : isHistory ? data.history : data.tickets).length > 0;
+  const showContent = !loading && (!error || visible.length > 0);
   const now = new Date();
   const dateLabel = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 
@@ -285,16 +290,19 @@ export default function TicketsPage() {
           <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Chamados</h1>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-500">
             {dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)}
-            {" · "}atualizado às {data.lastUpdated.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-            {!isPending && ` · ${visible.length} chamado${visible.length !== 1 ? "s" : ""}`}
+            {!isHistory && data.lastUpdated && ` · atualizado às ${data.lastUpdated.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}
+            {!isPending && showContent && ` · ${visible.length} chamado${visible.length !== 1 ? "s" : ""}`}
           </p>
         </div>
 
         <Tabs items={tabItems} value={activeTab} onChange={onTab} />
 
+        <BoardLoadError error={error} stale={hasData} onRetry={data.reload} loading={loading || refreshing} options={data.options} />
+
         {isPending ? (
           <PendingView
             reopened={data.reopenedTickets}
+            showEmpty={!loading && !error}
             unreadMsgs={data.unreadMsgs}
             onClearUnread={data.clearUnread}
             gtiQueue={gtiQueue}
@@ -335,10 +343,12 @@ export default function TicketsPage() {
               </div>
             )}
 
-            {!loading && visible.length === 0 && renderEmpty()}
+            {searching && found.error && <Alert message="Não foi possível buscar no histórico. Tente atualizar." />}
+
+            {showContent && visible.length === 0 && !(searching && found.error) && renderEmpty()}
 
             {/* A barra fica montada mesmo sem chamados, para animar até zero ao trocar de núcleo */}
-            {!loading && inBoard && <StatusDistribution columns={columns} />}
+            {showContent && inBoard && <StatusDistribution columns={columns} />}
 
             {!loading && visible.length > 0 && inBoard && (
               <TicketBoard columns={columns} unreadMsgs={data.unreadMsgs} onClearUnread={data.clearUnread} dnd={boardMoves.dnd} />
@@ -348,11 +358,20 @@ export default function TicketsPage() {
               <TicketList tickets={visible} unreadMsgs={data.unreadMsgs} onClearUnread={data.clearUnread} />
             )}
 
-            {isHistory && !data.histLoading && data.histHasMore && (
+            {isHistory && !searching && !error && !data.histLoading && data.histHasMore && (
               <div className="flex flex-col items-center gap-1 pt-2">
                 <p className="text-xs text-slate-400 dark:text-gray-500">{data.history.length} carregados · mais disponíveis</p>
                 <button onClick={data.loadMoreHistory} className="flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700 dark:text-brand-400">
-                  <RefreshCw size={13} /> Carregar mais 50
+                  <RefreshCw size={13} /> Carregar mais {HISTORY_PAGE_SIZE}
+                </button>
+              </div>
+            )}
+
+            {searching && found.hasMore && (
+              <div className="flex flex-col items-center gap-1 pt-2">
+                <p className="text-xs text-slate-400 dark:text-gray-500">{found.rows.length} de {found.total} encontrados</p>
+                <button onClick={found.loadMore} disabled={found.loadingMore} className="flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700 disabled:opacity-50 dark:text-brand-400">
+                  <RefreshCw size={13} className={found.loadingMore ? "animate-spin" : ""} /> Carregar mais
                 </button>
               </div>
             )}

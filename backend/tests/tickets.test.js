@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import { describe, it, expect, beforeEach, afterAll, vi, onTestFinished } from "vitest";
 import supertest from "supertest";
 import { prisma } from "../src/config/prisma.js";
 import { getApp, authFor } from "./helpers.js";
 import { computeOsSteps } from "../src/controllers/ticketController.js";
+import { checkExpiredApprovals } from "../src/jobs/approvalTimeoutJob.js";
+import * as recipients from "../src/utils/notificationRecipients.js";
 import { USERS, dept, unit, category, subcategory, subcategoryApproval } from "./setup.js";
 
 const req = () => supertest(getApp());
@@ -159,6 +161,49 @@ describe("POST /api/tickets/:id/transition", () => {
   });
 });
 
+describe("POST /api/tickets/:id/cancel", () => {
+  it("cancela o chamado e registra o motivo uma única vez", async () => {
+    const { ticketNumber } = (await createTicket()).body;
+    const { id } = await prisma.ticket.findUnique({ where: { ticketNumber } });
+    const res = await req().post(`/api/tickets/${id}/cancel`).set(await authFor("admin"))
+      .send({ reason: " Duplicado ", showToUser: true });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true });
+    const ticket = await prisma.ticket.findUnique({ where: { id }, include: { history: { where: { toStatus: "CANCELADO" } } } });
+    expect(ticket).toMatchObject({ status: "CANCELADO", cancelNote: "Duplicado", cancelNotePublic: true });
+    expect(ticket.history).toMatchObject([{ fromStatus: "OPEN", actorId: USERS.admin.id, internalNote: "Duplicado" }]);
+  });
+
+  it("retorna 409 sem registrar ou notificar o cancelamento se o chamado foi concluído após a leitura", async () => {
+    const { ticketNumber } = (await createTicket()).body;
+    const stale = await prisma.ticket.update({
+      where: { ticketNumber }, data: { status: "IN_SERVICE", assignedTechId: USERS.tech.id },
+    });
+    const { id } = stale;
+    await req().post(`/api/tickets/${id}/transition`).set(await authFor("tech"))
+      .send({ toStatus: "COMPLETED", cause: "Cabo solto", solution: "Cabo reconectado" }).expect(200);
+
+    // Só a leitura vê o estado anterior à conclusão. A transação usa o banco real.
+    const db = await import("../src/config/prisma.js");
+    const client = prisma.$extends({ query: { ticket: { findUnique: async () => stale } } });
+    const emit = vi.spyOn(await import("../src/utils/socketRooms.js"), "emitTicket");
+    const discord = vi.spyOn(await import("../src/utils/discord.js"), "discordTicketChanged");
+    vi.spyOn(db, "prisma", "get").mockReturnValue(client);
+    try {
+      const res = await req().post(`/api/tickets/${id}/cancel`).set(await authFor("admin")).send({ reason: "Duplicado" });
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({ code: "TICKET_CHANGED", error: expect.any(String) });
+      expect(emit).not.toHaveBeenCalled();
+      expect(discord).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(await prisma.ticket.findUnique({ where: { id } })).toMatchObject({ status: "COMPLETED", cancelNote: null });
+    expect(await prisma.ticketHistory.count({ where: { ticketId: id, toStatus: "CANCELADO" } })).toBe(0);
+  });
+});
+
 // ── Aprovação ─────────────────────────────────────────────────────────────────
 
 describe("POST /api/tickets/:id/approve", () => {
@@ -187,6 +232,51 @@ describe("POST /api/tickets/:id/approve", () => {
       .send({ status: "APPROVED" });
 
     expect(res.status).toBe(200);
+  });
+
+  describe("OS automática de evento", () => {
+    async function eventPendingGti() {
+      const sub = await prisma.subcategory.create({
+        data: {
+          name: "Evento", requiresApproval: true, category: { connect: { id: category.id } },
+          linkedOsType: { create: { name: "Apoio a evento" } },
+        },
+      });
+      const tipoId = sub.linkedOsTypeId;
+      onTestFinished(async () => {
+        await prisma.workOrder.deleteMany({ where: { tipoId } });
+        await prisma.subcategory.delete({ where: { id: sub.id } });
+        await prisma.workOrderType.delete({ where: { id: tipoId } });
+      });
+
+      const created = await createTicket("user", { subcategoryId: sub.id });
+      expect(created.status).toBe(201);
+      const { id: ticketId } = await prisma.ticket.findUniqueOrThrow({ where: { ticketNumber: created.body.ticketNumber } });
+      const decide = (headers) => req().post(`/api/tickets/${ticketId}/approve`).set(headers).send({ status: "APPROVED" });
+      const first = await decide(await authFor("chefe"));
+      expect(first.body.approvalStatus).toBe("PENDING");
+      expect(await prisma.ticketWorkOrder.count({ where: { ticketId } })).toBe(0);
+      const admin = await authFor("admin");
+      return { ticketId, tipoId, approve: () => decide(admin) };
+    }
+
+    it("aprova sem duplicar a OS já vinculada ao chamado", async () => {
+      const { ticketId, tipoId, approve } = await eventPendingGti();
+      const os = await prisma.workOrder.create({
+        data: { osNumber: "OS-EXISTENTE", tipoId, tickets: { create: { ticketId } } },
+      });
+      expect((await approve()).body.approvalStatus).toBe("APPROVED");
+      expect(await prisma.ticketWorkOrder.findMany({ where: { ticketId } })).toEqual([{ ticketId, workOrderId: os.id }]);
+    });
+
+    it("duas aprovações finais concorrentes e uma repetição criam uma única OS", async () => {
+      const { ticketId, approve } = await eventPendingGti();
+      const results = await Promise.all([approve(), approve()]);
+      expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+      expect([400, 409]).toContain(results.find((r) => r.status !== 200).status);
+      expect((await approve()).status).toBe(400);
+      expect(await prisma.ticketWorkOrder.count({ where: { ticketId } })).toBe(1);
+    });
   });
 
   it("USER não pode aprovar (403)", async () => {
@@ -227,6 +317,56 @@ describe("POST /api/tickets/:id/approve", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.approvalStatus).toBe("REJECTED");
+  });
+});
+
+describe("Expiração de aprovações", () => {
+  const OVER_24H_MS = 25 * 60 * 60 * 1000;
+  const expiredTicket = async () => {
+    const { ticketNumber } = (await createApprovalTicket()).body;
+    const openedAt = new Date(Date.now() - OVER_24H_MS);
+    return prisma.ticket.update({ where: { ticketNumber }, data: { openedAt } });
+  };
+  const readTicket = (id) => prisma.ticket.findUnique({
+    where: { id },
+    include: { approvals: true, history: { where: { toStatus: "CANCELADO" } } },
+  });
+
+  it("não cancela nem avisa se o chefe aprovar entre a leitura e a escrita do job", async () => {
+    const { id } = await expiredTicket();
+    const emit = vi.fn();
+    // O job busca os destinatários depois de ler as pendências e antes de gravar.
+    const lookup = vi.spyOn(recipients, "approverRecipients").mockImplementationOnce(async () => {
+      await req().post(`/api/tickets/${id}/approve`).set(await authFor("chefe"))
+        .send({ status: "APPROVED" }).expect(200);
+      return [USERS.chefe.id];
+    });
+
+    try {
+      const count = await checkExpiredApprovals({ to: () => ({ emit }) });
+      expect(await readTicket(id)).toMatchObject({
+        status: "OPEN", approvalStatus: "APPROVED", approvals: [{ status: "APPROVED" }], history: [],
+      });
+      expect(count).toBe(0);
+      expect(emit).not.toHaveBeenCalled();
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+
+  it("cancela uma única vez e avisa o chefe quando a aprovação continua pendente", async () => {
+    const { id } = await expiredTicket();
+    const emit = vi.fn();
+    const io = { to: () => ({ emit }) };
+    expect(await checkExpiredApprovals(io)).toBe(1);
+    expect(await checkExpiredApprovals(io)).toBe(0);
+    expect(await readTicket(id)).toMatchObject({
+      status: "CANCELADO", approvalStatus: "REJECTED", approvals: [{ status: "EXPIRED" }],
+      history: [{ fromStatus: "OPEN", toStatus: "CANCELADO" }],
+    });
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenCalledWith("ticket:updated", { id });
+    expect(emit).toHaveBeenCalledWith("notification:new", expect.objectContaining({ type: "approval" }));
   });
 });
 

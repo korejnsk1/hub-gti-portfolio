@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { ApprovalStatus } from "@prisma/client";
 import multer from "multer";
 import sharp from "sharp";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 import { prisma } from "../config/prisma.js";
+import { searchTerm, sqlContains } from "../utils/search.js";
 import { emitTicket, STAFF_ROOM, userRoom } from "../utils/socketRooms.js";
 import { getSlaPolicy, slaPause, slaResume } from "../utils/sla.js";
 import { allowedOsNext, canOsTransition, canOsReopen } from "../utils/osStateMachine.js";
@@ -528,7 +530,7 @@ export async function createWorkOrder(req, res) {
     throw err;
   }
 
-  req.app.get("io")?.emit("workorder:created", { osNumber: os.osNumber });
+  req.app.get("io")?.emit("workorder:created", { id: os.id, osNumber: os.osNumber });
   discordOsCreated(os.id);
   if (authorizationStatus === "PENDING" && data.authorizerId) {
     notifyUser(req.app.get("io"), data.authorizerId, { type: "os_authorization", title: `Autorização necessária — ${os.osNumber}`, body: tipo.name, href: `/painel/os/${os.id}` }).catch(() => {});
@@ -579,12 +581,19 @@ export async function countWorkOrders(req, res) {
 
 const OS_STATUSES = ["ABERTA", "EM_ANDAMENTO", "CONCLUIDA", "CANCELADA"];
 
+const OS_SEARCH_EXPRESSIONS = [
+  "osNumber", "problema", "solucao", "relatorio",
+  "JSON_UNQUOTE(JSON_EXTRACT(formData, '$.local'))",
+  "JSON_UNQUOTE(JSON_EXTRACT(formData, '$.nomeEvento'))",
+];
+
 // GET /work-orders
 //   status=ABERTA | statuses=ABERTA,EM_ANDAMENTO   filtro por situação (um ou vários)
-//   unitId, tipoId, ticketId                        filtros diretos
+//   id, unitId, tipoId, ticketId                    filtros diretos
 //   from/to                                         data de CRIAÇÃO
 //   closedFrom/closedTo                             data de FECHAMENTO (concluída ou cancelada)
 //   limit (máx. 500) / offset                       paginação
+//   q                                               busca; o total achado vai no cabeçalho X-Total-Count
 // Lista só de OS fechadas (statuses ⊂ {CONCLUIDA, CANCELADA}) vem da mais recém-fechada para a
 // mais antiga; as demais, da mais recém-criada. Cada OS traz `pendingItemReturns` (itens de
 // Evento ainda sem devolução) e, quando faz parte da cadeia Recolhimento → Manutenção →
@@ -593,6 +602,13 @@ export async function listWorkOrders(req, res) {
   try {
     const { status, statuses, unitId, tipoId, limit, offset, ticketId, from, to, closedFrom, closedTo } = req.query;
     const where = {};
+
+    // Atualização de um cartão com os mesmos campos da lista (cadeia e devoluções).
+    if (req.query.id !== undefined) {
+      const id = Number(req.query.id);
+      if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: "ID inválido" });
+      where.id = id;
+    }
 
     const wanted = (statuses ? String(statuses).split(",") : status ? [status] : []).filter((x) => OS_STATUSES.includes(x));
     if (wanted.length === 1) where.status = wanted[0];
@@ -613,6 +629,13 @@ export async function listWorkOrders(req, res) {
       where.OR = [{ concludedAt: range }, { cancelledAt: range }];
     }
 
+    // SQL cru só para achar os ids: local e nome do evento ficam dentro do JSON de formData
+    const q = searchTerm(req.query.q);
+    if (q) {
+      const found = await prisma.$queryRaw`SELECT id FROM WorkOrder WHERE ${sqlContains(OS_SEARCH_EXPRESSIONS, q)}`;
+      where.id = { in: found.map((r) => r.id) };
+    }
+
     const take = Math.min(Number(limit)  || 100, 500);
     const skip = Math.max(Number(offset) || 0,   0);
     const onlyClosed = wanted.length > 0 && wanted.every((x) => x === "CONCLUIDA" || x === "CANCELADA");
@@ -622,8 +645,8 @@ export async function listWorkOrders(req, res) {
       // itens de Evento sem devolução entram só para contar (pendingItemReturns)
       include: { ...osListInclude, requestedItems: { where: { removedAt: null, returnedAt: null }, select: { id: true } } },
       orderBy: onlyClosed
-        ? [{ concludedAt: "desc" }, { cancelledAt: "desc" }, { createdAt: "desc" }]
-        : { createdAt: "desc" },
+        ? [{ concludedAt: "desc" }, { cancelledAt: "desc" }, { createdAt: "desc" }, { id: "desc" }]
+        : [{ createdAt: "desc" }, { id: "desc" }],
       take,
       skip,
     });
@@ -640,6 +663,8 @@ export async function listWorkOrders(req, res) {
       },
       select: { id: true, osNumber: true, status: true, tipo: { select: { name: true } }, tickets: { select: { ticketId: true } } },
     });
+
+    if (q) res.set("X-Total-Count", String(await prisma.workOrder.count({ where })));
 
     res.json(rows.map((os) => ({
       ...formatOs({ ...os, formData: stripInlineImages(os.formData), requestedItems: [] }),
@@ -1270,39 +1295,48 @@ export async function confirmDeliveryTerm(req, res) {
     const id = Number(req.params.id);
     if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
 
-    const os = await prisma.workOrder.findUnique({ where: { id }, include: { assets: true } });
+    const os = await prisma.workOrder.findUnique({ where: { id }, select: { recipientId: true, osNumber: true } });
     if (!os) return res.status(404).json({ error: "OS não encontrada" });
 
     if (os.recipientId !== req.user.id) {
       return res.status(403).json({ error: "Você não é o destinatário designado desta OS." });
     }
-    if (os.deliveryTermStatus !== "PENDING") {
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const now = new Date();
+      // O destinatário pode mudar ou outro aceite pode chegar entre a leitura e a escrita.
+      const guard = await tx.workOrder.updateMany({
+        where: { id, recipientId: req.user.id, deliveryTermStatus: ApprovalStatus.PENDING },
+        data:  { deliveryTermStatus: ApprovalStatus.APPROVED, deliveryTermDecidedAt: now },
+      });
+      if (guard.count !== 1) return null;
+
+      const assets = await tx.workOrderAsset.findMany({
+        where: { workOrderId: id }, select: { assetId: true }, orderBy: { assetId: "asc" },
+      });
+      for (const { assetId } of assets) {
+        const { setor } = await tx.asset.update({
+          where: { id: assetId },
+          data: { responsavel: req.user.name, assignedUserId: req.user.id },
+          select: { setor: true },
+        });
+        await tx.assetAllocation.updateMany({ where: { assetId, endedAt: null }, data: { endedAt: now } });
+        await tx.assetAllocation.create({
+          data: {
+            assetId, workOrderId: id, setor, responsavel: req.user.name, createdById: req.user.id,
+            startedAt: now, notes: `Termo de recebimento aceito — ${os.osNumber}`,
+          },
+        });
+      }
+      return tx.workOrder.findUniqueOrThrow({ where: { id }, include: osInclude });
+    });
+    if (!updated) {
       return res.status(400).json({ error: "Esta OS não está aguardando seu aceite do termo de recebimento." });
     }
 
-    // Ao aceitar o termo, o destinatário vira o responsável registrado dos ativos
-    // vinculados — mesma convenção usada na entrega de itens via chamado (ticketController.js).
-    // Roda antes do update da OS para que a resposta (formatOs, via osInclude) já venha com os
-    // ativos atualizados, em vez de ecoar o responsavel antigo.
-    for (const { assetId } of os.assets) {
-      await prisma.asset.update({
-        where: { id: assetId },
-        data: { responsavel: req.user.name, assignedUserId: req.user.id },
-      });
-    }
-
-    const updated = await prisma.workOrder.update({
-      where: { id },
-      data: {
-        deliveryTermStatus:    "APPROVED",
-        deliveryTermDecidedAt: new Date(),
-      },
-      include: osInclude,
-    });
-
     req.app.get("io")?.to(STAFF_ROOM).emit("workorder:delivery-term-decided", { osId: id, recipientId: req.user.id });
     req.app.get("io")?.emit("workorder:updated", { id });
-    discordOsChanged(id);
+    await discordOsChanged(id);
     res.json(formatOs(updated));
   } catch (e) {
     console.error("confirmDeliveryTerm:", e);

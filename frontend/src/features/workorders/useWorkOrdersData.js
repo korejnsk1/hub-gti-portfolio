@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
 import { api } from "../../lib/api";
-import { useSocket } from "../../context/SocketContext";
-import { CLOSED_WINDOW_DAYS } from "./constants";
+import { useOnReconnect } from "../../context/SocketContext";
+import useBoardRefresh from "../boards/useBoardRefresh";
+import useBoardRequest, { BOARD_PAGE_SIZE, HISTORY_PAGE_SIZE } from "../boards/useBoardRequest";
+import { ACTIVE_OS_STATUSES, CLOSED_WINDOW_DAYS } from "./constants";
 import { loadCachedOrders, saveCachedOrders } from "./storage";
 
-// Carrega as OS do quadro/lista: TODAS as em aberto (ABERTA e EM_ANDAMENTO) mais as
-// concluídas/canceladas dos últimos CLOSED_WINDOW_DAYS dias. Duas buscas separadas porque
-// o servidor devolve no máximo 500 por chamada e ordena por criação — numa busca única, OS
-// antigas ainda em aberto ficariam de fora. O restante (fechadas há mais tempo) vem pelo
-// histórico, paginado.
+// O quadro percorre todas as páginas de OS ativas. Das fechadas só traz a primeira
+// página dos últimos CLOSED_WINDOW_DAYS dias; as demais ficam no histórico.
 //
 // A lista do quadro NÃO é filtrada no servidor: tipo, núcleo, data, técnico etc. são
 // aplicados no cliente (ver filterOrders). Assim filtrar é instantâneo — sem nova busca,
@@ -19,7 +18,7 @@ import { loadCachedOrders, saveCachedOrders } from "./storage";
 // Mantém o cache da última visita, escuta o socket e traz as listas de referência
 // (núcleos, tipos, técnicos) usadas nos filtros e no formulário de criação.
 
-const HISTORY_PAGE = 50;
+const CLOSED_STATUSES = "CONCLUIDA,CANCELADA";
 const DAY = 86400000;
 
 function historyFilters({ tipoFilter, unitFilter, dateFilter }) {
@@ -33,96 +32,86 @@ function historyFilters({ tipoFilter, unitFilter, dateFilter }) {
   return params;
 }
 
+async function openOrders(signal) {
+  const orders = [];
+  const statuses = ACTIVE_OS_STATUSES.join(",");
+  while (true) {
+    const params = { statuses, limit: BOARD_PAGE_SIZE, offset: orders.length };
+    const { data } = await api.get("/work-orders", { params, signal });
+    orders.push(...data);
+    if (data.length < BOARD_PAGE_SIZE) return orders;
+  }
+}
+
+async function fetchBoard(signal, id, previous) {
+  const since = new Date(Date.now() - CLOSED_WINDOW_DAYS * DAY);
+  since.setHours(0, 0, 0, 0);
+
+  if (id) {
+    const { data: [order] } = await api.get("/work-orders", { params: { id }, signal });
+    // Uma etapa alterada também pode mudar os cartões das OS irmãs.
+    if (!order?.chain && !previous.find((o) => o.id === id)?.chain) {
+      const others = previous.filter((o) => o.id !== id);
+      if (!order) return others;
+      const active = ACTIVE_OS_STATUSES.includes(order.status);
+      const recent = new Date(order.concludedAt || order.cancelledAt) >= since;
+      return active || recent ? [order, ...others] : others;
+    }
+  }
+
+  const params = { statuses: CLOSED_STATUSES, closedFrom: since.toISOString(), limit: BOARD_PAGE_SIZE };
+  const [open, closed] = await Promise.all([
+    openOrders(signal),
+    api.get("/work-orders", { params, signal }),
+  ]);
+  return [...open, ...closed.data];
+}
+
+async function fetchOptions(signal) {
+  const [units, types, technicians] = await Promise.all([
+    api.get("/units", { signal }),
+    api.get("/work-order-types", { signal }),
+    api.get("/technicians", { signal }),
+  ]);
+  return { units: units.data, types: types.data, technicians: technicians.data };
+}
+
+function initialOrders() {
+  const cached = loadCachedOrders();
+  return cached.length ? cached : null;
+}
+
 export default function useWorkOrdersData({ historyActive, histRange, tipoFilter, unitFilter, dateFilter }) {
-  const socket = useSocket();
+  const board = useBoardRequest(fetchBoard, { initialData: initialOrders, onSuccess: saveCachedOrders });
+  const options = useBoardRequest(fetchOptions);
+  const orders = board.data;
 
-  const [orders, setOrders] = useState(loadCachedOrders);
-  const [units, setUnits] = useState([]);
-  const [types, setTypes] = useState([]);
-  const [technicians, setTechnicians] = useState([]);
-  const [loading, setLoading] = useState(() => loadCachedOrders().length === 0);
-  const [refreshing, setRefreshing] = useState(false);
-  const hasLoadedOnceRef = useRef(!loading);
+  useBoardRefresh((id) => {
+    // Uma atualização parcial não pode substituir uma carga incompleta ou com falha.
+    if (id && orders && !board.loading && !board.error) return board.load(id, orders);
+    return board.load();
+  });
+  useOnReconnect(() => board.load());
 
-  const load = useCallback(async () => {
-    // Com dados já em tela (cache ou carga anterior) só mostra o indicador discreto de
-    // "atualizando"; o esqueleto fica para a primeira visita sem cache.
-    if (hasLoadedOnceRef.current) setRefreshing(true);
-    else setLoading(true);
-    try {
-      const since = new Date(Date.now() - CLOSED_WINDOW_DAYS * DAY);
-      since.setHours(0, 0, 0, 0);
-      const [open, closed] = await Promise.all([
-        api.get("/work-orders", { params: { statuses: "ABERTA,EM_ANDAMENTO", limit: 500 } }),
-        api.get("/work-orders", { params: { statuses: "CONCLUIDA,CANCELADA", closedFrom: since.toISOString(), limit: 500 } }),
-      ]);
-      const merged = [...open.data, ...closed.data];
-      setOrders(merged);
-      hasLoadedOnceRef.current = true;
-      saveCachedOrders(merged);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
+  const fetchHistory = useCallback(async (signal, previous) => {
+    const params = { ...historyFilters({ tipoFilter, unitFilter, dateFilter }), statuses: CLOSED_STATUSES, limit: HISTORY_PAGE_SIZE };
+    if (histRange && histRange !== "0") {
+      const from = new Date(Date.now() - Number(histRange) * DAY);
+      from.setHours(0, 0, 0, 0);
+      params.closedFrom = from.toISOString();
     }
-  }, []);
-
-  // ── Histórico: OS fechadas, da mais recente para a mais antiga, 50 por vez ──
-  const [history, setHistory] = useState([]);
-  const [histLoading, setHistLoading] = useState(false);
-  const [histHasMore, setHistHasMore] = useState(false);
-  // tamanho atual do histórico, lido só na hora de paginar (fora das dependências do useCallback)
-  const histLengthRef = useRef(0);
-  useEffect(() => { histLengthRef.current = history.length; }, [history]);
-
-  const loadHistory = useCallback(async (append = false) => {
-    setHistLoading(true);
-    try {
-      const params = { ...historyFilters({ tipoFilter, unitFilter, dateFilter }), statuses: "CONCLUIDA,CANCELADA", limit: HISTORY_PAGE };
-      if (histRange && histRange !== "0") {
-        const from = new Date(Date.now() - Number(histRange) * DAY);
-        from.setHours(0, 0, 0, 0);
-        params.closedFrom = from.toISOString();
-      }
-      if (append) params.offset = histLengthRef.current;
-      const res = await api.get("/work-orders", { params });
-      setHistory((prev) => (append ? [...prev, ...res.data] : res.data));
-      setHistHasMore(res.data.length === HISTORY_PAGE);
-    } finally {
-      setHistLoading(false);
-    }
+    if (previous) params.offset = previous.orders.length;
+    const { data } = await api.get("/work-orders", { params, signal });
+    return { orders: previous ? [...previous.orders, ...data] : data, hasMore: data.length === HISTORY_PAGE_SIZE };
   }, [tipoFilter, unitFilter, dateFilter, histRange]);
-
-  useEffect(() => {
-    if (historyActive) loadHistory(false);
-  }, [historyActive, loadHistory]);
-
-  useEffect(() => {
-    Promise.all([api.get("/units"), api.get("/work-order-types"), api.get("/technicians")]).then(([u, t, tech]) => {
-      setUnits(u.data);
-      setTypes(t.data);
-      setTechnicians(tech.data);
-    });
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
-
-  useEffect(() => {
-    const s = socket?.current;
-    if (!s) return undefined;
-    const refresh = () => load();
-    s.on("workorder:created", refresh);
-    s.on("workorder:updated", refresh);
-    s.on("workorder:deleted", refresh);
-    return () => {
-      s.off("workorder:created", refresh);
-      s.off("workorder:updated", refresh);
-      s.off("workorder:deleted", refresh);
-    };
-  }, [socket, load]);
+  const hist = useBoardRequest(fetchHistory, { enabled: historyActive });
 
   return {
-    orders, units, types, technicians, loading, refreshing,
-    reload: () => { if (historyActive) loadHistory(false); return load(); },
-    history, histLoading, histHasMore, loadMoreHistory: () => loadHistory(true),
+    orders: orders ?? [], loading: board.loading && !orders, refreshing: board.loading && !!orders,
+    error: board.error, reload: historyActive ? hist.reload : () => board.load(),
+    units: options.data?.units ?? [], types: options.data?.types ?? [], technicians: options.data?.technicians ?? [],
+    options,
+    history: hist.data?.orders ?? [], histLoading: hist.loading, histError: hist.error,
+    histHasMore: hist.data?.hasMore, loadMoreHistory: () => hist.load(hist.data),
   };
 }

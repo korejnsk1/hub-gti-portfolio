@@ -41,7 +41,7 @@ import {
   deleteWorkOrderType, reorderWorkOrderTypes,
 } from "../controllers/workOrderTypeController.js";
 import { getAdminFlags, setAdminFlags } from "../controllers/configController.js";
-import { getDiscordSettings, retryDiscord, sendDigestNow, setDiscordSettings, testDiscord } from "../controllers/discordController.js";
+import { cleanDiscordNow, getDiscordSettings, retryDiscord, sendDigestNow, setDiscordSettings, testDiscord } from "../controllers/discordController.js";
 import {
   autoGroupHosts, createHostGroup, createHostNetwork, deleteHostGroup, deleteHostNetwork, getSwitchWebSettings, getZabbixSettings, listHosts, markProblemsSeen, setHostGroup, setSwitchWebSettings, setZabbixSettings, testSwitchWeb, testZabbix, updateHostGroup, updateHostNetwork,
 } from "../controllers/hostsController.js";
@@ -445,6 +445,7 @@ router.put("/admin/discord",       authRequired, requireRole("ADMIN"), setDiscor
 router.post("/admin/discord/test", authRequired, requireRole("ADMIN"), testDiscord);
 router.post("/admin/discord/retry",  authRequired, requireRole("ADMIN"), retryDiscord);
 router.post("/admin/discord/digest", authRequired, requireRole("ADMIN"), sendDigestNow);
+router.post("/admin/discord/cleanup", authRequired, requireRole("ADMIN"), cleanDiscordNow);
 router.get("/admin/zabbix",        authRequired, requireRole("ADMIN"), getZabbixSettings);
 router.put("/admin/zabbix",        authRequired, requireRole("ADMIN"), setZabbixSettings);
 router.post("/admin/zabbix/test",  authRequired, requireRole("ADMIN"), testZabbix);

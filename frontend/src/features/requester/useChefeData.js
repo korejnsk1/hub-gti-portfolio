@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
-import { useSocket, useSocketConnected } from "../../context/SocketContext";
+import { useSocket, useSocketConnected, useOnReconnect } from "../../context/SocketContext";
 
 // Dados do painel do chefe de setor: chamados do setor que esperam a aprovação dele, os eventos que
 // esperam a aprovação da chefia da GTI (quando ele também é chefe da GTI) e o acompanhamento dos
@@ -53,6 +53,8 @@ export default function useChefeData() {
       s.off("ticket:updated", loadOpen);
     };
   }, [socket, connected, loadApprovals, loadGti, loadOpen]);
+
+  useOnReconnect(reload);
 
   const decide = useCallback(async (ticket, status, note, isGti) => {
     setActing(true);

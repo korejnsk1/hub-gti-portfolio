@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/api";
-import { useSocket, useSocketConnected } from "../../context/SocketContext";
+import { useSocket, useSocketConnected, useOnReconnect } from "../../context/SocketContext";
 
 // Pendências de OS de quem pede (usuário comum ou chefe de setor): autorizar ou recusar uma OS aberta
 // em nome dele e aceitar o termo de recebimento do equipamento. Fica em tempo real pelos eventos das
@@ -26,6 +26,7 @@ export default function useRequesterTasks() {
   const reload = useCallback(() => Promise.all([loadAuthorizations(), loadDeliveries()]), [loadAuthorizations, loadDeliveries]);
 
   useEffect(() => { reload().finally(() => setLoading(false)); }, [reload]);
+  useOnReconnect(reload);
 
   useEffect(() => {
     const s = socket?.current;

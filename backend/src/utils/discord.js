@@ -20,7 +20,7 @@ export const DISCORD_MENTIONS = ["slaBreach", "urgent"];
 export const DISCORD_CREATED_MIN = ["ALL", "HIGH", "URGENT"];
 const KEYS = [
   "DISCORD_ENABLED", "DISCORD_TOKEN", "DISCORD_CHANNELS", "DISCORD_EVENTS", "DISCORD_SHOW_DETAILS", "DISCORD_ROLES",
-  "DISCORD_MENTIONS", "DISCORD_CREATED_MIN", "DISCORD_DIGEST", "DISCORD_SECTOR_CHANNELS", "DISCORD_PUBLIC_KEY",
+  "DISCORD_MENTIONS", "DISCORD_CREATED_MIN", "DISCORD_DIGEST", "DISCORD_SECTOR_CHANNELS", "DISCORD_PUBLIC_KEY", "DISCORD_CLEANUP",
 ];
 
 const API = "https://discord.com/api/v10";
@@ -59,6 +59,7 @@ export async function getDiscordConfig() {
   const mentions = parse(db.DISCORD_MENTIONS);
   const digest = parse(db.DISCORD_DIGEST);
   const sectors = parse(db.DISCORD_SECTOR_CHANNELS);
+  const cleanup = parse(db.DISCORD_CLEANUP);
   return {
     enabled: db.DISCORD_ENABLED === "true",
     token: db.DISCORD_TOKEN || "",
@@ -76,6 +77,12 @@ export async function getDiscordConfig() {
     ),
     // Chave pública do aplicativo (Developer Portal › General Information): liga os botões dos avisos
     publicKey: isPublicKey(db.DISCORD_PUBLIC_KEY) ? db.DISCORD_PUBLIC_KEY.toLowerCase() : "",
+    // Limpeza diária dos canais (utils/discordCleanup.js): núcleos + módulos + extraChannels (ex.: canal de outra equipe)
+    cleanup: {
+      enabled: cleanup.enabled === true,
+      time: isClock(cleanup.time) ? cleanup.time : "18:00",
+      extraChannels: [...new Set((Array.isArray(cleanup.extraChannels) ? cleanup.extraChannels : []).map(String).filter(isSnowflake))],
+    },
   };
 }
 
@@ -92,6 +99,7 @@ export async function saveDiscordConfig(patch) {
   if (patch.digest) data.DISCORD_DIGEST = JSON.stringify(patch.digest);
   if (patch.sectorChannels) data.DISCORD_SECTOR_CHANNELS = JSON.stringify(patch.sectorChannels);
   if (patch.publicKey !== undefined) data.DISCORD_PUBLIC_KEY = patch.publicKey;
+  if (patch.cleanup) data.DISCORD_CLEANUP = JSON.stringify(patch.cleanup);
   await prisma.$transaction(
     Object.entries(data).map(([key, value]) => prisma.configFlag.upsert({ where: { key }, update: { value }, create: { key, value } }))
   );

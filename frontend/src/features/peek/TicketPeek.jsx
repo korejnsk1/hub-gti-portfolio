@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Pin, PinOff, Plus, UserCheck } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
-import { useSocket } from "../../context/SocketContext";
+import { useSocket, useOnReconnect } from "../../context/SocketContext";
 import { Linkify, StatusBadge } from "../../components/ui";
 import Avatar from "../../components/kit/Avatar";
 import Tag from "../../components/kit/Tag";
@@ -152,6 +152,7 @@ export default function TicketPeek({ id }) {
     };
   }, [socket, load]);
 
+  useOnReconnect(load);
   const action = useQuickAction(load);
   const slaInfo = useSlaView(t);
   const mine = t?.technician?.id === user?.id;

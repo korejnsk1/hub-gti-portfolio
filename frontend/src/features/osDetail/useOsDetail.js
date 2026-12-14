@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
-import { useSocket } from "../../context/SocketContext";
+import { useSocket, useOnReconnect } from "../../context/SocketContext";
 import { generateDeliveryTermPdf } from "../../lib/guestReceiptPdf";
 import { openWebhookPage } from "./FireWebhookModal";
 import { useOsRules } from "../workorders/osRules";
@@ -177,6 +177,8 @@ export default function useOsDetail(id) {
     s.on("workorder:updated", onUpdated);
     return () => { clearTimeout(timer); s.off("workorder:updated", onUpdated); };
   }, [socket, id, reloadSilently, loadMyWork]);
+
+  useOnReconnect(() => { reloadSilently(); loadMyWork(); });
 
   async function doReopen(note) {
     const res = await api.post(`/work-orders/${id}/reopen`, { note: note || undefined });

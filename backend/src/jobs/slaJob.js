@@ -25,15 +25,17 @@ async function recipients(ticket, escalate) {
   return escalate ? [...team, ...(await adminRecipients()), ...(await gtiChiefs())] : team;
 }
 
-// Grava a marca só se ela ainda não existir; devolve se foi esta passada que gravou
+// A reserva evita alertas concorrentes e só é confirmada se o evento for gravado.
 async function claim(ticket, column, value, type, deadline, now) {
-  const { count } = await prisma.ticket.updateMany({
-    where: { id: ticket.id, [column]: null, status: ticket.status },
-    data: { [column]: value },
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.ticket.updateMany({
+      where: { id: ticket.id, [column]: null, status: ticket.status },
+      data: { [column]: value },
+    });
+    if (count === 0) return false;
+    await tx.ticketSlaEvent.create({ data: { ticketId: ticket.id, type, deadline, createdAt: value > now ? now : value } });
+    return true;
   });
-  if (count === 0) return false;
-  await prisma.ticketSlaEvent.create({ data: { ticketId: ticket.id, type, deadline, createdAt: value > now ? now : value } });
-  return true;
 }
 
 export async function checkSla(io, now = new Date()) {

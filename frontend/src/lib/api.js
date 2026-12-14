@@ -5,6 +5,11 @@ export const api = axios.create({
   withCredentials: true, // envia o cookie httpOnly automaticamente
 });
 
+// Quem sabe quem está logado é o AuthContext: ele registra o tratamento aqui (evita import circular)
+let sessionExpiredHandler = null;
+export function setSessionExpiredHandler(handler) { sessionExpiredHandler = handler; }
+export function notifySessionExpired() { sessionExpiredHandler?.(); }
+
 api.interceptors.response.use(
   (res) => res,
   (err) => {
@@ -17,6 +22,7 @@ api.interceptors.response.use(
     ) {
       window.location.replace("/trocar-senha");
     }
+    if (err.response?.status === 401) notifySessionExpired();
     return Promise.reject(err);
   }
 );
