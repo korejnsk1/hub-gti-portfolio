@@ -113,3 +113,10 @@ describe("Servidor do Monitoramento", () => {
     });
   });
 });
+
+describe("self-test SMART", () => {
+  it.each([["1", "PASSED"], ["0", "FAILED"], ["true", "PASSED"], ["false", "FAILED"], ["", null]])("valor %s vira %s", (value, expected) => {
+    const data = mapServer(host, [item("smart.disk.test[nvme0]", value), item("smart.disk.model[nvme0]", "SSD")]);
+    expect(data.disks[0].selfTest).toBe(expected);
+  });
+});

@@ -92,7 +92,8 @@ function swapUsage(m) {
 
 function diskInfo([name, d]) {
   const test = valueOf(d.test)?.toUpperCase();
-  const selfTest = { PASSED: "PASSED", FAILED: "FAILED", 1: "PASSED", 2: "FAILED" }[test] ?? null;
+  // O template SMART do Zabbix 7 grava o self_test_passed do smartctl como 1/0 (BOOL_TO_DECIMAL); sem o pré-processamento vem "true"/"false".
+  const selfTest = { PASSED: "PASSED", TRUE: "PASSED", 1: "PASSED", FAILED: "FAILED", FALSE: "FAILED", 0: "FAILED", 2: "FAILED" }[test] ?? null;
   return {
     name, model: valueOf(d.model), selfTest, temperatureC: numberOf(d.temperature),
     percentUsed: numberOf(d.percentage_used), powerOnHours: numberOf(d.hours),
