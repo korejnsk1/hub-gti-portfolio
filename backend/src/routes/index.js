@@ -45,6 +45,7 @@ import { cleanDiscordNow, getDiscordSettings, retryDiscord, sendDigestNow, setDi
 import {
   autoGroupHosts, createHostGroup, createHostNetwork, deleteHostGroup, deleteHostNetwork, getSwitchWebSettings, getZabbixSettings, listHosts, markProblemsSeen, setHostGroup, setSwitchWebSettings, setZabbixSettings, testSwitchWeb, testZabbix, updateHostGroup, updateHostNetwork,
 } from "../controllers/hostsController.js";
+import { getBackups, reportBackup } from "../controllers/backupController.js";
 import { adLogin, adLogout, adResetPassword, adSessionStatus, adSetAccountState, adUsers, getAdSettings, setAdAccess, setAdSettings, testAdTls } from "../controllers/adController.js";
 import { discordInteractions, linkDiscord, peekDiscordLink, unlinkDiscord } from "../controllers/discordInteractionController.js";
 import { getWahaSettings, setWahaSettings, testWaha, pokeTicket, notifyResetWhatsapp } from "../controllers/wahaController.js";
@@ -462,6 +463,8 @@ router.delete("/ad/session",        authRequired, requireRole("ADMIN"), adLogout
 router.get("/ad/users",             authRequired, requireRole("ADMIN"), adUsers);
 router.post("/ad/users/reset-password", authRequired, requireRole("ADMIN"), adResetLimiter, adResetPassword);
 router.post("/ad/users/account-state", authRequired, requireRole("ADMIN"), adResetLimiter, adSetAccountState);
+router.post("/monitoring/backups/report", reportBackup);
+router.get("/monitoring/backups", authRequired, requireRole("ADMIN"), getBackups);
 router.get("/hosts",               authRequired, requireRole("ADMIN"), listHosts);
 router.post("/hosts/problems/seen", authRequired, requireRole("ADMIN"), markProblemsSeen);
 router.post("/hosts/groups/auto",   authRequired, requireRole("ADMIN"), autoGroupHosts);

@@ -117,7 +117,7 @@ function CountPill({ n, color = "red" }) {
 function HostsNavItem({ active, expanded, onNavigate }) {
   const { enabled } = useHostsModule();
   if (!enabled) return null;
-  return <NavItem to="/painel/hosts" active={active} expanded={expanded} icon={Network} label="Hosts" onNavigate={onNavigate} />;
+  return <NavItem to="/painel/monitoramento" active={active} expanded={expanded} icon={Network} label="Monitoramento" onNavigate={onNavigate} />;
 }
 
 // ── Conteúdo de navegação compartilhado (desktop aside + drawer mobile) ───────
@@ -259,7 +259,7 @@ function SidebarNavContent({
             icon={Monitor} label="Parqueamento" onNavigate={onNavigate} />
           <NavItem to="/painel/inventario" active={loc.pathname.startsWith("/painel/inventario")} expanded={expanded}
             icon={Package} label="Estoque" onNavigate={onNavigate} />
-          {isAdmin && <HostsNavItem active={isActive(loc, "/painel/hosts")} expanded={expanded} onNavigate={onNavigate} />}
+          {isAdmin && <HostsNavItem active={isActive(loc, "/painel/monitoramento")} expanded={expanded} onNavigate={onNavigate} />}
         </>
       )}
 

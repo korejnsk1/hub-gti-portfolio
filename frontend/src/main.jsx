@@ -74,6 +74,12 @@ const ModulesAdminPage    = lazy(() => import("./features/sector/ModulesAdminPag
 const ModuleWizardPage    = lazy(() => import("./features/sector/ModuleWizardPage"));
 const ModulePreviewPage   = lazy(() => import("./features/sector/ModulePreviewPage"));
 
+// /painel/hosts virou /painel/monitoramento: links salvos continuam abrindo a mesma aba (?aba=ad etc.)
+function LegacyHostsRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/painel/monitoramento${search}`} replace />;
+}
+
 // /setor/:code — equipe do setor e ADMIN (supervisão) caem no painel; os demais, nos próprios pedidos
 function SectorIndex() {
   const { code } = useParams();
@@ -251,7 +257,8 @@ ReactDOM.createRoot(document.getElementById("root")).render(
 
                         {/* Admin only */}
                         <Route path="/painel/usuarios"         element={<Protected adminOnly><UsersPage /></Protected>} />
-                        <Route path="/painel/hosts"            element={<Protected adminOnly><HostsRoute><HostsPage /></HostsRoute></Protected>} />
+                        <Route path="/painel/monitoramento"    element={<Protected adminOnly><HostsRoute><HostsPage /></HostsRoute></Protected>} />
+                        <Route path="/painel/hosts"            element={<LegacyHostsRedirect />} />
                         <Route path="/painel/setores"          element={<Protected adminOnly><DepartmentsPage /></Protected>} />
                         <Route path="/painel/modulos"          element={<Protected adminOnly><ModulesAdminPage /></Protected>} />
                         <Route path="/painel/modulos/novo"     element={<Protected adminOnly><ModuleWizardPage /></Protected>} />

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "../config/prisma.js";
 import { createAuditLog } from "./auditController.js";
 import { clientIp } from "../utils/clientIp.js";
-import { HOSTS_ENABLED_FLAG } from "../utils/hostsModule.js";
+import { hostsDisabled as disabled, hostsEnabled } from "../utils/hostsModule.js";
 import { ZABBIX_INTERVALS, ZabbixError, getHosts, getZabbixConfig, saveZabbixConfig, zabbixCall } from "../utils/zabbix.js";
 import { applyAutoGroups, listGroups, normHost, setGroupMembers } from "../utils/hostGroups.js";
 import { listNetworks, normalizeCidr, withNetworks } from "../utils/hostNetworks.js";
@@ -15,18 +15,11 @@ import {
 const MIN_REFRESH_MS = 30000;
 let lastForced = 0;
 
-async function hostsEnabled() {
-  const flag = await prisma.configFlag.findUnique({ where: { key: HOSTS_ENABLED_FLAG } });
-  return flag?.value === "true";
-}
-
 function zabbixFailure(res, err, where) {
   if (err instanceof ZabbixError) return res.status(err.status).json({ error: err.message, code: err.status === 409 ? "ZABBIX_NOT_READY" : "ZABBIX_ERROR" });
   console.error(`[zabbix] ${where}:`, err.message);
   return res.status(500).json({ error: "Erro ao consultar o Zabbix" });
 }
-
-const disabled = (res) => res.status(403).json({ error: "Módulo Hosts desligado", code: "HOSTS_DISABLED" });
 
 // GET /hosts?refresh=1 — computadores do Zabbix no formato da tela Hosts, com os grupos do banco
 // (os grupos não passam pelo cache do Zabbix: mudança de um ADMIN aparece na hora para os outros)

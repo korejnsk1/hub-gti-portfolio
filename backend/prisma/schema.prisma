@@ -1459,3 +1459,25 @@ model HostSwitchSeen {
   mac      String   @db.VarChar(17)
   seenAt   DateTime
 }
+
+enum BackupRunStatus {
+  SUCCESS
+  FAILED
+}
+
+model BackupRun {
+  id          Int             @id @default(autoincrement())
+  target      String          @db.VarChar(40)
+  label       String          @db.VarChar(80)
+  status      BackupRunStatus
+  startedAt   DateTime
+  finishedAt  DateTime
+  sizeBytes   BigInt?
+  durationSec Int?
+  fileName    String?         @db.VarChar(160)
+  message     String?         @db.Text
+  host        String?         @db.VarChar(80)
+  createdAt   DateTime        @default(now())
+
+  @@index([target, finishedAt])
+}

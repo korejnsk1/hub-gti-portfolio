@@ -128,7 +128,7 @@ const loginSchema = z.object({ password: z.string().min(1, "Informe a senha do A
 async function adReady(req, res) {
   const flag = await prisma.configFlag.findUnique({ where: { key: HOSTS_ENABLED_FLAG } });
   if (flag?.value !== "true") {
-    res.status(403).json({ error: "Módulo Hosts desligado", code: "HOSTS_DISABLED" });
+    res.status(403).json({ error: "Módulo Monitoramento desligado", code: "HOSTS_DISABLED" });
     return null;
   }
   if (!(await getAdAllowedIds()).includes(req.user.id)) {

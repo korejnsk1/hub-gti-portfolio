@@ -27,6 +27,8 @@ import { GroupForm, GroupList } from "./GroupsPanel";
 import { NetworkForm, NetworkList } from "./NetworksPanel";
 import HostsTabs, { useAdAllowed, useHostsTab, useHostsTabList } from "./HostsTabs";
 import AdManagement from "./ad/AdManagement";
+import BackupsPage from "./backups/BackupsPage";
+import MonitoringSoon from "./MonitoringSoon";
 
 // Computadores que pedem atenção: um botão por máquina, que abre o detalhe dela
 function AttentionList({ title, badge, hosts, onPick }) {
@@ -353,7 +355,10 @@ function SyncInfo({ state }) {
 
 export default function HostsPage() {
   const [tab] = useHostsTab();
-  return tab === "ad" ? <AdPage /> : <HostsMapPage />;
+  if (tab === "ad") return <AdPage />;
+  if (tab === "backups") return <BackupsPage />;
+  if (tab === "servidor") return <MonitoringSoon tab={tab} />;
+  return <HostsMapPage />;
 }
 
 // O AD não depende do Zabbix: a aba abre mesmo com o Zabbix fora ou sem configuração
@@ -364,7 +369,7 @@ function AdPage() {
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
       <main className="mx-auto max-w-[1500px] space-y-4 p-4 md:p-6">
         <div>
-          <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Hosts</h1>
+          <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Monitoramento</h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">Contas e grupos do Active Directory.</p>
         </div>
         <HostsTabs />

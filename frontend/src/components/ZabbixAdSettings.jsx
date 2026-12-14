@@ -199,10 +199,10 @@ export default function ZabbixAdSettings() {
 
   return (
     <div className="space-y-5">
-      <Section icon={Network} title="Módulo Hosts">
+      <Section icon={Network} title="Módulo Monitoramento">
         <SwitchRow
-          title="Mapa de hosts"
-          description="Mostra para os administradores a aba Hosts, com os computadores da rede vindos do Zabbix, os grupos e os avisos de segurança."
+          title="Monitoramento"
+          description="Mostra para os administradores o Monitoramento: o mapa da rede vindo do Zabbix (computadores, grupos e avisos de segurança), o servidor e os backups."
           checked={!!enabled}
           onChange={(on) => { if (!saving) toggle(on); }}
         />
@@ -211,8 +211,8 @@ export default function ZabbixAdSettings() {
             {err || (saving ? "Salvando…" : enabled ? "Ligado" : "Desligado")}
           </span>
           {enabled && !saving && (
-            <Link to="/painel/hosts" className="inline-flex items-center gap-1 font-medium text-brand-600 hover:underline dark:text-brand-400">
-              Abrir Hosts <ExternalLink size={12} />
+            <Link to="/painel/monitoramento" className="inline-flex items-center gap-1 font-medium text-brand-600 hover:underline dark:text-brand-400">
+              Abrir Monitoramento <ExternalLink size={12} />
             </Link>
           )}
         </div>
@@ -526,7 +526,7 @@ function AdSection() {
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {msg.text && <span role="status" className={`mr-auto text-xs ${msg.type === "error" ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{msg.text}</span>}
-        <Link to="/painel/hosts?aba=ad" className="btn-secondary px-3 py-1.5 text-xs"><ExternalLink size={13} /> Abrir Gerenciamento AD</Link>
+        <Link to="/painel/monitoramento?aba=ad" className="btn-secondary px-3 py-1.5 text-xs"><ExternalLink size={13} /> Abrir Gerenciamento AD</Link>
         <button type="button" onClick={save} disabled={busy || !dirty} className="btn-primary px-3 py-1.5 text-xs disabled:opacity-40">
           {busy ? <Spinner className="h-3.5 w-3.5" /> : <Save size={13} />} Salvar
         </button>
