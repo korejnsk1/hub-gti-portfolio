@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { OUTRO_BLOCK_MESSAGE, isOutroBlocked } from "./blockedOutro";
+import { DEFAULT_BLOCK_MESSAGE, findBlockingRule } from "./textBlockRules";
 import { api } from "../../lib/api";
 import { EXTRA_FORM_TYPE, PERSONAL_DATA_FORMS, buildPayload, isExtraValid } from "./forms";
 
@@ -35,9 +35,6 @@ export default function useNewTicket() {
   const subcategory = category?.subcategories?.find((s) => s.id === form.subcategoryId);
   const subCode = subcategory?.code;
   const catTips = category?.n1Tips ? parseJson(category.n1Tips, []) : [];
-  // Texto digitado nos campos livres (campo da subcategoria ou formulário "freetext")
-  const outroText = `${extraFields.subcatFreetext || ""} ${extraFields.freetext || ""}`.trim();
-  const outroBlocked = isOutroBlocked(category, subcategory, outroText);
   // O formType do banco tem prioridade sobre o mapeamento estático
   const formType = subcategory?.formType || (subCode ? (EXTRA_FORM_TYPE[subCode] ?? null) : null);
   const subTips = subcategory?.n1Tips ? parseJson(subcategory.n1Tips, []) : [];
@@ -98,8 +95,15 @@ export default function useNewTicket() {
 
   const toggleForOther = () => { setForOther((v) => !v); setBeneficiary(EMPTY_BENEFICIARY); };
 
+  // Regras de bloqueio por texto da subcategoria (configuradas no painel de Categorias)
+  let blockedRule = null;
+  if (subcategory?.blockRules && !isRemote && !category?.allowsFreeText) {
+    try { blockedRule = findBlockingRule(subcategory.blockRules, buildBody().freeTextDescription); } catch { blockedRule = null; }
+  }
+  const blockMessage = blockedRule ? (blockedRule.message || DEFAULT_BLOCK_MESSAGE) : "";
+
   function canSubmit() {
-    if (outroBlocked) return false;
+    if (blockedRule) return false;
     if (forOther && (!beneficiary.name.trim() || !beneficiary.deptId)) return false;
     if (isRemote) return form.anyDeskCode.trim().length >= 3 && form.freeTextDescription.trim().length >= 5;
     if (category?.allowsFreeText) return form.freeTextDescription.trim().length >= 5;
@@ -123,52 +127,58 @@ export default function useNewTicket() {
     return isExtraValid(formType, extraFields);
   }
 
+  // Monta o corpo do POST /tickets. Também usado para verificar as regras de bloqueio da
+  // subcategoria sobre exatamente a mesma descrição que o servidor vai receber.
+  function buildBody() {
+    const payload = {
+      categoryId: form.categoryId,
+      subcategoryId: (category?.allowsFreeText || isRemote) ? null : form.subcategoryId,
+      anyDeskCode: isRemote ? form.anyDeskCode.trim() : null,
+    };
+
+    if (isRemote) {
+      payload.freeTextDescription = form.freeTextDescription?.trim() || null;
+    } else if (subcategory?.linkedOsTypeId) {
+      // Evento: os dados da OS vão em extraData.osPreFill; a descrição vira o problema
+      payload.freeTextDescription = osPreFill.problema.trim() || null;
+      payload.extraData = { osPreFill: { problema: osPreFill.problema.trim(), formData: osPreFill.formData } };
+    } else if (category?.allowsFreeText) {
+      payload.freeTextDescription = form.freeTextDescription?.trim() || null;
+    } else if (subcatHasFreeText) {
+      payload.freeTextDescription = extraFields.subcatFreetext?.trim() || null;
+    } else if (formType === "custom") {
+      const fmt = (i) => `${i.itemName} (Quantidade: ${i.quantity} ${i.unitMeasure || ""})`.trim();
+      const lines = customFields.map((f) => {
+        const val = extraFields[`custom_${f.key}`];
+        if (Array.isArray(val) && val.length > 0 && val[0]?.__type === "inventory_item") return `${f.label}:\n${val.map((i) => `  • ${fmt(i)}`).join("\n")}`;
+        if (val && typeof val === "object" && val.__type === "inventory_item") return `${f.label}: ${fmt(val)}`;
+        return `${f.label}: ${val ?? ""}`;
+      }).filter(Boolean);
+      payload.freeTextDescription = lines.join("\n") || null;
+      payload.extraData = Object.fromEntries(customFields.map((f) => {
+        const val = extraFields[`custom_${f.key}`];
+        return [f.key, val && typeof val === "object" ? val : (val ?? "")];
+      }));
+    } else if (formType) {
+      const built = buildPayload(formType, extraFields);
+      payload.freeTextDescription = built.freeTextDescription;
+      payload.extraData = built.extraData;
+    }
+
+    if (forOther && beneficiary.name.trim()) {
+      payload.beneficiaryName = beneficiary.name.trim();
+      payload.beneficiaryMatricula = beneficiary.matricula.trim() || null;
+      payload.beneficiaryEmail = beneficiary.email.trim() || null;
+      payload.beneficiaryDept = beneficiary.dept || null;
+    }
+    return payload;
+  }
+
   async function submit() {
     setError("");
     setSubmitting(true);
     try {
-      const payload = {
-        categoryId: form.categoryId,
-        subcategoryId: (category?.allowsFreeText || isRemote) ? null : form.subcategoryId,
-        anyDeskCode: isRemote ? form.anyDeskCode.trim() : null,
-      };
-
-      if (isRemote) {
-        payload.freeTextDescription = form.freeTextDescription?.trim() || null;
-      } else if (subcategory?.linkedOsTypeId) {
-        // Evento: os dados da OS vão em extraData.osPreFill; a descrição vira o problema
-        payload.freeTextDescription = osPreFill.problema.trim() || null;
-        payload.extraData = { osPreFill: { problema: osPreFill.problema.trim(), formData: osPreFill.formData } };
-      } else if (category?.allowsFreeText) {
-        payload.freeTextDescription = form.freeTextDescription?.trim() || null;
-      } else if (subcatHasFreeText) {
-        payload.freeTextDescription = extraFields.subcatFreetext?.trim() || null;
-      } else if (formType === "custom") {
-        const fmt = (i) => `${i.itemName} (Quantidade: ${i.quantity} ${i.unitMeasure || ""})`.trim();
-        const lines = customFields.map((f) => {
-          const val = extraFields[`custom_${f.key}`];
-          if (Array.isArray(val) && val.length > 0 && val[0]?.__type === "inventory_item") return `${f.label}:\n${val.map((i) => `  • ${fmt(i)}`).join("\n")}`;
-          if (val && typeof val === "object" && val.__type === "inventory_item") return `${f.label}: ${fmt(val)}`;
-          return `${f.label}: ${val ?? ""}`;
-        }).filter(Boolean);
-        payload.freeTextDescription = lines.join("\n") || null;
-        payload.extraData = Object.fromEntries(customFields.map((f) => {
-          const val = extraFields[`custom_${f.key}`];
-          return [f.key, val && typeof val === "object" ? val : (val ?? "")];
-        }));
-      } else if (formType) {
-        const built = buildPayload(formType, extraFields);
-        payload.freeTextDescription = built.freeTextDescription;
-        payload.extraData = built.extraData;
-      }
-
-      if (forOther && beneficiary.name.trim()) {
-        payload.beneficiaryName = beneficiary.name.trim();
-        payload.beneficiaryMatricula = beneficiary.matricula.trim() || null;
-        payload.beneficiaryEmail = beneficiary.email.trim() || null;
-        payload.beneficiaryDept = beneficiary.dept || null;
-      }
-
+      const payload = buildBody();
       const { data } = await api.post("/tickets", payload);
       setCreated({
         ticketNumber: data.ticketNumber,
@@ -194,6 +204,6 @@ export default function useNewTicket() {
     linkedOsType, osPreFill, setOsPreFill, similar,
     category, isRemote, subcategory, formType, catTips, subTips, requiresApproval, subcatHasFreeText, customFields, step,
     selectCategory, selectSub, canSubmit, submit,
-    outroBlocked, OUTRO_BLOCK_MESSAGE,
+    blockMessage,
   };
 }

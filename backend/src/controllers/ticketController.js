@@ -1,5 +1,5 @@
 import { avatarUrl } from "../utils/avatarPhoto.js";
-import { OUTRO_BLOCK_MESSAGE, isOutroBlocked } from "../utils/blockedOutro.js";
+import { DEFAULT_BLOCK_MESSAGE, findBlockingRule } from "../utils/textBlockRules.js";
 import { z } from "zod";
 import { ApprovalStatus } from "@prisma/client";
 import crypto from "crypto";
@@ -260,8 +260,9 @@ export async function createTicket(req, res) {
     ? category.subcategories.find((s) => s.id === data.subcategoryId)
     : null;
   const isOutro = selectedSub?.name === "Outro";
-  if (isOutroBlocked(category, selectedSub, data.freeTextDescription)) {
-    return res.status(400).json({ error: OUTRO_BLOCK_MESSAGE });
+  const blockedBy = findBlockingRule(selectedSub?.blockRules, data.freeTextDescription);
+  if (blockedBy) {
+    return res.status(400).json({ error: blockedBy.message || DEFAULT_BLOCK_MESSAGE });
   }
 
   if (isRemote) {

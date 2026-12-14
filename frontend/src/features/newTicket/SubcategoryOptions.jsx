@@ -11,7 +11,8 @@ import { PERSONAL_DATA_FORMS } from "./forms";
 // tipo ou os dados da solicitação de evento.
 
 export default function SubcategoryOptions({ t }) {
-const { category, subcategory, formType, subTips, subcatHasFreeText, form, outroBlocked, OUTRO_BLOCK_MESSAGE } = t;  const extraRef = useRef(null);
+  const { category, subcategory, formType, subTips, subcatHasFreeText, form, blockMessage } = t;
+  const extraRef = useRef(null);
 
   // Ao escolher uma opção, rola até o que ela pede
   useEffect(() => {
@@ -24,7 +25,7 @@ const { category, subcategory, formType, subTips, subcatHasFreeText, form, outro
     <div className="space-y-2" role="radiogroup" aria-label="Opções">
       {category.subcategories.filter((s) => s.code !== "SIGED_SECTOR_CREATE").map((s) => {
         const selected = form.subcategoryId === s.id;
-         const hasExtra = selected && !!(outroBlocked || subcategory?.linkedOsTypeId || subTips.length > 0 || subcatHasFreeText || (formType && formType !== "none"));        return (
+         const hasExtra = selected && !!(blockMessage || subcategory?.linkedOsTypeId || subTips.length > 0 || subcatHasFreeText || (formType && formType !== "none"));        return (
           <div key={s.id}>
             <label className={`flex cursor-pointer items-center gap-3 border p-3.5 transition ${
               selected
@@ -49,12 +50,12 @@ const { category, subcategory, formType, subTips, subcatHasFreeText, form, outro
 
             {hasExtra && (
               <div ref={extraRef}  className="animate-slide-in -mt-px space-y-4 rounded-b-xl border border-t-0 border-brand-500 bg-brand-50/50 p-4 dark:border-brand-500/60 dark:bg-brand-900/10">
-                {outroBlocked && (
-                 <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
-                   <Ban size={16} className="mt-0.5 shrink-0" />
-                   <p>{OUTRO_BLOCK_MESSAGE}</p>
-                 </div>
-                  )}
+                {blockMessage && (
+                  <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+                    <Ban size={16} className="mt-0.5 shrink-0" />
+                    <p className="whitespace-pre-line">{blockMessage}</p>
+                  </div>
+                )}
                 {subcategory?.linkedOsTypeId && <EventRequestFields osPreFill={t.osPreFill} setOsPreFill={t.setOsPreFill} linkedOsType={t.linkedOsType} />}
                 {subTips.length > 0 && <N1TipsBox tips={subTips} title={subcategory.name} />}
 

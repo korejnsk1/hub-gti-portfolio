@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Check, X, Lightbulb } from "lucide-react";
+import { Plus, Check, X, Lightbulb, Ban } from "lucide-react";
 import { api } from "../../lib/api";
 import { Spinner } from "../../components/ui";
 import { useToast } from "../../context/ToastContext";
@@ -9,6 +9,8 @@ import { DropLine, ToggleRow } from "./widgets";
 import useDragReorder from "./useDragReorder";
 import { CustomFieldRow } from "./CustomFields";
 import backdropClose from "../../lib/backdropClose";
+import BlockRulesEditor from "./BlockRulesEditor";
+import { parseBlockRules, sanitizeBlockRules } from "../newTicket/textBlockRules";
 
 export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
   const addToast = useToast();
@@ -31,6 +33,7 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
   });
   const [linkedOsTypeId, setLinkedOsTypeId] = useState(sub.linkedOsTypeId ? String(sub.linkedOsTypeId) : "");
   const [osTypes,        setOsTypes]        = useState([]);
+  const [blockRules, setBlockRules] = useState(() => parseBlockRules(sub.blockRules));
   const [n1Tips,   setN1Tips]   = useState(sub.n1Tips ? JSON.parse(sub.n1Tips).join("\n") : "");
   const [saving,   setSaving]   = useState(false);
 
@@ -52,6 +55,8 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
     if (formTypeVal === "custom" && customFieldsList.some(f => !f.label.trim())) {
       addToast({ message: "Todos os campos personalizados precisam de um label", type: "error" }); return;
     }
+    const checkedRules = sanitizeBlockRules(blockRules);
+    if (checkedRules.error) { addToast({ message: checkedRules.error, type: "error" }); return; }
     setSaving(true);
     try {
       const lines   = n1Tips.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -69,6 +74,7 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
           : (allowsFreeText ? freeTextLabel.trim() || null : null),
         formType: formTypeVal || null, customFields: cfJson,
         n1Tips: n1Json,
+        blockRules: checkedRules.rules,
         linkedOsTypeId: linkedOsTypeId ? Number(linkedOsTypeId) : null,
       });
       onUpdate(res.data);
@@ -225,6 +231,17 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
               </div>
             )}
           </div>
+        </div>
+
+        {/* Bloqueio por texto */}
+        <div>
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">
+            <Ban size={11} className="text-red-500" /> Bloqueio por texto
+          </p>
+          <p className="text-[11px] text-slate-400 dark:text-gray-500 mb-2">
+            Impede a abertura do chamado quando a descrição casar com uma regex, mostrando a mensagem da regra.
+          </p>
+          <BlockRulesEditor rules={blockRules} onChange={setBlockRules} />
         </div>
 
         {/* Dicas N1 */}

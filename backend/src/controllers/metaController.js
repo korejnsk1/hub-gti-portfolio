@@ -5,6 +5,7 @@ import { OS_REQUIRE_TEAM_FLAG, OS_WORK_TIME_FLAG } from "../utils/osRules.js";
 import { HOSTS_ENABLED_FLAG } from "../utils/hostsModule.js";
 import { SLA_POLICY_KEY, parsePolicy, publicSla } from "../utils/sla.js";
 import { createAuditLog } from "./auditController.js";
+import { sanitizeBlockRules } from "../utils/textBlockRules.js";
 
 export async function listCategories(req, res) {
   const categories = await prisma.category.findMany({
@@ -177,7 +178,7 @@ export async function updateSubcategory(req, res) {
   const {
     name, defaultPriority, n1Tips, nucleoResponsavel,
     requiresApproval, dualApproval, requiresPresential, requiresCauseSolution,
-    allowsFreeText, freeTextLabel, formType, customFields, linkedOsTypeId,
+    allowsFreeText, freeTextLabel, formType, customFields, linkedOsTypeId, blockRules,
   } = req.body || {};
   const sub = await prisma.subcategory.findUnique({ where: { id: subId } });
   if (!sub) return res.status(404).json({ error: "Subcategoria não encontrada" });
@@ -199,6 +200,11 @@ export async function updateSubcategory(req, res) {
   if (formType !== undefined)            data.formType            = formType || null;
   if (customFields !== undefined)        data.customFields        = customFields || null;
   if (linkedOsTypeId !== undefined)      data.linkedOsTypeId      = linkedOsTypeId ? Number(linkedOsTypeId) : null;
+  if (blockRules !== undefined) {
+    const { rules, error } = sanitizeBlockRules(blockRules);
+    if (error) return res.status(400).json({ error });
+    data.blockRules = rules.length ? JSON.stringify(rules) : null;
+  }
   if (defaultPriority !== undefined) {
     if (!VALID_PRIORITIES.includes(defaultPriority))
       return res.status(400).json({ error: "Prioridade inválida" });
