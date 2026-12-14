@@ -3,6 +3,7 @@ import { prisma } from "../config/prisma.js";
 import { createAuditLog } from "./auditController.js";
 import { clientIp } from "../utils/clientIp.js";
 import { hostsDisabled as disabled, hostsEnabled } from "../utils/hostsModule.js";
+import { getServerMonitor, probeServer, SERVER_RANGES } from "../utils/serverMonitor.js";
 import { ZABBIX_INTERVALS, ZabbixError, getHosts, getZabbixConfig, saveZabbixConfig, zabbixCall } from "../utils/zabbix.js";
 import { applyAutoGroups, listGroups, normHost, setGroupMembers } from "../utils/hostGroups.js";
 import { listNetworks, normalizeCidr, withNetworks } from "../utils/hostNetworks.js";
@@ -13,7 +14,17 @@ import {
 } from "../utils/switchWeb.js";
 
 const MIN_REFRESH_MS = 30000;
-let lastForced = 0;
+function refreshGuard() {
+  let lastForced = 0;
+  return value => {
+    const now = Date.now();
+    if (value !== "1" || now - lastForced < MIN_REFRESH_MS) return false;
+    lastForced = now;
+    return true;
+  };
+}
+const refreshHosts = refreshGuard();
+const refreshServer = refreshGuard();
 
 function zabbixFailure(res, err, where) {
   if (err instanceof ZabbixError) return res.status(err.status).json({ error: err.message, code: err.status === 409 ? "ZABBIX_NOT_READY" : "ZABBIX_ERROR" });
@@ -21,15 +32,31 @@ function zabbixFailure(res, err, where) {
   return res.status(500).json({ error: "Erro ao consultar o Zabbix" });
 }
 
+const serverQuery = z.object({
+  range: z.enum(SERVER_RANGES).default(SERVER_RANGES[0]),
+  refresh: z.enum(["0", "1"]).optional(),
+});
+
+export async function monitoringServer(req, res) {
+  if (!(await hostsEnabled())) return disabled(res);
+  const parsed = serverQuery.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: "Período ou atualização inválida" });
+  try {
+    const cfg = await getZabbixConfig();
+    if (!cfg.serverHost) return res.status(409).json({ code: "SERVER_NOT_CONFIGURED", error: "Configure o servidor em Sistema › Zabbix / AD" });
+    const data = await getServerMonitor(cfg, parsed.data.range, refreshServer(parsed.data.refresh));
+    if (!data) return res.status(404).json({ code: "SERVER_HOST_NOT_FOUND", error: "Servidor não encontrado no Zabbix" });
+    return res.json(data);
+  } catch (err) {
+    return zabbixFailure(res, err, "servidor");
+  }
+}
+
 // GET /hosts?refresh=1 — computadores do Zabbix no formato da tela Hosts, com os grupos do banco
 // (os grupos não passam pelo cache do Zabbix: mudança de um ADMIN aparece na hora para os outros)
 export async function listHosts(req, res) {
   if (!(await hostsEnabled())) return disabled(res);
-  let refresh = req.query.refresh === "1";
-  if (refresh) {
-    if (Date.now() - lastForced < MIN_REFRESH_MS) refresh = false;
-    else lastForced = Date.now();
-  }
+  const refresh = refreshHosts(req.query.refresh);
   try {
     const [data, groups, networks, cfg] = await Promise.all([getHosts({ refresh }), listGroups(), listNetworks(), getZabbixConfig()]);
     // O cache do Zabbix é o mesmo para todos; o que cada pessoa já viu vem do banco a cada pedido
@@ -145,6 +172,7 @@ export async function autoGroupHosts(req, res) {
 
 const urlSchema = z.string().trim().max(300).refine((v) => v === "" || /^https?:\/\/[^\s]+$/i.test(v), "URL inválida: use http(s)://servidor/api_jsonrpc.php");
 const settingsSchema = z.object({
+  serverHost: z.string().trim().max(128, "O nome do servidor deve ter até 128 caracteres"),
   url: urlSchema,
   token: z.string().trim().max(200),
   groups: z.array(z.string().trim().min(1).max(100)).min(1, "Informe pelo menos um grupo de hosts").max(20),
@@ -175,6 +203,7 @@ export async function setZabbixSettings(req, res) {
   await saveZabbixConfig(input);
 
   const changed = [];
+  if (input.serverHost !== undefined && input.serverHost !== before.serverHost) changed.push(`servidor: ${input.serverHost || "não configurado"}`);
   if (input.url !== undefined && input.url !== before.url) changed.push(`URL: ${input.url || "vazia"}`);
   if (input.token && input.token !== before.token) changed.push("token trocado");
   if (input.groups && input.groups.join(",") !== before.groups.join(",")) changed.push(`grupos: ${input.groups.join(", ")}`);
@@ -197,6 +226,8 @@ export async function setZabbixSettings(req, res) {
 
 // POST /admin/zabbix/test — testa com os dados do formulário (ainda não salvos), caindo nos salvos
 export async function testZabbix(req, res) {
+  const parsed = settingsSchema.pick({ serverHost: true }).safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
   const saved = await getZabbixConfig();
   const url = String(req.body?.url ?? "").trim() || saved.url;
   const token = String(req.body?.token ?? "").trim() || saved.token;
@@ -205,7 +236,7 @@ export async function testZabbix(req, res) {
   if (!token) return res.status(400).json({ error: "Informe o token de API" });
 
   const switchGroups = Array.isArray(req.body?.switchGroups) ? req.body.switchGroups.map((g) => String(g).trim()).filter(Boolean) : saved.switchGroups;
-  const cfg = { url, token, groups };
+  const cfg = { url, token, groups, serverHost: parsed.data.serverHost ?? saved.serverHost };
   try {
     const version = await zabbixCall(cfg, "apiinfo.version");
     const found = await zabbixCall(cfg, "hostgroup.get", { output: ["name"], filter: { name: groups }, selectHosts: "count" });
@@ -218,6 +249,7 @@ export async function testZabbix(req, res) {
       ok: true, version, hosts, groups: found.map((g) => ({ name: g.name, hosts: Number(g.hosts || 0) })), missing,
       switches: swFound.reduce((sum, g) => sum + Number(g.hosts || 0), 0),
       missingSwitchGroups: switchGroups.filter((g) => !swFound.some((f) => f.name === g)),
+      server: cfg.serverHost ? await probeServer(cfg) : null,
     });
   } catch (err) {
     zabbixFailure(res, err, "teste");

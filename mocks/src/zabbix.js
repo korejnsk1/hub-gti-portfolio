@@ -1,4 +1,5 @@
-import { GROUPS, PRESETS, addProblem, findHost, getState, itemsOf, resolveProblem, setOnline } from "./fleet.js";
+import { GROUPS as FLEET_GROUPS, PRESETS, addProblem, findHost, getState, itemsOf, resolveProblem, setOnline } from "./fleet.js";
+import { SERVER, SERVER_GROUP, SERVER_PROBLEM, serverItems, serverSeries } from "./server.js";
 import { nowSec, searchMatcher } from "./util.js";
 import { SWITCH_GROUP, switchItems } from "./switches.js";
 
@@ -47,7 +48,9 @@ function finish(rows, params) {
   return limit > 0 ? rows.slice(0, limit) : rows;
 }
 
-const visibleHosts = () => [...getState().hosts, ...getState().switches];
+const GROUPS = [...FLEET_GROUPS, SERVER_GROUP];
+const visibleHosts = () => [...getState().hosts, ...getState().switches, SERVER];
+const visibleProblems = () => [...getState().problems, SERVER_PROBLEM];
 const isSwitch = (h) => h.groupid === SWITCH_GROUP.groupid;
 const hostGroupIds = (h) => [h.groupid];
 
@@ -99,15 +102,28 @@ const METHODS = {
     const rows = visibleHosts()
       .filter((h) => !hostIds || hostIds.includes(h.hostid))
       .filter((h) => !params.monitored || h.status === "0")
-      .flatMap((h) => (isSwitch(h) ? switchItems(h, now) : itemsOf(h, now)))
+      .flatMap((h) => {
+        if (h === SERVER) return serverItems(now);
+        return isSwitch(h) ? switchItems(h, now) : itemsOf(h, now);
+      })
       .filter((it) => passesFilter(it, params.filter) && passesSearch(it, params))
       .map((it) => pickOutput(it, params.output, "itemid"));
     return finish(rows, params);
   },
 
+  "history.get"(params) {
+    return finish(serverSeries(params, asList(params.itemids), false), params);
+  },
+
+  "trend.get"(params) {
+    return finish(serverSeries(params, asList(params.itemids), true), params);
+  },
+
   "problem.get"(params) {
     const hostIds = asList(params.hostids);
-    const rows = getState().problems
+    const severities = asList(params.severities);
+    const rows = visibleProblems()
+      .filter((p) => !severities || severities.includes(p.severity))
       .filter((p) => !hostIds || hostIds.includes(p.hostid))
       .filter((p) => passesFilter(p, params.filter))
       .map((p) => {
@@ -125,7 +141,7 @@ const METHODS = {
 
   "trigger.get"(params) {
     const ids = asList(params.triggerids);
-    const rows = getState().problems
+    const rows = visibleProblems()
       .filter((p) => !ids || ids.includes(p.objectid))
       .map((p) => {
         const out = pickOutput({ triggerid: p.objectid, description: p.name, priority: p.severity, value: "1", status: "0" }, params.output, "triggerid");
@@ -136,7 +152,7 @@ const METHODS = {
   },
 };
 
-const findHostById = (hostid) => getState().hosts.find((h) => h.hostid === hostid);
+const findHostById = (hostid) => visibleHosts().find((h) => h.hostid === hostid);
 
 function callRpc(body, headers) {
   const { method, params = {}, id = null } = body ?? {};

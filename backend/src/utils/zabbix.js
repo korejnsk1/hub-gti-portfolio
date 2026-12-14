@@ -5,11 +5,11 @@ import { FDB_ITEM_KEY, fdbOf, locateHosts, macsOf } from "./switchMap.js";
 import { switchWebSnapshot, switchWebVersion } from "./switchWeb.js";
 
 // Integração com o Zabbix (Configurações › Sistema › Zabbix / AD). Só leitura: o usuário da API precisa
-// de hostgroup.get, host.get, item.get, problem.get e trigger.get. O token nunca volta para o navegador.
+// de hostgroup.get, host.get, item.get, problem.get e trigger.get. Servidor usa também history.get e trend.get.
 
 const KEYS = {
   url: "ZABBIX_URL", token: "ZABBIX_TOKEN", groups: "ZABBIX_GROUPS", interval: "ZABBIX_INTERVAL", notify: "ZABBIX_NOTIFY",
-  switchGroups: "ZABBIX_SWITCH_GROUPS",
+  switchGroups: "ZABBIX_SWITCH_GROUPS", serverHost: "ZABBIX_SERVER_HOST",
 };
 export const ZABBIX_DEFAULT_GROUPS = ["PCs"];
 export const ZABBIX_DEFAULT_SWITCH_GROUPS = ["Switches"];
@@ -50,6 +50,7 @@ export async function getZabbixConfig() {
   return {
     url: db[KEYS.url] || "",
     token: db[KEYS.token] || "",
+    serverHost: db[KEYS.serverHost]?.trim() ?? "",
     groups: groups.length ? groups : ZABBIX_DEFAULT_GROUPS,
     interval: ZABBIX_INTERVALS.includes(interval) ? interval : 5,
     notify: parseNotify(db[KEYS.notify]),
@@ -62,6 +63,7 @@ export async function saveZabbixConfig(patch) {
   const data = {};
   if (patch.url !== undefined) data[KEYS.url] = patch.url;
   if (patch.token) data[KEYS.token] = patch.token;
+  if (patch.serverHost !== undefined) data[KEYS.serverHost] = patch.serverHost;
   if (patch.groups) data[KEYS.groups] = patch.groups.join(",");
   if (patch.interval !== undefined) data[KEYS.interval] = String(patch.interval);
   if (patch.notify) data[KEYS.notify] = JSON.stringify(patch.notify);
@@ -70,9 +72,14 @@ export async function saveZabbixConfig(patch) {
     Object.entries(data).map(([key, value]) => prisma.configFlag.upsert({ where: { key }, update: { value }, create: { key, value } }))
   );
   hostsCache.clear();
+  serverCache.clear();
 }
 
 export const zabbixReady = (cfg) => !!cfg.url && !!cfg.token;
+
+export function requireZabbix(cfg) {
+  if (!zabbixReady(cfg)) throw new ZabbixError("Configure a URL e o token do Zabbix em Configurações › Sistema › Zabbix / AD", 409);
+}
 
 export async function zabbixCall(cfg, method, params = {}) {
   // apiinfo.version recusa o cabeçalho de autorização (Zabbix 7.x)
@@ -309,6 +316,7 @@ export function commonNetwork(ips) {
 // ── Coleta (com cache em memória pelo intervalo configurado) ────────────────────────────────────────
 
 const hostsCache = new Map();
+export const serverCache = new Map();
 
 async function fetchHosts(cfg) {
   const groups = await zabbixCall(cfg, "hostgroup.get", { output: ["groupid", "name"], filter: { name: cfg.groups } });
@@ -546,7 +554,7 @@ const cacheKey = (cfg) => `${cfg.url}|${cfg.groups.join(",")}|${cfg.switchGroups
 // refresh ignora o cache, mas nunca chama o Zabbix duas vezes ao mesmo tempo
 export async function getHosts({ refresh = false } = {}) {
   const cfg = await getZabbixConfig();
-  if (!zabbixReady(cfg)) throw new ZabbixError("Configure a URL e o token do Zabbix em Configurações › Sistema › Zabbix / AD", 409);
+  requireZabbix(cfg);
   const key = cacheKey(cfg);
   const cur = hostsCache.get(key);
   if (cur?.pending) return cur.pending;

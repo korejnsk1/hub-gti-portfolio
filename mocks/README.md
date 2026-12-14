@@ -1,7 +1,7 @@
 # Simulador do Zabbix (testes locais)
 
 Imita a API JSON-RPC do **Zabbix 7.0.5** nos métodos que o HUB usa (`apiinfo.version`, `hostgroup.get`,
-`host.get`, `item.get`, `problem.get`, `trigger.get`), para testar a aba **Hosts** no localhost sem estar na
+`host.get`, `item.get`, `problem.get`, `trigger.get`, `history.get`, `trend.get`), para testar o **Monitoramento** no localhost sem estar na
 rede da ORGAO. Só para desenvolvimento: não sobe no `docker compose up -d` normal.
 
 ## Subir
@@ -17,6 +17,7 @@ No HUB, em **Configurações › Sistema › Zabbix / AD**:
 | URL da API | `http://zabbix-mock:8080/api_jsonrpc.php` (o backend fala com ele pela rede do Docker) |
 | Token | `hubgti-mock-token` (ou o que estiver em `ZABBIX_MOCK_TOKEN` no `.env`) |
 | Grupos de hosts | `PCs` e `Servidores` (`Impressoras` existe, mas está vazio) |
+| Nome técnico do servidor | `SRV-COOLIFY` |
 
 Ligue o módulo Hosts na mesma aba e use **Testar conexão**. Do navegador ou do host, o simulador responde em
 `http://localhost:8089`.
@@ -27,6 +28,10 @@ Sem Docker (Node 20+): `cd mocks && npm install && npm start` (porta 8080; `PORT
 dentro do Docker não o alcança como `zabbix-mock`: use `http://host.docker.internal:8080/api_jsonrpc.php`.
 
 ## O que vem
+
+- Servidor Ubuntu `SRV-COOLIFY` no grupo separado `Infraestrutura HUB`. Deixe esse grupo fora do mapa.
+  A aba Servidor mostra Linux, rede, sensores, disco NVMe, contêineres e um aviso de espaço em `/dados`.
+  O simulador gera amostras por minuto para 24 h e médias horárias para 7 dias em `src/server.js`.
 
 - 31 computadores, 30 ativos (um está desativado no Zabbix, para provar o filtro `status: 0`), com hostnames
   que batem com setores do HUB: `ORG-GTI015`, `GTI-211`, `ORG-ASCOMM002` (vira ASCOM), `ORG-GTRANS001`

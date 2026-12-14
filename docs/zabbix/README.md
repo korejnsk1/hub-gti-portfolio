@@ -9,6 +9,29 @@ ligados (ORGAO → switch → computadores):
 | **HUB - Switch MAC table by SSH** | Switches que não entregam a BRIDGE-MIB por SNMP (Intelbras SG 2404 MR) | O texto do `show mac-address all` (Intelbras; `show mac-address-table` em Cisco/Ruijie) no item `ssh.run[hub.switch.fdb]`, a cada 15 min |
 | **HUB - Windows MAC** | Os computadores do grupo `PCs` | MAC das placas ativas (`wmi.getall … Win32_NetworkAdapterConfiguration`), a cada 1 h |
 
+## Servidor (aba Monitoramento › Servidor)
+
+1. No Ubuntu de Coolify/HUB/Zabbix (`10.0.4.98`), instale o pacote `zabbix-agent2` do repositório
+   Zabbix 7.0 e o `smartmontools`. Configure `Server` com o endereço do servidor ou proxy que consulta o
+   agente e `Hostname=SRV-COOLIFY`. Habilite e inicie o serviço `zabbix-agent2`. Confira o acesso dos plugins
+   ao Docker e ao `smartctl` conforme as permissões locais.
+2. No Zabbix, cadastre o host com esse nome técnico e interface de agente em `10.0.4.98:10050`.
+   Use um grupo próprio, fora dos grupos do mapa. Vincule **Linux by Zabbix agent**, **Docker by Zabbix agent 2**
+   e **SMART by Zabbix agent 2**. Verifique os valores em *Dados recentes*.
+3. Dê ao usuário do token somente leitura no grupo. Além de `hostgroup.get`, `host.get`, `item.get`,
+   `problem.get` e `trigger.get`, permita [history.get](https://www.zabbix.com/documentation/7.0/en/manual/api/reference/history/get)
+   e [trend.get](https://www.zabbix.com/documentation/7.0/en/manual/api/reference/trend/get).
+4. Em **Sistema › Zabbix / AD**, ligue o Monitoramento, mantenha a URL e o token existentes e informe o
+   nome técnico em `serverHost` (`ZABBIX_SERVER_HOST`, até 128 caracteres). Use **Testar conexão** e salve.
+   O teste retorna `server` com `found`, `available` e `itemCount` (itens habilitados e suportados com coleta).
+   Nome vazio desconfigura a aba e o teste retorna `server: null`. Omitir o campo mantém o valor salvo.
+
+Para ADMIN, `GET /api/monitoring/server` aceita `range=24h` (padrão, até 288 pontos por série) ou
+`range=7d` (médias horárias). Cada ponto contém o instante em milissegundos desde a época Unix e o valor.
+As séries de rede usam a interface física com maior soma de entrada e saída na última coleta.
+Se não houver utilização de memória, o cálculo usa a memória disponível histórica e o total atual.
+O cache segue o intervalo do mapa. A atualização manual com `refresh=1` é limitada a uma a cada 30 segundos.
+
 ## Passo a passo
 
 1. **Importar**: Coleta de dados › Templates › Importar › `hub_templates.yaml`.

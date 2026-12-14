@@ -28,7 +28,7 @@ import { NetworkForm, NetworkList } from "./NetworksPanel";
 import HostsTabs, { useAdAllowed, useHostsTab, useHostsTabList } from "./HostsTabs";
 import AdManagement from "./ad/AdManagement";
 import BackupsPage from "./backups/BackupsPage";
-import MonitoringSoon from "./MonitoringSoon";
+import ServerPage from "./server/ServerPage";
 
 // Computadores que pedem atenção: um botão por máquina, que abre o detalhe dela
 function AttentionList({ title, badge, hosts, onPick }) {
@@ -357,7 +357,7 @@ export default function HostsPage() {
   const [tab] = useHostsTab();
   if (tab === "ad") return <AdPage />;
   if (tab === "backups") return <BackupsPage />;
-  if (tab === "servidor") return <MonitoringSoon tab={tab} />;
+  if (tab === "servidor") return <ServerPage />;
   return <HostsMapPage />;
 }
 

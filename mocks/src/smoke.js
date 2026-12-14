@@ -67,6 +67,24 @@ check(snmpFdb.length === 3 && snmpFdb.every((i) => /^\.1\.3\.6\.1\.2\.1\.17\.7\.
 check(sshFdb.length === 1 && /DYNAMIC\s+GigabitEthernet \d/.test(sshFdb[0].lastvalue), "tabela MAC por SSH no switch do térreo (o do PAC Leste está sem o template)");
 
 const now = Math.floor(Date.now() / 1000);
+const [server] = (await rpc("host.get", {
+  filter: { host: ["SRV-COOLIFY"] }, output: ["hostid", "host"], selectInterfaces: ["available"],
+})).result;
+check(server?.interfaces[0].available === "1" && !hostids.includes(server.hostid), "Servidor disponível fora dos grupos do mapa");
+const serverItems = (await rpc("item.get", {
+  hostids: [server.hostid], monitored: true, filter: { status: 0, state: 0 },
+  output: ["itemid", "key_", "name", "lastvalue", "lastclock", "units", "value_type", "state"],
+})).result;
+const cpu = serverItems.find(it => it.key_ === "system.cpu.util");
+check(["vfs.fs.dependent.size", "smart.disk.temperature", "docker.container_info.state.running", "net.if.in"]
+  .every(key => serverItems.some(it => it.key_.startsWith(key))), "Linux, SMART, Docker e rede do servidor");
+const series = (await rpc("history.get", {
+  itemids: [cpu.itemid], history: Number(cpu.value_type), time_from: now - 86400, sortfield: "clock", sortorder: "DESC", limit: 3000,
+})).result;
+check(series.length > 288 && Number(series[0].clock) > Number(series[1].clock) && Number(series[0].value) > 0, "history.get com valores por minuto");
+const hourly = (await rpc("trend.get", { itemids: [cpu.itemid], time_from: now - 7 * 86400, output: ["clock", "value_avg"] })).result;
+check(hourly.length === 168 && hourly.every(row => Number(row.value_avg) > 0), "trend.get com sete dias de médias horárias");
+
 const pings = items.filter((i) => i.key_ === "agent.ping");
 const online = pings.filter((i) => now - Number(i.lastclock) < 600).length;
 check(online > 0 && online < pings.length, `agent.ping: ${online} online, ${pings.length - online} offline`);

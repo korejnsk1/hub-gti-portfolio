@@ -44,6 +44,7 @@ import { getAdminFlags, setAdminFlags } from "../controllers/configController.js
 import { cleanDiscordNow, getDiscordSettings, retryDiscord, sendDigestNow, setDiscordSettings, testDiscord } from "../controllers/discordController.js";
 import {
   autoGroupHosts, createHostGroup, createHostNetwork, deleteHostGroup, deleteHostNetwork, getSwitchWebSettings, getZabbixSettings, listHosts, markProblemsSeen, setHostGroup, setSwitchWebSettings, setZabbixSettings, testSwitchWeb, testZabbix, updateHostGroup, updateHostNetwork,
+  monitoringServer,
 } from "../controllers/hostsController.js";
 import { claimBackup, finishBackup, getBackups, reportBackup, requireBackupToken, runBackup } from "../controllers/backupController.js";
 import { adLogin, adLogout, adResetPassword, adSessionStatus, adSetAccountState, adUsers, getAdSettings, setAdAccess, setAdSettings, testAdTls } from "../controllers/adController.js";
@@ -463,6 +464,7 @@ router.delete("/ad/session",        authRequired, requireRole("ADMIN"), adLogout
 router.get("/ad/users",             authRequired, requireRole("ADMIN"), adUsers);
 router.post("/ad/users/reset-password", authRequired, requireRole("ADMIN"), adResetLimiter, adResetPassword);
 router.post("/ad/users/account-state", authRequired, requireRole("ADMIN"), adResetLimiter, adSetAccountState);
+router.get("/monitoring/server", authRequired, requireRole("ADMIN"), monitoringServer);
 router.post("/monitoring/backups/report", requireBackupToken, reportBackup);
 router.post("/monitoring/backups/requests/next", requireBackupToken, claimBackup);
 router.post("/monitoring/backups/requests/:id/done", requireBackupToken, finishBackup);

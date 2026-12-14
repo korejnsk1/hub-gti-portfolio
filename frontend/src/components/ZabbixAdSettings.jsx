@@ -6,6 +6,7 @@ import { Spinner } from "./ui";
 import SwitchRow from "./SwitchRow";
 import { HOSTS_FLAG_KEY, setHostsModuleEnabled } from "../features/hosts/hostsModule";
 import { setAdConfig } from "../features/hosts/ad/adConfig";
+import { agentLabel } from "../features/hosts/server/serverView";
 
 function Section({ icon: Icon, title, children, disabled }) {
   return (
@@ -18,17 +19,18 @@ function Section({ icon: Icon, title, children, disabled }) {
   );
 }
 
-function Field({ id, label, type = "text", placeholder, mono, value, onChange, disabled, hint }) {
+function Field({ id, label, type = "text", placeholder, mono, value, onChange, disabled, hint, maxLength }) {
   return (
     <div className="space-y-1">
       <label className="field-label" htmlFor={id}>{label}</label>
-      <input id={id} type={type} disabled={disabled} placeholder={placeholder} autoComplete="off" value={value ?? ""} onChange={(e) => onChange?.(e.target.value)}
+      <input id={id} type={type} maxLength={maxLength} disabled={disabled} placeholder={placeholder} autoComplete="off" value={value ?? ""} onChange={(e) => onChange?.(e.target.value)}
         className={`field-input ${disabled ? "cursor-not-allowed" : ""} ${mono ? "font-mono text-xs" : ""}`} />
       {hint && <p className="text-[11px] text-slate-400 dark:text-gray-500">{hint}</p>}
     </div>
   );
 }
 
+const SERVER_HOST_LIMIT = 128;
 const SEVERITIES = [[1, "Informação"], [2, "Atenção"], [3, "Média"], [4, "Alta"], [5, "Desastre"]];
 const NOTIFY_FALLBACK = { blink: true, minSeverity: 4, securityMinSeverity: 3 };
 const sameNotify = (a, b) => a.blink === b.blink && a.minSeverity === b.minSeverity && a.securityMinSeverity === b.securityMinSeverity;
@@ -57,7 +59,7 @@ function ZabbixSection() {
     setSaved(s);
     setDraft({
       url: s.url, token: "", groups: s.groups.join(", "), switchGroups: (s.switchGroups ?? []).join(", "), interval: s.interval,
-      notify: { ...NOTIFY_FALLBACK, ...s.notify },
+      serverHost: s.serverHost ?? "", notify: { ...NOTIFY_FALLBACK, ...s.notify },
     });
   };
 
@@ -73,13 +75,14 @@ function ZabbixSection() {
     );
   }
 
-  const set = (k) => (v) => { setDraft((d) => ({ ...d, [k]: v })); setMsg({ type: "", text: "" }); };
+  const set = (k) => (v) => { setDraft((d) => ({ ...d, [k]: v })); setMsg({ type: "", text: "" }); setTest(null); };
   const payload = () => ({
     url: draft.url.trim(), token: draft.token.trim(), groups: toGroups(draft.groups), switchGroups: toGroups(draft.switchGroups),
-    interval: Number(draft.interval), notify: draft.notify,
+    serverHost: draft.serverHost.trim(), interval: Number(draft.interval), notify: draft.notify,
   });
   const dirty = draft.token.trim() !== "" || draft.url.trim() !== saved.url || toGroups(draft.groups).join(",") !== saved.groups.join(",") || Number(draft.interval) !== saved.interval
     || toGroups(draft.switchGroups).join(",") !== (saved.switchGroups ?? []).join(",")
+    || draft.serverHost.trim() !== (saved.serverHost ?? "")
     || !sameNotify(draft.notify, { ...NOTIFY_FALLBACK, ...saved.notify });
   const setNotify = (k) => (v) => set("notify")({ ...draft.notify, [k]: v });
 
@@ -124,6 +127,9 @@ function ZabbixSection() {
         </div>
         <Field id="zbx-switch-group" label="Grupos de switches" placeholder="Switches" value={draft.switchGroups} onChange={set("switchGroups")}
           hint='Switches com o template "HUB - Switch MAC table by SNMP" (docs/zabbix) ou lidos pela web (abaixo). Cada computador vai para a bolha do switch em que está ligado. Vazio = sem switches.' />
+        <Field id="zbx-server-host" label="Servidor (host no Zabbix)" mono maxLength={SERVER_HOST_LIMIT}
+          value={draft.serverHost} onChange={set("serverHost")} disabled={!!busy}
+          hint="Nome técnico do host do servidor no Zabbix, mostrado em Monitoramento › Servidor. Deixe vazio para desligar." />
       </div>
 
       <div className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-gray-700">
@@ -150,6 +156,13 @@ function ZabbixSection() {
             {test.missing.length > 0 && <span className="font-semibold text-amber-700 dark:text-amber-300"> Grupo não encontrado: {test.missing.join(", ")}.</span>}
             {test.switches != null && <> {test.switches} switch{test.switches === 1 ? "" : "es"}.</>}
             {test.missingSwitchGroups?.length > 0 && <span className="font-semibold text-amber-700 dark:text-amber-300"> Grupo de switches não encontrado: {test.missingSwitchGroups.join(", ")}.</span>}
+            {test.server && (
+              <span className={test.server.found && test.server.available !== false ? "block" : "block font-semibold text-amber-700 dark:text-amber-300"}>
+                {test.server.found
+                  ? <>Servidor encontrado · {agentLabel(test.server.available)} · {test.server.itemCount ?? "—"} {test.server.itemCount === 1 ? "item" : "itens"}</>
+                  : "Servidor não encontrado no Zabbix."}
+              </span>
+            )}
           </span>
         </div>
       )}
