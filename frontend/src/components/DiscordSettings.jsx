@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { useToast } from "../context/ToastContext";
 import { Spinner } from "./ui";
 import SwitchRow from "./SwitchRow";
-import { Save, RotateCcw, Send, CheckCircle2, AlertTriangle, RefreshCw, Copy, Sun } from "lucide-react";
+import { Save, RotateCcw, Send, CheckCircle2, AlertTriangle, RefreshCw, Copy, Sun, Eraser, Plus, X } from "lucide-react";
 
 const NUCLEOS = ["NSS", "NIR", "NMT"];
 
@@ -28,6 +28,7 @@ const fmtWhen = (d) => (d ? new Date(d).toLocaleString("pt-BR", { day: "2-digit"
 const toDraft = (s) => ({
   enabled: s.enabled, token: "", channels: s.channels, events: s.events, showDetails: s.showDetails,
   roles: s.roles, mentions: s.mentions, createdMin: s.createdMin, digest: s.digest, publicKey: s.publicKey,
+  cleanup: s.cleanup,
   sectorChannels: Object.fromEntries(s.sectors.map((x) => [x.code, s.sectorChannels[x.code] ?? ""])),
 });
 
@@ -106,7 +107,9 @@ export default function DiscordSettings() {
     setErr("");
     setSaving(true);
     try {
-      const { data } = await api.put("/admin/discord", draft);
+      // Linha de canal extra deixada em branco não vai (o servidor recusaria o ID vazio)
+      const body = { ...draft, cleanup: { ...draft.cleanup, extraChannels: draft.cleanup.extraChannels.filter(Boolean) } };
+      const { data } = await api.put("/admin/discord", body);
       setSettings(data);
       setDraft(toDraft(data));
       addToast({ type: "success", message: "Configuração do Discord salva." });
@@ -159,6 +162,23 @@ export default function DiscordSettings() {
     const { data } = await api.post("/admin/discord/digest");
     addToast({ type: "success", message: `Resumo enviado: ${data.sent.join(", ")}.` });
   });
+
+  // A confirmação fica na tela porque apagar mensagens no Discord não tem volta
+  const [confirmClean, setConfirmClean] = useState(false);
+  const cleanNow = () => action("cleanup", async () => {
+    setConfirmClean(false);
+    const { data } = await api.post("/admin/discord/cleanup");
+    const failed = data.results.filter((r) => r.error);
+    addToast({
+      type: failed.length ? "error" : "success",
+      message: failed.length
+        ? `${data.deleted} mensagem(ns) apagada(s); ${failed.length} canal(is) com erro: ${failed[0].error}`
+        : `${data.deleted} mensagem(ns) apagada(s) em ${data.results.length} canal(is).`,
+    });
+  });
+
+  const extras = () => draft.cleanup.extraChannels;
+  const setExtras = (list) => setIn("cleanup", "extraChannels", list);
 
   const copyUrl = () => navigator.clipboard?.writeText(settings.interactionsUrl).then(() => addToast({ type: "success", message: "Endereço copiado." }));
 
@@ -346,6 +366,64 @@ export default function DiscordSettings() {
           checked={draft.digest.skipOffDays}
           onChange={(on) => setIn("digest", "skipOffDays", on)}
         />
+      </Section>
+
+      <Section
+        title="Limpeza diária dos canais"
+        description="Apaga todas as mensagens (de qualquer autor) dos canais dos núcleos, dos módulos e dos canais extras abaixo, menos as fixadas. Mensagens com mais de 14 dias também saem, uma a uma. O bot precisa das permissões Ver histórico de mensagens e Gerenciar mensagens em cada canal."
+      >
+        <SwitchRow
+          title="Limpar os canais todo dia"
+          description="Horário de Manaus. Roda do horário até a meia-noite: se o servidor estiver fora na hora, limpa quando voltar no mesmo dia."
+          checked={draft.cleanup.enabled}
+          onChange={(on) => setIn("cleanup", "enabled", on)}
+          warning={draft.cleanup.enabled ? "As mensagens apagadas não podem ser recuperadas. Fixe no canal o que precisar ficar." : null}
+        />
+        <div className="space-y-1">
+          <label className="field-label" htmlFor="discord-cleanup-time">Horário</label>
+          <input id="discord-cleanup-time" type="time" className="field-input w-32" value={draft.cleanup.time}
+            onChange={(e) => setIn("cleanup", "time", e.target.value)} />
+        </div>
+
+        <div className="space-y-2">
+          <p className="field-label">Canais extras</p>
+          <p className="text-xs text-slate-400 dark:text-gray-500">
+            Canais de outras equipes no mesmo servidor (ex.: o canal de avisos do Uptime Kuma). Os dos núcleos e dos módulos já entram.
+          </p>
+          {extras().map((id, i) => (
+            <div key={i} className="flex gap-2">
+              <input aria-label={`Canal extra ${i + 1}`} className="field-input flex-1" inputMode="numeric" value={id}
+                onChange={(e) => setExtras(extras().map((x, j) => (j === i ? digits(e.target.value) : x)))}
+                placeholder="ID do canal" spellCheck={false} />
+              <button type="button" aria-label="Remover canal" onClick={() => setExtras(extras().filter((_, j) => j !== i))} className="btn-secondary px-2.5">
+                <X size={15} />
+              </button>
+            </div>
+          ))}
+          {extras().length < 20 && (
+            <button type="button" onClick={() => setExtras([...extras(), ""])} className="btn-secondary gap-1.5 px-2.5 py-1 text-xs">
+              <Plus size={13} /> Adicionar canal
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {confirmClean ? (
+            <>
+              <span className="text-xs text-amber-700 dark:text-amber-300">Apagar agora as mensagens de todos os canais da limpeza?</span>
+              <button type="button" onClick={cleanNow} disabled={busy !== null} className="btn-secondary gap-2 text-red-600 dark:text-red-400 disabled:opacity-40">
+                {busy === "cleanup" ? <Spinner className="h-4 w-4" /> : <Eraser size={15} />} Sim, limpar
+              </button>
+              <button type="button" onClick={() => setConfirmClean(false)} className="btn-secondary">Cancelar</button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setConfirmClean(true)} disabled={busy !== null || dirty || !settings.enabled}
+              title={dirty ? "Salve as alterações antes" : undefined} className="btn-secondary gap-2 disabled:opacity-40">
+              {busy === "cleanup" ? <Spinner className="h-4 w-4" /> : <Eraser size={15} />}
+              Limpar agora
+            </button>
+          )}
+        </div>
       </Section>
 
       {settings.sectors.length > 0 && (
