@@ -293,6 +293,7 @@ model Subcategory {
   freeTextLabel         String?
   formType              String?
   customFields          String?  @db.Text
+  blockRules            String?  @db.Text
   linkedOsTypeId        Int?
   linkedOsType          WorkOrderType? @relation("SubcategoryOsType", fields: [linkedOsTypeId], references: [id], onDelete: SetNull)
   categoryId            Int
