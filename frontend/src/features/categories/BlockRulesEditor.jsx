@@ -11,6 +11,35 @@ const newRule = () => ({
   label: "", pattern: "", message: "", action: "block", enabled: true,
 });
 
+const ACTIONS = [
+  {
+    key: "block", label: "Bloquear", Icon: Ban, title: "Bloqueia o chamado e mostra a mensagem",
+    on: "bg-red-600 text-white shadow-sm ring-2 ring-red-300 dark:bg-red-600 dark:ring-red-800",
+    off: "text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20",
+  },
+  {
+    key: "allow", label: "Permitir", Icon: ShieldCheck, title: "Exceção: libera o texto e encerra a verificação",
+    on: "bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-300 dark:bg-emerald-600 dark:ring-emerald-800",
+    off: "text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20",
+  },
+];
+
+function ActionToggle({ value, onChange }) {
+  return (
+    <div role="radiogroup" aria-label="Ação da regra" className="flex shrink-0 gap-0.5 rounded-lg border border-slate-200 p-0.5 dark:border-gray-700">
+      {ACTIONS.map(({ key, label, Icon, title, on, off }) => {
+        const active = value === key;
+        return (
+          <button key={key} type="button" role="radio" aria-checked={active} title={title} onClick={() => onChange(key)}
+            className={`flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${active ? on : `opacity-70 ${off}`}`}>
+            <Icon size={11} /> {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function BlockRulesEditor({ rules, onChange }) {
   const [sample, setSample] = useState("");
   const [open, setOpen] = useState(() => new Set());
@@ -45,7 +74,7 @@ export default function BlockRulesEditor({ rules, onChange }) {
 
       {rules.length === 0 ? (
         <p className="text-xs text-slate-400 dark:text-gray-500 italic text-center py-3 border border-dashed border-slate-200 dark:border-gray-700 rounded-xl">
-          Nenhuma regra. O texto do chamado não é verificado nesta subcategoria.
+          Nenhuma regra nesta lista.
         </p>
       ) : (
         <div className="space-y-2">
@@ -62,11 +91,7 @@ export default function BlockRulesEditor({ rules, onChange }) {
                 } ${rule.enabled ? "" : "opacity-60"}`}>
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-mono text-slate-400 w-4 text-right">{idx + 1}</span>
-                  <select value={rule.action} onChange={(e) => update(idx, { action: e.target.value })}
-                    className={`rounded-lg border-0 text-[11px] font-semibold py-1 pl-2 pr-6 ${isBlock ? "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300" : "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"}`}>
-                    <option value="block">Bloquear</option>
-                    <option value="allow">Permitir (exceção)</option>
-                  </select>
+                  <ActionToggle value={rule.action} onChange={(action) => update(idx, { action })} />
                   <input className="field-input text-xs py-1 flex-1 min-w-0" placeholder="Nome da regra (opcional)"
                     value={rule.label} maxLength={80} onChange={(e) => update(idx, { label: e.target.value })} />
                   <label className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-gray-400 cursor-pointer" title="Ativa">

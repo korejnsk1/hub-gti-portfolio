@@ -87,7 +87,7 @@ async function auditSla(req, kind, before, after) {
 
 export async function updateCategory(req, res) {
   const id = Number(req.params.id);
-  const { n1Tips, name, allowsFreeText, allowsBeneficiary, defaultPriority, icon, color } = req.body;
+  const { n1Tips, name, allowsFreeText, allowsBeneficiary, defaultPriority, icon, color, blockRules } = req.body;
   const cat = await prisma.category.findUnique({ where: { id } });
   if (!cat) return res.status(404).json({ error: "Categoria não encontrada" });
   const data = {};
@@ -98,6 +98,11 @@ export async function updateCategory(req, res) {
   if (slaError) return res.status(400).json({ error: slaError });
   if (icon  !== undefined)            data.icon             = icon  || null;
   if (color !== undefined)            data.color            = color || null;
+  if (blockRules !== undefined) {
+    const { rules, error } = sanitizeBlockRules(blockRules);
+    if (error) return res.status(400).json({ error });
+    data.blockRules = rules.length ? JSON.stringify(rules) : null;
+  }
   if (defaultPriority !== undefined) {
     if (!VALID_PRIORITIES.includes(defaultPriority))
       return res.status(400).json({ error: "Prioridade inválida" });

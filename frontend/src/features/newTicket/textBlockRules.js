@@ -1,11 +1,13 @@
-// Regras de bloqueio por texto configuradas na subcategoria (painel de Categorias, só ADMIN).
+// Regras de bloqueio por texto configuradas na subcategoria e na categoria (painel de Categorias, só ADMIN).
 // Arquivo idêntico em frontend/src/features/newTicket/ e backend/src/utils/: o front avisa enquanto a
 // pessoa digita e o back recusa o chamado de novo, então os dois precisam decidir igual.
 //
-// Formato salvo em Subcategory.blockRules (JSON):
+// Formato salvo em Subcategory.blockRules e Category.blockRules (JSON):
 //   [{ id, pattern, message, action: "block" | "allow", enabled, label }]
 // As regras são lidas em ordem e a primeira que casa decide: "block" barra com a mensagem dela,
 // "allow" libera (serve de exceção, ex.: "não consigo acessar" antes de "acesso").
+// As da categoria ("universais") valem para todas as subcategorias dela e são lidas depois das da
+// subcategoria: uma exceção "allow" da subcategoria passa na frente de um bloqueio universal.
 
 export const MAX_RULES = 30;
 export const MAX_PATTERN = 8000;
@@ -13,16 +15,12 @@ export const MAX_MESSAGE = 500;
 // Limite do texto testado: o campo de descrição já é limitado a 2000 no back.
 const MAX_TEXT = 4000;
 
-// ── Normalização ─────────────────────────────────────────────────────────────
-// Sem acento e minúsculo.
 const strip = (s) =>
   String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 // Letras repetidas viram uma só ("contaa", "criarr", "accesso" → "conta", "criar", "aceso").
 const squeeze = (s) => s.replace(/([a-z])\1+/g, "$1");
 
-// Dígitos/símbolos no lugar de letras dentro de palavras ("c0nta", "cr1ar", "@cesso").
-// Só troca quando encostado numa letra, então "windows 10" fica como está.
 const LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", $: "s" };
 const unleet = (s) =>
   s.replace(/[013457@$]+(?=[a-z])|(?<=[a-z])[013457@$]+/g, (m) => [...m].map((ch) => LEET[ch]).join(""));
@@ -34,9 +32,6 @@ const joinSpelled = (s) =>
 const plainText = (s) => strip(s).slice(0, MAX_TEXT);
 const squeezedText = (s) => squeeze(joinSpelled(unleet(plainText(s))));
 
-// O padrão escrito pelo admin passa pelo mesmo tratamento: sem acento ("permissão" vale para
-// "permissao") e, na segunda versão, com letras repetidas reduzidas ("acesso" → "aceso") para
-// casar com o texto reduzido. Letra logo após "\" é sintaxe (\w, \s, \b) e não é mexida.
 const squeezePattern = (src) => src.replace(/(?<!\\)([a-z])\1+/gi, "$1");
 
 // ── Compilação ───────────────────────────────────────────────────────────────
@@ -93,7 +88,7 @@ export function sanitizeBlockRules(input) {
     try { list = JSON.parse(input); } catch { return { error: "Regras de bloqueio: JSON inválido" }; }
   }
   if (!Array.isArray(list)) return { error: "Regras de bloqueio: esperado uma lista" };
-  if (list.length > MAX_RULES) return { error: `Máximo de ${MAX_RULES} regras por subcategoria` };
+  if (list.length > MAX_RULES) return { error: `Máximo de ${MAX_RULES} regras por lista` };
   const rules = [];
   for (const [i, r] of list.entries()) {
     const n = i + 1;
@@ -145,6 +140,11 @@ export function explainMatch(rules, text) {
     if (re.plain.test(plain) || (re.squeezed?.test(squeezed) ?? false)) return { index, rule };
   }
   return null;
+}
+
+// Lista avaliada num chamado: regras da subcategoria e depois as universais da categoria.
+export function combineBlockRules(subRules, catRules) {
+  return [...parseBlockRules(subRules), ...parseBlockRules(catRules)];
 }
 
 export const DEFAULT_BLOCK_MESSAGE = "Esta solicitação não pode ser aberta por esta opção.";

@@ -11,7 +11,7 @@ import Avatar from "../../components/kit/Avatar";
 import AnyDeskStep from "./AnyDeskStep";
 import BeneficiaryBox from "./BeneficiaryBox";
 import CategoryPicker from "./CategoryPicker";
-import { N1TipsBox, SimilarTicketsNotice } from "./Notices";
+import { BlockedTextNotice, N1TipsBox, SimilarTicketsNotice } from "./Notices";
 import SubcategoryOptions from "./SubcategoryOptions";
 import TicketCreated from "./SuccessScreens";
 import { getCategoryColorClass, getCategoryIcon } from "./categories";
@@ -141,6 +141,8 @@ export default function NewTicketPage() {
                     <CharHint value={t.form.freeTextDescription} />
                   </div>
                 )}
+
+                {(t.isRemote || category.allowsFreeText) && <BlockedTextNotice message={t.blockMessage} />}
 
                 {!t.isRemote && !category.allowsFreeText && <SubcategoryOptions t={t} />}
 

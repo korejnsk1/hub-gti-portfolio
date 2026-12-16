@@ -270,6 +270,7 @@ model Category {
   slaHours        Int?
   slaResponseMinutes Int?
   slaExempt       Boolean       @default(false)
+  blockRules      String?       @db.Text // regras de bloqueio por texto que valem para todas as subcategorias
   defaultPriority Priority      @default(MEDIUM)
   subcategories   Subcategory[]
   tickets         Ticket[]

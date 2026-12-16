@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { DEFAULT_BLOCK_MESSAGE, findBlockingRule } from "./textBlockRules";
 import { api } from "../../lib/api";
+import { DEFAULT_BLOCK_MESSAGE, combineBlockRules, findBlockingRule } from "./textBlockRules";
 import { EXTRA_FORM_TYPE, PERSONAL_DATA_FORMS, buildPayload, isExtraValid } from "./forms";
 
 // Estado e regras do "Abrir chamado": categorias e setores, a escolha em duas etapas (categoria →
@@ -95,10 +95,46 @@ export default function useNewTicket() {
 
   const toggleForOther = () => { setForOther((v) => !v); setBeneficiary(EMPTY_BENEFICIARY); };
 
-  // Regras de bloqueio por texto da subcategoria (configuradas no painel de Categorias)
+  // Descrição (e dados extras) que vão para o servidor; também é o texto checado pelos bloqueios.
+  function buildBody() {
+    if (isRemote || category?.allowsFreeText) {
+      return { freeTextDescription: form.freeTextDescription?.trim() || null };
+    }
+    if (subcategory?.linkedOsTypeId) {
+      // Evento: os dados da OS vão em extraData.osPreFill; a descrição vira o problema
+      return {
+        freeTextDescription: osPreFill.problema.trim() || null,
+        extraData: { osPreFill: { problema: osPreFill.problema.trim(), formData: osPreFill.formData } },
+      };
+    }
+    if (subcatHasFreeText) return { freeTextDescription: extraFields.subcatFreetext?.trim() || null };
+    if (formType === "custom") {
+      const fmt = (i) => `${i.itemName} (Quantidade: ${i.quantity} ${i.unitMeasure || ""})`.trim();
+      const lines = customFields.map((f) => {
+        const val = extraFields[`custom_${f.key}`];
+        if (Array.isArray(val) && val.length > 0 && val[0]?.__type === "inventory_item") return `${f.label}:\n${val.map((i) => `  • ${fmt(i)}`).join("\n")}`;
+        if (val && typeof val === "object" && val.__type === "inventory_item") return `${f.label}: ${fmt(val)}`;
+        return `${f.label}: ${val ?? ""}`;
+      }).filter(Boolean);
+      return {
+        freeTextDescription: lines.join("\n") || null,
+        extraData: Object.fromEntries(customFields.map((f) => {
+          const val = extraFields[`custom_${f.key}`];
+          return [f.key, val && typeof val === "object" ? val : (val ?? "")];
+        })),
+      };
+    }
+    if (formType) return buildPayload(formType, extraFields);
+    return {};
+  }
+
+  // Regras de bloqueio por texto: as da subcategoria e as universais da categoria (mesma ordem do back)
+  const subForRules = (isRemote || category?.allowsFreeText) ? null : subcategory;
   let blockedRule = null;
-  if (subcategory?.blockRules && !isRemote && !category?.allowsFreeText) {
-    try { blockedRule = findBlockingRule(subcategory.blockRules, buildBody().freeTextDescription); } catch { blockedRule = null; }
+  if (subForRules?.blockRules || category?.blockRules) {
+    try {
+      blockedRule = findBlockingRule(combineBlockRules(subForRules?.blockRules, category?.blockRules), buildBody().freeTextDescription);
+    } catch { blockedRule = null; }
   }
   const blockMessage = blockedRule ? (blockedRule.message || DEFAULT_BLOCK_MESSAGE) : "";
 
@@ -127,58 +163,24 @@ export default function useNewTicket() {
     return isExtraValid(formType, extraFields);
   }
 
-  // Monta o corpo do POST /tickets. Também usado para verificar as regras de bloqueio da
-  // subcategoria sobre exatamente a mesma descrição que o servidor vai receber.
-  function buildBody() {
-    const payload = {
-      categoryId: form.categoryId,
-      subcategoryId: (category?.allowsFreeText || isRemote) ? null : form.subcategoryId,
-      anyDeskCode: isRemote ? form.anyDeskCode.trim() : null,
-    };
-
-    if (isRemote) {
-      payload.freeTextDescription = form.freeTextDescription?.trim() || null;
-    } else if (subcategory?.linkedOsTypeId) {
-      // Evento: os dados da OS vão em extraData.osPreFill; a descrição vira o problema
-      payload.freeTextDescription = osPreFill.problema.trim() || null;
-      payload.extraData = { osPreFill: { problema: osPreFill.problema.trim(), formData: osPreFill.formData } };
-    } else if (category?.allowsFreeText) {
-      payload.freeTextDescription = form.freeTextDescription?.trim() || null;
-    } else if (subcatHasFreeText) {
-      payload.freeTextDescription = extraFields.subcatFreetext?.trim() || null;
-    } else if (formType === "custom") {
-      const fmt = (i) => `${i.itemName} (Quantidade: ${i.quantity} ${i.unitMeasure || ""})`.trim();
-      const lines = customFields.map((f) => {
-        const val = extraFields[`custom_${f.key}`];
-        if (Array.isArray(val) && val.length > 0 && val[0]?.__type === "inventory_item") return `${f.label}:\n${val.map((i) => `  • ${fmt(i)}`).join("\n")}`;
-        if (val && typeof val === "object" && val.__type === "inventory_item") return `${f.label}: ${fmt(val)}`;
-        return `${f.label}: ${val ?? ""}`;
-      }).filter(Boolean);
-      payload.freeTextDescription = lines.join("\n") || null;
-      payload.extraData = Object.fromEntries(customFields.map((f) => {
-        const val = extraFields[`custom_${f.key}`];
-        return [f.key, val && typeof val === "object" ? val : (val ?? "")];
-      }));
-    } else if (formType) {
-      const built = buildPayload(formType, extraFields);
-      payload.freeTextDescription = built.freeTextDescription;
-      payload.extraData = built.extraData;
-    }
-
-    if (forOther && beneficiary.name.trim()) {
-      payload.beneficiaryName = beneficiary.name.trim();
-      payload.beneficiaryMatricula = beneficiary.matricula.trim() || null;
-      payload.beneficiaryEmail = beneficiary.email.trim() || null;
-      payload.beneficiaryDept = beneficiary.dept || null;
-    }
-    return payload;
-  }
-
   async function submit() {
     setError("");
     setSubmitting(true);
     try {
-      const payload = buildBody();
+      const payload = {
+        categoryId: form.categoryId,
+        subcategoryId: (category?.allowsFreeText || isRemote) ? null : form.subcategoryId,
+        anyDeskCode: isRemote ? form.anyDeskCode.trim() : null,
+        ...buildBody(),
+      };
+
+      if (forOther && beneficiary.name.trim()) {
+        payload.beneficiaryName = beneficiary.name.trim();
+        payload.beneficiaryMatricula = beneficiary.matricula.trim() || null;
+        payload.beneficiaryEmail = beneficiary.email.trim() || null;
+        payload.beneficiaryDept = beneficiary.dept || null;
+      }
+
       const { data } = await api.post("/tickets", payload);
       setCreated({
         ticketNumber: data.ticketNumber,
@@ -203,7 +205,6 @@ export default function useNewTicket() {
     forOther, toggleForOther, beneficiary, setBeneficiary, error, submitting, created,
     linkedOsType, osPreFill, setOsPreFill, similar,
     category, isRemote, subcategory, formType, catTips, subTips, requiresApproval, subcatHasFreeText, customFields, step,
-    selectCategory, selectSub, canSubmit, submit,
-    blockMessage,
+    selectCategory, selectSub, canSubmit, submit, blockMessage,
   };
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  AlignLeft, Check, Clock, Eye, GripVertical, Lightbulb, ListTree, Pencil, Plus, ShieldCheck, Trash2, Type, X,
+  AlignLeft, Ban, Check, Clock, Eye, GripVertical, Lightbulb, ListTree, Pencil, Plus, ShieldCheck, Trash2, Type, X,
 } from "lucide-react";
 import { api } from "../../lib/api";
 import { Spinner } from "../../components/ui";
@@ -8,7 +8,9 @@ import { useToast } from "../../context/ToastContext";
 import Popover from "../../components/kit/Popover";
 import Segmented from "../../components/kit/Segmented";
 import SlaSummary from "../sla/SlaSummary";
+import CategoryBlockRulesModal from "./CategoryBlockRulesModal";
 import CategoryPreviewModal from "./CategoryPreviewModal";
+import { parseBlockRules } from "../newTicket/textBlockRules";
 import SubEditModal from "./SubEditModal";
 import { CAT_ICONS, COLOR_PALETTE, FORM_TYPE_LABELS, ICON_PALETTE, PRIORITY_OPTIONS, getCatColor, getCatIcon } from "./constants";
 import useDragReorder from "./useDragReorder";
@@ -105,6 +107,8 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
   const [adding, setAdding] = useState(false);
   const [editingSub, setEditingSub] = useState(null);
   const [preview, setPreview] = useState(false);
+  const [editingBlocks, setEditingBlocks] = useState(false);
+  const activeBlocks = parseBlockRules(cat.blockRules).filter((r) => r.enabled).length;
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => { setSubcats(cat.subcategories || []); }, [cat.subcategories]);
@@ -205,6 +209,11 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setPreview(true)} className="btn-secondary px-3.5 py-2 text-sm"><Eye size={14} /> Pré-visualizar</button>
+            <button type="button" onClick={() => setEditingBlocks(true)} className="btn-secondary px-3.5 py-2 text-sm"
+              title="Bloqueios por texto que valem para todas as subcategorias desta categoria">
+              <Ban size={14} className={activeBlocks ? "text-red-500" : ""} /> Bloqueios
+              {activeBlocks > 0 && <span className="rounded-full bg-red-100 px-1.5 text-[11px] font-semibold text-red-700 dark:bg-red-900/40 dark:text-red-300">{activeBlocks}</span>}
+            </button>
             <button type="button" onClick={() => setConfirmDelete(true)} aria-label="Excluir categoria" title="Excluir categoria" className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"><Trash2 size={16} /></button>
           </div>
         </div>
@@ -276,6 +285,10 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
       )}
 
       {editingSub && <SubEditModal sub={editingSub} cat={cat} onClose={() => setEditingSub(null)} onUpdate={(u) => { updateSub(u); setEditingSub(null); }} />}
+      {editingBlocks && (
+        <CategoryBlockRulesModal cat={cat} onClose={() => setEditingBlocks(false)}
+          onSave={(rules) => patch({ blockRules: rules }, "Bloqueios universais salvos")} />
+      )}
       {preview && <CategoryPreviewModal cat={{ ...cat, subcategories: subcats }} onClose={() => setPreview(false)} />}
     </section>
   );

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { explainMatch, findBlockingRule, parseBlockRules, patternError, sanitizeBlockRules } from "./textBlockRules.js";
+import { combineBlockRules, explainMatch, findBlockingRule, parseBlockRules, patternError, sanitizeBlockRules } from "./textBlockRules.js";
+import { readFileSync } from "node:fs";
 
 const block = (pattern, message = "bloqueado") => ({ id: pattern, pattern, message, action: "block", enabled: true });
 const allow = (pattern) => ({ id: pattern, pattern, message: "", action: "allow", enabled: true });
@@ -63,4 +64,29 @@ describe("sanitizeBlockRules / patternError", () => {
     expect(sanitizeBlockRules(null).rules).toEqual([]);
     expect(parseBlockRules("[]")).toEqual([]);
   });
+});
+describe("bloqueios universais da categoria", () => {
+  const sub = JSON.stringify([allow(String.raw`\bnao\s+consig\w*`), block("impressora", "use Impressora")]);
+  const cat = JSON.stringify([block("senha", "use Redefinir senha")]);
+
+  it("valem em qualquer subcategoria, mesmo sem regra própria", () => {
+    expect(findBlockingRule(combineBlockRules(null, cat), "trocar senha")?.message).toBe("use Redefinir senha");
+    expect(findBlockingRule(combineBlockRules(sub, cat), "trocar senha")?.message).toBe("use Redefinir senha");
+  });
+
+  it("a subcategoria é lida antes: o bloqueio dela e a exceção dela vencem", () => {
+    expect(findBlockingRule(combineBlockRules(sub, cat), "impressora e senha")?.message).toBe("use Impressora");
+    expect(findBlockingRule(combineBlockRules(sub, cat), "não consigo trocar a senha")).toBeNull();
+  });
+
+  it("sem regras em nenhum lado, libera", () => {
+    expect(combineBlockRules(null, undefined)).toEqual([]);
+    expect(findBlockingRule(combineBlockRules(null, null), "senha")).toBeNull();
+  });
+});
+
+it("front e back usam o mesmo arquivo de regras", () => {
+  const front = readFileSync(new URL("./textBlockRules.js", import.meta.url), "utf8");
+  const back = readFileSync(new URL("../../../../backend/src/utils/textBlockRules.js", import.meta.url), "utf8");
+  expect(front).toBe(back);
 });

@@ -240,6 +240,7 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
           </p>
           <p className="text-[11px] text-slate-400 dark:text-gray-500 mb-2">
             Impede a abertura do chamado quando a descrição casar com uma regex, mostrando a mensagem da regra.
+            Estas são lidas antes dos bloqueios universais da categoria (botão “Bloqueios” ao lado de Pré-visualizar).
           </p>
           <BlockRulesEditor rules={blockRules} onChange={setBlockRules} />
         </div>

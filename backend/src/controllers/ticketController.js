@@ -1,5 +1,5 @@
 import { avatarUrl } from "../utils/avatarPhoto.js";
-import { DEFAULT_BLOCK_MESSAGE, findBlockingRule } from "../utils/textBlockRules.js";
+import { DEFAULT_BLOCK_MESSAGE, combineBlockRules, findBlockingRule } from "../utils/textBlockRules.js";
 import { z } from "zod";
 import { ApprovalStatus } from "@prisma/client";
 import crypto from "crypto";
@@ -260,7 +260,7 @@ export async function createTicket(req, res) {
     ? category.subcategories.find((s) => s.id === data.subcategoryId)
     : null;
   const isOutro = selectedSub?.name === "Outro";
-  const blockedBy = findBlockingRule(selectedSub?.blockRules, data.freeTextDescription);
+  const blockedBy = findBlockingRule(combineBlockRules(selectedSub?.blockRules, category.blockRules), data.freeTextDescription);
   if (blockedBy) {
     return res.status(400).json({ error: blockedBy.message || DEFAULT_BLOCK_MESSAGE });
   }

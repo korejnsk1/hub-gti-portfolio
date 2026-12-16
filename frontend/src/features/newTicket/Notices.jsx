@@ -1,5 +1,5 @@
 import { STATUS_LABEL } from "../../lib/statuses";
-import { Lightbulb, AlertTriangle } from "lucide-react";
+import { Lightbulb, AlertTriangle, Ban } from "lucide-react";
 
 // ── Caixa de dicas N1 ────────────────────────────────────────────────────────
 // Aviso (não bloqueante) de que o usuário já tem chamado em andamento na mesma categoria
@@ -45,6 +45,17 @@ export function N1TipsBox({ tips, title }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+// Texto barrado por uma regra de bloqueio (da subcategoria ou universal da categoria)
+export function BlockedTextNotice({ message }) {
+  if (!message) return null;
+  return (
+    <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+      <Ban size={16} className="mt-0.5 shrink-0" />
+      <p className="whitespace-pre-line">{message}</p>
     </div>
   );
 }
