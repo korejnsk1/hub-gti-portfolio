@@ -166,6 +166,6 @@ Projetado e desenvolvido por **Guilherme Oliveira** ([@korejnsk1](https://github
 Contribuições da equipe de TI da SEJUSC:
 - **Ricardo Costa** ([@astreuw](https://github.com/astreuw)), desenvolvedor e analista de cibersegurança
 - **Miguel Gomes de Oliveira**, estagiário
-- **Emanuel**, ex-estagiário
+- **Emanuel Cursino**, ex-estagiário
 
 Código publicado para fins de portfólio. Todos os direitos reservados.
