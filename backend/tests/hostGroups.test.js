@@ -60,7 +60,7 @@ describe("agrupamento pelo nome do computador", () => {
 });
 
 describe("setores do HUB no agrupamento", () => {
-  const index = departmentIndex(["ASCOM", "Protocolo", "Recepção ORGAO", "GTRAN", "GTI", "SEDH", "CIPDI"]);
+  const index = departmentIndex(["ASCOM", "Protocolo", "Recepção", "GTRAN", "GTI", "SEDH", "CIPDI"]);
 
   it("na sede vale a sigla exata depois do ORG-: sem nome do HUB e sem juntar variantes", () => {
     expect(groupKeyOf("ORG-ASCOM003", index)).toEqual({ key: "ASCOM", name: "ASCOM", sector: true });
@@ -78,7 +78,7 @@ describe("setores do HUB no agrupamento", () => {
   });
 
   it("a ficha continua mostrando o setor do HUB, com as variantes conhecidas", () => {
-    expect(sectorOfHostname("ORG-RCP002", index)).toBe("Recepção ORGAO");
+    expect(sectorOfHostname("ORG-RCP002", index)).toBe("Recepção");
     expect(sectorOfHostname("ORG-GTRANS001", index)).toBe("GTRAN");
     expect(sectorOfHostname("ORG-SECDH01", index)).toBe("SECDH");
     expect(sectorOfHostname("SEDH-GDG002", index)).toBe("SEDH");

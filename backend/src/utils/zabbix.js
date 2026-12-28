@@ -541,7 +541,7 @@ export async function buildHosts(cfg, now = Math.floor(Date.now() / 1000)) {
   for (const h of out.hosts) h.hubUser = people.get(stripCpf(h.user)) ?? null;
   out.hosts.sort((a, b) => a.hostname.localeCompare(b.hostname));
   out.center = {
-    name: "ORGAO",
+    name: "Sede",
     description: `${out.hosts.length} computadores monitorados pelo Zabbix`,
     network: commonNetwork(out.hosts.map((h) => h.ip)),
     gateway: null,

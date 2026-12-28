@@ -190,7 +190,7 @@ async function main() {
     where: { cpf: adminCpf },
     create: {
       cpf: adminCpf,
-      name: "Guilherme Oliveira",
+      name: "Administrador Demo",
       passwordHash: adminHash,
       role: "ADMIN",
       active: true,
@@ -198,7 +198,7 @@ async function main() {
       departmentId: nssDept?.id || null,
     },
     update: {
-      name: "Guilherme Oliveira",
+      name: "Administrador Demo",
       role: "ADMIN",
       active: true,
       unitId:       gti?.id     || null,

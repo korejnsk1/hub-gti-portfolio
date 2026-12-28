@@ -8,7 +8,8 @@ import { sectorSettings } from "../utils/sectorSettings.js";
 // para o botão "Restaurar fluxo padrão".
 const DEFINITIONS = [ascom];
 
-const photoUrl = (name) => (name ? `/ascom/materiais/${name}.jpg` : null);
+// As fotos de exemplo do catálogo da ASCOM não acompanham esta versão: os itens nascem sem foto.
+const photoUrl = () => null;
 
 export const getDefinition = (code) => DEFINITIONS.find((d) => d.code === code) ?? null;
 
@@ -31,7 +32,7 @@ export async function syncSectors() {
       await prisma.sectorRequestType.createMany({
         data: def.types.map((t, i) => ({
           sectorCode: def.code, categoryId: category.id, name: t.name, specs: t.specs ?? null,
-          photo: photoUrl(t.photo), gallery: t.gallery?.length ? t.gallery.map(photoUrl) : undefined,
+          photo: photoUrl(t.photo), gallery: undefined,
           requiresQuantity: !!t.requiresQuantity, sortOrder: i,
         })),
       });

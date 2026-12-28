@@ -153,14 +153,19 @@ export function StepAcesso({ f, set }) {
             {f.termoLido ? <><Check size={12} /> Lido</> : <><ChevronDown size={12} className="animate-bounce" /> Role até o final</>}
           </span>
         </div>
-        <iframe src="/termo-responsabilidade.pdf#toolbar=0&navpanes=0" title="Termo de Responsabilidade ORGAO" className="h-[420px] w-full rounded-xl border border-line" />
+        <div className="max-h-[420px] space-y-2 overflow-y-auto rounded-xl border border-line p-4 text-xs leading-relaxed text-slate-600 dark:text-gray-300">
+          <p>Os recursos de tecnologia da informação do órgão (computadores, rede, sistemas e contas de acesso) destinam-se exclusivamente às atividades funcionais.</p>
+          <p>O acesso é pessoal e intransferível. A senha não deve ser compartilhada, e qualquer suspeita de uso indevido deve ser comunicada à GTI.</p>
+          <p>Informações a que o usuário tiver acesso em razão das suas atividades são sigilosas e não podem ser divulgadas sem autorização.</p>
+          <p>Os acessos podem ser registrados e auditados para fins de segurança da informação.</p>
+        </div>
         <div ref={sentinel} className="h-1" aria-hidden="true" />
 
         <div className={`space-y-3 transition-opacity duration-200 ${f.termoLido ? "opacity-100" : "pointer-events-none select-none opacity-40"}`}>
           <label className="flex cursor-pointer items-start gap-2.5">
             <input type="checkbox" disabled={!f.termoLido} className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded accent-brand-600" checked={f.declaracao1} onChange={(e) => set("declaracao1")(e.target.checked)} />
             <span className="text-xs leading-relaxed text-slate-600 dark:text-gray-400">
-              Declaro que li integralmente o Termo de Responsabilidade, Sigilo, Confidencialidade e Uso dos Recursos de Tecnologia da Informação da ORGAO e concordo com todas as suas disposições.
+              Declaro que li integralmente o Termo de Responsabilidade, Sigilo, Confidencialidade e Uso dos Recursos de Tecnologia da Informação do órgão e concordo com todas as suas disposições.
             </span>
           </label>
           <label className="flex cursor-pointer items-start gap-2.5">

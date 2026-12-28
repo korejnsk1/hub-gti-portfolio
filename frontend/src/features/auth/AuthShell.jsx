@@ -65,7 +65,6 @@ export default function AuthShell({ title, subtitle, children, wide = false, foo
       </main>
 
       <div className="relative flex items-center justify-center gap-3 px-4 pb-5">
-        <img src="/logo-governo-am.png" alt="" className="h-8 rounded-md bg-white px-1.5 py-0.5 object-contain shadow-card" />
         <p className="text-micro leading-snug text-slate-500 dark:text-gray-400">
           Secretaria de Estado (órgão de exemplo)
         </p>

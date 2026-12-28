@@ -126,7 +126,7 @@ describe("GET /hosts", () => {
 
     const r = await req().get("/api/hosts").set(await authFor("admin"));
     expect(r.status).toBe(200);
-    expect(r.body.center).toMatchObject({ name: "ORGAO", network: "10.0.0.0/16" });
+    expect(r.body.center).toMatchObject({ name: "Sede", network: "10.0.0.0/16" });
     const [gti, org] = r.body.hosts;
     expect(gti).toMatchObject({ hostname: "GTI-001", status: "online", os: "Windows 11 Pro (build 26100)", tombo: "T-0001", department: "GTI" });
     expect(org).toMatchObject({ hostname: "ORG-ADM001", status: "offline", tombo: null, department: "ADM" });

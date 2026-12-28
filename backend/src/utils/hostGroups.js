@@ -17,7 +17,7 @@ export const normHost = (h) => String(h ?? "").trim().toUpperCase();
 // Siglas dos hostnames que não batem com o nome do setor no HUB, mas são o mesmo setor. Só valem quando
 // o setor de destino existe no HUB. Na dúvida (ex.: SECDH, ASECEX), a sigla fica como está.
 export const SECTOR_ALIASES = {
-  PROT: "Protocolo", RCP: "Recepção ORGAO",
+  PROT: "Protocolo", RCP: "Recepção",
   ASCOMM: "ASCOM", GTRANS: "GTRAN", GCONT: "GCON", GECCO: "GCCO", GELOG: "GLOG",
 };
 
@@ -57,7 +57,7 @@ export function groupKeyOf(hostname, index = null) {
 }
 
 // Setor mostrado na ficha quando o computador não está no Parqueamento (null = nome genérico). Aqui
-// as variantes conhecidas viram o setor do HUB (ORG-RCP001 → "Recepção ORGAO"), diferente do grupo.
+// as variantes conhecidas viram o setor do HUB (ORG-RCP001 → "Recepção"), diferente do grupo.
 export function sectorOfHostname(hostname, index = null) {
   const { prefix, code } = splitHostname(hostname);
   if (!prefix || GENERIC.has(prefix)) return null;

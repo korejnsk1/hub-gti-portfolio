@@ -201,7 +201,7 @@ export function RemoteSuccessScreen({ ticketNumber, trackToken }) {
           </p>
         </div>
         <p className="text-xs text-slate-400 dark:text-gray-500">
-          🔒 Apenas aceite conexões de técnicos da GTI/ORGAO que você conheça.
+          🔒 Apenas aceite conexões de técnicos da GTI que você conheça.
         </p>
         <div className="flex flex-col gap-2">
           <Link to={`/acompanhar/${ticketNumber}/${trackToken}`} className="btn-primary w-full justify-center">

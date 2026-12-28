@@ -13,6 +13,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "node prisma/seed.js",
+    "demo": "node prisma/demo.js",
     "prisma:studio": "prisma studio"
   },
   "prisma": {

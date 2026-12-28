@@ -92,7 +92,7 @@ export default function TeamPage() {
         </h1>
         <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">
           Desenvolvido pelo time de Desenvolvimento da<br />
-          Secretaria de Estado (órgão de exemplo) — ORGAO
+          Secretaria de Estado (órgão de exemplo)
         </p>
       </div>
 
@@ -135,7 +135,7 @@ export default function TeamPage() {
       {/* ── Rodapé ── */}
       <div className="relative z-10 flex flex-col items-center gap-1 pb-8 text-center">
         <p className="text-xs text-slate-500">
-          © {new Date().getFullYear()} GTI · ORGAO — Todos os direitos reservados
+          © {new Date().getFullYear()} GTI — Todos os direitos reservados
         </p>
         <p className="text-xs font-semibold text-slate-500">
           {"</>"} Desenvolvido pela Gerência de Tecnologia da Informação - GTI

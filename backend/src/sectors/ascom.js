@@ -127,7 +127,7 @@ export default {
     { key: "observacoes", label: "Observações", type: "textarea" },
   ],
 
-  // Fotos em frontend/public/ascom/materiais (servidas pelo nginx do frontend)
+  // Fotos: cadastradas pela tela do catálogo (as de exemplo não acompanham esta versão)
   types: [
     { name: "Banner", specs: "90 x 120 cm", photo: "banner", requiresQuantity: true },
     { name: "Lona para Backdrop", photo: "lona-backdrop", requiresQuantity: true },

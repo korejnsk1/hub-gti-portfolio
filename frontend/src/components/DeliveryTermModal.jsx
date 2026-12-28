@@ -4,11 +4,11 @@ import { Spinner } from "./ui";
 import { X, AlertTriangle, PackageCheck } from "lucide-react";
 
 // Termo eletrônico de recebimento de equipamento — texto legal reproduzido
-// integralmente conforme fornecido pela GTI/ORGAO. Não editar sem autorização.
+// integralmente conforme fornecido pela GTI. Não editar sem autorização.
 const TERM_PARAGRAPHS = [
   "Recebi o equipamento descrito nesta solicitação em perfeitas condições aparentes de funcionamento, após a conclusão dos serviços realizados pela Gerência de Tecnologia da Informação (GTI).",
-  "O equipamento destina-se exclusivamente ao desempenho das minhas atividades funcionais no âmbito da Secretaria de Estado (órgão de exemplo) (ORGAO).",
-  "Comprometo-me a utilizar o equipamento de forma adequada, zelando por sua conservação, integridade e segurança, observando as normas internas da ORGAO.",
+  "O equipamento destina-se exclusivamente ao desempenho das minhas atividades funcionais no âmbito da órgão.",
+  "Comprometo-me a utilizar o equipamento de forma adequada, zelando por sua conservação, integridade e segurança, observando as normas internas do órgão.",
   "Estou ciente de que qualquer perda, furto, roubo, dano ou irregularidade deverá ser comunicada imediatamente à Gerência de Tecnologia da Informação (GTI).",
   "Comprometo-me a devolver o equipamento sempre que solicitado pela Administração ou quando houver substituição, manutenção, desligamento, mudança de lotação ou qualquer outra situação que exija sua devolução, ressalvado o desgaste natural decorrente do uso regular.",
   "Estou ciente de que este aceite eletrônico possui validade equivalente à assinatura no termo físico, ficando registrado no HUB GTI juntamente com a data, hora, usuário autenticado e demais informações necessárias para fins de auditoria e rastreabilidade.",
