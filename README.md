@@ -8,6 +8,8 @@ O HUB GTI foi criado para a **SEJUSC**, a Secretaria de Estado de Justiça, Dire
 
 > Esta é a versão de portfólio. O código é o mesmo da produção, sem os dados, a identidade visual e as configurações da secretaria. Nomes de pessoas, setores, IPs e CPFs que aparecem no código e nas capturas são fictícios.
 
+> **Licença:** o código está aberto para leitura e avaliação, não para uso. Instalar ou usar este sistema numa empresa ou órgão, copiar partes do código ou redistribuí-lo exige autorização por escrito. Veja [LICENSE](LICENSE).
+
 ![Painel de chamados](docs/screenshots/painel.png)
 
 ---
@@ -169,3 +171,7 @@ Contribuições da equipe de TI da SEJUSC:
 - **Emanuel Cursino**, ex-estagiário
 
 Código publicado para fins de portfólio. Todos os direitos reservados.
+
+## Licença
+
+Todos os direitos reservados. Você pode ler o código e rodá-lo localmente com dados fictícios para avaliar o trabalho. Usar em produção, copiar ou redistribuir exige autorização por escrito: peça pelo perfil [@korejnsk1](https://github.com/korejnsk1). Termos completos em [LICENSE](LICENSE).
