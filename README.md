@@ -1,10 +1,12 @@
 # HUB GTI
 
-**Central de suporte de TI para órgãos públicos:** chamados, ordens de serviço, inventário, monitoramento da rede e módulos de atendimento para outros setores, num sistema só.
+**Central de suporte de TI para empresas e órgãos públicos:** chamados, ordens de serviço, inventário, monitoramento da rede e módulos de atendimento para outros setores, num sistema só.
 
-O HUB GTI nasceu para substituir planilhas, grupos de mensagem e pedidos de corredor na Gerência de Tecnologia da Informação de uma secretaria de estado. Hoje ele cuida do ciclo inteiro do atendimento, da abertura do chamado à entrega do equipamento com termo assinado. Desde a primeira versão, a equipe de TI e os servidores usam o sistema no dia a dia.
+O HUB GTI foi criado para a **SEJUSC**, a Secretaria de Estado de Justiça, Direitos Humanos e Cidadania do Amazonas. A Gerência de Tecnologia da Informação recebia pedidos por planilhas, grupos de mensagem e pedidos de corredor, e o HUB passou a concentrar tudo. Hoje ele cuida do ciclo inteiro do atendimento, da abertura do chamado à entrega do equipamento com termo assinado, e a equipe de TI e os servidores o usam no dia a dia.
 
-> Esta é a versão de portfólio. O código é o mesmo da produção, sem os dados, a identidade visual e as configurações do órgão. Nomes de pessoas, setores, IPs e CPFs que aparecem no código e nas capturas são fictícios.
+**Está pronto para rodar em qualquer organização.** Setores, núcleos de atendimento, categorias, fluxos, SLA, expediente, feriados e integrações são configurados pela própria tela, sem mexer no código. Os feriados do Amazonas aparecem como sugestão no calendário do SLA e se editam na configuração. O único ajuste de código é o fuso horário (Manaus, UTC-4).
+
+> Esta é a versão de portfólio. O código é o mesmo da produção, sem os dados, a identidade visual e as configurações da secretaria. Nomes de pessoas, setores, IPs e CPFs que aparecem no código e nas capturas são fictícios.
 
 ![Painel de chamados](docs/screenshots/painel.png)
 
