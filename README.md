@@ -161,6 +161,10 @@ cd backend && npm test        # API + banco (precisa de um MySQL de teste; veja 
 
 ## Autoria
 
-Projetado e desenvolvido por **Guilherme Oliveira** ([@korejnsk1](https://github.com/korejnsk1)), com contribuições de colegas da equipe de TI ao longo do histórico de commits.
+Projetado e desenvolvido por **Guilherme Oliveira** ([@korejnsk1](https://github.com/korejnsk1)).
+
+Contribuições de colegas da equipe de TI:
+- **Ricardo Costa** ([@astreuw](https://github.com/astreuw))
+- **Miguel Gomes de Oliveira**
 
 Código publicado para fins de portfólio. Todos os direitos reservados.
