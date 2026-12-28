@@ -31,7 +31,7 @@ function Field({ field, val, setVal }) {
               const arr = Array.isArray(val) ? val : [];
               const checked = arr.includes(opt);
               return (
-                <label key={opt} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm transition ${checked ? "border-brand-400 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-brand-900/20 dark:text-brand-300" : "border-slate-200 text-slate-600 dark:border-gray-700 dark:text-gray-300"}`}>
+                <label key={opt} className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm transition ${checked ? "border-brand-400 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-brand-900/20 dark:text-brand-300" : "border-line text-slate-600 dark:text-gray-300"}`}>
                   <input type="checkbox" checked={checked} onChange={() => setVal(checked ? arr.filter((o) => o !== opt) : [...arr, opt])} className="h-3.5 w-3.5 rounded" />
                   {opt}
                 </label>

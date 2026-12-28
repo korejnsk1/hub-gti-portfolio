@@ -69,14 +69,14 @@ export default function ReturnItemsModal({ os, activeRows, onClose, onConfirmed 
               <p className="text-xs text-slate-500 dark:text-gray-400">OS {os.osNumber}</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-red-500 transition shrink-0"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-red-500 transition shrink-0"><X size={16} /></button>
         </div>
 
         <div className="space-y-2">
           {activeRows.map((row) => {
             const resolution = resolutions[row.id];
             return (
-              <div key={row.id} className="rounded-xl border border-slate-200 dark:border-gray-700 p-3 space-y-2">
+              <div key={row.id} className="rounded-xl border border-line p-3 space-y-2">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={resolution.returned} onChange={() => toggle(row.id)} className="h-4 w-4 rounded" />
                   <span className="text-sm text-slate-800 dark:text-gray-100">
@@ -102,19 +102,19 @@ export default function ReturnItemsModal({ os, activeRows, onClose, onConfirmed 
           <div className="flex flex-wrap gap-2">
             {photos.map((src, i) => (
               <div key={i} className="relative">
-                <img src={src} alt={`Foto ${i + 1}`} className="h-20 w-20 rounded-lg border border-slate-200 dark:border-gray-700 object-cover" />
+                <img src={src} alt={`Foto ${i + 1}`} className="h-20 w-20 rounded-lg border border-line object-cover" />
                 <button
                   type="button" onClick={() => setPhotos((p) => p.filter((_, idx) => idx !== i))}
                   className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition"
                 >
-                  <X size={11} />
+                  <X size={12} />
                 </button>
               </div>
             ))}
             {photos.length < 5 && (
-              <label className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
+              <label className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
                 <ImageIcon size={16} />
-                <span className="text-[10px]">Adicionar</span>
+                <span className="text-micro">Adicionar</span>
                 <input type="file" accept="image/*" className="sr-only" onChange={handlePhotoFile} />
               </label>
             )}
@@ -125,10 +125,10 @@ export default function ReturnItemsModal({ os, activeRows, onClose, onConfirmed 
         {err && <p className="text-sm text-red-600 dark:text-red-400">{err}</p>}
 
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+          <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
           <button
             type="button" onClick={confirm} disabled={saving}
-            className="btn-primary text-sm py-2 px-4 flex items-center gap-1.5 disabled:opacity-50"
+            className="btn-primary btn-md flex items-center gap-1.5 disabled:opacity-50"
           >
             {saving && <Spinner className="h-4 w-4" />} Registrar Devolução
           </button>

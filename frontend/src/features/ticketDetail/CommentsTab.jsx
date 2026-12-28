@@ -44,7 +44,7 @@ export default function CommentsTab({ comments, canWrite, onAdd }) {
               <div className="min-w-0 flex-1">
                 <p className="text-xs">
                   <span className="font-medium text-slate-800 dark:text-gray-100">{c.author?.name}</span>
-                  {staff && <span className="ml-1.5 text-[10px] text-slate-400 dark:text-gray-500">equipe</span>}
+                  {staff && <span className="ml-1.5 text-micro text-slate-400 dark:text-gray-500">equipe</span>}
                   <span className="ml-1.5 text-slate-400 dark:text-gray-500">{fmtDateTime(c.createdAt)}</span>
                 </p>
                 <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-gray-200"><Linkify text={c.text} /></p>
@@ -66,7 +66,7 @@ export default function CommentsTab({ comments, canWrite, onAdd }) {
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }}
             />
             <button type="button" onClick={submit} disabled={!text.trim() || sending} aria-label="Enviar comentário" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white transition hover:bg-brand-700 disabled:opacity-50">
-              {sending ? <Spinner className="h-4 w-4 !text-white" /> : <Send size={15} />}
+              {sending ? <Spinner className="h-4 w-4 !text-white" /> : <Send size={16} />}
             </button>
           </div>
           {error && <p className="mt-1.5 text-xs text-red-500 dark:text-red-400">{error}</p>}

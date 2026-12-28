@@ -18,7 +18,7 @@ export default function BoardLoadError({ error, stale, onRetry, loading, options
       <Alert message={
         <span className="flex flex-wrap items-center gap-2">
           {message}
-          <button type="button" className="btn-secondary px-3 py-1.5 text-xs" onClick={retry} disabled={retrying}>
+          <button type="button" className="btn-secondary btn-sm" onClick={retry} disabled={retrying}>
             Tentar de novo
           </button>
         </span>

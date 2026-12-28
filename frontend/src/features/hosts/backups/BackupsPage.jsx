@@ -123,7 +123,7 @@ function History({ days }) {
           return <span key={date} role="img" aria-label={title} title={title} className={`aspect-square flex-1 rounded-sm ${color}`} />;
         })}
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-slate-500 dark:text-gray-400">
+      <div className="mt-1 flex justify-between text-micro text-slate-500 dark:text-gray-400">
         <span>{days.length} dias atrás</span><span>hoje</span>
       </div>
     </div>
@@ -191,7 +191,7 @@ function BackupCard({ target, timeZone, generatedAt, request, onAsk }) {
       {lastRun?.status === RUN_FAILED && <Failure key={lastRun.finishedAt} message={lastRun.message || "A última tentativa de backup falhou."} />}
       <History days={days} />
       {request ? <RequestStatus request={request} timeZone={timeZone} /> : (
-        <button type="button" className="btn-secondary self-start px-3 py-1.5 text-xs" onClick={() => onAsk(target)}>
+        <button type="button" className="btn-secondary btn-sm self-start" onClick={() => onAsk(target)}>
           <DatabaseBackup size={14} /> Fazer backup agora
         </button>
       )}
@@ -227,7 +227,7 @@ function Backups({ data, loading, refresh, disabled, error, onAsk }) {
             );
           })}
         </div>
-        <button type="button" onClick={refresh} disabled={loading} className="btn-secondary px-3 py-1.5 text-xs">
+        <button type="button" onClick={refresh} disabled={loading} className="btn-secondary btn-sm">
           {loading ? <Spinner className="h-4 w-4" /> : <RefreshCw size={14} />} Atualizar
         </button>
       </div>
@@ -270,7 +270,7 @@ export default function BackupsPage() {
             <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">Backups dos bancos de dados nos últimos 30 dias.</p>
           </div>
           {available && (
-            <button type="button" className="btn-primary px-4 py-2 text-sm" onClick={() => setChoice(ALL_DATABASES)}
+            <button type="button" className="btn-primary btn-md" onClick={() => setChoice(ALL_DATABASES)}
               disabled={isBusy(null, state.data.requests)}>
               <DatabaseBackup size={16} /> {title}
             </button>

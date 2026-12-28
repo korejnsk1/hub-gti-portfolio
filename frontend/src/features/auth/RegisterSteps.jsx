@@ -80,10 +80,10 @@ export function StepPessoa({ f, set }) {
             <label key={p.value} className={`flex cursor-pointer select-none items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
               f.prefixo === p.value
                 ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/20 dark:text-brand-400"
-                : "border-slate-200 bg-white text-slate-700 hover:border-brand-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                : "border-line bg-white text-slate-700 hover:border-brand-300 dark:bg-gray-800 dark:text-gray-300"
             }`}>
               <input type="radio" name="prefixo" value={p.value} checked={f.prefixo === p.value} onChange={() => { set("prefixo")(p.value); if (p.value !== "GOVERNO") set("isChefe")(false); }} className="sr-only" />
-              <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${f.prefixo === p.value ? "border-brand-500" : "border-slate-300 dark:border-gray-600"}`}>
+              <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${f.prefixo === p.value ? "border-brand-500" : "border-line-strong"}`}>
                 {f.prefixo === p.value && <span className="block h-2 w-2 rounded-full bg-brand-500" />}
               </span>
               {p.label}
@@ -110,10 +110,10 @@ export function StepTrabalho({ f, set, departments }) {
         <input id="rg-tel" type="tel" inputMode="numeric" autoComplete="tel" placeholder="(92) 99999-9999" className={`field-input ${invalidCls(phoneBad)}`} value={f.telefone} onChange={(e) => set("telefone")(maskPhone(e.target.value))} />
       </Field>
       {f.prefixo === "GOVERNO" && (
-        <div className="rounded-xl border border-slate-200 p-3 dark:border-gray-700">
+        <div className="rounded-xl border border-line p-3">
           <label className="flex cursor-pointer select-none items-center gap-2.5 text-sm font-medium text-slate-800 dark:text-gray-200">
             <input type="checkbox" className="h-4 w-4 rounded accent-amber-500" checked={f.isChefe} onChange={(e) => set("isChefe")(e.target.checked)} />
-            <Shield size={15} className="text-amber-500" /> Sou Chefe de Setor
+            <Shield size={16} className="text-amber-500" /> Sou Chefe de Setor
           </label>
           {f.isChefe && (
             <p className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-400">
@@ -146,14 +146,14 @@ export function StepAcesso({ f, set }) {
         <PasswordField id="rg-confirm" label="Confirmar senha" value={f.confirm} onChange={set("confirm")} placeholder="Repita a senha" autoComplete="new-password" error={mismatch ? "As senhas não coincidem" : ""} />
       </div>
 
-      <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-gray-800">
+      <div className="space-y-3 border-t border-line-soft pt-4">
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold text-slate-700 dark:text-gray-200">Termo de Responsabilidade</p>
           <span className={`flex items-center gap-1 text-xs font-medium ${f.termoLido ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
             {f.termoLido ? <><Check size={12} /> Lido</> : <><ChevronDown size={12} className="animate-bounce" /> Role até o final</>}
           </span>
         </div>
-        <iframe src="/termo-responsabilidade.pdf#toolbar=0&navpanes=0" title="Termo de Responsabilidade ORGAO" className="h-[420px] w-full rounded-xl border border-slate-200 dark:border-gray-700" />
+        <iframe src="/termo-responsabilidade.pdf#toolbar=0&navpanes=0" title="Termo de Responsabilidade ORGAO" className="h-[420px] w-full rounded-xl border border-line" />
         <div ref={sentinel} className="h-1" aria-hidden="true" />
 
         <div className={`space-y-3 transition-opacity duration-200 ${f.termoLido ? "opacity-100" : "pointer-events-none select-none opacity-40"}`}>

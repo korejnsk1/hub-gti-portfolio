@@ -28,7 +28,7 @@ export default function Popover({ trigger, children, align = "left", side = "bot
     <div className={`relative ${className}`} ref={ref}>
       {trigger({ open, toggle: () => setOpen((v) => !v), close: () => setOpen(false) })}
       {open && (
-        <div onChange={() => { edited.current = true; }} style={{ transformOrigin: side === "top" ? "bottom" : "top" }} className={`motion-pop absolute z-30 ${side === "top" ? "bottom-full mb-2" : "mt-2"} ${width} ${align === "right" ? "right-0" : "left-0"} rounded-xl border border-slate-200 bg-white p-4 shadow-card-md dark:border-gray-700 dark:bg-gray-800`}>
+        <div onChange={() => { edited.current = true; }} style={{ transformOrigin: side === "top" ? "bottom" : "top" }} className={`motion-pop absolute z-30 ${side === "top" ? "bottom-full mb-2" : "mt-2"} ${width} ${align === "right" ? "right-0" : "left-0"} rounded-xl border border-line bg-white p-4 shadow-card-md dark:bg-gray-800`}>
           {typeof children === "function" ? children({ close: () => setOpen(false) }) : children}
         </div>
       )}

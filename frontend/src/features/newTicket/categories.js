@@ -41,7 +41,7 @@ const CUSTOM_COLOR_BY_NAME = {
   pink:    "bg-pink-50    dark:bg-pink-900/30    text-pink-600    dark:text-pink-400    border-pink-200    dark:border-pink-700",
   rose:    "bg-rose-50    dark:bg-rose-900/30    text-rose-600    dark:text-rose-400    border-rose-200    dark:border-rose-700",
   red:     "bg-red-50     dark:bg-red-900/30     text-red-600     dark:text-red-400     border-red-200     dark:border-red-700",
-  slate:   "bg-slate-50   dark:bg-gray-800       text-slate-500   dark:text-gray-400     border-slate-200   dark:border-gray-700",
+  slate:   "bg-slate-50   dark:bg-gray-800       text-slate-500   dark:text-gray-400     border-line",
 };
 
 export function getCategoryIcon(c) {

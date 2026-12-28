@@ -61,7 +61,7 @@ function SectorFilters({ config, filterFields, deadline, filters, setFilters, on
       {config.categories.length > 1 && (
         <div>
           <label className="field-label">Categoria</label>
-          <select className="field-input py-1.5 text-sm" value={filters.categoryId} onChange={(e) => setFilters({ ...filters, categoryId: e.target.value, typeId: "" })}>
+          <select className="field-input field-sm text-sm" value={filters.categoryId} onChange={(e) => setFilters({ ...filters, categoryId: e.target.value, typeId: "" })}>
             <option value="">Todas</option>
             {config.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
@@ -69,7 +69,7 @@ function SectorFilters({ config, filterFields, deadline, filters, setFilters, on
       )}
       <div>
         <label className="field-label">{capitalize(config.settings.itemLabel)}</label>
-        <select className="field-input py-1.5 text-sm" value={filters.typeId} onChange={(e) => setFilters({ ...filters, typeId: e.target.value })}>
+        <select className="field-input field-sm text-sm" value={filters.typeId} onChange={(e) => setFilters({ ...filters, typeId: e.target.value })}>
           <option value="">Todos</option>
           {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
@@ -77,7 +77,7 @@ function SectorFilters({ config, filterFields, deadline, filters, setFilters, on
       {filterFields.map((f) => (
         <div key={f.key}>
           <label className="field-label">{f.label}</label>
-          <select className="field-input py-1.5 text-sm" value={filters.fields[f.key] ?? ""} onChange={(e) => setFilters({ ...filters, fields: { ...filters.fields, [f.key]: e.target.value } })}>
+          <select className="field-input field-sm text-sm" value={filters.fields[f.key] ?? ""} onChange={(e) => setFilters({ ...filters, fields: { ...filters.fields, [f.key]: e.target.value } })}>
             <option value="">Todos</option>
             {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
           </select>
@@ -86,7 +86,7 @@ function SectorFilters({ config, filterFields, deadline, filters, setFilters, on
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="field-label">Prioridade</label>
-          <select className="field-input py-1.5 text-sm" value={filters.priority} onChange={(e) => setFilters({ ...filters, priority: e.target.value })}>
+          <select className="field-input field-sm text-sm" value={filters.priority} onChange={(e) => setFilters({ ...filters, priority: e.target.value })}>
             <option value="">Todas</option>
             {PRIORITIES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
           </select>
@@ -94,7 +94,7 @@ function SectorFilters({ config, filterFields, deadline, filters, setFilters, on
         {config.tags.length > 0 && (
           <div>
             <label className="field-label">Tag</label>
-            <select className="field-input py-1.5 text-sm" value={filters.tagId} onChange={(e) => setFilters({ ...filters, tagId: e.target.value })}>
+            <select className="field-input field-sm text-sm" value={filters.tagId} onChange={(e) => setFilters({ ...filters, tagId: e.target.value })}>
               <option value="">Todas</option>
               {config.tags.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
             </select>
@@ -105,11 +105,11 @@ function SectorFilters({ config, filterFields, deadline, filters, setFilters, on
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="field-label">{deadline.label} de</label>
-            <input type="date" className="field-input py-1.5 text-sm" value={filters.from} max={filters.to || undefined} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
+            <input type="date" className="field-input field-sm text-sm" value={filters.from} max={filters.to || undefined} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
           </div>
           <div>
             <label className="field-label">até</label>
-            <input type="date" className="field-input py-1.5 text-sm" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+            <input type="date" className="field-input field-sm text-sm" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
           </div>
         </div>
       )}
@@ -263,15 +263,15 @@ export default function SectorPanelPage() {
     <>
       {tab === "board" && (
         <>
-          <button type="button" onClick={() => chooseView("board")} title="Quadro por status" aria-label="Ver em quadro" aria-pressed={boardView} className={viewBtn(boardView)}><LayoutGrid size={15} /></button>
-          <button type="button" onClick={() => chooseView("list")} title="Lista" aria-label="Ver em lista" aria-pressed={!boardView} className={viewBtn(!boardView)}><List size={15} /></button>
+          <button type="button" onClick={() => chooseView("board")} title="Quadro por status" aria-label="Ver em quadro" aria-pressed={boardView} className={viewBtn(boardView)}><LayoutGrid size={16} /></button>
+          <button type="button" onClick={() => chooseView("list")} title="Lista" aria-label="Ver em lista" aria-pressed={!boardView} className={viewBtn(!boardView)}><List size={16} /></button>
         </>
       )}
       <button type="button" onClick={() => load().catch(() => {})} title="Atualizar" aria-label="Atualizar" className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800">
-        <RefreshCw size={15} />
+        <RefreshCw size={16} />
       </button>
       <button type="button" onClick={() => exportCsv(visible, config)} disabled={visible.length === 0} title="Exportar a lista atual como CSV" aria-label="Exportar CSV" className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-brand-600 disabled:opacity-40 dark:text-gray-400 dark:hover:bg-gray-800">
-        <Download size={15} />
+        <Download size={16} />
       </button>
     </>
   );
@@ -337,7 +337,7 @@ export default function SectorPanelPage() {
         )}
 
         {(tab !== "board" || !boardView) && visible.length > 0 && (
-          <div className="card divide-y divide-slate-100 dark:divide-gray-700/60">
+          <div className="card divide-y divide-line-soft">
             {visible.map((r) => <SectorRequestRow key={r.id} code={code} request={r} statusOf={statusOf} final={finals.has(r.status)} />)}
           </div>
         )}

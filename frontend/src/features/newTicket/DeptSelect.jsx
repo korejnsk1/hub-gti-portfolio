@@ -32,7 +32,7 @@ export default function DeptSelect({ value, onChange, departments, placeholder =
         <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="absolute z-50 mt-1 w-full bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-xl shadow-lg overflow-hidden">
+        <div className="absolute z-50 mt-1 w-full bg-white dark:bg-gray-800 border border-line rounded-xl shadow-lg overflow-hidden">
           <div className="p-2 border-b border-slate-100 dark:border-gray-700">
             <input
               autoFocus
@@ -40,7 +40,7 @@ export default function DeptSelect({ value, onChange, departments, placeholder =
               placeholder="Filtrar..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full px-3 py-1.5 text-sm rounded-lg bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full px-3 py-1.5 text-sm rounded-lg bg-slate-50 dark:bg-gray-900 border border-line focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
           <ul className="max-h-44 overflow-y-auto">

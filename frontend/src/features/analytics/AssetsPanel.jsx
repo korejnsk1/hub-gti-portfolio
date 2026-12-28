@@ -55,7 +55,7 @@ export default function AssetsPanel({ report }) {
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-slate-500 dark:text-gray-400">Distribuição atual do parqueamento — não depende de período</p>
         <button type="button" onClick={loadAssets} disabled={assetsLoading} className="inline-flex items-center gap-1.5 text-xs text-slate-500 transition hover:text-brand-600 disabled:opacity-40 dark:text-gray-400 dark:hover:text-brand-400">
-          <RefreshCw size={13} className={assetsLoading ? "animate-spin" : ""} /> Atualizar
+          <RefreshCw size={14} className={assetsLoading ? "animate-spin" : ""} /> Atualizar
         </button>
       </div>
       <div className="motion-stagger grid grid-cols-2 gap-4 md:grid-cols-4">

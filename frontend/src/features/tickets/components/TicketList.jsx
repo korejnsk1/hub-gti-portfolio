@@ -28,13 +28,13 @@ export default function TicketList({ tickets, unreadMsgs, onClearUnread }) {
             {noUnit && <AlertCircle size={14} className="text-red-500" />}
             {noUnit ? "Sem unidade atribuída" : unit}
           </h2>
-          <div className="ml-1 flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-gray-500">
+          <div className="ml-1 flex items-center gap-1.5 text-micro text-slate-400 dark:text-gray-500">
             {active > 0 && <span>{active} ativo{active !== 1 ? "s" : ""}</span>}
             {active > 0 && done > 0 && <span>·</span>}
             {done > 0 && <span>{done} concluído{done !== 1 ? "s" : ""}</span>}
           </div>
         </div>
-        <div className="card divide-y divide-slate-100 dark:divide-gray-700/60">
+        <div className="card divide-y divide-line-soft">
           {list.map((t) => (
             <TicketRow key={t.id} ticket={t} unreadMsgCount={unreadMsgs[t.id] || 0} onClearUnread={() => onClearUnread(t.id)} />
           ))}

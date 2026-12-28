@@ -78,7 +78,7 @@ export default function SectorReportsPage() {
             <input
               type="search" value={search} onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar por nome, setor, número ou item" aria-label="Buscar nos relatórios"
-              className="field-input rounded-full py-1.5 pl-8 pr-8 text-sm"
+              className="field-input field-sm rounded-full pl-8 pr-8 text-sm"
             />
             {search && <button type="button" onClick={() => setSearch("")} aria-label="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"><X size={14} /></button>}
           </div>
@@ -208,11 +208,11 @@ export default function SectorReportsPage() {
 
         {deadline && <ChartShell title="Próximos prazos" icon={CalendarClock} className="md:col-span-2">
           <ChartState loading={loading && !data} empty={!data?.upcoming.length}>
-            <ul className="divide-y divide-slate-100 dark:divide-gray-800">
+            <ul className="divide-y divide-line-soft">
               {(data?.upcoming ?? []).map((u) => (
                 <li key={u.id}>
                   <Link to={sectorPath(code, `/solicitacao/${u.id}`)} className="flex items-center gap-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-white/5">
-                    <span className="min-w-0 flex-1 truncate font-medium text-slate-700 dark:text-gray-200">{u.typeName} <span className="font-mono text-[11px] font-normal text-slate-400">{u.number}</span></span>
+                    <span className="min-w-0 flex-1 truncate font-medium text-slate-700 dark:text-gray-200">{u.typeName} <span className="font-mono text-micro font-normal text-slate-400">{u.number}</span></span>
                     <StatusPill status={u.status} statusOf={statusOf} />
                     <span className="w-32 text-right text-xs"><DeadlineTag date={u.deliveryDate} /></span>
                   </Link>

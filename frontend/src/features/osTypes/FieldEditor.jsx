@@ -51,9 +51,9 @@ export default function FieldEditor({ field, index, total, onChange, onRemove, o
   return (
     <div
       className={`border rounded-xl overflow-hidden transition-all ${
-        isDragging    ? "opacity-40 scale-[0.98] border-slate-200 dark:border-gray-700" :
+        isDragging    ? "opacity-40 scale-[0.98] border-line" :
         isDropTarget  ? "border-brand-400 dark:border-brand-500 ring-2 ring-brand-300 dark:ring-brand-700 ring-offset-1 dark:ring-offset-gray-900" :
-                        "border-slate-200 dark:border-gray-700"
+                        "border-line"
       }`}
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -69,16 +69,16 @@ export default function FieldEditor({ field, index, total, onChange, onRemove, o
         <div className="flex-1 min-w-0">
           <span className="text-sm font-medium text-slate-700 dark:text-gray-300">{field.label || <span className="text-slate-400 italic">sem label</span>}</span>
           <span className="ml-2 text-xs text-slate-400 dark:text-gray-500">{FIELD_TYPES.find(t => t.value === field.type)?.label}</span>
-          {field.required && <span className="ml-2 text-[10px] font-medium bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 rounded px-1 py-0.5">obrigatório</span>}
+          {field.required && <span className="ml-2 text-micro font-medium bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 rounded-md px-1 py-0.5">obrigatório</span>}
           {(field.type === "select" || field.type === "multiselect") && (field.options?.length ?? 0) === 0 && (
-            <span className="ml-2 text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 rounded px-1 py-0.5">sem opções</span>
+            <span className="ml-2 text-micro font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 rounded-md px-1 py-0.5">sem opções</span>
           )}
         </div>
         <div className="flex items-center gap-1 shrink-0" onDragStart={(e) => e.stopPropagation()}>
           <button type="button" onClick={() => onMoveUp(index)}   disabled={index === 0}          className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-gray-200 disabled:opacity-30 transition cursor-default"><ChevronUp   size={14} /></button>
           <button type="button" onClick={() => onMoveDown(index)} disabled={index === total - 1}  className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-gray-200 disabled:opacity-30 transition cursor-default"><ChevronDown size={14} /></button>
-          <button type="button" onClick={() => setExpanded(e => !e)} className="p-1 rounded text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition cursor-default"><Edit2 size={13} /></button>
-          <button type="button" onClick={() => onRemove(index)}   className="p-1 rounded text-slate-400 hover:text-red-500 transition cursor-default"><Trash2 size={13} /></button>
+          <button type="button" onClick={() => setExpanded(e => !e)} className="p-1 rounded text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition cursor-default"><Edit2 size={14} /></button>
+          <button type="button" onClick={() => onRemove(index)}   className="p-1 rounded text-slate-400 hover:text-red-500 transition cursor-default"><Trash2 size={14} /></button>
         </div>
       </div>
 
@@ -128,8 +128,8 @@ export default function FieldEditor({ field, index, total, onChange, onRemove, o
               <div className="space-y-1 mb-2">
                 {(field.options || []).map((opt, i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <span className="flex-1 text-sm text-slate-700 dark:text-gray-300 bg-white dark:bg-gray-900 rounded-lg px-2 py-1 border border-slate-200 dark:border-gray-700">{opt}</span>
-                    <button type="button" onClick={() => removeOption(i)} className="text-slate-400 hover:text-red-500 transition"><X size={13} /></button>
+                    <span className="flex-1 text-sm text-slate-700 dark:text-gray-300 bg-white dark:bg-gray-900 rounded-lg px-2 py-1 border border-line">{opt}</span>
+                    <button type="button" onClick={() => removeOption(i)} className="text-slate-400 hover:text-red-500 transition"><X size={14} /></button>
                   </div>
                 ))}
               </div>

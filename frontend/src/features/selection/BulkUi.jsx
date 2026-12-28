@@ -17,7 +17,7 @@ export function BulkBar({ count, noun, onClear, children }) {
         <span className="mx-1 hidden h-5 w-px bg-white/20 dark:bg-gray-900/20 sm:block" />
         {children}
         <button type="button" onClick={onClear} title="Limpar seleção (Esc)" aria-label="Limpar seleção" className="ml-1 rounded-lg p-1.5 text-white/70 transition hover:bg-white/10 hover:text-white dark:text-gray-900/60 dark:hover:bg-gray-900/10 dark:hover:text-gray-900">
-          <X size={15} />
+          <X size={16} />
         </button>
       </div>
     </div>
@@ -48,12 +48,12 @@ export function BulkDialog({ title, subtitle, onClose, onConfirm, confirmLabel, 
         </div>
         {children}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={busy} className="btn-secondary px-4 py-2 text-sm">Cancelar</button>
+          <button type="button" onClick={onClose} disabled={busy} className="btn-secondary btn-md">Cancelar</button>
           <button
             type="button"
             onClick={onConfirm}
             disabled={busy || confirmDisabled}
-            className={`${danger ? "inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700" : "btn-primary px-4 py-2 text-sm"} disabled:opacity-50`}
+            className={`${danger ? "inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700" : "btn-primary btn-md"} disabled:opacity-50`}
           >
             {busy && <Spinner className="h-4 w-4 !text-white" />} {confirmLabel}
           </button>
@@ -67,7 +67,7 @@ function Group({ icon: Icon, tone, title, rows, detail }) {
   if (rows.length === 0) return null;
   return (
     <div>
-      <p className={`mb-1 flex items-center gap-1.5 text-xs font-semibold ${tone}`}><Icon size={13} /> {title}</p>
+      <p className={`mb-1 flex items-center gap-1.5 text-xs font-semibold ${tone}`}><Icon size={14} /> {title}</p>
       <ul className="space-y-0.5 text-sm">
         {rows.map((r, i) => (
           <li key={i} className="flex gap-2 text-slate-700 dark:text-gray-200">
@@ -99,10 +99,10 @@ export function BulkResult({ title, results, labelOf, onClose }) {
           <Group icon={XCircle} tone="text-red-600 dark:text-red-400" title="Com erro (continuam selecionados)" rows={rows(failed)} detail={(r) => r.error} />
           <Group icon={MinusCircle} tone="text-slate-500 dark:text-gray-400" title="Ignorados" rows={rows(skipped)} detail={(r) => r.reason} />
           {ok.length > 0 && failed.length === 0 && skipped.length === 0 && (
-            <p className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-gray-300"><CheckCircle2 size={15} className="text-emerald-500" /> Tudo certo.</p>
+            <p className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-gray-300"><CheckCircle2 size={16} className="text-emerald-500" /> Tudo certo.</p>
           )}
         </div>
-        <div className="flex justify-end"><button type="button" onClick={onClose} className="btn-primary px-4 py-2 text-sm">Fechar</button></div>
+        <div className="flex justify-end"><button type="button" onClick={onClose} className="btn-primary btn-md">Fechar</button></div>
       </div>
     </div>
   );

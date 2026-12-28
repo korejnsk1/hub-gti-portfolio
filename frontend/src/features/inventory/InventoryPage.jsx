@@ -38,14 +38,14 @@ export default function InventoryPage() {
     <div className="space-y-3">
       <div>
         <label htmlFor="inv-cat" className="field-label">Categoria</label>
-        <select id="inv-cat" className="field-input py-1.5 text-sm" value={inv.category} onChange={(e) => inv.setCategory(e.target.value)}>
+        <select id="inv-cat" className="field-input field-sm text-sm" value={inv.category} onChange={(e) => inv.setCategory(e.target.value)}>
           <option value="">Todas</option>
           {inv.categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       </div>
       <div>
         <label htmlFor="inv-nuc" className="field-label">Núcleo</label>
-        <select id="inv-nuc" className="field-input py-1.5 text-sm" value={inv.nucleo} onChange={(e) => inv.setNucleo(e.target.value)}>
+        <select id="inv-nuc" className="field-input field-sm text-sm" value={inv.nucleo} onChange={(e) => inv.setNucleo(e.target.value)}>
           <option value="">Todos</option>
           {["NMT", "NIR", "NSS", "NONE"].map((n) => <option key={n} value={n}>{NUCLEO_LABEL[n]}</option>)}
         </select>
@@ -64,7 +64,7 @@ export default function InventoryPage() {
               <p className="text-xs text-slate-500 dark:text-gray-400">{inv.total} {inv.total === 1 ? "item cadastrado" : "itens cadastrados"}</p>
             </div>
           </div>
-          <button type="button" onClick={() => setShowCreate(true)} className="btn-primary px-3.5 py-2 text-sm"><Plus size={15} /> Novo item</button>
+          <button type="button" onClick={() => setShowCreate(true)} className="btn-primary btn-md"><Plus size={16} /> Novo item</button>
         </div>
 
         {!inv.loading && inv.items.length > 0 && (

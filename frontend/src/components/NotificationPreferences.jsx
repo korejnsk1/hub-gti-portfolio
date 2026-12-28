@@ -123,7 +123,7 @@ export default function NotificationPreferences() {
     <div className="card p-5 space-y-5">
       <div>
         <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-300 flex items-center gap-2">
-          <Bell size={15} />
+          <Bell size={16} />
           Receber notificações
         </h2>
         <p className="mt-1 text-xs text-slate-400 dark:text-gray-500">
@@ -152,14 +152,14 @@ export default function NotificationPreferences() {
             <div
               key={item.key}
               className={`flex items-start justify-between gap-4 ${
-                item.channel ? "border-t border-slate-100 dark:border-gray-800 pt-3" : ""
+                item.channel ? "border-t border-line-soft pt-3" : ""
               }`}
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-gray-200">
                   {item.label}
                   {item.badge && (
-                    <span className="rounded-md bg-slate-100 dark:bg-gray-800 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-gray-400">
+                    <span className="rounded-md bg-slate-100 dark:bg-gray-800 px-1.5 py-0.5 text-micro font-semibold uppercase tracking-wide text-slate-500 dark:text-gray-400">
                       {item.badge}
                     </span>
                   )}

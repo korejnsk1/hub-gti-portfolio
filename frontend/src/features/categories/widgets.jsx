@@ -25,7 +25,7 @@ export function InlineName({ value, onSave, className = "" }) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") confirm(); if (e.key === "Escape") cancel(); }}
-          className="field-input py-1 text-sm min-w-0 w-40"
+          className="field-input field-sm text-sm min-w-0 w-40"
           maxLength={80}
         />
         <button onClick={confirm} className="flex h-7 w-7 items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition"><Check size={14} /></button>
@@ -50,7 +50,7 @@ export function DropLine({ show }) {
 export function ToggleRow({ label, description, checked, onChange, indent = false }) {
   return (
     <label className={`flex items-start gap-3 cursor-pointer rounded-xl border px-3 py-2.5 transition hover:bg-slate-50 dark:hover:bg-gray-800/50 ${
-      checked ? "border-brand-200 dark:border-brand-700 bg-brand-50/50 dark:bg-brand-900/10" : "border-slate-200 dark:border-gray-700"
+      checked ? "border-brand-200 dark:border-brand-700 bg-brand-50/50 dark:bg-brand-900/10" : "border-line"
     } ${indent ? "ml-6" : ""}`}>
       <input type="checkbox" className="sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <div className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${checked ? "bg-brand-600" : "bg-slate-200 dark:bg-gray-600"}`}>

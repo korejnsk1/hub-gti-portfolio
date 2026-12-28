@@ -8,7 +8,7 @@ import OsFlagChips from "../ticketFlags/OsFlagChips";
 // (iniciar/concluir em destaque) e um menu "⋯" com o que é menos frequente (cancelar, disparos, excluir).
 
 const BTN = "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition";
-const OUTLINE = `${BTN} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700`;
+const OUTLINE = `${BTN} border border-line bg-white text-slate-700 hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700`;
 const OUTLINE_GREEN = `${BTN} border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-900/40`;
 const OUTLINE_AMBER = `${BTN} border border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-400 dark:hover:bg-amber-900/40`;
 
@@ -46,7 +46,7 @@ export default function OsHeader({ os, types, canEdit, editing, isAdmin, webhook
       <div className="mx-auto flex max-w-[81.25rem] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 md:px-6">
         <Link to="/painel/os" className="flex items-center gap-1.5 text-sm text-slate-500 transition hover:text-slate-800 dark:text-gray-400 dark:hover:text-gray-100"><ArrowLeft size={14} /> OS</Link>
         <span className="font-mono text-base font-semibold text-slate-900 dark:text-gray-100">{os.osNumber}</span>
-        {os.tipo && <span className="rounded px-1.5 py-0.5 text-xs font-medium" style={{ backgroundColor: `${os.tipo.color}22`, color: os.tipo.color }}>{os.tipo.name}</span>}
+        {os.tipo && <span className="rounded-md px-1.5 py-0.5 text-xs font-medium" style={{ backgroundColor: `${os.tipo.color}22`, color: os.tipo.color }}>{os.tipo.name}</span>}
         <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[os.status] || ""}`}>{STATUS_LABEL[os.status] || os.status}</span>
         <OsFlagChips flags={os.flags} max={6} size="md" />
 
@@ -71,7 +71,7 @@ export default function OsHeader({ os, types, canEdit, editing, isAdmin, webhook
 
           {hasMenu && (
             <Popover align="right" width="w-60" className="shrink-0" trigger={({ toggle }) => (
-              <button type="button" onClick={toggle} aria-label="Mais ações" title="Mais ações" className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"><MoreHorizontal size={16} /></button>
+              <button type="button" onClick={toggle} aria-label="Mais ações" title="Mais ações" className="flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-white text-slate-500 transition hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"><MoreHorizontal size={16} /></button>
             )}>
               {({ close }) => (
                 <div className="-m-2 space-y-0.5">

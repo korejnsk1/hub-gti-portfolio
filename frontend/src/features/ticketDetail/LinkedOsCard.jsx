@@ -31,13 +31,13 @@ export default function LinkedOsCard({ linkedOs, allOs, showLink, canEdit, osTyp
       {/* Recolhimento nasce de um chamado que identificou defeito no equipamento: inicia a
           cadeia Recolhimento → Manutenção → Entrega. */}
       {canEdit && recolhimento && !hasOpenRecolhimento && (
-        <button type="button" onClick={() => onCreateRecolhimento(recolhimento.id)} className="btn-secondary w-full justify-center py-2 text-sm">
+        <button type="button" onClick={() => onCreateRecolhimento(recolhimento.id)} className="btn-secondary btn-md w-full justify-center">
           <ClipboardList size={14} /> Criar OS de recolhimento
         </button>
       )}
 
       {showLink && (
-        <div className="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 dark:divide-gray-700/60 dark:border-gray-700">
+        <div className="max-h-48 divide-y divide-line-soft overflow-y-auto rounded-xl border border-line">
           {available.length === 0 ? (
             <div className="px-3 py-3 text-sm text-slate-400 dark:text-gray-500">
               Nenhuma OS disponível. <Link to="/painel/os" className="text-brand-600 hover:underline dark:text-brand-400">Criar nova OS</Link>

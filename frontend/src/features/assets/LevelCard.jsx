@@ -7,9 +7,9 @@ import { ChevronRight } from "lucide-react";
 export default function LevelCard({ icon: Icon, item, countLabel, onClick }) {
   const [failedUrl, setFailedUrl] = useState(null);
   return (
-    <button type="button" onClick={onClick} className="card group flex items-center gap-3 p-4 text-left transition hover:border-brand-300 hover:shadow-sm dark:hover:border-brand-700">
+    <button type="button" onClick={onClick} className="card group flex items-center gap-3 p-4 text-left transition hover:ring-1 hover:ring-brand-300 dark:hover:ring-brand-700">
       {item.photo && failedUrl !== item.photo ? (
-        <img src={item.photo} alt="" onError={() => setFailedUrl(item.photo)} className="h-12 w-12 shrink-0 rounded-lg border border-slate-200 object-cover dark:border-gray-700" />
+        <img src={item.photo} alt="" onError={() => setFailedUrl(item.photo)} className="h-12 w-12 shrink-0 rounded-lg border border-line object-cover" />
       ) : (
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-gray-500">
           <Icon size={20} />

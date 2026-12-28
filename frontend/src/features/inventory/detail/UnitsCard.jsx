@@ -14,7 +14,7 @@ const UNIT_STATUS = {
 
 const fmtDate = (d) => new Date(d).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 const TH = "px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-gray-400";
-const CELL_INPUT = "field-input py-1 text-sm";
+const CELL_INPUT = "field-input field-sm text-sm";
 
 function UnitRow({ unit, fields, onSave, onAskDelete }) {
   const [editing, setEditing] = useState(false);
@@ -45,8 +45,8 @@ function UnitRow({ unit, fields, onSave, onAskDelete }) {
         <td className="hidden px-3 py-2 sm:table-cell" />
         <td className="px-3 py-2 align-top">
           <div className="flex items-center gap-1">
-            <button type="button" onClick={save} disabled={saving} aria-label="Salvar tombo" className="flex h-7 w-7 items-center justify-center rounded bg-brand-600 text-white transition hover:bg-brand-700 disabled:opacity-50">{saving ? <Spinner className="h-3.5 w-3.5 !text-white" /> : <Save size={13} />}</button>
-            <button type="button" onClick={() => setEditing(false)} aria-label="Cancelar edição" className="flex h-7 w-7 items-center justify-center rounded border border-slate-200 text-slate-500 transition hover:bg-slate-50 dark:border-gray-700 dark:hover:bg-gray-800"><X size={13} /></button>
+            <button type="button" onClick={save} disabled={saving} aria-label="Salvar tombo" className="flex h-7 w-7 items-center justify-center rounded bg-brand-600 text-white transition hover:bg-brand-700 disabled:opacity-50">{saving ? <Spinner className="h-3.5 w-3.5 !text-white" /> : <Save size={14} />}</button>
+            <button type="button" onClick={() => setEditing(false)} aria-label="Cancelar edição" className="flex h-7 w-7 items-center justify-center rounded border border-line text-slate-500 transition hover:bg-slate-50 dark:hover:bg-gray-800"><X size={14} /></button>
           </div>
         </td>
       </tr>
@@ -58,18 +58,18 @@ function UnitRow({ unit, fields, onSave, onAskDelete }) {
     <tr className="group transition hover:bg-slate-50 dark:hover:bg-gray-800/50" data-unit={unit.id}>
       <td className="px-3 py-2.5">
         {unit.tombo
-          ? <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-sm text-slate-700 dark:bg-gray-800 dark:text-gray-300">{unit.tombo}</span>
+          ? <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-sm text-slate-700 dark:bg-gray-800 dark:text-gray-300">{unit.tombo}</span>
           : <span className="text-xs italic text-slate-400 dark:text-gray-500">Sem tombo</span>}
       </td>
       <td className="px-3 py-2.5"><span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${st.cls}`}>{st.label}</span></td>
       {fields.length > 0 && <td className="hidden max-w-[240px] px-3 py-2.5 lg:table-cell"><InventoryAttributesChips fields={fields} attributes={unit.attributes} /></td>}
       <td className="hidden px-3 py-2.5 text-xs text-slate-500 dark:text-gray-400 md:table-cell">{unit.note || <span className="italic text-slate-300 dark:text-gray-600">—</span>}</td>
       <td className="hidden px-3 py-2.5 text-xs text-slate-400 dark:text-gray-500 sm:table-cell">
-        <span className="flex items-center gap-1"><User size={10} /> {unit.createdBy?.name}<span className="ml-1 text-slate-300 dark:text-gray-600">{fmtDate(unit.createdAt)}</span></span>
+        <span className="flex items-center gap-1"><User size={12} /> {unit.createdBy?.name}<span className="ml-1 text-slate-300 dark:text-gray-600">{fmtDate(unit.createdAt)}</span></span>
       </td>
       <td className="px-3 py-2.5">
         <div className="flex items-center gap-1 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
-          <button type="button" onClick={() => setEditing(true)} aria-label={`Editar ${unit.tombo || "tombo"}`} className="flex h-7 w-7 items-center justify-center rounded border border-slate-200 text-slate-500 transition hover:bg-slate-50 dark:border-gray-700 dark:hover:bg-gray-800"><Edit2 size={12} /></button>
+          <button type="button" onClick={() => setEditing(true)} aria-label={`Editar ${unit.tombo || "tombo"}`} className="flex h-7 w-7 items-center justify-center rounded border border-line text-slate-500 transition hover:bg-slate-50 dark:hover:bg-gray-800"><Edit2 size={12} /></button>
           <button type="button" onClick={() => onAskDelete(unit)} aria-label={`Remover ${unit.tombo || "tombo"}`} className="flex h-7 w-7 items-center justify-center rounded border border-red-200 text-red-500 transition hover:bg-red-50 dark:border-red-900/50 dark:hover:bg-red-900/20"><Trash2 size={12} /></button>
         </div>
       </td>
@@ -81,7 +81,7 @@ export default function UnitsCard({ units, fields, counts, onAdd, onSave, onAskD
   return (
     <section aria-label="Tombos" className="card overflow-hidden">
       <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-gray-700/60">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-gray-200"><Hash size={15} className="text-slate-400" /> Tombos / Unidades</h2>
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-gray-200"><Hash size={16} className="text-slate-400" /> Tombos / Unidades</h2>
         <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-gray-400">
           <span className="font-medium text-emerald-600 dark:text-emerald-400">{counts.disponivel} disponível</span>
           {counts.emUso > 0 && <span className="font-medium text-amber-600 dark:text-amber-400">{counts.emUso} em uso</span>}
@@ -94,7 +94,7 @@ export default function UnitsCard({ units, fields, counts, onAdd, onSave, onAskD
         <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
           <Hash size={28} className="text-slate-200 dark:text-gray-700" />
           <p className="text-sm text-slate-400 dark:text-gray-500">Nenhum tombo cadastrado.</p>
-          <button type="button" onClick={onAdd} className="flex items-center gap-1 text-sm font-medium text-brand-600 hover:underline"><Plus size={13} /> Adicionar primeiro tombo</button>
+          <button type="button" onClick={onAdd} className="flex items-center gap-1 text-sm font-medium text-brand-600 hover:underline"><Plus size={14} /> Adicionar primeiro tombo</button>
         </div>
       ) : (
         <div className="overflow-x-auto">

@@ -27,7 +27,7 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto flex items-center gap-3 rounded-xl bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 shadow-lg px-4 py-3 animate-slide-in"
+            className="pointer-events-auto flex items-center gap-3 rounded-xl bg-white dark:bg-gray-800 border border-line shadow-lg px-4 py-3 animate-slide-in"
           >
             {ICONS[t.type]}
             <span className="flex-1 text-sm text-slate-800 dark:text-gray-100">{t.message}</span>

@@ -63,8 +63,8 @@ export default function InfoCard({ os, units, edit, err, onOpenImage }) {
           </div>
           {err && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
-            <button type="button" onClick={edit.cancel} className="btn-secondary px-4 py-2 text-sm">Cancelar</button>
-            <button type="button" onClick={edit.save} disabled={edit.saving} className="btn-primary px-4 py-2 text-sm">
+            <button type="button" onClick={edit.cancel} className="btn-secondary btn-md">Cancelar</button>
+            <button type="button" onClick={edit.save} disabled={edit.saving} className="btn-primary btn-md">
               {edit.saving ? <Spinner className="h-4 w-4 !text-white" /> : <Check size={14} />} Salvar
             </button>
           </div>
@@ -86,7 +86,7 @@ export default function InfoCard({ os, units, edit, err, onOpenImage }) {
                 {imgs.length === 0 ? <div className="text-sm text-slate-400">—</div> : (
                   <div className="flex flex-wrap gap-2">
                     {imgs.map((src, i) => (
-                      <img key={i} src={src} alt={`${f.label} ${i + 1}`} onClick={() => onOpenImage({ url: src, originalName: `${f.label} ${i + 1}`, size: null })} className="h-24 w-24 cursor-zoom-in rounded-lg border border-slate-200 object-cover dark:border-gray-700" />
+                      <img key={i} src={src} alt={`${f.label} ${i + 1}`} onClick={() => onOpenImage({ url: src, originalName: `${f.label} ${i + 1}`, size: null })} className="h-24 w-24 cursor-zoom-in rounded-lg border border-line object-cover" />
                     ))}
                   </div>
                 )}

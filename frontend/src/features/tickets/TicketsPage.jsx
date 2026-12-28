@@ -220,7 +220,7 @@ export default function TicketsPage() {
       {isAdmin && inBoard && <Segmented options={NUCLEO_TABS} value={nucleoTab} onChange={setNucleoTab} />}
       {inBoard && <SelectModeButton />}
       <button type="button" onClick={() => { data.reload(); if (searching) found.reload(); }} title="Atualizar" aria-label="Atualizar" className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800">
-        <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
+        <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
       </button>
       <button
         type="button"
@@ -230,7 +230,7 @@ export default function TicketsPage() {
         aria-label="Exportar CSV"
         className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-brand-600 disabled:opacity-40 dark:text-gray-400 dark:hover:bg-gray-800"
       >
-        <Download size={15} />
+        <Download size={16} />
       </button>
     </>
   );
@@ -338,7 +338,7 @@ export default function TicketsPage() {
             {isHistory && <ChipGroup label="Período" options={HIST_RANGES} value={histRange} onChange={setHistRange} />}
 
             {loading && (
-              <div className="card divide-y divide-slate-100 dark:divide-gray-700/60">
+              <div className="card divide-y divide-line-soft">
                 {[...Array(6)].map((_, i) => <TicketSkeletonRow key={i} />)}
               </div>
             )}
@@ -362,7 +362,7 @@ export default function TicketsPage() {
               <div className="flex flex-col items-center gap-1 pt-2">
                 <p className="text-xs text-slate-400 dark:text-gray-500">{data.history.length} carregados · mais disponíveis</p>
                 <button onClick={data.loadMoreHistory} className="flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700 dark:text-brand-400">
-                  <RefreshCw size={13} /> Carregar mais {HISTORY_PAGE_SIZE}
+                  <RefreshCw size={14} /> Carregar mais {HISTORY_PAGE_SIZE}
                 </button>
               </div>
             )}
@@ -371,7 +371,7 @@ export default function TicketsPage() {
               <div className="flex flex-col items-center gap-1 pt-2">
                 <p className="text-xs text-slate-400 dark:text-gray-500">{found.rows.length} de {found.total} encontrados</p>
                 <button onClick={found.loadMore} disabled={found.loadingMore} className="flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700 disabled:opacity-50 dark:text-brand-400">
-                  <RefreshCw size={13} className={found.loadingMore ? "animate-spin" : ""} /> Carregar mais
+                  <RefreshCw size={14} className={found.loadingMore ? "animate-spin" : ""} /> Carregar mais
                 </button>
               </div>
             )}

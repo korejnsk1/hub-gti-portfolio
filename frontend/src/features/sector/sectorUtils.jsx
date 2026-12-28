@@ -225,7 +225,7 @@ export function DeadlineChip({ date, final, prefix = "Prazo" }) {
       ? "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300"
       : "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300";
   const label = !final && diff < 0 ? `${prefix} ${fmtDate(date).slice(0, 5)} · ${-diff}d atrasado` : !final && diff <= 2 ? `${prefix} ${diff === 0 ? "hoje" : `em ${diff}d`}` : `${prefix} ${fmtDate(date).slice(0, 5)}`;
-  return <span title={`${prefix}: ${fmtDate(date)}`} className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-4 ${tone}`}>{label}</span>;
+  return <span title={`${prefix}: ${fmtDate(date)}`} className={`inline-flex items-center rounded-full px-2 py-0.5 text-micro font-medium leading-4 ${tone}`}>{label}</span>;
 }
 
 // Prazo da solicitação: vermelho se atrasado, âmbar se perto
@@ -236,7 +236,7 @@ export function DeadlineTag({ date, final }) {
   let hint = null;
   if (!final && diff < 0) { cls = "text-red-600 dark:text-red-400 font-semibold"; hint = `${-diff}d atrasado`; }
   else if (!final && diff <= 2) { cls = "text-amber-600 dark:text-amber-400 font-semibold"; hint = diff === 0 ? "hoje" : `em ${diff}d`; }
-  return <span className={cls}>{fmtDate(date)}{hint && <span className="ml-1 text-[11px] font-normal">({hint})</span>}</span>;
+  return <span className={cls}>{fmtDate(date)}{hint && <span className="ml-1 text-micro font-normal">({hint})</span>}</span>;
 }
 
 export function PageHeader({ title, subtitle, actions }) {

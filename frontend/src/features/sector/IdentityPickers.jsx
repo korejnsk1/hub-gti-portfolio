@@ -13,7 +13,7 @@ export function IconPicker({ value, color, onChange, disabled }) {
             key={name} type="button" role="radio" aria-checked={on} aria-label={name} title={name} disabled={disabled}
             onClick={() => onChange(name)}
             className={`flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:opacity-50 ${
-              on ? "border-transparent text-white" : "border-slate-200 text-slate-500 hover:border-slate-300 dark:border-gray-700 dark:text-gray-400"
+              on ? "border-transparent text-white" : "border-line text-slate-500 hover:border-slate-300 dark:text-gray-400"
             }`}
             style={on ? { backgroundColor: color } : undefined}
           >
@@ -35,7 +35,7 @@ export function ColorPicker({ value, onChange, disabled }) {
           className="flex h-7 w-7 items-center justify-center rounded-full ring-offset-2 transition disabled:opacity-50 dark:ring-offset-gray-900"
           style={{ backgroundColor: c, boxShadow: value === c ? `0 0 0 2px ${c}` : undefined }}
         >
-          {value === c && <Check size={13} className="text-white" />}
+          {value === c && <Check size={14} className="text-white" />}
         </button>
       ))}
     </div>

@@ -26,13 +26,13 @@ export default function DepartmentRow({ dept: d, expanded, onToggle, children })
           )}
         </span>
         {d.modules.length > 0 && (
-          <span className="hidden max-w-[10rem] shrink-0 items-center gap-1 truncate rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700 dark:bg-violet-900/30 dark:text-violet-300 sm:flex" title={`Gerencia o módulo ${d.modules.map((m) => m.name).join(", ")}`}>
-            <Blocks size={11} className="shrink-0" /> <span className="truncate">{d.modules.map((m) => m.name).join(", ")}</span>
+          <span className="hidden max-w-[10rem] shrink-0 items-center gap-1 truncate rounded-full bg-violet-50 px-2 py-0.5 text-micro font-medium text-violet-700 dark:bg-violet-900/30 dark:text-violet-300 sm:flex" title={`Gerencia o módulo ${d.modules.map((m) => m.name).join(", ")}`}>
+            <Blocks size={12} className="shrink-0" /> <span className="truncate">{d.modules.map((m) => m.name).join(", ")}</span>
           </span>
         )}
         <span className="flex w-12 shrink-0 items-center justify-end gap-1 text-xs tabular-nums text-slate-500 dark:text-gray-400" title="Pessoas no setor"><Users size={12} /> {d.people.length}</span>
         <span className="flex w-12 shrink-0 items-center justify-end gap-1 text-xs tabular-nums text-slate-500 dark:text-gray-400" title="Chamados do setor"><Ticket size={12} /> {d.tickets}</span>
-        {!d.active && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-medium text-slate-500 dark:bg-gray-800 dark:text-gray-400">Inativo</span>}
+        {!d.active && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-500 dark:bg-gray-800 dark:text-gray-400">Inativo</span>}
         <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`} />
       </button>
       {expanded && children}

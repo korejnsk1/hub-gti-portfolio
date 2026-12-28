@@ -6,7 +6,7 @@ import DeptSelect from "./DeptSelect";
 
 export default function BeneficiaryBox({ open, onToggle, value, onChange, departments }) {
   return (
-    <section aria-label="Chamado para outra pessoa" className="rounded-xl border border-slate-200 dark:border-gray-700">
+    <section aria-label="Chamado para outra pessoa" className="rounded-xl border border-line">
       <button
         type="button"
         onClick={onToggle}
@@ -14,7 +14,7 @@ export default function BeneficiaryBox({ open, onToggle, value, onChange, depart
         className={`flex w-full items-center justify-between bg-slate-50 px-4 py-3 text-left transition hover:bg-slate-100 dark:bg-gray-800/50 dark:hover:bg-gray-800 ${open ? "rounded-t-xl" : "rounded-xl"}`}
       >
         <span className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-gray-200">
-          <UserPlus size={15} className={open ? "text-brand-600 dark:text-brand-400" : "text-slate-400"} />
+          <UserPlus size={16} className={open ? "text-brand-600 dark:text-brand-400" : "text-slate-400"} />
           Este chamado é para outra pessoa?
         </span>
         <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${open ? "bg-brand-600" : "bg-slate-200 dark:bg-gray-600"}`}>

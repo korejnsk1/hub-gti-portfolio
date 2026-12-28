@@ -30,7 +30,7 @@ export default function DynamicField({ field, value, onChange }) {
           <label className="field-label">{field.label}{field.required && " *"}</label>
           {val ? (
             <div className="relative inline-block">
-              <img src={val} alt={field.label} className="max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-contain" />
+              <img src={val} alt={field.label} className="max-h-40 rounded-lg border border-line object-contain" />
               <button
                 type="button"
                 onClick={() => onChange("")}
@@ -41,8 +41,8 @@ export default function DynamicField({ field, value, onChange }) {
               </button>
             </div>
           ) : (
-            <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
-              <ImageIcon size={18} />
+            <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-line py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
+              <ImageIcon size={20} />
               <span className="text-xs">Selecionar imagem</span>
               <input type="file" accept="image/*" className="sr-only" onChange={handleImageFile} />
             </label>
@@ -73,21 +73,21 @@ export default function DynamicField({ field, value, onChange }) {
         <div className="flex flex-wrap gap-2">
           {arr.map((src, i) => (
             <div key={i} className="relative">
-              <img src={src} alt={`${field.label} ${i + 1}`} className="h-20 w-20 rounded-lg border border-slate-200 dark:border-gray-700 object-cover" />
+              <img src={src} alt={`${field.label} ${i + 1}`} className="h-20 w-20 rounded-lg border border-line object-cover" />
               <button
                 type="button"
                 onClick={() => onChange(arr.filter((_, idx) => idx !== i))}
                 className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition"
                 title="Remover imagem"
               >
-                <X size={11} />
+                <X size={12} />
               </button>
             </div>
           ))}
           {arr.length < maxImages && (
-            <label className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
+            <label className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-line cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
               <ImageIcon size={16} />
-              <span className="text-[10px]">Adicionar</span>
+              <span className="text-micro">Adicionar</span>
               <input type="file" accept="image/*" className="sr-only" onChange={handleMultiFile} />
             </label>
           )}
@@ -137,7 +137,7 @@ export default function DynamicField({ field, value, onChange }) {
               <label key={opt} className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm cursor-pointer transition ${
                 checked
                   ? "border-brand-400 dark:border-brand-600 bg-brand-50 dark:bg-brand-900/20 text-brand-700 dark:text-brand-300"
-                  : "border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300"
+                  : "border-line text-slate-600 dark:text-gray-300"
               }`}>
                 <input
                   type="checkbox"

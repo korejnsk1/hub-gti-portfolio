@@ -23,7 +23,7 @@ function GroupTable({ title, hint, rows, emptyText }) {
       ) : (
         <table className="mt-3 w-full text-sm">
           <thead>
-            <tr className="text-[11px] uppercase tracking-wide text-slate-400 dark:text-gray-500">
+            <tr className="text-micro uppercase tracking-wide text-slate-400 dark:text-gray-500">
               <th className="text-left font-medium pb-1">Nome</th>
               <th className="text-right font-medium pb-1">Ocorrências</th>
               <th className="text-right font-medium pb-1">Equipamentos</th>
@@ -31,7 +31,7 @@ function GroupTable({ title, hint, rows, emptyText }) {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.label} className="border-t border-slate-100 dark:border-gray-800">
+              <tr key={r.label} className="border-t border-line-soft">
                 <td className="py-1.5 pr-2 text-slate-700 dark:text-gray-200 truncate max-w-[240px]" title={r.label}>{r.label}</td>
                 <td className="py-1.5 text-right tabular-nums font-medium text-slate-800 dark:text-gray-100">{r.occurrences}</td>
                 <td className="py-1.5 text-right tabular-nums text-slate-500 dark:text-gray-400">{r.assets}</td>
@@ -48,7 +48,7 @@ function AssetRow({ asset }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <tr className="border-t border-slate-100 dark:border-gray-800 hover:bg-slate-50 dark:hover:bg-gray-800/50 cursor-pointer" onClick={() => setOpen((v) => !v)}>
+      <tr className="border-t border-line-soft hover:bg-slate-50 dark:hover:bg-gray-800/50 cursor-pointer" onClick={() => setOpen((v) => !v)}>
         <td className="py-2 pr-2 w-6 text-slate-400"><ChevronDown size={14} className={`transition ${open ? "rotate-180" : ""}`} /></td>
         <td className="py-2 pr-3">
           <Link to={`/painel/ativos/${asset.assetId}`} onClick={(e) => e.stopPropagation()} className="font-mono text-xs text-brand-600 dark:text-brand-400 hover:underline">
@@ -76,13 +76,13 @@ function AssetRow({ asset }) {
                     target="_blank"
                     className="inline-flex items-center gap-1 font-mono text-brand-600 dark:text-brand-400 hover:underline"
                   >
-                    {o.kind === "ticket" ? "Chamado" : "OS"} {o.number} <ExternalLink size={10} />
+                    {o.kind === "ticket" ? "Chamado" : "OS"} {o.number} <ExternalLink size={12} />
                   </Link>
                   <span className="text-slate-500 dark:text-gray-400">{fmtDate(o.date)} · via OS {o.via}</span>
                 </li>
               ))}
               {asset.count > asset.occurrences.length && (
-                <li className="text-[11px] text-slate-400 dark:text-gray-500">+ {asset.count - asset.occurrences.length} mais antigas</li>
+                <li className="text-micro text-slate-400 dark:text-gray-500">+ {asset.count - asset.occurrences.length} mais antigas</li>
               )}
             </ul>
           </td>
@@ -115,7 +115,7 @@ export default function ProblemAssetsSection({ departmentIds }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-100 flex items-center gap-2">
-              <AlertTriangle size={15} className="text-amber-500" /> Equipamentos com mais ocorrências
+              <AlertTriangle size={16} className="text-amber-500" /> Equipamentos com mais ocorrências
             </h2>
             <p className="text-xs text-slate-400 dark:text-gray-500 mt-0.5">
               Patrimônios com vários chamados/OS no período — base para decidir troca ou compra. Vale para os setores escolhidos acima, independente dos meses A/B.
@@ -125,13 +125,13 @@ export default function ProblemAssetsSection({ departmentIds }) {
             {loading && <Spinner className="h-4 w-4 mb-2" />}
             <div>
               <label className="field-label text-xs">Período</label>
-              <select className="field-input py-1.5 text-sm" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+              <select className="field-input field-sm text-sm" value={days} onChange={(e) => setDays(Number(e.target.value))}>
                 {WINDOWS.map((d) => <option key={d} value={d}>Últimos {d} dias</option>)}
               </select>
             </div>
             <div>
               <label className="field-label text-xs">Mínimo</label>
-              <select className="field-input py-1.5 text-sm" value={min} onChange={(e) => setMin(Number(e.target.value))}>
+              <select className="field-input field-sm text-sm" value={min} onChange={(e) => setMin(Number(e.target.value))}>
                 {MINIMUMS.map((m) => <option key={m} value={m}>{m}+ ocorrências</option>)}
               </select>
             </div>
@@ -152,7 +152,7 @@ export default function ProblemAssetsSection({ departmentIds }) {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-[11px] uppercase tracking-wide text-slate-400 dark:text-gray-500 text-left">
+                    <tr className="text-micro uppercase tracking-wide text-slate-400 dark:text-gray-500 text-left">
                       <th className="w-6" />
                       <th className="font-medium pb-1">Patrimônio</th>
                       <th className="font-medium pb-1">Tipo</th>
@@ -168,7 +168,7 @@ export default function ProblemAssetsSection({ departmentIds }) {
                 </table>
               </div>
             )}
-            <p className="mt-3 text-[10px] text-slate-300 dark:text-gray-600">
+            <p className="mt-3 text-micro text-slate-300 dark:text-gray-600">
               Ocorrência = chamado distinto ligado ao equipamento por uma OS (o mesmo chamado em várias OS conta uma vez). Não entram OS canceladas, chamados cancelados nem OS de Entrega. OS sem chamado contam como uma ocorrência.
             </p>
           </div>

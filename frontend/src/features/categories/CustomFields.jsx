@@ -16,17 +16,17 @@ export function CustomFieldRow({ field, onChange, onRemove, isDragging, onGripPo
   }
 
   return (
-    <div className={`rounded-xl border border-slate-200 dark:border-gray-700 p-3 space-y-2.5 bg-white dark:bg-gray-900 transition-opacity ${isDragging ? "opacity-30" : ""}`}>
+    <div className={`rounded-xl border border-line p-3 space-y-2.5 bg-white dark:bg-gray-900 transition-opacity ${isDragging ? "opacity-30" : ""}`}>
       <div className="flex items-center gap-2">
         <div
           onPointerDown={onGripPointerDown}
           className="flex h-6 w-5 items-center justify-center cursor-grab active:cursor-grabbing touch-none text-slate-300 hover:text-slate-500 dark:text-gray-600 dark:hover:text-gray-400 shrink-0"
           title="Arrastar para reordenar"
         >
-          <GripHorizontal size={13} />
+          <GripHorizontal size={14} />
         </div>
         <input
-          className="field-input flex-1 text-sm py-1.5"
+          className="field-input field-sm flex-1 text-sm"
           placeholder="Label do campo *"
           value={field.label}
           onChange={(e) => {
@@ -35,7 +35,7 @@ export function CustomFieldRow({ field, onChange, onRemove, isDragging, onGripPo
           }}
         />
         <select
-          className="field-input w-36 text-sm py-1.5 shrink-0"
+          className="field-input field-sm w-36 text-sm shrink-0"
           value={field.type}
           onChange={(e) => {
             setOptionsText("");
@@ -62,7 +62,7 @@ export function CustomFieldRow({ field, onChange, onRemove, isDragging, onGripPo
       </div>
       {field.type === "select" && (
         <div>
-          <label className="field-label text-[10px]">Opções (uma por linha)</label>
+          <label className="field-label text-micro">Opções (uma por linha)</label>
           <textarea
             rows={3}
             className="field-input text-xs resize-none"
@@ -116,15 +116,15 @@ export function InventoryOptionsEditor({ value, onChange }) {
 
   return (
     <div className="space-y-1.5">
-      <label className="field-label text-[10px]">Itens disponíveis para o solicitante</label>
+      <label className="field-label text-micro">Itens disponíveis para o solicitante</label>
       {value.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {value.map((it) => (
             <span key={it.id} className="inline-flex items-center gap-1 rounded-lg border border-brand-200 dark:border-brand-700 bg-brand-50 dark:bg-brand-900/20 px-2 py-1 text-xs text-brand-700 dark:text-brand-300">
-              <Package size={11} className="shrink-0" />
+              <Package size={12} className="shrink-0" />
               {it.name}
               <button type="button" onClick={() => onChange(value.filter((i) => i.id !== it.id))} className="text-brand-400 hover:text-red-500 transition">
-                <X size={11} />
+                <X size={12} />
               </button>
             </span>
           ))}
@@ -136,7 +136,7 @@ export function InventoryOptionsEditor({ value, onChange }) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Buscar item do inventário para adicionar..."
-          className="field-input text-xs py-1.5 pr-8"
+          className="field-input field-sm text-xs pr-8"
         />
         {loading && (
           <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
@@ -144,7 +144,7 @@ export function InventoryOptionsEditor({ value, onChange }) {
           </div>
         )}
         {results.length > 0 && (
-          <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+          <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-line bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
             {results.map((item) => {
               const added = value.some((i) => i.id === item.id);
               return (
@@ -156,18 +156,18 @@ export function InventoryOptionsEditor({ value, onChange }) {
                   className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800 transition disabled:opacity-50 disabled:hover:bg-transparent flex items-center justify-between gap-2"
                 >
                   <span className="text-xs text-slate-700 dark:text-gray-300">{item.name}</span>
-                  {added && <span className="text-[10px] text-slate-400 dark:text-gray-500 shrink-0">já adicionado</span>}
+                  {added && <span className="text-micro text-slate-400 dark:text-gray-500 shrink-0">já adicionado</span>}
                 </button>
               );
             })}
           </div>
         )}
         {!loading && search.trim() && results.length === 0 && (
-          <p className="mt-1 text-[10px] text-slate-400 dark:text-gray-500">Nenhum item solicitável encontrado.</p>
+          <p className="mt-1 text-micro text-slate-400 dark:text-gray-500">Nenhum item solicitável encontrado.</p>
         )}
       </div>
       {value.length === 0 && (
-        <p className="text-[10px] text-slate-400 dark:text-gray-500">Nenhum item definido — o solicitante poderá buscar qualquer item do inventário.</p>
+        <p className="text-micro text-slate-400 dark:text-gray-500">Nenhum item definido — o solicitante poderá buscar qualquer item do inventário.</p>
       )}
     </div>
   );

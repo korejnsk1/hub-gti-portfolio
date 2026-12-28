@@ -18,7 +18,7 @@ export default function PeriodGrid({ weeks, view, cursor, today, selected, event
           <div key={w} className="px-2 py-2 text-center text-xs font-medium text-slate-400 dark:text-gray-500">{w}</div>
         ))}
       </div>
-      <div className="divide-y divide-slate-100 dark:divide-gray-700/60">
+      <div className="divide-y divide-line-soft">
         {weeks.map((week, wi) => {
           const bars = layoutWeekBars(week, events);
           const maxRow = bars.length ? Math.max(...bars.map((b) => b.row)) : -1;
@@ -75,7 +75,7 @@ export default function PeriodGrid({ weeks, view, cursor, today, selected, event
                     type="button"
                     onClick={() => onOpenEvent(ev)}
                     title={ev.title}
-                    className={`pointer-events-auto absolute flex items-center gap-1 truncate px-1.5 text-left text-[11px] font-medium transition hover:opacity-80 ${clippedStart ? "" : "rounded-l"} ${clippedEnd ? "" : "rounded-r"}`}
+                    className={`pointer-events-auto absolute flex items-center gap-1 truncate px-1.5 text-left text-micro font-medium transition hover:opacity-80 ${clippedStart ? "" : "rounded-l"} ${clippedEnd ? "" : "rounded-r"}`}
                     style={{
                       left: `calc(${(startCol / 7) * 100}% + ${clippedStart ? 0 : 2}px)`,
                       width: `calc(${((endCol - startCol + 1) / 7) * 100}% - ${(clippedStart ? 0 : 2) + (clippedEnd ? 0 : 2)}px)`,
@@ -85,7 +85,7 @@ export default function PeriodGrid({ weeks, view, cursor, today, selected, event
                       color: ev.color,
                     }}
                   >
-                    {ev.kind === "reminder" && <Bell size={9} className="shrink-0" />}
+                    {ev.kind === "reminder" && <Bell size={12} className="shrink-0" />}
                     <span className="truncate">{ev.title}</span>
                   </button>
                 ))}

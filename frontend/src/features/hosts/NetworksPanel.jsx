@@ -14,14 +14,14 @@ export function NetworkList({ networks, hosts, onSelect, onCreate }) {
   return (
     <section className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Redes ({networks.length + 1})</h3>
+        <h3 className="text-micro font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Redes ({networks.length + 1})</h3>
         <button type="button" onClick={onCreate} className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">
-          <Plus size={13} /> Nova rede
+          <Plus size={14} /> Nova rede
         </button>
       </div>
       <ul className="space-y-1">
         <li className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-500 dark:text-gray-400">
-          <Network size={13} className="text-brand-600" />
+          <Network size={14} className="text-brand-600" />
           <span className="min-w-0 flex-1 truncate">Principal (o que não está em outra rede)</span>
           <span className="text-xs tabular-nums text-slate-400">{main}</span>
         </li>
@@ -31,7 +31,7 @@ export function NetworkList({ networks, hosts, onSelect, onCreate }) {
               <GroupDot color={n.color} size={12} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-slate-800 dark:text-gray-100">{n.name}</span>
-                <span className="block truncate font-mono text-[11px] text-slate-400">{n.cidrs.join(", ")}</span>
+                <span className="block truncate font-mono text-micro text-slate-400">{n.cidrs.join(", ")}</span>
               </span>
               <span className="text-xs tabular-nums text-slate-400">{count(n.id)}</span>
             </button>
@@ -39,7 +39,7 @@ export function NetworkList({ networks, hosts, onSelect, onCreate }) {
         ))}
       </ul>
       {networks.length === 0 && (
-        <p className="rounded-xl border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-gray-700 dark:text-gray-400">
+        <p className="rounded-xl border border-dashed border-line p-3 text-xs text-slate-500 dark:text-gray-400">
           Separe uma faixa de IP (ex.: 10.0.47.0/24 de um prédio ou de um switch) numa bolha própria, ligada à ORGAO. Depois de criar, use Reorganizar.
         </p>
       )}
@@ -91,12 +91,12 @@ export function NetworkForm({ network, networks, onDone, onCancel }) {
       <div className="space-y-1">
         <label className="field-label" htmlFor="net-cidrs">Faixas de IP *</label>
         <textarea id="net-cidrs" rows={3} className="field-input font-mono text-xs" placeholder={"10.0.47.0/24\n10.0.0.0/24"} value={cidrs} onChange={(e) => setCidrs(e.target.value)} />
-        <p className="text-[11px] text-slate-400 dark:text-gray-500">Uma por linha. Vale a faixa mais específica: 10.0.47.0/24 ganha de 10.0.0.0/16.</p>
+        <p className="text-micro text-slate-400 dark:text-gray-500">Uma por linha. Vale a faixa mais específica: 10.0.47.0/24 ganha de 10.0.0.0/16.</p>
       </div>
       <div className="space-y-1">
         <label className="field-label" htmlFor="net-switch">Switch (opcional)</label>
         <input id="net-switch" className="field-input" maxLength={100} placeholder="Nome do switch no Zabbix" value={switchHost} onChange={(e) => setSwitchHost(e.target.value)} />
-        <p className="text-[11px] text-slate-400 dark:text-gray-500">Só registro por enquanto: o Zabbix ainda não informa em qual porta cada computador está.</p>
+        <p className="text-micro text-slate-400 dark:text-gray-500">Só registro por enquanto: o Zabbix ainda não informa em qual porta cada computador está.</p>
       </div>
       <div className="space-y-1">
         <span className="field-label">Cor</span>
@@ -111,12 +111,12 @@ export function NetworkForm({ network, networks, onDone, onCancel }) {
               <button type="button" onClick={() => setConfirmDelete(false)} className="rounded-md px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-white/10">Cancelar</button>
             </span>
           ) : (
-            <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1 text-xs text-red-600 hover:underline dark:text-red-400"><Trash2 size={13} /> Excluir rede</button>
+            <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1 text-xs text-red-600 hover:underline dark:text-red-400"><Trash2 size={14} /> Excluir rede</button>
           )
         ) : <span />}
         <span className="flex gap-2">
-          <button type="button" onClick={onCancel} className="btn-secondary px-3 py-1.5 text-xs">Cancelar</button>
-          <button type="submit" disabled={!valid || busy} className="btn-primary px-3 py-1.5 text-xs disabled:opacity-40">{network ? "Salvar" : "Criar rede"}</button>
+          <button type="button" onClick={onCancel} className="btn-secondary btn-sm">Cancelar</button>
+          <button type="submit" disabled={!valid || busy} className="btn-primary btn-sm disabled:opacity-40">{network ? "Salvar" : "Criar rede"}</button>
         </span>
       </div>
     </form>

@@ -102,7 +102,7 @@ export default function MyTicketsPage() {
             <button type="button" onClick={() => load(true)} disabled={refreshing} title="Atualizar" aria-label="Atualizar" className="rounded-xl p-2 text-slate-500 transition hover:bg-white hover:text-brand-600 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800">
               <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
             </button>
-            <Link to="/novo-chamado" className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Abrir chamado</Link>
+            <Link to="/novo-chamado" className="btn-primary btn-md"><Plus size={16} /> Abrir chamado</Link>
           </div>
         </div>
 
@@ -113,7 +113,7 @@ export default function MyTicketsPage() {
             <Segmented options={options} value={group} onChange={setGroup} />
             <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Número, categoria ou setor" aria-label="Buscar chamado" className="field-input rounded-full py-1.5 pl-8 pr-8 text-sm" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Número, categoria ou setor" aria-label="Buscar chamado" className="field-input field-sm rounded-full pl-8 pr-8 text-sm" />
               {search && <button type="button" onClick={() => setSearch("")} aria-label="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"><X size={14} /></button>}
             </div>
           </div>
@@ -124,7 +124,7 @@ export default function MyTicketsPage() {
         ) : error ? (
           <EmptyState icon={AlertCircle} tone="warning" title={error} action={<button type="button" onClick={() => load()} className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Tentar novamente</button>} />
         ) : tickets.length === 0 ? (
-          <EmptyState icon={Ticket} title="Você ainda não abriu nenhum chamado" description="Quando precisar de suporte da GTI, abra um chamado e acompanhe tudo por aqui." action={<Link to="/novo-chamado" className="btn-primary"><Plus size={15} /> Abrir chamado</Link>} />
+          <EmptyState icon={Ticket} title="Você ainda não abriu nenhum chamado" description="Quando precisar de suporte da GTI, abra um chamado e acompanhe tudo por aqui." action={<Link to="/novo-chamado" className="btn-primary"><Plus size={16} /> Abrir chamado</Link>} />
         ) : visible.length === 0 ? (
           <EmptyState icon={Search} title={search ? "Nenhum chamado encontrado para esta busca" : "Nenhum chamado nesta categoria"} action={<button type="button" onClick={() => { setSearch(""); setGroup(""); }} className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Limpar filtros</button>} />
         ) : (

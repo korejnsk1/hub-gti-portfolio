@@ -592,7 +592,7 @@ export default function TicketDetailPage() {
             <div className="flex gap-2 justify-end pt-1">
               <button
                 onClick={() => { setShowDeleteModal(false); setDeleteErr(""); }}
-                className="btn-secondary text-sm py-2 px-4"
+                className="btn-secondary btn-md"
               >
                 Cancelar
               </button>
@@ -618,7 +618,7 @@ export default function TicketDetailPage() {
           <div className="card w-full max-w-sm p-6 space-y-4">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400">
-                <RotateCcw size={18} />
+                <RotateCcw size={20} />
               </span>
               <div>
                 <h3 className="font-semibold text-slate-900 dark:text-gray-100">Reabrir chamado</h3>
@@ -642,7 +642,7 @@ export default function TicketDetailPage() {
             <div className="flex gap-2 justify-end">
               <button
                 onClick={() => setShowReopenModal(false)}
-                className="btn-secondary text-sm py-2 px-4"
+                className="btn-secondary btn-md"
               >
                 Cancelar
               </button>
@@ -681,7 +681,7 @@ export default function TicketDetailPage() {
             <div className="flex gap-2 justify-end">
               <button
                 onClick={() => setShowUnsavedModal(false)}
-                className="btn-secondary text-sm py-2 px-4"
+                className="btn-secondary btn-md"
               >
                 Continuar editando
               </button>
@@ -735,7 +735,7 @@ export default function TicketDetailPage() {
               </p>
             )}
             <div className="flex gap-2 justify-end">
-              <button onClick={() => setShowCancelModal(false)} className="btn-secondary text-sm py-2 px-4">
+              <button onClick={() => setShowCancelModal(false)} className="btn-secondary btn-md">
                 Voltar
               </button>
               <button
@@ -798,7 +798,7 @@ export default function TicketDetailPage() {
               Confirmar exclusão desta nota interna{confirmDeleteNote.internalNoteImage ? " e da imagem anexada" : ""}? O registro da mudança de status permanece no histórico.
             </p>
             <div className="flex gap-2 justify-end">
-              <button onClick={() => setConfirmDeleteNote(null)} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+              <button onClick={() => setConfirmDeleteNote(null)} className="btn-secondary btn-md">Cancelar</button>
               <button
                 onClick={() => handleDeleteHistoryNote(confirmDeleteNote)} disabled={deletingNote}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"
@@ -831,7 +831,7 @@ export default function TicketDetailPage() {
               Confirmar exclusão desta mensagem enviada ao solicitante?
             </p>
             <div className="flex gap-2 justify-end">
-              <button onClick={() => setConfirmDeleteMessage(null)} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+              <button onClick={() => setConfirmDeleteMessage(null)} className="btn-secondary btn-md">Cancelar</button>
               <button
                 onClick={() => handleDeleteMessage(confirmDeleteMessage.id)} disabled={deletingMessage}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"
@@ -974,7 +974,7 @@ export default function TicketDetailPage() {
             className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition"
             onClick={() => setLightbox(null)}
           >
-            <X size={18} />
+            <X size={16} />
           </button>
           <img
             src={lightbox}
@@ -1004,12 +1004,12 @@ function TransferModal({ units, techs, nucleo, form, setForm, onClose, onConfirm
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400">
-              <Users2 size={18} />
+              <Users2 size={20} />
             </span>
             <h3 className="font-semibold text-slate-900 dark:text-gray-100">Transferir responsável</h3>
           </div>
           <button onClick={onClose} aria-label="Fechar" className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-200 transition">
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
         <div className="space-y-3">
@@ -1059,11 +1059,11 @@ function TransferModal({ units, techs, nucleo, form, setForm, onClose, onConfirm
           <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{error}</p>
         )}
         <div className="flex gap-2 justify-end">
-          <button onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+          <button onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
           <button
             onClick={onConfirm}
             disabled={loading || !form.assignedTechId}
-            className="btn-primary text-sm py-2 px-4 disabled:opacity-50"
+            className="btn-primary btn-md disabled:opacity-50"
           >
             Confirmar transferência
           </button>
@@ -1094,7 +1094,7 @@ function ApprovalPanel({ approvalStatus, approvals, waitingOn, isAdmin }) {
   };
 
   return (
-    <div className={`card px-5 py-4 border-l-4 ${colors[approvalStatus] || ""}`}>
+    <div className={`rounded-2xl border px-5 py-4 ${colors[approvalStatus] || "border-line bg-white dark:bg-gray-900"}`}>
       <div className="flex items-center gap-2 font-semibold text-sm mb-2">
         {icons[approvalStatus]}
         {labels[approvalStatus] || approvalStatus}
@@ -1148,7 +1148,7 @@ function ApprovalPanel({ approvalStatus, approvals, waitingOn, isAdmin }) {
                 {a.chefUserName && <span className="text-slate-400 dark:text-gray-500"> — {a.chefUserName}</span>}
               </span>
               {a.decidedAt && (
-                <span className="text-slate-400 dark:text-gray-500 text-[11px] ml-auto">
+                <span className="text-slate-400 dark:text-gray-500 text-micro ml-auto">
                   {new Date(a.decidedAt).toLocaleDateString("pt-BR")}
                 </span>
               )}
@@ -1173,7 +1173,7 @@ function AnyDeskPanel({ code, status }) {
   const isActive = ["OPEN", "VIEWED", "EN_ROUTE", "IN_SERVICE"].includes(status);
 
   return (
-    <div className={`card p-5 border-l-4 ${isActive ? "border-cyan-400 dark:border-cyan-600" : "border-slate-200 dark:border-gray-700"}`}>
+    <div className={`card p-5 ${isActive ? "ring-1 ring-inset ring-cyan-300 dark:ring-cyan-700" : ""}`}>
       <div className="flex items-center gap-3 mb-4">
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
           isActive ? "bg-cyan-100 dark:bg-cyan-900/40 text-cyan-600 dark:text-cyan-400"
@@ -1190,7 +1190,7 @@ function AnyDeskPanel({ code, status }) {
       </div>
 
       {/* Código em destaque */}
-      <div className="rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-4 py-3 mb-3">
+      <div className="rounded-xl bg-slate-50 dark:bg-gray-800 border border-line px-4 py-3 mb-3">
         <div className="text-xs text-slate-500 dark:text-gray-400 mb-1">Código AnyDesk do solicitante</div>
         <div className="flex items-center justify-between gap-3">
           <span className="font-mono font-bold text-2xl text-slate-800 dark:text-gray-100 tracking-widest">
@@ -1204,7 +1204,7 @@ function AnyDeskPanel({ code, status }) {
                 : "bg-slate-200 dark:bg-gray-700 text-slate-600 dark:text-gray-300 hover:bg-slate-300 dark:hover:bg-gray-600"
             }`}
           >
-            {copied ? <><CheckIcon size={13} /> Copiado!</> : <><Copy size={13} /> Copiar</>}
+            {copied ? <><CheckIcon size={14} /> Copiado!</> : <><Copy size={14} /> Copiar</>}
           </button>
         </div>
       </div>

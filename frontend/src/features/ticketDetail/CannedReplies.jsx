@@ -22,9 +22,9 @@ export function CannedPicker({ replies, onPick, onManage }) {
           title="Respostas prontas"
           aria-label="Respostas prontas"
           aria-expanded={open}
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:bg-slate-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-line text-slate-500 transition hover:bg-slate-50 dark:text-gray-400 dark:hover:bg-gray-700"
         >
-          <Zap size={15} />
+          <Zap size={16} />
         </button>
       )}
     >
@@ -98,7 +98,7 @@ export function CannedManager({ replies, userId, isAdmin, onSave, onRemove, onCl
       <div className="card flex max-h-[90vh] w-full max-w-lg flex-col p-5">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-semibold text-slate-900 dark:text-gray-100">Respostas prontas</h3>
-          <button onClick={onClose} aria-label="Fechar" className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-200"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Fechar" className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-200"><X size={16} /></button>
         </div>
 
         <ul className="mb-4 min-h-0 flex-1 space-y-1 overflow-y-auto">
@@ -111,15 +111,15 @@ export function CannedManager({ replies, userId, isAdmin, onSave, onRemove, onCl
               </div>
               {editable(r) && (
                 <span className="flex shrink-0 gap-0.5">
-                  <button type="button" onClick={() => setForm({ id: r.id, title: r.title, text: r.text, shared: r.shared })} title="Editar" aria-label="Editar" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-brand-600 dark:hover:bg-gray-700"><Pencil size={13} /></button>
-                  <button type="button" onClick={() => remove(r)} title="Excluir" aria-label="Excluir" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-gray-700"><Trash2 size={13} /></button>
+                  <button type="button" onClick={() => setForm({ id: r.id, title: r.title, text: r.text, shared: r.shared })} title="Editar" aria-label="Editar" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-brand-600 dark:hover:bg-gray-700"><Pencil size={14} /></button>
+                  <button type="button" onClick={() => remove(r)} title="Excluir" aria-label="Excluir" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-gray-700"><Trash2 size={14} /></button>
                 </span>
               )}
             </li>
           ))}
         </ul>
 
-        <form onSubmit={submit} className="space-y-2.5 border-t border-slate-100 pt-3 dark:border-gray-800">
+        <form onSubmit={submit} className="space-y-2.5 border-t border-line-soft pt-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">{form.id ? "Editar resposta" : "Nova resposta"}</p>
           <input className="field-input text-sm" placeholder="Título (ex.: A caminho)" maxLength={80} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <textarea className="field-input resize-none text-sm" rows={3} maxLength={2000} placeholder="Texto da mensagem. Use {{solicitante}} para colocar o primeiro nome." value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
@@ -131,9 +131,9 @@ export function CannedManager({ replies, userId, isAdmin, onSave, onRemove, onCl
           )}
           <Alert message={error} />
           <div className="flex justify-end gap-2">
-            {form.id && <button type="button" onClick={() => setForm(EMPTY)} className="btn-secondary px-3 py-1.5 text-xs">Cancelar edição</button>}
-            <button type="submit" disabled={busy || !form.title.trim() || !form.text.trim()} className="btn-primary px-3 py-1.5 text-xs disabled:opacity-50">
-              {busy ? <Spinner className="h-3 w-3 !text-white" /> : <Plus size={13} />} {form.id ? "Salvar" : "Adicionar"}
+            {form.id && <button type="button" onClick={() => setForm(EMPTY)} className="btn-secondary btn-sm">Cancelar edição</button>}
+            <button type="submit" disabled={busy || !form.title.trim() || !form.text.trim()} className="btn-primary btn-sm disabled:opacity-50">
+              {busy ? <Spinner className="h-3 w-3 !text-white" /> : <Plus size={14} />} {form.id ? "Salvar" : "Adicionar"}
             </button>
           </div>
         </form>

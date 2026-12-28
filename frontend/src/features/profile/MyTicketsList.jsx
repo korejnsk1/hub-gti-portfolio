@@ -43,7 +43,7 @@ function StarRating({ ticketId, onDone }) {
       </div>
       {selected > 0 && (
         <div className="flex gap-2">
-          <input className="field-input flex-1 py-1.5 text-xs" placeholder="Comentário opcional..." aria-label="Comentário" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={300} />
+          <input className="field-input field-sm flex-1 text-xs" placeholder="Comentário opcional..." aria-label="Comentário" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={300} />
           <button type="button" onClick={submit} disabled={saving} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60">{saving ? "..." : "Enviar"}</button>
         </div>
       )}
@@ -82,7 +82,7 @@ export default function MyTicketsList({ tickets, onRated }) {
         icon={Ticket}
         title="Nenhum chamado aberto ainda"
         description="Seus chamados aparecerão aqui quando você abrir um."
-        action={<Link to="/novo-chamado" className="btn-primary"><Plus size={15} /> Abrir chamado</Link>}
+        action={<Link to="/novo-chamado" className="btn-primary"><Plus size={16} /> Abrir chamado</Link>}
       />
     );
   }
@@ -92,17 +92,17 @@ export default function MyTicketsList({ tickets, onRated }) {
       <div className="flex flex-wrap items-center gap-2">
         <Segmented options={options} value={group} onChange={setGroup} />
         <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
-          <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Número ou categoria" aria-label="Buscar chamado" className="field-input rounded-full py-1.5 pl-8 pr-8 text-sm" />
+          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Número ou categoria" aria-label="Buscar chamado" className="field-input field-sm rounded-full pl-8 pr-8 text-sm" />
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"><X size={14} /></button>}
         </div>
-        <Link to="/novo-chamado" className="btn-primary ml-auto px-3 py-1.5 text-sm"><Plus size={14} /> Abrir chamado</Link>
+        <Link to="/novo-chamado" className="btn-primary btn-sm ml-auto text-sm"><Plus size={14} /> Abrir chamado</Link>
       </div>
 
       {visible.length === 0 ? (
         <EmptyState icon={Search} title="Nenhum chamado encontrado" action={<button type="button" onClick={() => { setQuery(""); setGroup(""); }} className="text-sm text-brand-600 hover:underline dark:text-brand-400">Limpar filtros</button>} />
       ) : (
-        <ul className="card motion-fade divide-y divide-slate-100 overflow-hidden dark:divide-gray-700/60">
+        <ul className="card motion-fade divide-y divide-line-soft overflow-hidden">
           {visible.map((t) => {
             const needsFeedback = t.status === "COMPLETED" && !t.hasFeedback;
             return (
@@ -116,12 +116,12 @@ export default function MyTicketsList({ tickets, onRated }) {
                       </div>
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-400">{t.category}{t.unit ? ` · ${t.unit}` : ""}</p>
                     </div>
-                    <span className="flex shrink-0 items-center gap-1 text-xs text-slate-400 dark:text-gray-500"><Clock size={10} /> {new Date(t.openedAt).toLocaleDateString("pt-BR")}</span>
+                    <span className="flex shrink-0 items-center gap-1 text-xs text-slate-400 dark:text-gray-500"><Clock size={12} /> {new Date(t.openedAt).toLocaleDateString("pt-BR")}</span>
                     <ChevronRight size={14} className="shrink-0 text-slate-300 dark:text-gray-600" />
                   </Link>
                   {needsFeedback && (
-                    <button type="button" aria-expanded={rating === t.id} onClick={() => setRating(rating === t.id ? null : t.id)} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-400 dark:ring-amber-700">
-                      <Star size={10} className="fill-amber-400 text-amber-400" /> Avaliar
+                    <button type="button" aria-expanded={rating === t.id} onClick={() => setRating(rating === t.id ? null : t.id)} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-micro font-medium text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-400 dark:ring-amber-700">
+                      <Star size={12} className="fill-amber-400 text-amber-400" /> Avaliar
                     </button>
                   )}
                 </div>

@@ -10,7 +10,7 @@ function Row({ label, children }) {
   if (children == null || children === "") return null;
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] font-medium text-slate-400 dark:text-gray-500">{label}</dt>
+      <dt className="text-micro font-medium text-slate-400 dark:text-gray-500">{label}</dt>
       <dd className="break-words text-sm text-slate-800 dark:text-gray-100">{children}</dd>
     </div>
   );
@@ -22,8 +22,8 @@ function LinkButton({ onClick, children }) {
 
 function Block({ title, children }) {
   return (
-    <div className="border-l-2 border-slate-200 pl-3 dark:border-gray-700">
-      <p className="mb-0.5 text-[11px] font-medium text-slate-400 dark:text-gray-500">{title}</p>
+    <div className="border-l-2 border-line pl-3">
+      <p className="mb-0.5 text-micro font-medium text-slate-400 dark:text-gray-500">{title}</p>
       {children}
     </div>
   );
@@ -48,10 +48,10 @@ function CategoryEditor({ categories, current, saving, onSave, onCancel }) {
         </select>
       </div>
       <div className="flex gap-2">
-        <button type="button" onClick={() => onSave(categoryId, subcategoryId)} disabled={saving || !categoryId} className="btn-primary px-3 py-1.5 text-xs disabled:opacity-60">
+        <button type="button" onClick={() => onSave(categoryId, subcategoryId)} disabled={saving || !categoryId} className="btn-primary btn-sm disabled:opacity-60">
           {saving ? <Spinner className="h-3 w-3 !text-white" /> : <Check size={12} />} Salvar
         </button>
-        <button type="button" onClick={onCancel} className="btn-secondary px-3 py-1.5 text-xs">Cancelar</button>
+        <button type="button" onClick={onCancel} className="btn-secondary btn-sm">Cancelar</button>
       </div>
     </div>
   );
@@ -96,7 +96,7 @@ export default function DataCard({ ticket, inventoryRequests, categories, canEdi
                 <span className="inline-flex items-center gap-1">
                   {t.subcategory.name}
                   {canEditCategory && (
-                    <button type="button" onClick={() => setEditing(true)} title="Alterar categoria" aria-label="Alterar categoria" className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-brand-600 dark:hover:bg-gray-700">
+                    <button type="button" onClick={() => setEditing(true)} title="Alterar categoria" aria-label="Alterar categoria" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-brand-600 dark:hover:bg-gray-700">
                       <Edit2 size={12} />
                     </button>
                   )}
@@ -114,7 +114,7 @@ export default function DataCard({ ticket, inventoryRequests, categories, canEdi
           <ul className="space-y-1">
             {inventoryRequests.map((r, i) => (
               <li key={i} className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-gray-200">
-                <ClipboardList size={13} className="shrink-0 text-slate-400" /> {r.itemName} <span className="text-slate-400 dark:text-gray-500">× {r.quantity}</span>
+                <ClipboardList size={14} className="shrink-0 text-slate-400" /> {r.itemName} <span className="text-slate-400 dark:text-gray-500">× {r.quantity}</span>
               </li>
             ))}
           </ul>
@@ -128,7 +128,7 @@ export default function DataCard({ ticket, inventoryRequests, categories, canEdi
         <Block title="Avaliação do solicitante">
           <div className="flex items-center gap-2">
             <span className="flex gap-0.5" aria-label={`${t.feedback.rating} de 5`}>
-              {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={13} className={n <= t.feedback.rating ? "fill-amber-400 text-amber-400" : "text-slate-300 dark:text-gray-600"} />)}
+              {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={14} className={n <= t.feedback.rating ? "fill-amber-400 text-amber-400" : "text-slate-300 dark:text-gray-600"} />)}
             </span>
             <span className="text-xs font-semibold text-slate-600 dark:text-gray-300">{t.feedback.rating}/5</span>
           </div>

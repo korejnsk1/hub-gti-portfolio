@@ -39,7 +39,7 @@ export default function DeleteModuleDialog({ module: m, onClose, onDeleted }) {
       <form onSubmit={confirm} className="card motion-pop w-full max-w-md space-y-4 p-6">
         <div className="flex items-start justify-between gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400"><AlertTriangle size={20} /></span>
-          <button type="button" onClick={onClose} disabled={busy} aria-label="Fechar" className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-200"><X size={18} /></button>
+          <button type="button" onClick={onClose} disabled={busy} aria-label="Fechar" className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-200"><X size={16} /></button>
         </div>
         <div>
           <h2 id="del-mod-title" className="text-lg font-semibold text-slate-900 dark:text-gray-100">Excluir {m.name}?</h2>
@@ -55,7 +55,7 @@ export default function DeleteModuleDialog({ module: m, onClose, onDeleted }) {
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onClose} disabled={busy}>Cancelar</button>
           <button type="submit" disabled={!match || busy} className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-40">
-            {busy ? <Spinner className="h-4 w-4 !text-white" /> : <Trash2 size={15} />} Excluir módulo
+            {busy ? <Spinner className="h-4 w-4 !text-white" /> : <Trash2 size={16} />} Excluir módulo
           </button>
         </div>
       </form>

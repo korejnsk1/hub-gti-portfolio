@@ -17,7 +17,7 @@ const MAX_FILES = 10;
 
 function Radio({ selected }) {
   return (
-    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition ${selected ? "border-brand-500 bg-brand-500" : "border-slate-300 dark:border-gray-600"}`}>
+    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition ${selected ? "border-brand-500 bg-brand-500" : "border-line-strong"}`}>
       {selected && <span className="h-2 w-2 rounded-full bg-white" />}
     </span>
   );
@@ -51,7 +51,7 @@ function TypeList({ types, selectedId, onSelect, onZoom, label = "Item" }) {
             key={t.id}
             className={`flex w-full items-center gap-3 rounded-xl border-2 p-2.5 text-left transition duration-150 ${selected
               ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:border-brand-400 dark:bg-brand-900/25"
-              : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-800/40 dark:hover:border-gray-600 dark:hover:bg-gray-800"}`}
+              : "border-line bg-white hover:border-slate-300 hover:bg-slate-50 dark:bg-gray-800/40 dark:hover:border-gray-600 dark:hover:bg-gray-800"}`}
           >
             <button
               type="button" onClick={() => t.photo && onZoom({ url: t.photo, originalName: t.name })} disabled={!t.photo}
@@ -61,9 +61,9 @@ function TypeList({ types, selectedId, onSelect, onZoom, label = "Item" }) {
               {t.photo ? (
                 <>
                   <img src={t.photo} alt="" loading="lazy" className="h-full w-full object-cover" />
-                  <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-white opacity-0 transition group-hover:opacity-100"><ZoomIn size={15} /></span>
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-white opacity-0 transition group-hover:opacity-100"><ZoomIn size={16} /></span>
                 </>
-              ) : <span className="flex h-full items-center justify-center text-slate-300 dark:text-gray-600"><ImageOff size={18} /></span>}
+              ) : <span className="flex h-full items-center justify-center text-slate-300 dark:text-gray-600"><ImageOff size={20} /></span>}
             </button>
             <button type="button" role="radio" aria-checked={selected} data-type={t.id} onClick={() => onSelect(t)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
               <span className="min-w-0 flex-1">
@@ -100,14 +100,14 @@ function FilesField({ field, files, onChange, error }) {
     <Field label={`${field.label}${field.required ? " *" : ""}`} error={error || localError}>
       <div className="space-y-2">
         <button type="button" onClick={() => input.current?.click()} className="btn-secondary w-full justify-start text-slate-500 dark:text-gray-400">
-          <AddIcon size={15} /> {FILE_FIELDS[field.type].add}
+          <AddIcon size={16} /> {FILE_FIELDS[field.type].add}
         </button>
         <input ref={input} type="file" multiple accept={fileAccept(field.type)} className="hidden" onChange={(e) => { setLocalError(""); add([...e.target.files]); e.target.value = ""; }} />
         {files.length > 0 && (
           <ul className="space-y-1">
             {files.map((f, i) => (
               <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-sm dark:bg-gray-800/60">
-                <Paperclip size={13} className="shrink-0 text-slate-400" />
+                <Paperclip size={14} className="shrink-0 text-slate-400" />
                 <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-gray-200">{f.name}</span>
                 <span className="shrink-0 text-xs text-slate-400">{formatBytes(f.size)}</span>
                 <button type="button" onClick={() => onChange(files.filter((_, j) => j !== i))} className="text-slate-400 hover:text-red-500" title="Remover" aria-label={`Remover ${f.name}`}><X size={14} /></button>
@@ -116,7 +116,7 @@ function FilesField({ field, files, onChange, error }) {
           </ul>
         )}
         {field.help && <p className="text-xs text-slate-400 dark:text-gray-500">{field.help}</p>}
-        <p className="text-[11px] text-slate-400 dark:text-gray-500">{FILE_FIELDS[field.type].hint} · até {max} arquivo{max !== 1 ? "s" : ""} de 15 MB</p>
+        <p className="text-micro text-slate-400 dark:text-gray-500">{FILE_FIELDS[field.type].hint} · até {max} arquivo{max !== 1 ? "s" : ""} de 15 MB</p>
       </div>
     </Field>
   );
@@ -318,13 +318,13 @@ export default function NewRequestFlow({ code, onStep, preview = false, config: 
               <Info size={16} className="mt-0.5 shrink-0" />
               <div className="space-y-1">
                 {config.settings?.notice && <p>{config.settings.notice}</p>}
-                {contact && <p className="flex items-center gap-1.5 font-medium"><Phone size={13} /> {[contact.label, contact.phone].filter(Boolean).join(": ")}</p>}
+                {contact && <p className="flex items-center gap-1.5 font-medium"><Phone size={14} /> {[contact.label, contact.phone].filter(Boolean).join(": ")}</p>}
               </div>
             </div>
           )}
           {!type ? (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-center text-slate-400 dark:text-gray-600">
-              <ArrowLeft size={22} className="rotate-90 opacity-60 lg:rotate-180" />
+              <ArrowLeft size={20} className="rotate-90 opacity-60 lg:rotate-180" />
               <p className="text-sm">Selecione um {config.settings.itemLabel} para ver os detalhes</p>
             </div>
           ) : (
@@ -332,7 +332,7 @@ export default function NewRequestFlow({ code, onStep, preview = false, config: 
               <div className="flex items-center gap-3">
                 {type.photo
                   ? <button type="button" onClick={() => setZoom({ url: type.photo, originalName: type.name })} aria-label="Ampliar foto"><img src={type.photo} alt="" className="h-12 w-16 rounded-lg object-cover" /></button>
-                  : <span className="flex h-12 w-16 items-center justify-center rounded-lg bg-slate-100 text-slate-300 dark:bg-gray-800"><ImageOff size={18} /></span>}
+                  : <span className="flex h-12 w-16 items-center justify-center rounded-lg bg-slate-100 text-slate-300 dark:bg-gray-800"><ImageOff size={20} /></span>}
                 <div className="min-w-0">
                   <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">{type.name}</h2>
                   <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">{type.specs || "Preencha os detalhes do pedido"}</p>
@@ -346,7 +346,7 @@ export default function NewRequestFlow({ code, onStep, preview = false, config: 
 
               {type.instructions && (
                 <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-200">
-                  <Info size={15} className="mt-0.5 shrink-0" /> <p className="whitespace-pre-line">{type.instructions}</p>
+                  <Info size={16} className="mt-0.5 shrink-0" /> <p className="whitespace-pre-line">{type.instructions}</p>
                 </div>
               )}
 

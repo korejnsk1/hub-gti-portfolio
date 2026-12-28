@@ -92,7 +92,7 @@ export default function ManualPage() {
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-gray-800 dark:bg-gray-900/90">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <Link to="/" className="flex items-center gap-1.5 text-sm text-slate-500 transition hover:text-brand-600 dark:text-gray-400 dark:hover:text-brand-400">
-            <ArrowLeft size={15} /> Início
+            <ArrowLeft size={16} /> Início
           </Link>
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-gray-100">
             <BookOpen size={16} className="text-brand-600" /> Manual do Usuário
@@ -101,7 +101,7 @@ export default function ManualPage() {
             {dark ? <Sun size={14} /> : <Moon size={14} />}
           </button>
         </div>
-        <nav aria-label="Seções do manual" className="flex gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 dark:border-gray-800 lg:hidden">
+        <nav aria-label="Seções do manual" className="flex gap-1 overflow-x-auto border-t border-line-soft px-3 py-2 lg:hidden">
           {SECTIONS.map((s) => navLink(s, "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs transition"))}
         </nav>
       </header>
@@ -109,7 +109,7 @@ export default function ManualPage() {
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <aside className="hidden lg:block">
           <nav aria-label="Seções do manual" className="sticky top-24 space-y-1">
-            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Neste manual</p>
+            <p className="mb-2 px-3 text-micro font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Neste manual</p>
             {SECTIONS.map((s) => navLink(s, "flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition"))}
             <Link to="/novo-chamado" className="btn-primary mt-4 w-full text-xs"><PlusCircle size={14} /> Abrir um chamado</Link>
           </nav>
@@ -117,7 +117,7 @@ export default function ManualPage() {
 
         <main className="motion-stagger min-w-0 max-w-3xl space-y-12">
           <div className="rounded-2xl bg-navy px-6 py-6 text-white">
-            <h1 className="text-xl font-bold leading-snug">Bem-vindo ao HUB GTI</h1>
+            <h1 className="text-xl font-semibold leading-snug">Bem-vindo ao HUB GTI</h1>
             <p className="mt-1.5 text-sm leading-relaxed text-blue-100">
               Este manual explica como abrir um chamado de suporte técnico, acompanhar o atendimento e o que esperar em cada etapa.
             </p>
@@ -139,13 +139,13 @@ export default function ManualPage() {
               </Step>
               <Step n={5} last title="Envie o chamado e guarde o link de acompanhamento">
                 Clique em <Hl>Abrir chamado</Hl>. Um número de protocolo será gerado no formato{" "}
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs dark:bg-gray-800">AAAAMMDD-XXXX</span>, mas o que importa guardar é o <strong>link</strong> mostrado na tela de confirmação — é ele que dá acesso ao acompanhamento, não o número sozinho.
+                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-xs dark:bg-gray-800">AAAAMMDD-XXXX</span>, mas o que importa guardar é o <strong>link</strong> mostrado na tela de confirmação — é ele que dá acesso ao acompanhamento, não o número sozinho.
               </Step>
             </ol>
           </Section>
 
           <Section id="acompanhar" icon={Search} title="Como acompanhar seu chamado">
-            <div className="card divide-y divide-slate-100 dark:divide-gray-700/60">
+            <div className="card divide-y divide-line-soft">
               <div className="flex gap-3 p-4">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-sm font-bold text-brand-600 dark:bg-brand-900/20 dark:text-brand-400">A</span>
                 <div>
@@ -188,7 +188,7 @@ export default function ManualPage() {
             <ul className="card space-y-3 p-5">
               {tips.map((tip, i) => (
                 <li key={i} className="flex items-start gap-2.5">
-                  <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-500" />
+                  <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-500" />
                   <p className="text-sm leading-relaxed text-slate-600 dark:text-gray-400">{tip}</p>
                 </li>
               ))}
@@ -197,7 +197,7 @@ export default function ManualPage() {
 
           <section id="emergencias" aria-label="Emergências" className="scroll-mt-24">
             <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 dark:border-amber-700/50 dark:bg-amber-900/15">
-              <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <AlertTriangle size={20} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <p className="text-sm leading-relaxed text-amber-800 dark:text-amber-300"><strong>Emergências:</strong> {emergency}</p>
             </div>
           </section>

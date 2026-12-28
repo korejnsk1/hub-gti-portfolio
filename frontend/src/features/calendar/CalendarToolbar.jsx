@@ -16,9 +16,9 @@ export default function CalendarToolbar({ cal, isFullStaff, technicians }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="flex items-center gap-1">
-        <button type="button" onClick={() => cal.step(-1)} title="Anterior (←)" aria-label="Período anterior" className={iconBtn}><ChevronLeft size={17} /></button>
-        <button type="button" onClick={() => cal.step(1)} title="Próximo (→)" aria-label="Próximo período" className={iconBtn}><ChevronRight size={17} /></button>
-        <button type="button" onClick={cal.goToday} title="Voltar para hoje (T)" className="ml-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Hoje</button>
+        <button type="button" onClick={() => cal.step(-1)} title="Anterior (←)" aria-label="Período anterior" className={iconBtn}><ChevronLeft size={16} /></button>
+        <button type="button" onClick={() => cal.step(1)} title="Próximo (→)" aria-label="Próximo período" className={iconBtn}><ChevronRight size={16} /></button>
+        <button type="button" onClick={cal.goToday} title="Voltar para hoje (T)" className="ml-1 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Hoje</button>
       </div>
       <h2 className="min-w-[10rem] text-sm font-semibold capitalize text-slate-800 dark:text-gray-100" aria-live="polite">{cal.label}</h2>
 

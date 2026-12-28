@@ -21,7 +21,7 @@ function Progress({ stages, at, done, closed, label }) {
           />
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between text-[10px] text-slate-400 dark:text-gray-500">
+      <div className="mt-1.5 flex justify-between text-micro text-slate-400 dark:text-gray-500">
         <span>{stages[0]}</span>
         <span>{closed ? label : at > 0 ? stages[at] : ""}</span>
       </div>

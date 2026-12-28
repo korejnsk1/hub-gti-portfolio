@@ -28,7 +28,7 @@ function Progress({ status }) {
           />
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between text-[10px] text-slate-400 dark:text-gray-500">
+      <div className="mt-1.5 flex justify-between text-micro text-slate-400 dark:text-gray-500">
         <span>{STAGES[0]}</span>
         <span>{cancelled ? "Cancelado" : at > 0 ? STAGES[at] : ""}</span>
       </div>
@@ -53,12 +53,12 @@ export default function RequesterTicketCard({ ticket: t }) {
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-slate-100 pt-3 dark:border-gray-700/60">
         <ActiveOsTag activeWorkOrder={t.activeWorkOrder} />
         {needsFeedback && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:ring-amber-700">
-            <Star size={10} className="fill-amber-400 text-amber-400" /> Avaliar
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-micro font-medium text-amber-700 ring-1 ring-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:ring-amber-700">
+            <Star size={12} className="fill-amber-400 text-amber-400" /> Avaliar
           </span>
         )}
         {t.expectedBy && new Date(t.expectedBy) > new Date() && (
-          <span className="text-[11px] text-slate-500 dark:text-gray-400">Previsão: até {deadlineLabel(t.expectedBy, Date.now())}</span>
+          <span className="text-micro text-slate-500 dark:text-gray-400">Previsão: até {deadlineLabel(t.expectedBy, Date.now())}</span>
         )}
         <span className="ml-auto text-xs text-slate-400 dark:text-gray-500">
           {t.completedAt ? `Concluído ${formatRelative(t.completedAt)}` : formatTicketOpenRelative(t)}

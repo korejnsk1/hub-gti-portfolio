@@ -66,7 +66,7 @@ export default function OsBulkBar({ orders, onReload }) {
               <option value="">{technicians ? "Selecione o técnico…" : "Carregando…"}</option>
               {(technicians ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
-            <p className="mt-1.5 text-[11px] text-slate-400 dark:text-gray-500">OS finalizadas e as que já têm esse técnico são ignoradas.</p>
+            <p className="mt-1.5 text-micro text-slate-400 dark:text-gray-500">OS finalizadas e as que já têm esse técnico são ignoradas.</p>
           </div>
         </BulkDialog>
       )}

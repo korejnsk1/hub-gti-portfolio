@@ -20,7 +20,7 @@ function Step({ icon, tone, last, children }) {
 }
 
 const TONE_DONE = "border-brand-600 bg-brand-600 text-white";
-const TONE_TODO = "border-slate-200 bg-white text-slate-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-600";
+const TONE_TODO = "border-line bg-white text-slate-300 dark:bg-gray-800 dark:text-gray-600";
 
 function Timeline({ ticket }) {
   const isCancelled = ticket.status === "CANCELADO";
@@ -36,11 +36,11 @@ function Timeline({ ticket }) {
   const hasGti = ticket.approvals?.some((a) => a.isGtiApproval) ?? false;
   const who = hasGti ? "Chefe de Setor e GTI" : "Chefe de Setor";
   const approval = {
-    APPROVED: { label: `Autorizado pelo ${who}`, desc: hasGti ? "Solicitação autorizada — OS criada automaticamente" : "Solicitação autorizada — encaminhada para a GTI", tone: TONE_DONE, icon: <ShieldCheck size={13} /> },
-    REJECTED: { label: "Reprovado", desc: ticket.approvalNote ? `Motivo: ${ticket.approvalNote}` : "Solicitação não autorizada", tone: "border-red-500 bg-red-500 text-white", icon: <ShieldX size={13} /> },
+    APPROVED: { label: `Autorizado pelo ${who}`, desc: hasGti ? "Solicitação autorizada — OS criada automaticamente" : "Solicitação autorizada — encaminhada para a GTI", tone: TONE_DONE, icon: <ShieldCheck size={14} /> },
+    REJECTED: { label: "Reprovado", desc: ticket.approvalNote ? `Motivo: ${ticket.approvalNote}` : "Solicitação não autorizada", tone: "border-red-500 bg-red-500 text-white", icon: <ShieldX size={14} /> },
   }[ticket.approvalStatus] ?? {
     label: `Aguardando aprovação do ${who}`, desc: `Aguardando decisão do ${who}`,
-    tone: "border-slate-300 bg-slate-50 text-slate-400 dark:border-gray-600 dark:bg-gray-800", icon: <Shield size={13} />,
+    tone: "border-line-strong bg-slate-50 text-slate-400 dark:bg-gray-800", icon: <Shield size={14} />,
   };
 
   const rows = [];
@@ -77,7 +77,7 @@ function Timeline({ ticket }) {
     }
     if (s === "VIEWED" && ticket.technician && !isRejected) {
       rows.push(
-        <Step key="tech" icon={<UserCheck size={13} />} tone="border-brand-400 bg-brand-50 text-brand-500 dark:bg-brand-900/20 dark:text-brand-400" last={last}>
+        <Step key="tech" icon={<UserCheck size={14} />} tone="border-brand-400 bg-brand-50 text-brand-500 dark:bg-brand-900/20 dark:text-brand-400" last={last}>
           <p className="text-sm font-medium leading-7 text-slate-900 dark:text-gray-100">Técnico responsável atribuído</p>
           <p className="-mt-1 text-xs text-slate-500 dark:text-gray-500">
             {ticket.technician.name}
@@ -113,7 +113,7 @@ function History({ ticket, ticketId, canDeleteNotes, onDeleteNote, onLightbox })
               </p>
               {(h.internalNote || h.internalNoteImage) && (
                 <div className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700 dark:bg-gray-800/70 dark:text-gray-200">
-                  <MessageSquare size={11} className="mt-0.5 shrink-0 text-slate-400" />
+                  <MessageSquare size={12} className="mt-0.5 shrink-0 text-slate-400" />
                   <div className="min-w-0 flex-1 space-y-1.5">
                     {h.internalNote && <p className="whitespace-pre-wrap break-words">{h.internalNote}</p>}
                     {h.internalNoteImage && (
@@ -144,11 +144,11 @@ export default function ActivityTab({ ticket, ticketId, canDeleteNotes, onDelete
   return (
     <div className="h-full space-y-6 overflow-y-auto px-4 py-4">
       <section>
-        <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Andamento</h3>
+        <h3 className="mb-3 text-micro font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Andamento</h3>
         <Timeline ticket={ticket} />
       </section>
       <section>
-        <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Histórico</h3>
+        <h3 className="mb-3 text-micro font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Histórico</h3>
         <History ticket={ticket} ticketId={ticketId} canDeleteNotes={canDeleteNotes} onDeleteNote={onDeleteNote} onLightbox={onLightbox} />
       </section>
     </div>

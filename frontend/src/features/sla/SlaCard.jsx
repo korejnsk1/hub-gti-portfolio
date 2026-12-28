@@ -18,9 +18,9 @@ function Events({ events }) {
   const [open, setOpen] = useState(false);
   if (!events?.length) return null;
   return (
-    <div className="border-t border-slate-100 pt-3 dark:border-gray-800">
+    <div className="border-t border-line-soft pt-3">
       <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex items-center gap-1 text-xs font-medium text-slate-500 transition hover:text-slate-800 dark:text-gray-400 dark:hover:text-gray-100">
-        <ChevronDown size={13} className={`transition-transform ${open ? "" : "-rotate-90"}`} /> Linha do tempo do SLA ({events.length})
+        <ChevronDown size={14} className={`transition-transform ${open ? "" : "-rotate-90"}`} /> Linha do tempo do SLA ({events.length})
       </button>
       {open && (
         <ol className="mt-3 space-y-2.5">
@@ -46,7 +46,7 @@ function Events({ events }) {
 }
 
 function Notice({ icon: Icon, children }) {
-  return <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-gray-400"><Icon size={13} className="mt-px shrink-0" /> <span>{children}</span></p>;
+  return <p className="flex items-start gap-1.5 text-xs text-slate-500 dark:text-gray-400"><Icon size={14} className="mt-px shrink-0" /> <span>{children}</span></p>;
 }
 
 export default function SlaCard({ ticket, canJustify, onChanged }) {
@@ -70,7 +70,7 @@ export default function SlaCard({ ticket, canJustify, onChanged }) {
       icon={Timer} title="SLA"
       action={breached && canJustify && (
         <button type="button" onClick={() => setJustifying(true)} className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">
-          <MessageSquareWarning size={13} /> {reason ? "Editar justificativa" : "Justificar atraso"}
+          <MessageSquareWarning size={14} /> {reason ? "Editar justificativa" : "Justificar atraso"}
         </button>
       )}
     >
@@ -78,8 +78,8 @@ export default function SlaCard({ ticket, canJustify, onChanged }) {
       {view.main.paused && <Notice icon={PauseCircle}>Relógio parado enquanto o chamado está pausado; o prazo é empurrado ao retomar.</Notice>}
       {running && !isOpenAt(sla.cal, now) && <Notice icon={Moon}>Fora do expediente: o prazo volta a contar {fullDate(nextOpenAt(sla.cal, now))}.</Notice>}
       {breached && reason && (
-        <div className="border-l-2 border-slate-200 pl-3 dark:border-gray-700">
-          <p className="text-[11px] font-medium text-slate-400 dark:text-gray-500">Motivo do atraso</p>
+        <div className="border-l-2 border-line pl-3">
+          <p className="text-micro font-medium text-slate-400 dark:text-gray-500">Motivo do atraso</p>
           <p className="text-sm text-slate-800 dark:text-gray-100">{reason.label}</p>
           {ticket.sla.reasonNote && <p className="whitespace-pre-wrap break-words text-xs text-slate-500 dark:text-gray-400">{ticket.sla.reasonNote}</p>}
         </div>

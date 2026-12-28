@@ -58,7 +58,7 @@ export default function FeedbackForm({ ticketNumber, token, onSaved, onClose }) 
       {err && <p className="text-sm text-red-600 dark:text-red-400">{err}</p>}
 
       <button disabled={!rating || saving} onClick={submit} className="btn-primary">
-        {saving ? <Spinner className="h-4 w-4 !text-white" /> : <Star size={15} />}
+        {saving ? <Spinner className="h-4 w-4 !text-white" /> : <Star size={16} />}
         {saving ? "Enviando..." : "Enviar avaliação"}
       </button>
     </div>

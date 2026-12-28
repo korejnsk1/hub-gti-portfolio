@@ -14,7 +14,7 @@ const fmtDay = (iso) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { timeZ
 const initials = (name) => String(name).split(/[\s.\-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
 
 export const TONE = {
-  slate: "bg-slate-100 text-slate-700 ring-slate-200 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700",
+  slate: "bg-slate-100 text-slate-700 ring-line dark:bg-gray-800 dark:text-gray-300",
   red: "bg-red-50 text-red-700 ring-red-200 dark:bg-red-900/20 dark:text-red-300 dark:ring-red-900",
   amber: "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:ring-amber-800",
   blue: "bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-900/20 dark:text-blue-300 dark:ring-blue-900",
@@ -24,9 +24,9 @@ export const TONE = {
 
 export function StateBadges({ user, size = "sm" }) {
   const badges = stateBadges(user);
-  if (!badges.length) return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${TONE.green}`}>Ativa</span>;
+  if (!badges.length) return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-micro font-medium ring-1 ring-inset ${TONE.green}`}>Ativa</span>;
   return badges.map((b) => (
-    <span key={b.key} className={`inline-flex items-center rounded-full px-2 py-0.5 ${size === "xs" ? "text-[10.5px]" : "text-[11px]"} font-medium ring-1 ring-inset ${TONE[b.tone]}`}>{b.label}</span>
+    <span key={b.key} className={`inline-flex items-center rounded-full px-2 py-0.5 ${size === "xs" ? "text-micro" : "text-micro"} font-medium ring-1 ring-inset ${TONE[b.tone]}`}>{b.label}</span>
   ));
 }
 
@@ -36,7 +36,7 @@ export function HubBadge({ user, size = "sm" }) {
   const on = !!user.hubUserId;
   return (
     <span title={on ? "Tem cadastro ativo no HUB com este CPF" : "Nenhum cadastro ativo no HUB com este CPF"}
-      className={`inline-flex items-center rounded-full px-2 py-0.5 ${size === "xs" ? "text-[10.5px]" : "text-[11px]"} font-semibold uppercase tracking-wide ring-1 ring-inset ${on ? TONE.green : TONE.red}`}>
+      className={`inline-flex items-center rounded-full px-2 py-0.5 ${size === "xs" ? "text-micro" : "text-micro"} font-semibold uppercase tracking-wide ring-1 ring-inset ${on ? TONE.green : TONE.red}`}>
       {on ? "Cadastrado" : "Sem cadastro"}
     </span>
   );
@@ -56,7 +56,7 @@ function Row({ label, children, mono }) {
   return (
     <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2 text-sm">
       <dt className="text-slate-500 dark:text-gray-400">{label}</dt>
-      <dd className={`min-w-0 break-words text-slate-800 dark:text-gray-100 ${mono ? "font-mono text-[12.5px]" : ""}`}>{children ?? "—"}</dd>
+      <dd className={`min-w-0 break-words text-slate-800 dark:text-gray-100 ${mono ? "font-mono text-xs" : ""}`}>{children ?? "—"}</dd>
     </div>
   );
 }
@@ -65,7 +65,7 @@ function Section({ title, children, action }) {
   return (
     <section className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">{title}</h3>
+        <h3 className="text-micro font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">{title}</h3>
         {action}
       </div>
       <dl className="space-y-1.5">{children}</dl>
@@ -78,11 +78,11 @@ function ActionButton({ icon: Icon, children, onClick, tone = "default", disable
     ? "text-red-700 ring-red-200 hover:bg-red-50 dark:text-red-300 dark:ring-red-900 dark:hover:bg-red-900/20"
     : tone === "primary"
       ? "bg-brand-600 text-white ring-brand-600 hover:bg-brand-700"
-      : "text-slate-700 ring-slate-200 hover:bg-slate-50 dark:text-gray-200 dark:ring-gray-700 dark:hover:bg-white/5";
+      : "text-slate-700 ring-line hover:bg-slate-50 dark:text-gray-200 dark:hover:bg-white/5";
   return (
     <button type="button" onClick={onClick} disabled={disabled} title={title}
       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ring-1 ring-inset transition disabled:cursor-not-allowed disabled:opacity-40 ${cls}`}>
-      <Icon size={13} /> {children}
+      <Icon size={14} /> {children}
     </button>
   );
 }
@@ -146,7 +146,7 @@ function ResetPasswordDialog({ user, who, live, onClose, onConfirm }) {
         <div className="space-y-1">
           <div className="flex items-center justify-between">
             <label className="field-label !mb-0" htmlFor="ad-newpw">Senha nova</label>
-            <button type="button" onClick={generate} className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"><RefreshCw size={11} /> Gerar senha forte</button>
+            <button type="button" onClick={generate} className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"><RefreshCw size={12} /> Gerar senha forte</button>
           </div>
           <div className="relative">
             <input id="ad-newpw" type={show ? "text" : "password"} value={pw} onChange={(e) => { setPw(e.target.value); setCopied(false); }}
@@ -303,8 +303,8 @@ function AddGroupDialog({ user, groups, onClose, onConfirm }) {
   return (
     <BulkDialog title="Adicionar a um grupo" subtitle={user.name} onClose={onClose} confirmLabel="Adicionar" confirmDisabled={!pick} onConfirm={() => onConfirm(pick)}>
       <div className="space-y-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar grupo" aria-label="Buscar grupo" className="field-input py-1.5 text-sm" autoFocus />
-        <ul className="max-h-64 space-y-0.5 overflow-y-auto rounded-xl border border-slate-200 p-1 dark:border-gray-700" role="listbox" aria-label="Grupos">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar grupo" aria-label="Buscar grupo" className="field-input field-sm text-sm" autoFocus />
+        <ul className="max-h-64 space-y-0.5 overflow-y-auto rounded-xl border border-line p-1" role="listbox" aria-label="Grupos">
           {options.length === 0 && <li className="px-2 py-3 text-center text-xs text-slate-400">Nenhum grupo</li>}
           {options.map((g) => (
             <li key={g.id}>
@@ -388,7 +388,7 @@ export default function AdUserDetail({ user, directory, me, cfg, hubUser, onAct,
           : <ActionButton icon={UserCheck} onClick={() => setDialog("enable")}>Habilitar</ActionButton>}
       </div>}
 
-      <div className="flex gap-1 border-b border-slate-200 text-sm dark:border-gray-700" role="tablist">
+      <div className="flex gap-1 border-b border-line text-sm" role="tablist">
         {[["conta", "Conta"], ["grupos", `Grupos (${groups.length})`], ["acoes", "Mais ações"], ["atributos", "Atributos"]].filter(([k]) => !readOnly || k !== "acoes").map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={`-mb-px border-b-2 px-2.5 pb-2 pt-1 font-medium transition ${tab === k ? "border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300" : "border-transparent text-slate-500 hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200"}`}>
@@ -418,7 +418,7 @@ export default function AdUserDetail({ user, directory, me, cfg, hubUser, onAct,
             <Row label="Logon">{user.lastLogon ? fmt(user.lastLogon) : "Nunca entrou"}</Row>
             {!readOnly && <Row label="Computador" mono>{user.lastLogonComputer}</Row>}
           </Section>
-          <Section title="Contato e cargo" action={readOnly ? null : <button type="button" onClick={() => setDialog("edit")} className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"><Pencil size={11} /> Editar</button>}>
+          <Section title="Contato e cargo" action={readOnly ? null : <button type="button" onClick={() => setDialog("edit")} className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"><Pencil size={12} /> Editar</button>}>
             <Row label="E-mail">{user.mail ? <span className="inline-flex items-center gap-1"><Mail size={12} className="text-slate-400" /> {user.mail}</span> : null}</Row>
             <Row label="Telefone">{user.phone ? <span className="inline-flex items-center gap-1"><Phone size={12} className="text-slate-400" /> {user.phone}</span> : null}</Row>
             <Row label="Cargo">{user.title}</Row>
@@ -455,7 +455,7 @@ export default function AdUserDetail({ user, directory, me, cfg, hubUser, onAct,
                   <span className="block truncate text-xs text-slate-500 dark:text-gray-400">{g.type} · {g.scope}</span>
                 </button>
                 <button type="button" onClick={() => setDialog({ removeGroup: g })} aria-label={`Tirar de ${g.name}`} title="Tirar do grupo"
-                  className="rounded-md p-1.5 text-slate-400 hover:bg-white hover:text-red-600 dark:hover:bg-gray-900 dark:hover:text-red-400"><X size={14} /></button>
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-red-600 dark:hover:bg-gray-900 dark:hover:text-red-400"><X size={14} /></button>
               </li>
             )))}
           </ul>

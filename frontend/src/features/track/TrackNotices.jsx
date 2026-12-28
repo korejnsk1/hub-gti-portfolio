@@ -6,9 +6,9 @@ import { OS_STATUS_LABEL } from "../../lib/osConstants";
 // que muda o que o solicitante precisa fazer ou esperar.
 
 function Notice({ icon: Icon, title, tone = "neutral", children }) {
-  const border = tone === "danger" ? "border-red-400 dark:border-red-500" : "border-slate-300 dark:border-gray-600";
+  const border = tone === "danger" ? "border-red-200 bg-red-50/60 dark:border-red-800/60 dark:bg-red-900/15" : "border-line bg-white dark:bg-gray-900";
   return (
-    <div className={`flex items-start gap-3 rounded-xl border-l-4 bg-white px-4 py-3 shadow-card dark:bg-gray-900 ${border}`}>
+    <div className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${border}`}>
       <Icon size={16} className={`mt-0.5 shrink-0 ${tone === "danger" ? "text-red-500" : "text-slate-400 dark:text-gray-500"}`} />
       <div className="min-w-0 text-sm">
         <p className="font-medium text-slate-800 dark:text-gray-100">{title}</p>
@@ -24,8 +24,8 @@ export default function TrackNotices({ ticket: t }) {
   return (
     <div className="space-y-2.5">
       {t.status === "COMPLETED" && t.completionNote && (
-        <div className="card border-l-4 border-brand-500 px-5 py-4">
-          <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-gray-400"><CheckCircle2 size={13} /> Instruções do técnico</p>
+        <div className="rounded-2xl border border-brand-200 bg-brand-50/60 px-5 py-4 dark:border-brand-800/60 dark:bg-brand-900/15">
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-gray-400"><CheckCircle2 size={14} /> Instruções do técnico</p>
           <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-gray-100"><Linkify text={t.completionNote} /></p>
         </div>
       )}
@@ -68,7 +68,7 @@ export function EquipmentChain({ chain }) {
       <ol className="space-y-1.5">
         {chain.map((os, i) => (
           <li key={i} className="flex items-center gap-2 text-sm">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-500 dark:bg-gray-800 dark:text-gray-400">{i + 1}</span>
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-micro font-semibold text-slate-500 dark:bg-gray-800 dark:text-gray-400">{i + 1}</span>
             <span className="text-slate-800 dark:text-gray-100">{os.tipo}</span>
             <span className="text-xs text-slate-400 dark:text-gray-500">· {OS_STATUS_LABEL[os.status] || os.status}</span>
           </li>
@@ -97,7 +97,7 @@ export function EventFields({ fields, typeName }) {
       <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
         {fields.map((f, i) => (
           <div key={i}>
-            <dt className="text-[11px] text-slate-400 dark:text-gray-500">{f.label}</dt>
+            <dt className="text-micro text-slate-400 dark:text-gray-500">{f.label}</dt>
             <dd className="break-words text-sm text-slate-800 dark:text-gray-100">{fmtEventValue(f)}</dd>
           </div>
         ))}

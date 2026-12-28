@@ -22,7 +22,7 @@ export function labelToFieldKey(label) {
     .replace(/^_|_$/g, "");
 }
 
-const inputCls = "w-full rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-slate-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-brand-500";
+const inputCls = "w-full rounded-lg border border-line bg-white dark:bg-gray-800 px-3 py-2 text-sm text-slate-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-brand-500";
 const labelCls = "block text-xs font-medium text-slate-600 dark:text-gray-400 mb-1";
 
 // ── Editor de definição de campos (usado ao criar/editar o item) ───────────────────
@@ -63,7 +63,7 @@ export function InventoryFieldsEditor({ fields, onChange }) {
       )}
       <div className="space-y-2">
         {fields.map((field, i) => (
-          <div key={i} className="rounded-lg border border-slate-200 dark:border-gray-700 p-2.5 space-y-2 bg-slate-50 dark:bg-gray-800/60">
+          <div key={i} className="rounded-lg border border-line p-2.5 space-y-2 bg-slate-50 dark:bg-gray-800/60">
             <div className="flex items-center gap-2">
               <input
                 className={`${inputCls} flex-1`}
@@ -85,9 +85,9 @@ export function InventoryFieldsEditor({ fields, onChange }) {
               <div>
                 <div className="flex flex-wrap gap-1.5 mb-1.5">
                   {(field.options || []).map((opt, oi) => (
-                    <span key={oi} className="inline-flex items-center gap-1 text-xs bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-700 rounded-full px-2 py-0.5">
+                    <span key={oi} className="inline-flex items-center gap-1 text-xs bg-white dark:bg-gray-900 border border-line rounded-full px-2 py-0.5">
                       {opt}
-                      <button type="button" onClick={() => removeOption(i, oi)} className="text-slate-400 hover:text-red-500"><X size={11} /></button>
+                      <button type="button" onClick={() => removeOption(i, oi)} className="text-slate-400 hover:text-red-500"><X size={12} /></button>
                     </span>
                   ))}
                 </div>
@@ -155,7 +155,7 @@ export function InventoryAttributesChips({ fields, attributes }) {
   return (
     <div className="flex flex-wrap gap-1">
       {filled.map((f) => (
-        <span key={f.key} className="text-[11px] bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-gray-300 rounded px-1.5 py-0.5">
+        <span key={f.key} className="text-micro bg-slate-100 dark:bg-gray-800 text-slate-600 dark:text-gray-300 rounded-md px-1.5 py-0.5">
           <span className="text-slate-400 dark:text-gray-500">{f.label}:</span> {f.type === "checkbox" ? "Sim" : String(attributes[f.key])}
         </span>
       ))}

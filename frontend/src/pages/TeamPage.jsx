@@ -110,10 +110,10 @@ export default function TeamPage() {
             >
               <Avatar member={member} />
 
-              <h2 className="mt-2 sm:mt-4 text-[11px] sm:text-base font-extrabold text-white leading-tight">
+              <h2 className="mt-2 sm:mt-4 text-micro sm:text-base font-extrabold text-white leading-tight">
                 {member.name}
               </h2>
-              <p className="mt-1 mb-2 sm:mb-5 text-[9px] sm:text-xs font-medium text-slate-400 leading-tight sm:min-h-[2.5rem] sm:flex sm:items-center">
+              <p className="mt-1 mb-2 sm:mb-5 text-micro sm:text-xs font-medium text-slate-400 leading-tight sm:min-h-[2.5rem] sm:flex sm:items-center">
                 {member.role}
               </p>
 
@@ -121,11 +121,11 @@ export default function TeamPage() {
                 href={member.linkedin}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex w-full items-center justify-center gap-1 sm:gap-2 rounded-full bg-[#0A66C2] hover:bg-[#004182] active:scale-[.98] text-white text-[9px] sm:text-xs font-bold px-1.5 py-1.5 sm:px-4 sm:py-2.5 transition-all"
+                className="inline-flex w-full items-center justify-center gap-1 sm:gap-2 rounded-full bg-[#0A66C2] hover:bg-[#004182] active:scale-[.98] text-white text-micro sm:text-xs font-bold px-1.5 py-1.5 sm:px-4 sm:py-2.5 transition-all"
               >
-                <LinkedinIcon size={11} />
+                <LinkedinIcon size={12} />
                 <span className="hidden sm:inline">Ver </span>LinkedIn
-                <ExternalLink size={9} className="hidden sm:inline opacity-70" />
+                <ExternalLink size={12} className="hidden sm:inline opacity-70" />
               </a>
             </div>
           ))}

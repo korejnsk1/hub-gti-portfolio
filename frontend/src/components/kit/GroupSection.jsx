@@ -17,7 +17,7 @@ export default function GroupSection({ title, count, hint, collapsed = false, on
           {hint && <span className="ml-1 truncate font-normal normal-case tracking-normal text-slate-400 dark:text-gray-500">{hint}</span>}
         </button>
       )}
-      {!collapsed && <ul className="card motion-fade divide-y divide-slate-100 overflow-hidden dark:divide-gray-700/60">{children}</ul>}
+      {!collapsed && <ul className="card motion-fade divide-y divide-line-soft overflow-hidden">{children}</ul>}
     </section>
   );
 }

@@ -6,14 +6,14 @@ import { SORT_FIELDS } from "../constants";
 function Field({ label, children }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-gray-500">{label}</span>
+      <span className="mb-1 block text-micro font-medium uppercase tracking-wide text-slate-400 dark:text-gray-500">{label}</span>
       {children}
     </label>
   );
 }
 
 export default function OsAdvancedFilters({ options, filters, setters, onClear, canClear }) {
-  const sel = "field-input py-1.5 text-sm";
+  const sel = "field-input field-sm text-sm";
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
@@ -62,7 +62,7 @@ export default function OsAdvancedFilters({ options, filters, setters, onClear, 
                 type="button"
                 onClick={() => setters.setSortDir(filters.sortDir === "asc" ? "desc" : "asc")}
                 title={filters.sortDir === "asc" ? "Crescente" : "Decrescente"}
-                className="field-input w-auto px-3 py-1.5 text-slate-500 transition hover:text-brand-600 dark:text-gray-400"
+                className="field-input field-sm w-auto px-3 text-slate-500 transition hover:text-brand-600 dark:text-gray-400"
               >
                 {filters.sortDir === "asc" ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
               </button>

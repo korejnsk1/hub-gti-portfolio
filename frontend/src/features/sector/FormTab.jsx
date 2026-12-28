@@ -58,15 +58,15 @@ export default function FormTab({ code, onChanged }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-slate-500 dark:text-gray-400">Campos pedidos em toda solicitação, depois dos campos próprios da subcategoria escolhida.</p>
           <div className="flex gap-2">
-            {dirty && <button type="button" className="btn-secondary px-3.5 py-2 text-sm" onClick={() => { setDraft(withIds(server.fields)); setErrors([]); }}><RotateCcw size={14} /> Descartar</button>}
-            <button type="button" className="btn-primary px-4 py-2 text-sm" disabled={!dirty || saving} onClick={save}>
+            {dirty && <button type="button" className="btn-secondary btn-md" onClick={() => { setDraft(withIds(server.fields)); setErrors([]); }}><RotateCcw size={14} /> Descartar</button>}
+            <button type="button" className="btn-primary btn-md" disabled={!dirty || saving} onClick={save}>
               {saving ? <Spinner className="h-4 w-4 !text-white" /> : <Save size={14} />} Salvar formulário
             </button>
           </div>
         </div>
         {errors.length > 0 && (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
-            <div className="mb-1 flex items-center gap-2 font-medium"><AlertTriangle size={15} /> Não foi possível salvar</div>
+            <div className="mb-1 flex items-center gap-2 font-medium"><AlertTriangle size={16} /> Não foi possível salvar</div>
             <ul className="list-disc space-y-0.5 pl-6">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
           </div>
         )}
@@ -76,7 +76,7 @@ export default function FormTab({ code, onChanged }) {
         />
       </div>
       <aside className="card space-y-2.5 p-4 text-xs text-slate-500 dark:text-gray-400 xl:sticky xl:top-4">
-        <p className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-gray-300"><Info size={13} /> Como funciona</p>
+        <p className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-gray-300"><Info size={14} /> Como funciona</p>
         <p><strong>Destacar no painel</strong> (até 3): a resposta aparece nos cartões, vira filtro no painel e gráfico nos relatórios.</p>
         <p><strong>Campo especial</strong>: <em>Prazo</em> controla atrasos e o calendário; <em>Data do evento</em> vai para o calendário; <em>Quantidade</em> é somada nos relatórios.</p>
         <p><strong>Quando aparece</strong>: o campo pode valer só para algumas subcategorias ou só depois de certa resposta (ex.: “Impresso?” = Sim → pede a quantidade).</p>

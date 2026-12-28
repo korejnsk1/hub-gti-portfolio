@@ -66,9 +66,9 @@ export default function SectorCalendarPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => cal.step(-1)} title="Anterior (←)" aria-label="Período anterior" className={iconBtn}><ChevronLeft size={17} /></button>
-            <button type="button" onClick={() => cal.step(1)} title="Próximo (→)" aria-label="Próximo período" className={iconBtn}><ChevronRight size={17} /></button>
-            <button type="button" onClick={cal.goToday} title="Voltar para hoje (T)" className="ml-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Hoje</button>
+            <button type="button" onClick={() => cal.step(-1)} title="Anterior (←)" aria-label="Período anterior" className={iconBtn}><ChevronLeft size={16} /></button>
+            <button type="button" onClick={() => cal.step(1)} title="Próximo (→)" aria-label="Próximo período" className={iconBtn}><ChevronRight size={16} /></button>
+            <button type="button" onClick={cal.goToday} title="Voltar para hoje (T)" className="ml-1 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Hoje</button>
           </div>
           <h2 className="min-w-[10rem] text-sm font-semibold text-slate-800 first-letter:uppercase dark:text-gray-100" aria-live="polite">{cal.label}</h2>
 
@@ -80,10 +80,10 @@ export default function SectorCalendarPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 dark:text-gray-500">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-micro text-slate-500 dark:text-gray-500">
           {deadlineLabel && <span className="inline-flex items-center gap-1.5">{dot("#0ea5e9")} {deadlineLabel}</span>}
           {eventLabel && <span className="inline-flex items-center gap-1.5">{dot("#8b5cf6")} {eventLabel}</span>}
-          <span className="inline-flex items-center gap-1.5"><Bell size={10} /> Lembrete</span>
+          <span className="inline-flex items-center gap-1.5"><Bell size={12} /> Lembrete</span>
         </div>
 
         {cal.loading ? (

@@ -50,14 +50,14 @@ export function FlagsCard({ os, onAdd, onResolve }) {
           {free.map((t) => (
             <button
               key={t.id} type="button" onClick={() => add(t)} disabled={saving != null} title={t.description || undefined}
-              className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[11px] text-slate-600 transition hover:border-solid disabled:opacity-50 dark:border-gray-600 dark:text-gray-300"
+              className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-line-strong px-2.5 py-1 text-micro text-slate-600 transition hover:border-solid disabled:opacity-50 dark:text-gray-300"
             >
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: t.color }} /> {saving === t.id ? "..." : `+ ${t.label}`}
             </button>
           ))}
         </div>
       )}
-      {types.length === 0 && <p className="text-[11px] text-slate-400 dark:text-gray-500">Nenhuma flag de OS cadastrada{user?.role === "ADMIN" ? "." : " — peça a um administrador."}</p>}
+      {types.length === 0 && <p className="text-micro text-slate-400 dark:text-gray-500">Nenhuma flag de OS cadastrada{user?.role === "ADMIN" ? "." : " — peça a um administrador."}</p>}
     </SectionCard>
   );
 }
@@ -75,12 +75,12 @@ export function AssetsCards({ os }) {
             <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-gray-300">
               {!many && <Monitor size={14} className="text-slate-400" />}
               {many ? a.hostname : "Ativo vinculado"}
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${ASSET_STATUS_STYLE[a.status] ?? "bg-slate-100 text-slate-500"}`}>{ASSET_STATUS_LABEL[a.status] ?? a.status}</span>
+              <span className={`rounded-full px-2 py-0.5 text-micro font-medium ${ASSET_STATUS_STYLE[a.status] ?? "bg-slate-100 text-slate-500"}`}>{ASSET_STATUS_LABEL[a.status] ?? a.status}</span>
             </h3>
-            <Link to={`/painel/ativos/${a.id}`} className="flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-400"><span className="font-mono">{a.tombo ?? a.hostname}</span><ExternalLink size={11} /></Link>
+            <Link to={`/painel/ativos/${a.id}`} className="flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-400"><span className="font-mono">{a.tombo ?? a.hostname}</span><ExternalLink size={12} /></Link>
           </div>
           <div className="flex items-start gap-3">
-            {a.photoUrl && <img src={a.photoUrl} alt="" className="h-16 w-16 shrink-0 rounded-lg border border-slate-200 object-cover dark:border-gray-700" />}
+            {a.photoUrl && <img src={a.photoUrl} alt="" className="h-16 w-16 shrink-0 rounded-lg border border-line object-cover" />}
             <div className="grid flex-1 grid-cols-2 gap-3">
               <InfoRow label="Hostname" value={a.hostname} />
               {a.subcategory && <InfoRow label="Subcategoria" value={[a.subcategory.category?.name, a.subcategory.name].filter(Boolean).join(" / ")} />}
@@ -106,9 +106,9 @@ export function PreVisitaCard({ os }) {
   return (
     <SectionCard
       icon={ClipboardCheck}
-      title={<>OS pré-requisito <span className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLE[pv.status] ?? "bg-slate-100 text-slate-500"}`}>{STATUS_LABEL[pv.status] ?? pv.status}</span></>}
+      title={<>OS pré-requisito <span className={`ml-1 rounded-full px-2 py-0.5 text-micro font-medium ${STATUS_STYLE[pv.status] ?? "bg-slate-100 text-slate-500"}`}>{STATUS_LABEL[pv.status] ?? pv.status}</span></>}
       label="OS pré-requisito"
-      action={<Link to={`/painel/os/${pv.id}`} className="flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-400"><span className="font-mono">{pv.osNumber}</span><ExternalLink size={11} /></Link>}
+      action={<Link to={`/painel/os/${pv.id}`} className="flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-400"><span className="font-mono">{pv.osNumber}</span><ExternalLink size={12} /></Link>}
     >
       <div className="space-y-2">
         {pv.tipo && <InfoRow label="Tipo" value={pv.tipo.name} />}
@@ -148,8 +148,8 @@ export function PreVisitaStepper({ os }) {
                 <span className={`h-3 w-3 shrink-0 rounded-full transition-all ${dot}`} />
                 <div className="text-center">
                   <div className={`text-xs font-semibold ${isActive ? "text-slate-800 dark:text-gray-100" : "text-slate-500 dark:text-gray-400"}`}>{s.href ? <Link to={s.href} className="hover:underline">{s.label}</Link> : s.label}</div>
-                  <div className={`mt-0.5 text-[11px] font-medium ${tone[s.status] ?? ""}`}>{STATUS_LABEL[s.status] ?? s.status}</div>
-                  {s.href && <div className="font-mono text-[10px] text-slate-400 dark:text-gray-600">{s.osNumber}</div>}
+                  <div className={`mt-0.5 text-micro font-medium ${tone[s.status] ?? ""}`}>{STATUS_LABEL[s.status] ?? s.status}</div>
+                  {s.href && <div className="font-mono text-micro text-slate-400 dark:text-gray-600">{s.osNumber}</div>}
                 </div>
               </div>
               {i < stages.length - 1 && <span className={`mx-3 h-0.5 flex-1 rounded transition-colors ${done ? "bg-emerald-400" : "bg-slate-200 dark:bg-gray-700"}`} />}
@@ -159,7 +159,7 @@ export function PreVisitaStepper({ os }) {
       </div>
       {!done && (
         <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-          <AlertTriangle size={13} className="shrink-0" />
+          <AlertTriangle size={14} className="shrink-0" />
           <span>Esta OS só pode ser iniciada após a conclusão de <Link to={`/painel/os/${pv.id}`} className="font-semibold underline underline-offset-2">{pv.osNumber}</Link></span>
         </div>
       )}
@@ -186,10 +186,10 @@ export function ImagesCard({ os, isAdmin, uploading, onUpload, onOpen, onAskDele
             <div key={img.id} className="group relative aspect-video overflow-hidden rounded-lg bg-slate-100 dark:bg-gray-800">
               <img src={img.url} alt={img.originalName} onClick={() => onOpen(img)} className="h-full w-full cursor-pointer object-cover transition group-hover:brightness-90" />
               <div className="absolute inset-0 flex items-center justify-center gap-2 opacity-0 transition group-hover:opacity-100">
-                <button type="button" onClick={() => onOpen(img)} aria-label="Ampliar imagem" className="flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"><ZoomIn size={13} /></button>
-                {isAdmin && <button type="button" onClick={() => onAskDelete(img)} aria-label="Excluir imagem" className="flex h-7 w-7 items-center justify-center rounded-full bg-red-600/80 text-white transition hover:bg-red-600"><Trash2 size={13} /></button>}
+                <button type="button" onClick={() => onOpen(img)} aria-label="Ampliar imagem" className="flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"><ZoomIn size={14} /></button>
+                {isAdmin && <button type="button" onClick={() => onAskDelete(img)} aria-label="Excluir imagem" className="flex h-7 w-7 items-center justify-center rounded-full bg-red-600/80 text-white transition hover:bg-red-600"><Trash2 size={14} /></button>}
               </div>
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/50 to-transparent px-1.5 py-1"><p className="truncate text-[10px] text-white/80">{img.originalName}</p></div>
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/50 to-transparent px-1.5 py-1"><p className="truncate text-micro text-white/80">{img.originalName}</p></div>
             </div>
           ))}
         </div>
@@ -207,7 +207,7 @@ export function LinkedTicketsCard({ os, canEdit, onLink, onUnlink }) {
       action={canEdit && <LinkAction onClick={onLink}><Plus size={12} /> Vincular</LinkAction>}
     >
       {os.tickets.length === 0 ? <p className="text-sm text-slate-400 dark:text-gray-500">Nenhum chamado vinculado.</p> : (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-gray-700/60 dark:border-gray-700">
+        <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line">
           {os.tickets.map((t) => (
             <li key={t.id} className="flex items-center gap-3 px-3 py-2.5">
               <div className="min-w-0 flex-1">
@@ -217,7 +217,7 @@ export function LinkedTicketsCard({ os, canEdit, onLink, onUnlink }) {
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 <Link to={`/painel/chamado/${t.id}`} className="text-xs text-brand-600 hover:underline dark:text-brand-400">Ver</Link>
-                {canEdit && <button type="button" onClick={() => onUnlink(t.id)} title="Desvincular" aria-label={`Desvincular ${t.ticketNumber}`} className="ml-1 text-slate-400 transition hover:text-red-500"><Unlink size={13} /></button>}
+                {canEdit && <button type="button" onClick={() => onUnlink(t.id)} title="Desvincular" aria-label={`Desvincular ${t.ticketNumber}`} className="ml-1 text-slate-400 transition hover:text-red-500"><Unlink size={14} /></button>}
               </div>
             </li>
           ))}

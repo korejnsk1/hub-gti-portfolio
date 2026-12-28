@@ -41,11 +41,11 @@ export default function InventoryItemPage() {
           <Link to="/painel/inventario" className="flex items-center gap-1.5 text-sm text-slate-500 transition hover:text-slate-800 dark:text-gray-400 dark:hover:text-gray-100"><ArrowLeft size={14} /> Estoque</Link>
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"><Package size={16} /></span>
           <h1 className="min-w-0 truncate text-base font-semibold text-slate-900 dark:text-gray-100">{item.name}</h1>
-          <span className={`inline-flex items-center gap-1 text-xs font-medium ${active ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-gray-500"}`}><StatusIcon size={13} /> {active ? "Ativo" : "Inativo"}</span>
+          <span className={`inline-flex items-center gap-1 text-xs font-medium ${active ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-gray-500"}`}><StatusIcon size={14} /> {active ? "Ativo" : "Inativo"}</span>
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {usesUnits && <button type="button" onClick={() => setShowAdd(true)} className="btn-primary px-3 py-1.5 text-sm"><Plus size={14} /> Adicionar tombo</button>}
-            <button type="button" onClick={() => setShowEdit(true)} className="btn-secondary px-3 py-1.5 text-sm"><Edit2 size={14} /> Editar</button>
+            {usesUnits && <button type="button" onClick={() => setShowAdd(true)} className="btn-primary btn-sm text-sm"><Plus size={14} /> Adicionar tombo</button>}
+            <button type="button" onClick={() => setShowEdit(true)} className="btn-secondary btn-sm text-sm"><Edit2 size={14} /> Editar</button>
             {d.isAdmin && (
               <button type="button" onClick={() => setAskDeleteItem(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-1.5 text-sm font-medium text-red-600 transition hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-900/20"><Trash2 size={14} /> Excluir</button>
             )}

@@ -19,10 +19,10 @@ export default function PendingView({ reopened, unreadMsgs, onClearUnread, gtiQu
       {reopened.length > 0 && (
         <section className="space-y-3">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-gray-100">
-            <RotateCcw size={15} className="text-amber-500" />
+            <RotateCcw size={16} className="text-amber-500" />
             Chamados reabertos ({reopened.length})
           </h2>
-          <div className="card divide-y divide-slate-100 dark:divide-gray-700/60">
+          <div className="card divide-y divide-line-soft">
             {reopened.map((t) => (
               <TicketRow key={t.id} ticket={t} unreadMsgCount={unreadMsgs[t.id] || 0} onClearUnread={() => onClearUnread(t.id)} />
             ))}

@@ -48,7 +48,7 @@ function buildSteps(t) {
 const CIRCLE = {
   done: "border-brand-600 bg-brand-600 text-white",
   error: "border-red-500 bg-red-500 text-white",
-  todo: "border-slate-200 bg-white text-slate-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-600",
+  todo: "border-line bg-white text-slate-300 dark:bg-gray-800 dark:text-gray-600",
 };
 
 export default function StepTrail({ ticket }) {
@@ -83,10 +83,10 @@ export default function StepTrail({ ticket }) {
               className={`relative z-10 mx-auto flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors duration-300 motion-reduce:transition-none ${CIRCLE[st.state]} ${isFresh ? "animate-step-pop" : ""} ${isCurrent ? "animate-step-pulse" : ""}`}
               style={{ transitionDelay: delay, animationDelay: isFresh ? delay : undefined }}
             >
-              <Icon size={13} strokeWidth={3} />
+              <Icon size={14} strokeWidth={3} />
             </span>
-            <p className={`mt-1.5 px-0.5 text-[11px] font-medium leading-tight transition-colors duration-300 motion-reduce:transition-none sm:text-xs ${st.state === "todo" && !isCurrent ? "text-slate-400 dark:text-gray-500" : "text-slate-800 dark:text-gray-100"}`} style={{ transitionDelay: delay }}>{st.label}</p>
-            {st.time && <p key={st.time} className={`mt-0.5 text-[10px] leading-tight text-slate-400 dark:text-gray-500 ${isFresh ? "animate-fade-up" : ""}`} style={isFresh ? { animationDelay: "700ms" } : undefined}>{shortTime(st.time)}</p>}
+            <p className={`mt-1.5 px-0.5 text-micro font-medium leading-tight transition-colors duration-300 motion-reduce:transition-none sm:text-xs ${st.state === "todo" && !isCurrent ? "text-slate-400 dark:text-gray-500" : "text-slate-800 dark:text-gray-100"}`} style={{ transitionDelay: delay }}>{st.label}</p>
+            {st.time && <p key={st.time} className={`mt-0.5 text-micro leading-tight text-slate-400 dark:text-gray-500 ${isFresh ? "animate-fade-up" : ""}`} style={isFresh ? { animationDelay: "700ms" } : undefined}>{shortTime(st.time)}</p>}
           </li>
         );
       })}

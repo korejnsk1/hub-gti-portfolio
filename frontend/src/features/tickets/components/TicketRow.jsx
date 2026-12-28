@@ -32,7 +32,7 @@ export default function TicketRow({ ticket: t, unreadMsgCount = 0, onClearUnread
           <ApprovalBadge approvalStatus={t.approvalStatus} />
           <SlaChip ticket={t} />
           {unreadMsgCount > 0 && (
-            <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none animate-pulse">
+            <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-red-500 text-white text-micro font-bold leading-none animate-pulse">
               {unreadMsgCount > 9 ? "9+" : unreadMsgCount}
             </span>
           )}

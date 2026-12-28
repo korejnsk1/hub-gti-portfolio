@@ -44,7 +44,7 @@ export default function ForgotPasswordPage() {
     return (
       <AuthShell title="Solicitação enviada" subtitle="O suporte foi notificado." footer={BACK}>
         <div className="card space-y-4 p-6">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400"><CheckCircle2 size={22} /></span>
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400"><CheckCircle2 size={20} /></span>
           <p className="text-sm text-slate-600 dark:text-gray-300">
             Se o nome e o CPF conferirem com uma conta ativa, a equipe de suporte entrará em contato com as
             instruções para acessar sua conta.
@@ -77,7 +77,7 @@ export default function ForgotPasswordPage() {
         </Field>
         <Field id="fp-phone" label="Telefone para contato" error={form.phone && !isValidPhone(form.phone) && phoneDigits(form.phone).length >= 11 ? "Telefone inválido" : ""}>
           <div className="relative">
-            <Phone size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500" />
+            <Phone size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500" />
             <input
               id="fp-phone"
               type="tel"

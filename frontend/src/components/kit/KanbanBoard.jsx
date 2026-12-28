@@ -55,8 +55,8 @@ const toolBtn = (active) => `rounded-md p-1 transition-colors focus:outline-none
 function ColumnSearch({ col, view, onView, focus, onClose, searchBtn }) {
   const close = () => { onView({ query: "" }); onClose(); searchBtn.current?.focus(); };
   return (
-    <div className="mb-2 flex items-center gap-1 rounded-lg bg-white px-2 ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-brand-500 dark:bg-gray-800 dark:ring-gray-700">
-      <Search size={13} className="shrink-0 text-slate-400" aria-hidden="true" />
+    <div className="mb-2 flex items-center gap-1 rounded-lg bg-white px-2 ring-1 ring-line focus-within:ring-2 focus-within:ring-brand-500 dark:bg-gray-800">
+      <Search size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
       <input
         autoFocus={focus}
         value={view.query}
@@ -69,7 +69,7 @@ function ColumnSearch({ col, view, onView, focus, onClose, searchBtn }) {
       />
       {view.query && (
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={close} aria-label="Limpar busca da coluna" className="shrink-0 rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-gray-200">
-          <X size={13} />
+          <X size={14} />
         </button>
       )}
     </div>
@@ -100,12 +100,12 @@ function Column({ col, items, total = items.length, renderCard, emptyLabel, minC
       className={`flex ${minColWidth} flex-1 flex-col rounded-xl p-2 transition-[box-shadow,background-color,opacity] duration-150 ${fit ? "md:min-w-0" : ""} ${tone}`}
     >
       <header className={`flex items-center justify-between gap-2 px-1 pb-2 pt-1 ${dim}`}>
-        <h2 className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-gray-400">
+        <h2 className="flex min-w-0 items-center gap-1.5 text-micro font-semibold uppercase tracking-wide text-slate-600 dark:text-gray-400">
           <span className={`h-2 w-2 shrink-0 rounded-full ${col.dot ?? ""}`} style={col.dotColor ? { backgroundColor: col.dotColor } : undefined} />
           <span className="truncate" title={col.label}>{col.label}</span>
         </h2>
         <div className="flex shrink-0 items-center gap-0.5">
-          <span className="mr-0.5 text-[11px] font-medium text-slate-500 dark:text-gray-500" title={searching ? `${items.length} de ${total}` : undefined}>
+          <span className="mr-0.5 text-micro font-medium text-slate-500 dark:text-gray-500" title={searching ? `${items.length} de ${total}` : undefined}>
             {searching ? `${items.length}/${total}` : total}
           </span>
           {tools && (
@@ -127,7 +127,7 @@ function Column({ col, items, total = items.length, renderCard, emptyLabel, minC
                 aria-expanded={open || searching}
                 className={toolBtn(open || searching)}
               >
-                <Search size={13} />
+                <Search size={14} />
               </button>
             </>
           )}
@@ -137,7 +137,7 @@ function Column({ col, items, total = items.length, renderCard, emptyLabel, minC
         <ColumnSearch col={col} view={view} onView={onView} focus={open} onClose={() => setOpen(false)} searchBtn={searchBtn} />
       )}
       {drag && !isSource && !allowed && isOver && typeof verdict === "string" && (
-        <p role="status" className="mb-2 rounded-lg bg-amber-50 px-2 py-1.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{verdict}</p>
+        <p role="status" className="mb-2 rounded-lg bg-amber-50 px-2 py-1.5 text-micro font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">{verdict}</p>
       )}
       <div className={`${maxHeight} motion-stagger min-h-[60px] flex-1 space-y-2 overflow-y-auto ${dim}`}>
         {items.length === 0 ? (
@@ -167,7 +167,7 @@ function FloatingDropZone({ col, zones }) {
       className={`fixed bottom-4 left-1/2 z-50 flex h-14 w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm font-semibold shadow-card-md transition-colors duration-150 ${
         isOver
           ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/60 dark:text-brand-200"
-          : "border-slate-300 bg-white/95 text-slate-600 dark:border-gray-600 dark:bg-gray-900/95 dark:text-gray-300"
+          : "border-line-strong bg-white/95 text-slate-600 dark:bg-gray-900/95 dark:text-gray-300"
       }`}
     >
       <span className={`h-2 w-2 rounded-full ${col.dot ?? ""}`} style={col.dotColor ? { backgroundColor: col.dotColor } : undefined} />

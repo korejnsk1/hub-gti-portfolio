@@ -35,12 +35,12 @@ export default function AlertBalloon() {
       }`}
     >
       {/* Balão */}
-      <div className="relative rounded-2xl bg-white dark:bg-gray-900 border-l-4 border-l-amber-400 dark:border-l-amber-500 border border-amber-200 dark:border-amber-700/60 shadow-xl shadow-black/10 dark:shadow-black/40">
+      <div className="relative rounded-2xl bg-white dark:bg-gray-900 border border-amber-300 dark:border-amber-700/60 shadow-xl shadow-black/10 dark:shadow-black/40">
 
         {/* Cabeçalho */}
         <div className="flex items-center gap-2 px-4 pt-3.5 pb-2 border-b border-amber-100 dark:border-amber-700/30">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400">
-            <Megaphone size={13} />
+            <Megaphone size={14} />
           </span>
           <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wide">Comunicado</span>
           <button
@@ -48,7 +48,7 @@ export default function AlertBalloon() {
             className="ml-auto flex h-5 w-5 items-center justify-center rounded-md text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300 hover:bg-slate-100 dark:hover:bg-gray-700 transition"
             title="Fechar"
           >
-            <X size={11} />
+            <X size={12} />
           </button>
         </div>
 
@@ -61,7 +61,7 @@ export default function AlertBalloon() {
         <div className="px-4 pb-3.5">
           <button
             onClick={() => close(true)}
-            className="text-[11px] text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300 underline underline-offset-2 transition"
+            className="text-micro text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300 underline underline-offset-2 transition"
           >
             Não mostrar mais
           </button>

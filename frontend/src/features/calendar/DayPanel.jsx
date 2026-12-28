@@ -13,7 +13,7 @@ function EventRow({ ev, day, onOpen }) {
   const place = ev.kind === "os" ? ev.os.formData?.local : null;
   return (
     <li>
-      <button type="button" onClick={() => onOpen(ev)} className="flex w-full items-start gap-3 rounded-xl border border-slate-100 p-3 text-left transition hover:border-slate-200 hover:bg-slate-50 dark:border-gray-800 dark:hover:border-gray-700 dark:hover:bg-gray-800/60">
+      <button type="button" onClick={() => onOpen(ev)} className="flex w-full items-start gap-3 rounded-xl border border-line-soft p-3 text-left transition hover:border-slate-200 hover:bg-slate-50 dark:hover:border-gray-700 dark:hover:bg-gray-800/60">
         <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: ev.color }} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-slate-800 dark:text-gray-100">{ev.title}</span>
@@ -25,16 +25,16 @@ function EventRow({ ev, day, onOpen }) {
                 <span>{OS_STATUS_LABEL[ev.os.status] ?? ev.os.status}</span>
               </>
             ) : (
-              <span className="inline-flex items-center gap-1"><Bell size={10} /> Lembrete · {ev.reminder.isPublic ? "público" : "restrito"}</span>
+              <span className="inline-flex items-center gap-1"><Bell size={12} /> Lembrete · {ev.reminder.isPublic ? "público" : "restrito"}</span>
             )}
-            {time && <span className="inline-flex items-center gap-1"><Clock size={10} /> {time}</span>}
+            {time && <span className="inline-flex items-center gap-1"><Clock size={12} /> {time}</span>}
             {multi && <span>até {ev.endDate.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</span>}
-            {place && <span className="inline-flex min-w-0 items-center gap-1"><MapPin size={10} className="shrink-0" /><span className="truncate">{String(place).split("\n")[0]}</span></span>}
+            {place && <span className="inline-flex min-w-0 items-center gap-1"><MapPin size={12} className="shrink-0" /><span className="truncate">{String(place).split("\n")[0]}</span></span>}
           </span>
           {ev.kind === "os" && ev.os.tecnicos?.length > 0 && (
             <span className="mt-1.5 flex items-center gap-1.5">
               {ev.os.tecnicos.slice(0, 4).map((t) => <Avatar key={t.id} name={t.name} userId={t.id} size="sm" />)}
-              {ev.os.tecnicos.length > 4 && <span className="text-[10px] text-slate-400">+{ev.os.tecnicos.length - 4}</span>}
+              {ev.os.tecnicos.length > 4 && <span className="text-micro text-slate-400">+{ev.os.tecnicos.length - 4}</span>}
             </span>
           )}
         </span>
@@ -54,7 +54,7 @@ export default function DayPanel({ day, events, canCreate, onNewReminder, onOpen
           <p className="text-xs text-slate-400 dark:text-gray-500">{events.length === 0 ? "Sem eventos" : `${events.length} ${events.length === 1 ? "evento" : "eventos"}`}</p>
         </div>
         {canCreate && (
-          <button type="button" onClick={onNewReminder} title="Novo lembrete neste dia" className="btn-secondary shrink-0 gap-1 px-2.5 py-1.5 text-xs"><Plus size={13} /> Lembrete</button>
+          <button type="button" onClick={onNewReminder} title="Novo lembrete neste dia" className="btn-secondary btn-sm shrink-0 gap-1"><Plus size={14} /> Lembrete</button>
         )}
       </div>
 

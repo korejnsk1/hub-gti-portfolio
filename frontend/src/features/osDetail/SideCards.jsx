@@ -48,7 +48,7 @@ export function AuthorizationCard({ os, canEdit, onSetAuthorizer }) {
           <KV label="Decidido em">{os.authorizationDecidedAt && fmtDate(os.authorizationDecidedAt)}</KV>
           {os.authorizationStatus === "REJECTED" && os.authorizationNote && (
             <div className="flex items-start gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
-              <AlertTriangle size={13} className="mt-0.5 shrink-0" /> {os.authorizationNote}
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {os.authorizationNote}
             </div>
           )}
         </>
@@ -64,7 +64,7 @@ export function DeliveryTermCard({ os, user, canEdit, generatingTerm, onSetRecip
   if (os.deliveryTermStatus === "NOT_REQUIRED" && !canEdit) return null;
   const required = os.deliveryTermStatus !== "NOT_REQUIRED";
   const guest = !os.recipient && os.guestRecipientName;
-  const btn = "mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800";
+  const btn = "mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-line py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60 dark:text-gray-300 dark:hover:bg-gray-800";
   return (
     <SectionCard
       compact
@@ -86,7 +86,7 @@ export function DeliveryTermCard({ os, user, canEdit, generatingTerm, onSetRecip
           <KV label="Aceito em">{os.deliveryTermDecidedAt && fmtDate(os.deliveryTermDecidedAt)}</KV>
           {os.deliveryTermStatus === "APPROVED" && os.deliveryPhotoUrl && (
             <button type="button" onClick={() => onOpenPhoto({ url: os.deliveryPhotoUrl, originalName: "Foto do recebimento" })} className="mt-1.5 block w-full">
-              <img src={os.deliveryPhotoUrl} alt="Foto do recebimento" className="max-h-40 w-full rounded-lg border border-slate-200 object-cover transition hover:opacity-90 dark:border-gray-700" />
+              <img src={os.deliveryPhotoUrl} alt="Foto do recebimento" className="max-h-40 w-full rounded-lg border border-line object-cover transition hover:opacity-90" />
             </button>
           )}
           {os.tipo?.name === "Entrega" && os.deliveryTermStatus === "APPROVED" && os.recipient && !os.guestRecipientName && (
@@ -121,12 +121,12 @@ export function TeamCard({ os, techs, canEdit, onAdd, onRemove }) {
               <Avatar name={t.name} userId={t.id} size="md" />
               <span className="truncate text-sm font-medium text-slate-800 dark:text-gray-100">{t.name}</span>
             </span>
-            {canEdit && <button type="button" onClick={() => onRemove(t.id)} title="Remover da equipe" aria-label={`Remover ${t.name}`} className="shrink-0 text-slate-400 transition hover:text-red-500"><Trash2 size={13} /></button>}
+            {canEdit && <button type="button" onClick={() => onRemove(t.id)} title="Remover da equipe" aria-label={`Remover ${t.name}`} className="shrink-0 text-slate-400 transition hover:text-red-500"><Trash2 size={14} /></button>}
           </li>
         ))}
       </ul>
       {canEdit && available.length > 0 && (
-        <select defaultValue="" aria-label="Adicionar técnico" onChange={(e) => { if (e.target.value) { onAdd(Number(e.target.value)); e.target.value = ""; } }} className="field-input w-full py-1.5 text-xs">
+        <select defaultValue="" aria-label="Adicionar técnico" onChange={(e) => { if (e.target.value) { onAdd(Number(e.target.value)); e.target.value = ""; } }} className="field-input field-sm w-full text-xs">
           <option value="">+ Adicionar técnico</option>
           {available.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
@@ -139,7 +139,7 @@ export function HistoryCard({ os }) {
   if (!os.history?.length) return null;
   return (
     <SectionCard compact icon={Clock} title="Histórico">
-      <ol className="space-y-2.5 border-l border-slate-200 pl-3 dark:border-gray-700">
+      <ol className="space-y-2.5 border-l border-line pl-3">
         {os.history.map((h) => (
           <li key={h.id} className="text-xs">
             <div className="flex flex-wrap items-center gap-1.5">

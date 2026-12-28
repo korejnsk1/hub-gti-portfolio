@@ -43,7 +43,7 @@ export default function LinkTicketModal({ onLink, onClose }) {
         />
         {searching && <div className="flex justify-center py-4"><Spinner className="h-5 w-5" /></div>}
         {results.length > 0 && (
-          <div className="divide-y divide-slate-100 dark:divide-gray-700/60 max-h-64 overflow-y-auto rounded-xl border border-slate-200 dark:border-gray-700">
+          <div className="divide-y divide-line-soft max-h-64 overflow-y-auto rounded-xl border border-line">
             {results.map((t) => (
               <button
                 key={t.id} onClick={() => onLink(t.id)}
@@ -60,7 +60,7 @@ export default function LinkTicketModal({ onLink, onClose }) {
           </div>
         )}
         <div className="flex justify-end">
-          <button onClick={onClose} className="btn-secondary text-sm py-2 px-4">Fechar</button>
+          <button onClick={onClose} className="btn-secondary btn-md">Fechar</button>
         </div>
       </div>
     </div>

@@ -19,7 +19,7 @@ export default function OsPendingView({ items }) {
   return (
     <section className="space-y-3">
       <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-100">OS aguardando alguém ({items.length})</h2>
-      <div className="card divide-y divide-slate-100 dark:divide-gray-700/60">
+      <div className="card divide-y divide-line-soft">
         {items.map(({ os, blockers }) => (
           <OsRow key={os.id} os={os} extra={blockers.map((b) => <Tag key={b.key}>{b.label}</Tag>)} />
         ))}

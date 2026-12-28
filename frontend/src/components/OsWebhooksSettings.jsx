@@ -8,7 +8,7 @@ const EMPTY = { label: "", url: "", method: "POST", openInBrowser: false };
 
 function MethodBadge({ method }) {
   return (
-    <span className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+    <span className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-micro font-bold ${
       method === "GET"
         ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
         : "bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300"
@@ -20,12 +20,12 @@ function MethodBadge({ method }) {
 
 function ExampleBlock({ title, note, children }) {
   return (
-    <details className="group rounded-xl border border-slate-200 dark:border-gray-700">
+    <details className="group rounded-xl border border-line">
       <summary className="flex cursor-pointer select-none list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-slate-700 dark:text-gray-200 [&::-webkit-details-marker]:hidden">
         {title}
-        <ChevronDown size={15} className="text-slate-400 transition-transform group-open:rotate-180" />
+        <ChevronDown size={16} className="text-slate-400 transition-transform group-open:rotate-180" />
       </summary>
-      <div className="border-t border-slate-200 dark:border-gray-700">
+      <div className="border-t border-line">
         <p className="px-3 pt-2 text-xs text-slate-400 dark:text-gray-500">{note}</p>
         <pre className="max-h-96 overflow-auto p-3 text-xs leading-relaxed text-slate-700 dark:text-gray-300">
           {children}
@@ -102,7 +102,7 @@ function WebhookForm({ initial, onSave, onCancel }) {
       </div>
 
       {method === "GET" && (
-        <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800/60 px-3 py-2.5">
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-white dark:bg-gray-800/60 px-3 py-2.5">
           <input
             type="checkbox"
             className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
@@ -122,11 +122,11 @@ function WebhookForm({ initial, onSave, onCancel }) {
       {err && <p className="text-sm text-red-600 dark:text-red-400">{err}</p>}
 
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} disabled={saving} className="btn-secondary text-sm py-2 px-4">
+        <button type="button" onClick={onCancel} disabled={saving} className="btn-secondary btn-md">
           Cancelar
         </button>
-        <button type="submit" disabled={saving || !label.trim() || !url.trim()} className="btn-primary text-sm py-2 px-4">
-          {saving ? <Spinner className="h-4 w-4" /> : <Check size={15} />}
+        <button type="submit" disabled={saving || !label.trim() || !url.trim()} className="btn-primary btn-md">
+          {saving ? <Spinner className="h-4 w-4" /> : <Check size={16} />}
           Salvar
         </button>
       </div>
@@ -185,9 +185,9 @@ export default function OsWebhooksSettings() {
   if (loadErr) {
     return (
       <div className="card p-8 flex flex-col items-center gap-3 text-center">
-        <AlertTriangle size={24} className="text-red-400" />
+        <AlertTriangle size={20} className="text-red-400" />
         <p className="text-sm text-slate-600 dark:text-gray-400">Não foi possível carregar os webhooks.</p>
-        <button type="button" onClick={load} className="btn-secondary text-sm py-2 px-4">Tentar novamente</button>
+        <button type="button" onClick={load} className="btn-secondary btn-md">Tentar novamente</button>
       </div>
     );
   }
@@ -220,9 +220,9 @@ export default function OsWebhooksSettings() {
             type="button"
             onClick={() => { setEditingId("new"); setDeletingId(null); }}
             disabled={busy}
-            className="btn-primary text-sm py-2 px-4 shrink-0"
+            className="btn-primary btn-md shrink-0"
           >
-            <Plus size={15} />
+            <Plus size={16} />
             Adicionar webhook
           </button>
         </div>
@@ -233,8 +233,8 @@ export default function OsWebhooksSettings() {
 
         {webhooks.length === 0 ? (
           editingId !== "new" && (
-            <div className="rounded-xl border border-dashed border-slate-200 dark:border-gray-700 px-4 py-8 text-center">
-              <Webhook size={24} className="mx-auto text-slate-300 dark:text-gray-600 mb-2" />
+            <div className="rounded-xl border border-dashed border-line px-4 py-8 text-center">
+              <Webhook size={20} className="mx-auto text-slate-300 dark:text-gray-600 mb-2" />
               <p className="text-sm font-medium text-slate-600 dark:text-gray-400">Nenhum webhook configurado</p>
               <p className="text-xs text-slate-400 dark:text-gray-500 mt-1">
                 Os botões adicionados aqui aparecem na barra de ações de cada OS.
@@ -242,7 +242,7 @@ export default function OsWebhooksSettings() {
             </div>
           )
         ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-gray-800">
+          <ul className="divide-y divide-line-soft">
             {webhooks.map((w) => (
               <li key={w.id} className="py-3 first:pt-0 last:pb-0">
                 {editingId === w.id ? (
@@ -250,14 +250,14 @@ export default function OsWebhooksSettings() {
                 ) : (
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     {/* Prévia de como o botão aparece na OS */}
-                    <span className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-gray-200">
+                    <span className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-line bg-white dark:bg-gray-800 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-gray-200">
                       {w.openInBrowser ? <ExternalLink size={14} className="shrink-0" /> : <Webhook size={14} className="shrink-0" />}
                       <span className="truncate">{w.label}</span>
                     </span>
                     <span className="flex min-w-0 flex-1 basis-40 items-center gap-2">
                       <MethodBadge method={w.method} />
                       {w.openInBrowser && (
-                        <span className="shrink-0 rounded-md bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                        <span className="shrink-0 rounded-md bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 text-micro font-semibold text-amber-700 dark:text-amber-300">
                           abre a página
                         </span>
                       )}
@@ -273,7 +273,7 @@ export default function OsWebhooksSettings() {
                           type="button"
                           onClick={() => setDeletingId(null)}
                           disabled={removing}
-                          className="btn-secondary text-xs py-1.5 px-3"
+                          className="btn-secondary btn-sm"
                         >
                           Cancelar
                         </button>
@@ -296,7 +296,7 @@ export default function OsWebhooksSettings() {
                           disabled={busy}
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 dark:text-gray-500 hover:text-slate-700 dark:hover:text-gray-200 hover:bg-slate-100 dark:hover:bg-gray-800 transition disabled:opacity-40"
                         >
-                          <Pencil size={15} />
+                          <Pencil size={16} />
                         </button>
                         <button
                           type="button"
@@ -305,7 +305,7 @@ export default function OsWebhooksSettings() {
                           disabled={busy}
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition disabled:opacity-40"
                         >
-                          <Trash2 size={15} />
+                          <Trash2 size={16} />
                         </button>
                       </div>
                     )}
@@ -339,7 +339,7 @@ export default function OsWebhooksSettings() {
         {campos.map((g) => (
           <div key={g.grupo}>
             <h3 className="text-xs font-semibold text-slate-500 dark:text-gray-400 mb-1.5">{g.grupo}</h3>
-            <dl className="rounded-xl border border-slate-100 dark:border-gray-800 divide-y divide-slate-100 dark:divide-gray-800">
+            <dl className="rounded-xl border border-line-soft divide-y divide-line-soft">
               {g.campos.map((c) => (
                 <div key={c.campo} className="grid gap-0.5 px-3 py-2 sm:grid-cols-[minmax(0,15rem)_1fr] sm:gap-3">
                   <dt className="font-mono text-xs text-brand-700 dark:text-brand-300 break-words">{c.campo}</dt>

@@ -10,7 +10,7 @@ export default function Segmented({ options, value, onChange, className = "" }) 
           role="tab"
           aria-selected={value === o.key}
           onClick={() => onChange(o.key)}
-          className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+          className={`h-7 rounded-md px-3 text-xs font-medium transition ${
             value === o.key
               ? "bg-white text-brand-700 shadow-sm dark:bg-gray-700 dark:text-brand-300"
               : "text-slate-500 hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200"

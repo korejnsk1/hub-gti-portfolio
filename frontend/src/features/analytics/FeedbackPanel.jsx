@@ -20,7 +20,7 @@ function Stars({ avg }) {
   return (
     <div className="flex gap-0.5">
       {[1, 2, 3, 4, 5].map((n) => (
-        <Star key={n} size={11} className={n <= Math.round(avg) ? "fill-amber-400 text-amber-400" : "text-slate-200 dark:text-gray-700"} />
+        <Star key={n} size={12} className={n <= Math.round(avg) ? "fill-amber-400 text-amber-400" : "text-slate-200 dark:text-gray-700"} />
       ))}
     </div>
   );
@@ -30,7 +30,7 @@ function Rating({ value }) {
   return (
     <span className="flex shrink-0 items-center gap-1">
       <span className={`text-sm font-bold tabular-nums ${ratingColor(value)}`}>{value.toFixed(1)}</span>
-      <Star size={13} className="fill-amber-400 text-amber-400" />
+      <Star size={14} className="fill-amber-400 text-amber-400" />
     </span>
   );
 }
@@ -90,7 +90,7 @@ function Toolbar({ f }) {
         </>
       )}
       {!f.annual && (
-        <button type="button" onClick={f.exportPdf} disabled={f.pdfBusy} className="btn-secondary ml-auto inline-flex items-center gap-2 px-3.5 py-2 text-sm disabled:opacity-50">
+        <button type="button" onClick={f.exportPdf} disabled={f.pdfBusy} className="btn-secondary btn-md ml-auto inline-flex items-center gap-2 disabled:opacity-50">
           {f.pdfBusy ? <Spinner className="h-3.5 w-3.5" /> : <FileText size={14} />} Exportar avaliações (PDF)
         </button>
       )}
@@ -202,7 +202,7 @@ function Summary({ summary }) {
         <div className="text-xs text-slate-500 dark:text-gray-400">Média</div>
         <div className="mt-1 flex items-center gap-1.5">
           <span className="text-2xl font-semibold tabular-nums text-slate-900 dark:text-gray-100">{summary.avgRating.toFixed(1)}</span>
-          <Star size={18} className="fill-amber-400 text-amber-400" />
+          <Star size={20} className="fill-amber-400 text-amber-400" />
         </div>
       </div>
       <div className="card col-span-2 p-4">
@@ -230,7 +230,7 @@ function RankList({ title, rows, keyProp, nameProp }) {
   return (
     <Section title={title}>
       {rows.length === 0 ? <Empty>Sem dados no período</Empty> : (
-        <ul className="divide-y divide-slate-100 dark:divide-gray-700/60">
+        <ul className="divide-y divide-line-soft">
           {rows.map((r) => (
             <li key={r[keyProp]} className="flex items-center gap-3 py-2.5">
               <div className="min-w-0 flex-1">
@@ -276,7 +276,7 @@ function MonthlyView({ f }) {
 
       <div className="flex items-center justify-end gap-2">
         <label htmlFor="rank-sort" className="text-xs text-slate-500 dark:text-gray-400">Ordenar por</label>
-        <select id="rank-sort" value={f.rankSort} onChange={(e) => f.setRankSort(e.target.value)} className="field-input w-44 py-1.5 text-xs">
+        <select id="rank-sort" value={f.rankSort} onChange={(e) => f.setRankSort(e.target.value)} className="field-input field-sm w-44 text-xs">
           <option value="rating_desc">Maior nota</option>
           <option value="rating_asc">Menor nota</option>
           <option value="total_desc">Mais avaliações</option>
@@ -294,7 +294,7 @@ function MonthlyView({ f }) {
         {(d.byNucleo || []).length === 0 ? <Empty>Sem dados no período</Empty> : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {sorted(d.byNucleo, "nucleo").map((r) => (
-              <div key={r.nucleo} className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-3 dark:border-gray-800">
+              <div key={r.nucleo} className="flex items-center justify-between rounded-xl border border-line-soft px-4 py-3">
                 <div>
                   <p className="text-sm font-semibold text-slate-700 dark:text-gray-200">{r.nucleo}</p>
                   <p className="text-xs text-slate-400 dark:text-gray-500">{r.total} aval.</p>
@@ -327,18 +327,18 @@ function Comments({ f }) {
         </h3>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={f.searchInput}
               onChange={(e) => f.setSearchInput(e.target.value)}
               placeholder="Buscar no comentário..."
               aria-label="Buscar no comentário"
-              className="field-input w-52 py-1.5 pl-8 pr-7 text-xs"
+              className="field-input field-sm w-52 pl-8 pr-7 text-xs"
             />
             {f.searchInput && (
               <button type="button" aria-label="Limpar busca" onClick={() => f.setSearchInput("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-gray-300">
-                <X size={13} />
+                <X size={14} />
               </button>
             )}
           </div>
@@ -346,13 +346,13 @@ function Comments({ f }) {
             aria-label="Filtrar por nota"
             value={f.ratingFilter ?? ""}
             onChange={(e) => { const v = e.target.value; f.setRatingFilter(v === "" ? null : v === "neg" ? "neg" : Number(v)); }}
-            className="field-input w-36 py-1.5 text-xs"
+            className="field-input field-sm w-36 text-xs"
           >
             <option value="">Todas as notas</option>
             {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n}★</option>)}
             <option value="neg">≤2★ negativas</option>
           </select>
-          <select aria-label="Ordenar comentários" value={f.sort} onChange={(e) => f.setSort(e.target.value)} className="field-input w-40 py-1.5 text-xs">
+          <select aria-label="Ordenar comentários" value={f.sort} onChange={(e) => f.setSort(e.target.value)} className="field-input field-sm w-40 text-xs">
             <option value="recent">Mais recentes</option>
             <option value="oldest">Mais antigas</option>
             <option value="rating_desc">Maior nota</option>
@@ -389,7 +389,7 @@ export default function FeedbackPanel({ f }) {
 
       {!f.annual && !f.loading && f.negCount > 0 && (
         <button type="button" onClick={f.showNegative} className="flex w-full items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-left transition hover:bg-red-100 dark:border-red-900/50 dark:bg-red-900/20 dark:hover:bg-red-900/30">
-          <AlertTriangle size={18} className="shrink-0 text-red-600 dark:text-red-400" />
+          <AlertTriangle size={20} className="shrink-0 text-red-600 dark:text-red-400" />
           <span className="text-sm text-red-700 dark:text-red-300">
             <strong>{f.negCount}</strong> avaliaç{f.negCount > 1 ? "ões" : "ão"} negativa{f.negCount > 1 ? "s" : ""} (≤ 2★) no período — clique para ver os comentários
           </span>

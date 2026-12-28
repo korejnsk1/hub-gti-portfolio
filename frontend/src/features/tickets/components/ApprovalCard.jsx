@@ -11,7 +11,7 @@ export default function ApprovalCard({ ticket, onApprove, onReject, acting }) {
         {/* Ícone + info principal */}
         <div className="flex items-start gap-3 flex-1 min-w-0">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
-            <ShieldCheck size={18} />
+            <ShieldCheck size={20} />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -21,7 +21,7 @@ export default function ApprovalCard({ ticket, onApprove, onReject, acting }) {
             <p className="font-semibold text-slate-900 dark:text-gray-100 text-sm mt-0.5">{ticket.requesterName}</p>
             <p className="text-xs text-slate-500 dark:text-gray-400">{ticket.department} · {ticket.category?.name} → {ticket.subcategory?.name}</p>
             <p className="text-xs text-slate-400 dark:text-gray-500 mt-0.5">
-              <Clock size={10} className="inline mr-1" />
+              <Clock size={12} className="inline mr-1" />
               {new Date(ticket.openedAt).toLocaleString("pt-BR")}
             </p>
           </div>
@@ -34,14 +34,14 @@ export default function ApprovalCard({ ticket, onApprove, onReject, acting }) {
             disabled={acting}
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 text-xs font-semibold transition disabled:opacity-50"
           >
-            <ThumbsUp size={13} /> Aprovar
+            <ThumbsUp size={14} /> Aprovar
           </button>
           <button
             onClick={onReject}
             disabled={acting}
             className="inline-flex items-center gap-1.5 rounded-xl bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/40 text-red-700 dark:text-red-400 ring-1 ring-red-200 dark:ring-red-800 px-3 py-2 text-xs font-semibold transition disabled:opacity-50"
           >
-            <ThumbsDown size={13} /> Reprovar
+            <ThumbsDown size={14} /> Reprovar
           </button>
         </div>
       </div>
@@ -57,7 +57,7 @@ export default function ApprovalCard({ ticket, onApprove, onReject, acting }) {
           </button>
           {expanded && (
             <div className="px-5 pb-4">
-              <div className="rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-4 py-3">
+              <div className="rounded-xl bg-slate-50 dark:bg-gray-800 border border-line px-4 py-3">
                 <p className="text-xs font-medium text-slate-500 dark:text-gray-400 mb-1">Dados informados pelo solicitante</p>
                 <p className="text-sm text-slate-700 dark:text-gray-200 whitespace-pre-wrap"><Linkify text={ticket.freeTextDescription} /></p>
               </div>

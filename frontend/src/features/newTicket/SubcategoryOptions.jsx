@@ -31,19 +31,19 @@ export default function SubcategoryOptions({ t }) {
             <label className={`flex cursor-pointer items-center gap-3 border p-3.5 transition ${
               selected
                 ? `border-brand-500 bg-brand-50 ring-1 ring-brand-500/30 dark:bg-brand-900/20 ${hasExtra ? "rounded-t-xl" : "rounded-xl"}`
-                : "rounded-xl border-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:border-gray-700 dark:hover:border-gray-600 dark:hover:bg-gray-800"
+                : "rounded-xl border-line hover:border-slate-300 hover:bg-slate-50 dark:hover:border-gray-600 dark:hover:bg-gray-800"
             }`}>
-              <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition ${selected ? "border-brand-600 bg-brand-600" : "border-slate-300 dark:border-gray-600"}`}>
+              <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition ${selected ? "border-brand-600 bg-brand-600" : "border-line-strong"}`}>
                 {selected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
               </span>
               <input type="radio" name="sub" className="sr-only" checked={selected} onChange={() => t.selectSub(s.id)} />
               <div className="min-w-0 flex-1">
                 <span className="text-sm text-slate-700 dark:text-gray-200">{s.name}</span>
                 {s.requiresApproval && !s.linkedOsTypeId && (
-                  <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700 ring-1 ring-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:ring-amber-700"><ShieldCheck size={9} /> Requer aprovação</span>
+                  <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700 ring-1 ring-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:ring-amber-700"><ShieldCheck size={12} /> Requer aprovação</span>
                 )}
                 {s.linkedOsTypeId && (
-                  <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-700 ring-1 ring-violet-200 dark:bg-violet-900/20 dark:text-violet-400 dark:ring-violet-700"><ShieldCheck size={9} /> Evento · Aprovação Setor + GTI</span>
+                  <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-700 ring-1 ring-violet-200 dark:bg-violet-900/20 dark:text-violet-400 dark:ring-violet-700"><ShieldCheck size={12} /> Evento · Aprovação Setor + GTI</span>
                 )}
               </div>
               {hasExtra && <ChevronDown size={16} className="shrink-0 text-brand-500 dark:text-brand-400" />}

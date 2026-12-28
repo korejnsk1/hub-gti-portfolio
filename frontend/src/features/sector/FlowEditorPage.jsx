@@ -151,9 +151,9 @@ export default function FlowEditorPage({ embedded = false, onChanged }) {
           </div>
           {editable && (
             <div className="flex flex-wrap items-center gap-2">
-              {server.hasDefault && server.customized && <button type="button" onClick={restore} disabled={saving} className="btn-secondary px-3.5 py-2 text-sm"><RotateCcw size={14} /> Restaurar padrão</button>}
-              {tab === "settings" && <button type="button" onClick={add} disabled={saving || draft.length >= MAX_STATUSES} className="btn-secondary px-3.5 py-2 text-sm"><Plus size={14} /> Novo status</button>}
-              <button type="button" onClick={save} disabled={!dirty || saving} className="btn-primary px-4 py-2 text-sm">{saving ? <Spinner className="h-4 w-4 !text-white" /> : <Save size={14} />} Salvar alterações</button>
+              {server.hasDefault && server.customized && <button type="button" onClick={restore} disabled={saving} className="btn-secondary btn-md"><RotateCcw size={14} /> Restaurar padrão</button>}
+              {tab === "settings" && <button type="button" onClick={add} disabled={saving || draft.length >= MAX_STATUSES} className="btn-secondary btn-md"><Plus size={14} /> Novo status</button>}
+              <button type="button" onClick={save} disabled={!dirty || saving} className="btn-primary btn-md">{saving ? <Spinner className="h-4 w-4 !text-white" /> : <Save size={14} />} Salvar alterações</button>
             </div>
           )}
         </div>
@@ -162,23 +162,23 @@ export default function FlowEditorPage({ embedded = false, onChanged }) {
 
         {!editable && (
           <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-300">
-            <Info size={15} className="mt-0.5 shrink-0" /> <span>Somente leitura: o fluxo é alterado pelo gestor do módulo (chefe do departamento) ou pelo administrador. A prévia funciona normalmente.</span>
+            <Info size={16} className="mt-0.5 shrink-0" /> <span>Somente leitura: o fluxo é alterado pelo gestor do módulo (chefe do departamento) ou pelo administrador. A prévia funciona normalmente.</span>
           </div>
         )}
         {dirty && editable && (
           <div role="status" className="flex items-start gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-800 dark:bg-brand-900/20 dark:text-brand-200">
-            <Info size={15} className="mt-0.5 shrink-0" /> <span>Há alterações não salvas.</span>
+            <Info size={16} className="mt-0.5 shrink-0" /> <span>Há alterações não salvas.</span>
           </div>
         )}
         {dirty && problems.length > 0 && errors.length === 0 && (
           <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-300">
-            <div className="mb-1 flex items-center gap-2 font-medium"><AlertTriangle size={15} /> O fluxo ainda não pode ser salvo</div>
+            <div className="mb-1 flex items-center gap-2 font-medium"><AlertTriangle size={16} /> O fluxo ainda não pode ser salvo</div>
             <ul className="list-disc space-y-0.5 pl-6">{problems.map((e) => <li key={e}>{e}</li>)}</ul>
           </div>
         )}
         {errors.length > 0 && (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
-            <div className="mb-1 flex items-center gap-2 font-medium"><AlertTriangle size={15} /> Não foi possível salvar o fluxo</div>
+            <div className="mb-1 flex items-center gap-2 font-medium"><AlertTriangle size={16} /> Não foi possível salvar o fluxo</div>
             <ul className="list-disc space-y-0.5 pl-6">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
           </div>
         )}

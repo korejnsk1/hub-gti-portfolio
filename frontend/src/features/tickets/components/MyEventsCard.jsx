@@ -28,7 +28,7 @@ export default function MyEventsCard() {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <CalendarDays size={15} className="text-brand-500" />
+          <CalendarDays size={16} className="text-brand-500" />
           <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-100">
             Meus eventos{events.length > 0 ? ` (${events.length})` : ""}
           </h2>
@@ -43,7 +43,7 @@ export default function MyEventsCard() {
           Nenhum evento atribuído nos próximos dias
         </div>
       ) : (
-        <div className="card divide-y divide-slate-100 dark:divide-gray-700/60">
+        <div className="card divide-y divide-line-soft">
           {events.map((ev) => (
             <Link
               key={ev.id}
@@ -56,7 +56,7 @@ export default function MyEventsCard() {
                 <p className="text-xs text-slate-400 dark:text-gray-500 mt-0.5">{fmtEventRange(ev.eventDate, ev.eventEndDate)}</p>
               </div>
               <OsStatusBadge status={ev.status} />
-              <ChevronRight size={15} className="text-slate-300 dark:text-gray-600 shrink-0" />
+              <ChevronRight size={16} className="text-slate-300 dark:text-gray-600 shrink-0" />
             </Link>
           ))}
         </div>

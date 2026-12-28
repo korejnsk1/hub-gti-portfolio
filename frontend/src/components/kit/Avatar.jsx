@@ -21,8 +21,8 @@ const TONES = [
 ];
 
 const SIZES = {
-  sm: "h-5 w-5 text-[9px]",
-  md: "h-6 w-6 text-[10px]",
+  sm: "h-5 w-5 text-micro",
+  md: "h-6 w-6 text-micro",
   lg: "h-8 w-8 text-xs",
   xl: "h-9 w-9 text-xs",
   "2xl": "h-20 w-20 text-2xl",

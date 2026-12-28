@@ -59,7 +59,7 @@ function PauseDialog({ worker, self, onConfirm, onClose }) {
                 className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition ${
                   reason === r.code
                     ? "border-brand-500 bg-brand-50 font-medium text-brand-800 dark:border-brand-400 dark:bg-brand-900/30 dark:text-brand-200"
-                    : "border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                    : "border-line text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:text-gray-200 dark:hover:bg-gray-800"
                 }`}
               >
                 <input type="radio" name="pause-reason" value={r.code} checked={reason === r.code} onChange={() => setReason(r.code)} className="accent-brand-600" />
@@ -81,13 +81,13 @@ function PauseDialog({ worker, self, onConfirm, onClose }) {
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="btn-secondary px-4 py-2 text-sm">Voltar</button>
+          <button type="button" onClick={onClose} className="btn-secondary btn-md">Voltar</button>
           <button
             type="button" onClick={confirm} disabled={saving || !ready}
             title={!reason ? "Escolha o motivo da pausa" : !ready ? "Descreva o motivo" : undefined}
             className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${self ? "bg-brand-600 hover:bg-brand-700" : "bg-red-600 hover:bg-red-700"}`}
           >
-            {saving ? <Spinner className="h-4 w-4" /> : self ? <Pause size={13} /> : <Square size={13} />} {self ? "Pausar trabalho" : "Parar trabalho"}
+            {saving ? <Spinner className="h-4 w-4" /> : self ? <Pause size={14} /> : <Square size={14} />} {self ? "Pausar trabalho" : "Parar trabalho"}
           </button>
         </div>
       </div>
@@ -108,7 +108,7 @@ function TechBars({ byTech }) {
               <Avatar name={t.user.name} userId={t.user.id} size="sm" />
               <span className="truncate font-medium">{t.user.name}</span>
               {t.active && (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-px text-[10.5px] font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-px text-micro font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" /> agora
                 </span>
               )}
@@ -211,7 +211,7 @@ export default function WorkTimeCard({ os, user, myWork, issue, onStart, onStop 
             <p className="text-slate-600 dark:text-gray-300">{finished ? "OS finalizada: a contagem está encerrada." : "Ninguém está trabalhando nesta OS agora."}</p>
             {!finished && lastPause?.pauseReason && (
               <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-400">
-                <Pause size={11} className="mr-1 inline -translate-y-px" aria-hidden="true" />
+                <Pause size={12} className="mr-1 inline -translate-y-px" aria-hidden="true" />
                 {lastPause.endReason === "ADMIN" ? `Trabalho de ${firstName(lastPause.user.name)} parado` : `Pausada por ${firstName(lastPause.user.name)}`} em {fmtWhen(lastPause.endedAt)}:{" "}
                 <span className="font-medium text-slate-700 dark:text-gray-200">{PAUSE_REASON_LABEL[lastPause.pauseReason] ?? lastPause.pauseReason}</span>
                 {lastPause.endNote && <> · “{lastPause.endNote}”</>}
@@ -223,22 +223,22 @@ export default function WorkTimeCard({ os, user, myWork, issue, onStart, onStop 
         {!finished && canWork && (
           <div className="flex shrink-0 gap-2">
             {mineHere && (
-              <button type="button" onClick={() => setAskStop(true)} className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-sm">
-                <Pause size={13} /> Pausar trabalho
+              <button type="button" onClick={() => setAskStop(true)} className="btn-secondary btn-sm inline-flex items-center gap-1.5 text-sm">
+                <Pause size={14} /> Pausar trabalho
               </button>
             )}
             {active && !mineHere && isAdmin && (
               <button type="button" onClick={() => setAskStop(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-900/20">
-                <Square size={13} /> Parar trabalho de {firstName(active.user.name)}
+                <Square size={14} /> Parar trabalho de {firstName(active.user.name)}
               </button>
             )}
             {!active && (
               <button
                 type="button" disabled={busy || !!elsewhere} onClick={() => run(onStart)}
                 title={elsewhere ? `Você já está trabalhando na ${elsewhere.osNumber}` : os.status === "ABERTA" ? "Assumir também coloca a OS em andamento" : undefined}
-                className="btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn-primary btn-sm inline-flex items-center gap-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {busy ? <Spinner className="h-3.5 w-3.5" /> : <Play size={13} />} Assumir
+                {busy ? <Spinner className="h-3.5 w-3.5" /> : <Play size={14} />} Assumir
               </button>
             )}
           </div>
@@ -248,7 +248,7 @@ export default function WorkTimeCard({ os, user, myWork, issue, onStart, onStop 
       {/* Trava: já estou em outra OS (antes de clicar) ou o servidor recusou (outra pessoa assumiu primeiro) */}
       {!finished && !active && elsewhere && (
         <p role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-300">
-          <Info size={15} className="mt-0.5 shrink-0" />
+          <Info size={16} className="mt-0.5 shrink-0" />
           <span>
             Você já está trabalhando na{" "}
             <Link to={`/painel/os/${elsewhere.osId}`} className="font-semibold underline">{elsewhere.osNumber}</Link>.
@@ -258,7 +258,7 @@ export default function WorkTimeCard({ os, user, myWork, issue, onStart, onStop 
       )}
       {issue && !(issue.code === "USER_BUSY" && elsewhere) && (
         <p role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-300">
-          <Info size={15} className="mt-0.5 shrink-0" />
+          <Info size={16} className="mt-0.5 shrink-0" />
           <span>
             {issue.error}
             {issue.activeOs && <> <Link to={`/painel/os/${issue.activeOs.id}`} className="font-semibold underline">Abrir {issue.activeOs.osNumber}</Link></>}
@@ -267,7 +267,7 @@ export default function WorkTimeCard({ os, user, myWork, issue, onStart, onStop 
       )}
       {active && activeMs >= LONG_SESSION_MS && (
         <p role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-300">
-          <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
           <span>Este trabalho está aberto há {formatDuration(activeMs)}. Se a pessoa esqueceu de parar, {isAdmin ? "pare o trabalho dela" : "peça a um administrador para parar"}.</span>
         </p>
       )}

@@ -72,19 +72,19 @@ export default function TicketHeader({
           </button>
           {neighbors.hasList && (
             <span className="flex items-center">
-              <button type="button" disabled={!neighbors.prev} onClick={() => neighbors.go(neighbors.prev)} title="Chamado anterior" aria-label="Chamado anterior" className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-gray-800"><ChevronUp size={15} /></button>
-              <button type="button" disabled={!neighbors.next} onClick={() => neighbors.go(neighbors.next)} title="Próximo chamado" aria-label="Próximo chamado" className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-gray-800"><ChevronDown size={15} /></button>
+              <button type="button" disabled={!neighbors.prev} onClick={() => neighbors.go(neighbors.prev)} title="Chamado anterior" aria-label="Chamado anterior" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-gray-800"><ChevronUp size={16} /></button>
+              <button type="button" disabled={!neighbors.next} onClick={() => neighbors.go(neighbors.next)} title="Próximo chamado" aria-label="Próximo chamado" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-gray-800"><ChevronDown size={16} /></button>
             </span>
           )}
 
           <div className="ml-auto flex items-center gap-2">
             {canPin && (
-              <button type="button" onClick={() => (pinned ? dock.unpin(t.id) : dock.pin(t))} title={pinned ? "Remover da barra inferior" : "Fixar na barra inferior"} className="btn-secondary px-3 py-1.5 text-xs">
+              <button type="button" onClick={() => (pinned ? dock.unpin(t.id) : dock.pin(t))} title={pinned ? "Remover da barra inferior" : "Fixar na barra inferior"} className="btn-secondary btn-sm">
                 {pinned ? <><PinOff size={14} /> <span className="hidden sm:inline">Desafixar</span></> : <><Pin size={14} /> <span className="hidden sm:inline">Fixar</span></>}
               </button>
             )}
             {canTransfer && (
-              <button type="button" onClick={onTransfer} disabled={loading} title="Passar o chamado para outro técnico" className="btn-secondary px-3 py-1.5 text-xs">
+              <button type="button" onClick={onTransfer} disabled={loading} title="Passar o chamado para outro técnico" className="btn-secondary btn-sm">
                 <Users2 size={14} /> <span className="hidden sm:inline">Transferir</span>
               </button>
             )}
@@ -92,12 +92,12 @@ export default function TicketHeader({
               <NucleoCheck checked={bringNucleo} onChange={setBringNucleo} label="Levar para o meu núcleo" nucleo={user.nucleoResponsavel} />
             )}
             {canTakeover && (
-              <button type="button" onClick={() => onTakeover(showBring && bringNucleo)} disabled={loading} title={`Tirar o chamado de ${t.technician.name} e assumir`} className="btn-secondary px-3 py-1.5 text-xs">
+              <button type="button" onClick={() => onTakeover(showBring && bringNucleo)} disabled={loading} title={`Tirar o chamado de ${t.technician.name} e assumir`} className="btn-secondary btn-sm">
                 <UserCheck size={14} /> Assumir
               </button>
             )}
             {main && (
-              <button type="button" onClick={main.run} disabled={loading} className="btn-primary px-4 py-1.5 text-sm disabled:opacity-60">
+              <button type="button" onClick={main.run} disabled={loading} className="btn-primary btn-sm text-sm disabled:opacity-60">
                 {loading ? <Spinner className="h-4 w-4 !text-white" /> : <main.icon size={15} />} {main.label}
               </button>
             )}
@@ -141,7 +141,7 @@ export default function TicketHeader({
           <Meta>{t.beneficiaryName ?? t.requesterName}{(t.beneficiaryDept || t.department) ? ` · ${t.beneficiaryDept || t.department}` : ""}</Meta>
           <Meta><Avatar name={t.technician?.name} userId={t.technician?.id} size="sm" /> {t.technician?.name ?? "Sem técnico"}</Meta>
           {t.nucleoResponsavel && <Meta>{NUCLEO_LABEL[t.nucleoResponsavel]?.split(" – ")[0] ?? t.nucleoResponsavel}</Meta>}
-          <Meta><Clock size={11} /> Aberto há {formatTicketOpenElapsed(t, serverNow())}</Meta>
+          <Meta><Clock size={12} /> Aberto há {formatTicketOpenElapsed(t, serverNow())}</Meta>
         </div>
       </div>
     </header>

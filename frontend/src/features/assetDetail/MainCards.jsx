@@ -20,17 +20,17 @@ export function PhotoCard({ asset, busy, onUpload, onRemove, onOpen }) {
     <SectionCard icon={ImageIcon} title="Foto">
       <div className="flex items-center gap-4">
         {show ? (
-          <img src={asset.photoUrl} alt={asset.hostname} onError={() => setFailed(asset.photoUrl)} onClick={() => onOpen({ url: asset.photoUrl, alt: asset.hostname })} className="h-28 w-28 cursor-zoom-in rounded-xl border border-slate-200 object-cover dark:border-gray-700" />
+          <img src={asset.photoUrl} alt={asset.hostname} onError={() => setFailed(asset.photoUrl)} onClick={() => onOpen({ url: asset.photoUrl, alt: asset.hostname })} className="h-28 w-28 cursor-zoom-in rounded-xl border border-line object-cover" />
         ) : (
-          <div className="flex h-28 w-28 items-center justify-center rounded-xl border-2 border-dashed border-slate-200 text-slate-300 dark:border-gray-700 dark:text-gray-600"><ImageIcon size={28} /></div>
+          <div className="flex h-28 w-28 items-center justify-center rounded-xl border-2 border-dashed border-line text-slate-300 dark:text-gray-600"><ImageIcon size={28} /></div>
         )}
         <div className="flex flex-col items-start gap-1.5">
           <label className="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">
-            {busy ? <Spinner className="h-4 w-4" /> : <Edit2 size={13} />}
+            {busy ? <Spinner className="h-4 w-4" /> : <Edit2 size={14} />}
             {asset.photo ? "Trocar foto" : "Adicionar foto própria"}
             <input type="file" accept="image/*" aria-label="Enviar foto" className="sr-only" disabled={busy} onChange={(e) => { onUpload(e.target.files[0]); e.target.value = ""; }} />
           </label>
-          {asset.photo && <button type="button" onClick={onRemove} disabled={busy} className="flex items-center gap-1.5 text-sm font-medium text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"><Trash2 size={13} /> Remover foto</button>}
+          {asset.photo && <button type="button" onClick={onRemove} disabled={busy} className="flex items-center gap-1.5 text-sm font-medium text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"><Trash2 size={14} /> Remover foto</button>}
         </div>
       </div>
       {!asset.photo && asset.photoUrl && <p className="text-xs text-slate-400 dark:text-gray-500">Usando a foto padrão da subcategoria. Envie uma foto própria para este item se quiser substituí-la.</p>}
@@ -79,8 +79,8 @@ export function SpecsCard({ asset, edit, err, onOpenImage }) {
           </div>
           {err && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{err}</p>}
           <div className="flex justify-end gap-2 pt-1">
-            <button type="button" onClick={edit.cancel} className="btn-secondary px-4 py-2 text-sm">Cancelar</button>
-            <button type="button" onClick={edit.save} disabled={edit.saving} className="btn-primary px-4 py-2 text-sm">{edit.saving ? <Spinner className="h-4 w-4 !text-white" /> : <Check size={14} />} Salvar</button>
+            <button type="button" onClick={edit.cancel} className="btn-secondary btn-md">Cancelar</button>
+            <button type="button" onClick={edit.save} disabled={edit.saving} className="btn-primary btn-md">{edit.saving ? <Spinner className="h-4 w-4 !text-white" /> : <Check size={14} />} Salvar</button>
           </div>
         </div>
       ) : (
@@ -98,7 +98,7 @@ export function SpecsCard({ asset, edit, err, onOpenImage }) {
                 return (
                   <div key={f.key} className="sm:col-span-2">
                     <div className="mb-1 text-xs text-slate-400 dark:text-gray-500">{f.label}</div>
-                    <img src={val} alt={f.label} onClick={() => onOpenImage({ url: val, alt: f.label })} className="max-h-40 cursor-zoom-in rounded-lg border border-slate-200 object-contain dark:border-gray-700" />
+                    <img src={val} alt={f.label} onClick={() => onOpenImage({ url: val, alt: f.label })} className="max-h-40 cursor-zoom-in rounded-lg border border-line object-contain" />
                   </div>
                 );
               })}
@@ -116,8 +116,8 @@ export function LocationCard({ asset, currentAlloc }) {
     <SectionCard icon={MapPin} title="Localização atual">
       {asset.setor || asset.responsavel ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex items-center gap-2"><MapPin size={13} className="shrink-0 text-slate-400" /><InfoRow label="Setor" value={asset.setor} /></div>
-          <div className="flex items-center gap-2"><User size={13} className="shrink-0 text-slate-400" /><InfoRow label="Responsável" value={asset.responsavel} /></div>
+          <div className="flex items-center gap-2"><MapPin size={14} className="shrink-0 text-slate-400" /><InfoRow label="Setor" value={asset.setor} /></div>
+          <div className="flex items-center gap-2"><User size={14} className="shrink-0 text-slate-400" /><InfoRow label="Responsável" value={asset.responsavel} /></div>
         </div>
       ) : <p className="text-sm text-slate-400 dark:text-gray-500">Localização não definida.</p>}
       {currentAlloc?.notes && <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-gray-800 dark:text-gray-400">{currentAlloc.notes}</div>}
@@ -129,19 +129,19 @@ export function WorkOrdersCard({ asset }) {
   if (!asset.workOrders?.length) return null;
   return (
     <SectionCard icon={ClipboardList} title="Ordens de Serviço" count={asset.workOrders.length}>
-      <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-gray-700/60 dark:border-gray-700">
+      <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line">
         {asset.workOrders.map((os) => (
           <li key={os.id}>
             <Link to={`/painel/os/${os.id}`} className="flex items-center gap-3 px-3 py-2.5 transition hover:bg-slate-50 dark:hover:bg-gray-800/60">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs text-slate-400">{os.osNumber}</span>
-                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${OS_STATUS_STYLE[os.status] ?? ""}`}>{OS_STATUS_LABEL[os.status] ?? os.status}</span>
-                  {os.tipo && <span className="rounded px-1.5 py-0.5 text-[11px] font-medium" style={{ backgroundColor: `${os.tipo.color}22`, color: os.tipo.color }}>{os.tipo.name}</span>}
+                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-micro font-medium ${OS_STATUS_STYLE[os.status] ?? ""}`}>{OS_STATUS_LABEL[os.status] ?? os.status}</span>
+                  {os.tipo && <span className="rounded-md px-1.5 py-0.5 text-micro font-medium" style={{ backgroundColor: `${os.tipo.color}22`, color: os.tipo.color }}>{os.tipo.name}</span>}
                 </div>
                 <div className="mt-0.5 text-xs text-slate-400 dark:text-gray-500">{new Date(os.createdAt).toLocaleDateString("pt-BR")}</div>
               </div>
-              <ExternalLink size={13} className="shrink-0 text-slate-300 dark:text-gray-600" />
+              <ExternalLink size={14} className="shrink-0 text-slate-300 dark:text-gray-600" />
             </Link>
           </li>
         ))}
@@ -160,14 +160,14 @@ export function HistoryCard({ allocations }) {
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300 dark:bg-gray-600" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  {a.setor && <span className="flex items-center gap-1 text-xs text-slate-700 dark:text-gray-300"><MapPin size={10} className="text-slate-400" /> {a.setor}</span>}
-                  {a.responsavel && <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-gray-400"><User size={10} /> {a.responsavel}</span>}
+                  {a.setor && <span className="flex items-center gap-1 text-xs text-slate-700 dark:text-gray-300"><MapPin size={12} className="text-slate-400" /> {a.setor}</span>}
+                  {a.responsavel && <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-gray-400"><User size={12} /> {a.responsavel}</span>}
                 </div>
                 {a.notes && <div className="mt-0.5 text-xs text-slate-400 dark:text-gray-500">{a.notes}</div>}
               </div>
               <div className="shrink-0 text-right">
-                <div className="text-[11px] text-slate-400 dark:text-gray-500">{fmtDate(a.startedAt).slice(0, 10)}</div>
-                {a.endedAt && <div className="text-[11px] text-slate-300 dark:text-gray-600">até {new Date(a.endedAt).toLocaleDateString("pt-BR")}</div>}
+                <div className="text-micro text-slate-400 dark:text-gray-500">{fmtDate(a.startedAt).slice(0, 10)}</div>
+                {a.endedAt && <div className="text-micro text-slate-300 dark:text-gray-600">até {new Date(a.endedAt).toLocaleDateString("pt-BR")}</div>}
               </div>
             </li>
           ))}

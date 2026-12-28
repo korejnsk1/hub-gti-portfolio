@@ -53,7 +53,7 @@ export default function LoginScreen({ notice }) {
             </Link>
           </div>
           <p className="flex items-start gap-2 rounded-xl bg-white/60 px-3 py-2.5 text-xs text-slate-500 dark:bg-gray-900/60 dark:text-gray-400">
-            <Link2 size={13} className="mt-0.5 shrink-0 text-slate-400" />
+            <Link2 size={14} className="mt-0.5 shrink-0 text-slate-400" />
             Para acompanhar um chamado já aberto, use o link recebido na tela de confirmação.
           </p>
         </div>

@@ -56,7 +56,7 @@ function Row({ label, children }) {
 function OsStepInfo({ step, onCreate }) {
   const tone = stepTone(step);
   return (
-    <div className="mt-2 space-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-gray-700 dark:bg-gray-800/60">
+    <div className="mt-2 space-y-1 rounded-lg border border-line bg-slate-50 px-3 py-2 text-xs dark:bg-gray-800/60">
       <p className="flex items-center justify-between gap-2">
         <span className="font-semibold text-slate-800 dark:text-gray-100">{step.label}</span>
         <span className={`font-medium ${tone.text}`}>{tone.label}</span>
@@ -71,8 +71,8 @@ function OsStepInfo({ step, onCreate }) {
         <>
           <p className="text-slate-500 dark:text-gray-400">Ainda não há OS de {step.label.toLowerCase()} neste chamado.</p>
           {onCreate && (
-            <button type="button" onClick={onCreate} className="btn-primary mt-1 px-3 py-1.5 text-xs">
-              <Plus size={13} /> Criar OS de {step.label.toLowerCase()}
+            <button type="button" onClick={onCreate} className="btn-primary btn-sm mt-1">
+              <Plus size={14} /> Criar OS de {step.label.toLowerCase()}
             </button>
           )}
         </>
@@ -202,7 +202,7 @@ export default function TicketPeek({ id }) {
   const actions = t && (
     <>
       {canAssume && (
-        <button type="button" disabled={action.busy} onClick={assume} className="btn-primary px-3 py-1.5 text-xs">
+        <button type="button" disabled={action.busy} onClick={assume} className="btn-primary btn-sm">
           <UserCheck size={14} /> Assumir
         </button>
       )}
@@ -213,7 +213,7 @@ export default function TicketPeek({ id }) {
         <button
           type="button"
           onClick={() => (pinned ? dock.unpin(id) : dock.pin(t))}
-          className="btn-secondary px-3 py-1.5 text-xs"
+          className="btn-secondary btn-sm"
           title={pinned ? "Remover da barra inferior" : "Fixar na barra inferior para conversar com o solicitante"}
         >
           {pinned ? <><PinOff size={14} /> Desafixar</> : <><Pin size={14} /> Fixar</>}
@@ -277,7 +277,7 @@ export default function TicketPeek({ id }) {
                 activeWorkOrder={t.activeWorkOrder} osSteps={t.osSteps}
                 progress={t.osSteps ? <OsProgress steps={t.osSteps} selectedKey={osStep} onSelect={setOsStep} className="mt-0.5" /> : null}
               />
-              {t.osSteps && !osStep && <p className="mt-1.5 text-[11px] text-slate-400 dark:text-gray-500">Clique numa etapa da barra para ver a OS dela.</p>}
+              {t.osSteps && !osStep && <p className="mt-1.5 text-micro text-slate-400 dark:text-gray-500">Clique numa etapa da barra para ver a OS dela.</p>}
               {(() => {
                 const step = t.osSteps?.find((s) => s.key === osStep);
                 if (step) return <OsStepInfo step={step} onCreate={canCreateOs ? () => setCreateStep(step.key) : null} />;
@@ -305,7 +305,7 @@ export default function TicketPeek({ id }) {
             <PeekSection title="Transferir para outro técnico">
               <div className="flex gap-2">
                 <select
-                  className="field-input flex-1 py-1.5 text-sm"
+                  className="field-input field-sm flex-1 text-sm"
                   value={transferTo}
                   onFocus={openTransfer}
                   onChange={(e) => setTransferTo(e.target.value)}
@@ -314,7 +314,7 @@ export default function TicketPeek({ id }) {
                   <option value="">Escolha o técnico…</option>
                   {(technicians ?? []).filter((x) => x.id !== t.technician?.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select>
-                <button type="button" disabled={!transferTo || action.busy} onClick={transfer} className="btn-secondary px-3 py-1.5 text-xs">Transferir</button>
+                <button type="button" disabled={!transferTo || action.busy} onClick={transfer} className="btn-secondary btn-sm">Transferir</button>
               </div>
               {(() => {
                 const target = (technicians ?? []).find((x) => String(x.id) === String(transferTo))?.nucleoResponsavel;

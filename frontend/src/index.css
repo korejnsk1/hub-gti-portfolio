@@ -2,6 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Linhas (tokens `line`, `line-soft`, `line-strong` do Tailwind) ─────────
+   Claro = slate 200/100/300; escuro = a paleta gray (que o tema de época troca). */
+:root {
+  --line: 226 232 240;
+  --line-soft: 241 245 249;
+  --line-strong: 203 213 225;
+}
+.dark {
+  --line: var(--gray-700, 42 48 68);
+  --line-soft: var(--gray-800, 30 35 51);
+  --line-strong: var(--gray-600, 90 98 122);
+}
+
 @layer base {
   body {
     @apply bg-canvas text-slate-900 antialiased;
@@ -41,27 +54,45 @@
            transition duration-150 select-none;
   }
 
+  /* Tamanhos de controle. Altura fixa (e não padding) para botão, campo, chip e segmentado
+     ficarem na mesma linha mesmo com texto de tamanhos diferentes.
+       padrão  40px  ação principal de formulário e de janela
+       -md     36px  cabeçalho de página e barras de ação
+       -sm     32px  barras de filtro, linhas de lista, dentro de cartões */
+  .btn-md { @apply h-9 px-4 py-0 text-sm; }
+  .btn-sm { @apply h-8 gap-1.5 px-3 py-0 text-xs; }
+  .field-sm { @apply h-8 py-0; }
+  textarea.field-sm { @apply h-auto py-1.5; }
+
+  /* Botão só com ícone: área de 28px (acima dos 24px da WCAG 2.5.8), canto do controle pequeno */
+  .icon-btn {
+    @apply inline-flex shrink-0 items-center justify-center rounded-lg p-1.5 text-slate-500 transition
+           hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40
+           dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-200;
+  }
+
   .card {
     @apply bg-white rounded-2xl shadow-card;
   }
 }
 
-/* ── Dark mode — classes customizadas ───────────────────────────────────── */
+/* ── Dark mode — classes customizadas ─────────────────────────────────────
+   Mesmos valores de antes, agora pela paleta: o tema de época troca tudo junto. */
 .dark body {
-  background-color: #0b0e16;
-  color: #eef0f6;
+  background-color: rgb(var(--gray-950, 11 14 22));
+  color: rgb(var(--gray-100, 238 240 246));
 }
 
 .dark .card {
-  background-color: #151925;
+  background-color: rgb(var(--gray-900, 21 25 37));
   box-shadow: none;
   border: 1px solid #272c3c;
 }
 
 .dark .field-input {
-  background-color: #1e2333;
-  border-color: #2a3044;
-  color: #eef0f6;
+  background-color: rgb(var(--gray-800, 30 35 51));
+  border-color: rgb(var(--line));
+  color: rgb(var(--gray-100, 238 240 246));
 }
 
 .dark .field-input::placeholder {
@@ -69,26 +100,26 @@
 }
 
 .dark .field-input:focus {
-  border-color: #3b82f6;
+  border-color: rgb(var(--brand-500, 59 130 246));
 }
 
 .dark .field-label {
-  color: #c7cddb;
+  color: rgb(var(--gray-300, 199 205 219));
 }
 
 .dark .btn-secondary {
-  background-color: #1e2333;
-  border-color: #2a3044;
-  color: #dfe3ec;
+  background-color: rgb(var(--gray-800, 30 35 51));
+  border-color: rgb(var(--line));
+  color: rgb(var(--gray-200, 223 227 236));
 }
 
 .dark .btn-secondary:hover {
-  background-color: #2a3044;
+  background-color: rgb(var(--gray-700, 42 48 68));
 }
 
 .dark .btn-primary:disabled {
-  background-color: #2a3044;
-  color: #8b93a8;
+  background-color: rgb(var(--gray-700, 42 48 68));
+  color: rgb(var(--gray-500, 139 147 168));
 }
 
 /* ── Scrollbar sutil ─────────────────────────────────────────────────────── */
@@ -194,12 +225,13 @@ button.card:active, a.card:active { transform: translateY(0) scale(.985); }
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 
-/* ── Focus visible ring global ──────────────────────────────────────────── */
+/* ── Focus visible ring global ──────────────────────────────────────────────
+   Sem border-radius aqui: o contorno acompanha o canto do próprio elemento. Forçar 0.5rem fazia
+   chip e botão redondos virarem quadrados ao receber foco pelo teclado. */
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid rgb(var(--brand-500, 59 130 246));
   outline-offset: 2px;
-  border-radius: 0.5rem;
 }
 
 /* ── Skeleton loader ─────────────────────────────────────────────────────── */

@@ -34,7 +34,7 @@ export default function DeptSelect({ id, value, onChange, departments }) {
       </button>
 
       {open && (
-        <div className="absolute z-50 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800">
+        <div className="absolute z-50 mt-1 w-full overflow-hidden rounded-xl border border-line bg-white shadow-lg dark:bg-gray-800">
           <div className="border-b border-slate-100 p-2 dark:border-gray-700">
             <input
               autoFocus
@@ -43,7 +43,7 @@ export default function DeptSelect({ id, value, onChange, departments }) {
               aria-label="Filtrar setor"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900"
+              className="w-full rounded-lg border border-line bg-slate-50 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-gray-900"
             />
           </div>
           <ul role="listbox" className="max-h-48 overflow-y-auto">

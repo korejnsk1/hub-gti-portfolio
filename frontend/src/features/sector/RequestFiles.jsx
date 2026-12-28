@@ -41,24 +41,24 @@ export default function RequestFiles({ code, req, labels, canUpload, uploadLabel
         const docs = files.filter((f) => !images.includes(f));
         return (
           <div key={kind} className="space-y-2">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">{labels(kind)}</h3>
+            <h3 className="text-micro font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">{labels(kind)}</h3>
             {images.length > 0 && (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {images.map((f) => (
                   <div key={f.id} className="group relative aspect-video overflow-hidden rounded-lg bg-slate-100 dark:bg-gray-800">
                     <img src={url(code, req.id, f.id)} alt={f.originalName} loading="lazy" onClick={() => onOpen({ url: url(code, req.id, f.id), originalName: f.originalName, size: f.size })} className="h-full w-full cursor-pointer object-cover transition group-hover:brightness-90" />
                     <div className="absolute inset-0 flex items-center justify-center gap-2 opacity-0 transition group-hover:opacity-100">
-                      <button type="button" onClick={() => onOpen({ url: url(code, req.id, f.id), originalName: f.originalName, size: f.size })} aria-label="Ampliar imagem" className="flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"><ZoomIn size={13} /></button>
-                      <a href={url(code, req.id, f.id)} download={f.originalName} aria-label="Baixar" className="flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"><Download size={13} /></a>
-                      {canRemove && <button type="button" onClick={() => onRemove(f)} aria-label="Remover arquivo" className="flex h-7 w-7 items-center justify-center rounded-full bg-red-600/80 text-white transition hover:bg-red-600"><Trash2 size={13} /></button>}
+                      <button type="button" onClick={() => onOpen({ url: url(code, req.id, f.id), originalName: f.originalName, size: f.size })} aria-label="Ampliar imagem" className="flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"><ZoomIn size={14} /></button>
+                      <a href={url(code, req.id, f.id)} download={f.originalName} aria-label="Baixar" className="flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"><Download size={14} /></a>
+                      {canRemove && <button type="button" onClick={() => onRemove(f)} aria-label="Remover arquivo" className="flex h-7 w-7 items-center justify-center rounded-full bg-red-600/80 text-white transition hover:bg-red-600"><Trash2 size={14} /></button>}
                     </div>
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/50 to-transparent px-1.5 py-1"><p className="truncate text-[10px] text-white/80">{f.originalName}</p></div>
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/50 to-transparent px-1.5 py-1"><p className="truncate text-micro text-white/80">{f.originalName}</p></div>
                   </div>
                 ))}
               </div>
             )}
             {docs.length > 0 && (
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-gray-700/60 dark:border-gray-700">
+              <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line">
                 {docs.map((f) => (
                   <li key={f.id} className="flex items-center gap-3 px-3 py-2">
                     <FileText size={16} className="shrink-0 text-slate-400" />
@@ -66,7 +66,7 @@ export default function RequestFiles({ code, req, labels, canUpload, uploadLabel
                       <a href={url(code, req.id, f.id)} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium text-slate-700 hover:underline dark:text-gray-200">{f.originalName}</a>
                       <span className="text-xs text-slate-400">{formatBytes(f.size)} · {fmtDateTime(f.createdAt)}</span>
                     </div>
-                    <a href={url(code, req.id, f.id)} download={f.originalName} className="text-slate-400 transition hover:text-brand-600" title="Baixar"><Download size={15} /></a>
+                    <a href={url(code, req.id, f.id)} download={f.originalName} className="text-slate-400 transition hover:text-brand-600" title="Baixar"><Download size={16} /></a>
                     {canRemove && <button type="button" onClick={() => onRemove(f)} className="text-slate-400 transition hover:text-red-500" title="Remover"><Trash2 size={14} /></button>}
                   </li>
                 ))}

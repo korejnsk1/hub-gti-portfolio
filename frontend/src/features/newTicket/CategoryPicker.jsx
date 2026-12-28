@@ -8,7 +8,7 @@ const optionsLabel = (n) => (n === 1 ? "1 opção disponível" : `${n} opções 
 
 function Radio({ selected, tone }) {
   return (
-    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition ${selected ? (tone === "cyan" ? "border-cyan-500 bg-cyan-500" : "border-brand-500 bg-brand-500") : "border-slate-300 dark:border-gray-600"}`}>
+    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition ${selected ? (tone === "cyan" ? "border-cyan-500 bg-cyan-500" : "border-brand-500 bg-brand-500") : "border-line-strong"}`}>
       {selected && <span className="h-2 w-2 rounded-full bg-white" />}
     </span>
   );
@@ -33,7 +33,7 @@ export default function CategoryPicker({ categories, selectedId, onSelect }) {
             className={`flex w-full items-center gap-4 rounded-xl border-2 p-3.5 text-left transition duration-150 ${
               selected
                 ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:border-brand-400 dark:bg-brand-900/25"
-                : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-800/40 dark:hover:border-gray-600 dark:hover:bg-gray-800"
+                : "border-line bg-white hover:border-slate-300 hover:bg-slate-50 dark:bg-gray-800/40 dark:hover:border-gray-600 dark:hover:bg-gray-800"
             }`}
           >
             <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${getCategoryColorClass(c)}`}><Icon size={21} /></span>

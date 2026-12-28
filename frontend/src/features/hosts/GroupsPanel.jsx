@@ -11,16 +11,16 @@ export function GroupList({ groups, onSelect, onCreate, onByName }) {
   return (
     <section className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Grupos ({groups.length})</h3>
+        <h3 className="text-micro font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Grupos ({groups.length})</h3>
         <button type="button" onClick={onCreate} className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">
-          <Plus size={13} /> Novo grupo
+          <Plus size={14} /> Novo grupo
         </button>
       </div>
       {groups.length === 0 ? (
-        <div className="space-y-2 rounded-xl border border-dashed border-slate-200 p-3 text-xs text-slate-500 dark:border-gray-700 dark:text-gray-400">
+        <div className="space-y-2 rounded-xl border border-dashed border-line p-3 text-xs text-slate-500 dark:text-gray-400">
           <p>Agrupe computadores para vê-los dentro de um círculo colorido no mapa. Pelo nome, ORG-ADM001 vai para o grupo ORG; os grupos ficam gravados para todos os administradores.</p>
-          <button type="button" onClick={onByName} className="btn-secondary px-2.5 py-1 text-xs">
-            <Layers size={13} /> Agrupar pelo nome
+          <button type="button" onClick={onByName} className="btn-secondary btn-sm">
+            <Layers size={14} /> Agrupar pelo nome
           </button>
         </div>
       ) : (
@@ -107,16 +107,16 @@ export function GroupForm({ group, groups, hosts, initialHostIds = [], onSave, o
         </div>
         <label className="relative block">
           <span className="sr-only">Filtrar computadores</span>
-          <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
             placeholder="Filtrar: RH, 10.20.3, Financeiro…"
-            className="field-input py-1.5 pl-8 text-sm"
+            className="field-input field-sm pl-8 text-sm"
           />
         </label>
-        <ul className="max-h-72 space-y-0.5 overflow-y-auto rounded-xl border border-slate-200 p-1 dark:border-gray-700">
+        <ul className="max-h-72 space-y-0.5 overflow-y-auto rounded-xl border border-line p-1">
           {shown.length === 0 && <li className="px-2 py-3 text-center text-xs text-slate-400">Nenhum computador com “{filter.trim()}”.</li>}
           {shown.map((h) => {
             const other = otherGroup(h.id);
@@ -130,7 +130,7 @@ export function GroupForm({ group, groups, hosts, initialHostIds = [], onSave, o
                     <span className="block truncate text-xs text-slate-500 dark:text-gray-400">{h.department}</span>
                   </span>
                   {other && (
-                    <span className="flex shrink-0 items-center gap-1 text-[11px] text-slate-400" title={on ? `Sai de ${other.name}` : `Está em ${other.name}`}>
+                    <span className="flex shrink-0 items-center gap-1 text-micro text-slate-400" title={on ? `Sai de ${other.name}` : `Está em ${other.name}`}>
                       <GroupDot color={other.color} size={8} /> {on ? "sai de " : ""}{other.name}
                     </span>
                   )}
@@ -151,16 +151,16 @@ export function GroupForm({ group, groups, hosts, initialHostIds = [], onSave, o
             </span>
           ) : (
             <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:underline dark:text-red-400">
-              <Trash2 size={13} /> Excluir grupo
+              <Trash2 size={14} /> Excluir grupo
             </button>
           )
         ) : <span />}
         <div className="flex gap-2">
-          <button type="button" onClick={onCancel} className="btn-secondary px-3 py-1.5 text-sm">Cancelar</button>
-          <button type="submit" disabled={!valid} className="btn-primary px-3 py-1.5 text-sm"><Check size={14} /> Salvar</button>
+          <button type="button" onClick={onCancel} className="btn-secondary btn-sm text-sm">Cancelar</button>
+          <button type="submit" disabled={!valid} className="btn-primary btn-sm text-sm"><Check size={14} /> Salvar</button>
         </div>
       </div>
-      <p className="text-[11px] text-slate-400 dark:text-gray-500">Os computadores que entram no grupo vão para perto dele no mapa. Excluir o grupo não mexe nos computadores.</p>
+      <p className="text-micro text-slate-400 dark:text-gray-500">Os computadores que entram no grupo vão para perto dele no mapa. Excluir o grupo não mexe nos computadores.</p>
     </form>
   );
 }

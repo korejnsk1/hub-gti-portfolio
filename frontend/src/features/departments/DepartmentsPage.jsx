@@ -25,7 +25,7 @@ function NewDepartment({ onCreate }) {
   return (
     <Popover
       align="right" width="w-80" keepOnEdit
-      trigger={({ toggle }) => <button type="button" onClick={toggle} className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Novo setor</button>}
+      trigger={({ toggle }) => <button type="button" onClick={toggle} className="btn-primary btn-md"><Plus size={16} /> Novo setor</button>}
     >
       {({ close }) => (
         <form
@@ -42,7 +42,7 @@ function NewDepartment({ onCreate }) {
           <label htmlFor="new-dept" className="field-label">Nome do setor</label>
           <input id="new-dept" autoFocus className="field-input" maxLength={100} placeholder="Ex.: Gerência de Compras" value={name} onChange={(e) => setName(e.target.value)} />
           <div className="flex justify-end">
-            <button type="submit" disabled={busy || name.trim().length < 2} className="btn-primary px-3.5 py-1.5 text-sm">{busy ? <Spinner className="h-4 w-4 !text-white" /> : <Plus size={14} />} Criar</button>
+            <button type="submit" disabled={busy || name.trim().length < 2} className="btn-primary btn-sm text-sm">{busy ? <Spinner className="h-4 w-4 !text-white" /> : <Plus size={14} />} Criar</button>
           </div>
         </form>
       )}
@@ -68,7 +68,7 @@ function DeleteDialog({ dept, onCancel, onConfirm }) {
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onCancel} disabled={busy} className="btn-secondary px-4 py-2 text-sm">Cancelar</button>
+          <button type="button" onClick={onCancel} disabled={busy} className="btn-secondary btn-md">Cancelar</button>
           <button
             type="button" disabled={busy}
             onClick={async () => { setBusy(true); await onConfirm(); setBusy(false); }}
@@ -131,7 +131,7 @@ export default function DepartmentsPage() {
             <input
               type="text" value={d.search} onChange={(e) => d.setSearch(e.target.value)}
               placeholder="Buscar setor ou chefe" aria-label="Buscar setores"
-              className="field-input rounded-full py-1.5 pl-8 pr-8 text-sm"
+              className="field-input field-sm rounded-full pl-8 pr-8 text-sm"
             />
             {d.search && <button type="button" onClick={() => d.setSearch("")} aria-label="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"><X size={14} /></button>}
           </div>

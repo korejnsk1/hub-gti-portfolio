@@ -67,12 +67,12 @@ export default function ProfileEditForm({ onDone }) {
         <input id="pf-mat" className="field-input text-sm" value={f.matricula} onChange={set("matricula")} />
       </Field>
       <Alert message={err} />
-      <p className="text-[11px] leading-snug text-slate-400 dark:text-gray-500">Setor, vínculo e núcleo só a GTI altera. Todas as mudanças ficam registradas.</p>
+      <p className="text-micro leading-snug text-slate-400 dark:text-gray-500">Setor, vínculo e núcleo só a GTI altera. Todas as mudanças ficam registradas.</p>
       <div className="flex gap-2">
-        <button type="submit" disabled={!canSave} className="btn-primary flex-1 px-4 py-2 text-sm">
+        <button type="submit" disabled={!canSave} className="btn-primary btn-md flex-1">
           {saving ? <Spinner className="h-4 w-4 !text-white" /> : <Check size={14} />} Salvar
         </button>
-        <button type="button" onClick={onDone} className="btn-secondary px-4 py-2 text-sm">Cancelar</button>
+        <button type="button" onClick={onDone} className="btn-secondary btn-md">Cancelar</button>
       </div>
     </form>
   );

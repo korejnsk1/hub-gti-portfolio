@@ -21,7 +21,7 @@ function NewCategory({ onCreate }) {
   return (
     <Popover
       align="right" width="w-80" keepOnEdit
-      trigger={({ toggle }) => <button type="button" onClick={toggle} className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Nova categoria</button>}
+      trigger={({ toggle }) => <button type="button" onClick={toggle} className="btn-primary btn-md"><Plus size={16} /> Nova categoria</button>}
     >
       {({ close }) => (
         <form
@@ -44,7 +44,7 @@ function NewCategory({ onCreate }) {
             <span>Texto livre<span className="block text-xs text-slate-400 dark:text-gray-500">Quem pede descreve, sem escolher subcategoria</span></span>
           </label>
           <div className="flex justify-end">
-            <button type="submit" disabled={busy || !name.trim()} className="btn-primary px-3.5 py-1.5 text-sm">{busy ? <Spinner className="h-4 w-4 !text-white" /> : <Plus size={14} />} Criar</button>
+            <button type="submit" disabled={busy || !name.trim()} className="btn-primary btn-sm text-sm">{busy ? <Spinner className="h-4 w-4 !text-white" /> : <Plus size={14} />} Criar</button>
           </div>
         </form>
       )}
@@ -62,12 +62,12 @@ function CategoryRow({ cat, selected, onSelect, onGripPointerDown, isDragging })
         type="button" onClick={() => onSelect(cat.id)} aria-current={selected ? "true" : undefined}
         className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${selected ? "bg-brand-50 ring-1 ring-brand-200 dark:bg-brand-900/25 dark:ring-brand-800" : "hover:bg-slate-50 dark:hover:bg-gray-800/60"}`}
       >
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${getCatColor(cat)}`}><Icon size={17} /></span>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${getCatColor(cat)}`}><Icon size={16} /></span>
         <span className="min-w-0 flex-1">
           <span className={`block truncate text-sm font-semibold ${selected ? "text-brand-700 dark:text-brand-300" : "text-slate-800 dark:text-gray-100"}`}>{cat.name}</span>
           <span className="block truncate text-xs text-slate-400 dark:text-gray-500">{cat.allowsFreeText ? "Texto livre" : `${subs} subcategoria${subs === 1 ? "" : "s"}`}</span>
         </span>
-        {(cat.slaExempt || cat.slaHours) && <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-slate-400" title={cat.slaExempt ? "Categoria sem SLA" : "SLA de solução, em horas úteis"}><Clock size={11} /> {cat.slaExempt ? "Sem SLA" : `${cat.slaHours}h`}</span>}
+        {(cat.slaExempt || cat.slaHours) && <span className="flex shrink-0 items-center gap-0.5 text-micro text-slate-400" title={cat.slaExempt ? "Categoria sem SLA" : "SLA de solução, em horas úteis"}><Clock size={12} /> {cat.slaExempt ? "Sem SLA" : `${cat.slaHours}h`}</span>}
       </button>
     </div>
   );
@@ -130,7 +130,7 @@ export default function CategoriesPage() {
         ) : (
           <div className="flex flex-col items-start gap-4 lg:flex-row">
             <nav aria-label="Categorias" className="card w-full shrink-0 p-2 lg:sticky lg:top-4 lg:w-80">
-              <p className="px-2 pb-1.5 pt-1 text-[11px] text-slate-400 dark:text-gray-500">Arraste para mudar a ordem</p>
+              <p className="px-2 pb-1.5 pt-1 text-micro text-slate-400 dark:text-gray-500">Arraste para mudar a ordem</p>
               <div ref={listRef} className="space-y-0.5">
                 {categories.map((c, idx) => (
                   <div key={c.id}>

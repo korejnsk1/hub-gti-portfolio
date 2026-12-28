@@ -26,7 +26,7 @@ export default function ModulePreviewPage() {
               <p className="text-xs text-slate-500 dark:text-gray-400">Só os itens ativos aparecem, como para quem pede.</p>
             </div>
           </div>
-          <Link to={back} className="btn-secondary px-3.5 py-2 text-sm"><ArrowLeft size={14} /> Voltar</Link>
+          <Link to={back} className="btn-secondary btn-md"><ArrowLeft size={14} /> Voltar</Link>
         </div>
         <ModulePreview config={config} code={config.code} />
       </main>

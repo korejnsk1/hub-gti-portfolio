@@ -23,7 +23,7 @@ export default function Tabs({ items, value, onChange }) {
             {Icon && <Icon size={14} />}
             {label}
             {count > 0 && (
-              <span className="min-w-[1.1rem] rounded-full bg-brand-600 px-1.5 text-center text-[10px] font-semibold leading-4 text-white">{count}</span>
+              <span className="min-w-[1.1rem] rounded-full bg-brand-600 px-1.5 text-center text-micro font-semibold leading-4 text-white">{count}</span>
             )}
           </button>
         );

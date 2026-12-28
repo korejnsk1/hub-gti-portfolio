@@ -96,7 +96,7 @@ function MessageTemplateEditor({ label, value, onChange, defaultValue, placehold
               type="button"
               onClick={() => insert(p.key)}
               title={p.description}
-              className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600 transition hover:bg-brand-100 hover:text-brand-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-brand-900/40 dark:hover:text-brand-300"
+              className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-micro text-slate-600 transition hover:bg-brand-100 hover:text-brand-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-brand-900/40 dark:hover:text-brand-300"
             >
               {`{${p.key}}`}
             </button>
@@ -259,12 +259,12 @@ export default function WhatsappSettings() {
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={runTest} disabled={testing || !draft.url.trim()} className="btn-secondary gap-2 disabled:opacity-40">
-            {testing ? <Spinner className="h-4 w-4" /> : <PlugZap size={15} />}
+            {testing ? <Spinner className="h-4 w-4" /> : <PlugZap size={16} />}
             Testar conexão
           </button>
           {test && (
             <span className={`flex items-center gap-1.5 text-sm ${test.ok ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
-              {test.ok ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+              {test.ok ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
               {test.error || SESSION_STATUS[test.status] || `Status da sessão: ${test.status}`}
               {test.account && ` — ${test.account.name || ""} (${test.account.id.replace(/@.*/, "")})`}
             </span>
@@ -282,7 +282,7 @@ export default function WhatsappSettings() {
           />
           {publicUrlWarning ? (
             <p className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
-              <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
               {publicUrlWarning}
             </p>
           ) : (
@@ -361,11 +361,11 @@ export default function WhatsappSettings() {
           disabled={!dirty || saving}
           className="btn-secondary gap-2 disabled:opacity-40"
         >
-          <RotateCcw size={15} />
+          <RotateCcw size={16} />
           Descartar
         </button>
         <button type="submit" disabled={!dirty || saving} className="btn-primary gap-2 disabled:opacity-40">
-          {saving ? <Spinner className="h-4 w-4" /> : <Save size={15} />}
+          {saving ? <Spinner className="h-4 w-4" /> : <Save size={16} />}
           Salvar alterações
         </button>
       </div>

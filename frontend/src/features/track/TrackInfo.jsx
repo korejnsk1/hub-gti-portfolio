@@ -7,7 +7,7 @@ function Row({ label, children }) {
   if (!children) return null;
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] font-medium text-slate-400 dark:text-gray-500">{label}</dt>
+      <dt className="text-micro font-medium text-slate-400 dark:text-gray-500">{label}</dt>
       <dd className="break-words text-sm text-slate-800 dark:text-gray-100">{children}</dd>
     </div>
   );
@@ -38,7 +38,7 @@ export function FeedbackSummary({ feedback }) {
         <>
           <div className="flex items-center gap-2 pl-6">
             <span className="flex gap-0.5">
-              {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={13} className={n <= feedback.rating ? "fill-amber-400 text-amber-400" : "text-slate-200 dark:text-gray-700"} />)}
+              {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={14} className={n <= feedback.rating ? "fill-amber-400 text-amber-400" : "text-slate-200 dark:text-gray-700"} />)}
             </span>
             <span className="text-xs text-slate-500 dark:text-gray-400">{feedback.rating}/5</span>
           </div>

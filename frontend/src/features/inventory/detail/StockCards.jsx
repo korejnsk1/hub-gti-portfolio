@@ -55,12 +55,12 @@ export function InfoCard({ item }) {
       <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-gray-400">Cadastro</h2>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${mode.cls}`}>{MODE_LABEL[item.trackingMode] || MODE_LABEL.QUANTITY}</span>
-        {item.category && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-gray-800 dark:text-gray-300"><Tag size={10} /> {item.category}</span>}
-        {item.nucleo && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-gray-800 dark:text-gray-300"><Layers size={10} /> {item.nucleo}</span>}
+        {item.category && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-gray-800 dark:text-gray-300"><Tag size={12} /> {item.category}</span>}
+        {item.nucleo && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-gray-800 dark:text-gray-300"><Layers size={12} /> {item.nucleo}</span>}
       </div>
       {item.requestable === false && <p className="text-xs font-medium text-slate-400 dark:text-gray-500">Não aparece na busca de chamados</p>}
       {item.description && <p className="whitespace-pre-wrap text-sm text-slate-600 dark:text-gray-300">{item.description}</p>}
-      <p className="flex items-center gap-1.5 border-t border-slate-100 pt-3 text-xs text-slate-400 dark:border-gray-800 dark:text-gray-500">
+      <p className="flex items-center gap-1.5 border-t border-line-soft pt-3 text-xs text-slate-400 dark:text-gray-500">
         <User size={12} /> Cadastrado por {item.createdBy?.name || "—"} em {new Date(item.createdAt).toLocaleDateString("pt-BR")}
       </p>
     </section>

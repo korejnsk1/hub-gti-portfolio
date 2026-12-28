@@ -29,7 +29,7 @@ export default function DeleteModal({ asset, onClose, onDeleted }) {
           Excluir <span className="font-mono font-medium">{asset.tombo ?? asset.hostname}</span>? Todo o histórico será removido.
         </p>
         <div className="flex gap-2 justify-end">
-          <button onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+          <button onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
           <button
             onClick={confirm} disabled={deleting}
             className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"

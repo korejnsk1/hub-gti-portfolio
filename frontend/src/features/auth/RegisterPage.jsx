@@ -73,7 +73,7 @@ export default function RegisterPage() {
     return (
       <AuthShell title="Conta criada!" subtitle="Tudo certo — você já pode entrar.">
         <div className="card space-y-4 p-6">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400"><CheckCircle2 size={22} /></span>
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400"><CheckCircle2 size={20} /></span>
           <p className="text-sm text-slate-600 dark:text-gray-300">Sua conta foi criada com sucesso. Use seu CPF e a senha que acabou de definir.</p>
           <button type="button" onClick={() => nav("/")} className="btn-primary w-full">Ir para o login</button>
         </div>
@@ -105,13 +105,13 @@ export default function RegisterPage() {
 
         <div className="flex items-center justify-between gap-3">
           {step > 0 ? (
-            <button type="button" onClick={() => go(step - 1)} className="btn-secondary px-4 py-2.5"><ArrowLeft size={15} /> Voltar</button>
+            <button type="button" onClick={() => go(step - 1)} className="btn-secondary px-4 py-2.5"><ArrowLeft size={16} /> Voltar</button>
           ) : (
-            <Link to="/" className="btn-secondary px-4 py-2.5"><ArrowLeft size={15} /> Cancelar</Link>
+            <Link to="/" className="btn-secondary px-4 py-2.5"><ArrowLeft size={16} /> Cancelar</Link>
           )}
           <button type="submit" disabled={!valid || loading} className="btn-primary px-5 py-2.5">
             {loading ? <Spinner className="h-4 w-4" /> : last ? <UserPlus size={16} /> : null}
-            {last ? (loading ? "Criando conta..." : "Criar conta") : <>Continuar <ArrowRight size={15} /></>}
+            {last ? (loading ? "Criando conta..." : "Criar conta") : <>Continuar <ArrowRight size={16} /></>}
           </button>
         </div>
       </form>

@@ -50,7 +50,7 @@ export default function PeriodBar({ range, onChange, busy, disabled, error, onEx
           width="w-64"
           className="shrink-0"
           trigger={({ toggle }) => (
-            <button type="button" onClick={toggle} disabled={busy || disabled} className="btn-secondary inline-flex items-center gap-2 px-3.5 py-2 text-sm disabled:opacity-40">
+            <button type="button" onClick={toggle} disabled={busy || disabled} className="btn-secondary btn-md inline-flex items-center gap-2 disabled:opacity-40">
               {busy ? <Spinner className="h-3.5 w-3.5" /> : <FileText size={14} />}
               {busy ? "Gerando…" : "Exportar PDF"}
             </button>
@@ -59,14 +59,14 @@ export default function PeriodBar({ range, onChange, busy, disabled, error, onEx
           {({ close }) => (
             <div className="-m-2 space-y-0.5">
               <button type="button" onClick={() => { close(); onExportTab(); }} className="flex w-full items-start gap-2.5 rounded-lg p-2 text-left hover:bg-slate-50 dark:hover:bg-gray-700/50">
-                <FileText size={15} className="mt-0.5 shrink-0 text-slate-400" />
+                <FileText size={16} className="mt-0.5 shrink-0 text-slate-400" />
                 <span>
                   <span className="block text-sm font-medium text-slate-700 dark:text-gray-200">Só esta aba</span>
                   <span className="block text-xs text-slate-400 dark:text-gray-500">{tabLabel} no período selecionado</span>
                 </span>
               </button>
               <button type="button" onClick={() => { close(); onExportAll(); }} className="flex w-full items-start gap-2.5 rounded-lg p-2 text-left hover:bg-slate-50 dark:hover:bg-gray-700/50">
-                <Layers size={15} className="mt-0.5 shrink-0 text-slate-400" />
+                <Layers size={16} className="mt-0.5 shrink-0 text-slate-400" />
                 <span>
                   <span className="block text-sm font-medium text-slate-700 dark:text-gray-200">Relatório completo</span>
                   <span className="block text-xs text-slate-400 dark:text-gray-500">Chamados, OS e avaliações em um só arquivo</span>

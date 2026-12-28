@@ -70,7 +70,7 @@ export default function AllocateModal({ asset, onClose, onSaved }) {
           {err && <p className="text-xs text-red-600 dark:text-red-400">{err}</p>}
 
           <div className="flex gap-2 justify-end pt-1">
-            <button type="button" onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+            <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
             <button
               type="submit" disabled={saving}
               className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"

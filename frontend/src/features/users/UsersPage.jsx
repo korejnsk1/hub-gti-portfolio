@@ -124,18 +124,18 @@ export default function UsersPage() {
                   onChange={(e) => u.setSearch(e.target.value)}
                   placeholder="Buscar por nome, e-mail ou matrícula"
                   aria-label="Buscar usuários"
-                  className="field-input rounded-full py-1.5 pl-8 pr-8 text-sm"
+                  className="field-input field-sm rounded-full pl-8 pr-8 text-sm"
                 />
                 {u.search && (
                   <button type="button" onClick={() => u.setSearch("")} aria-label="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"><X size={14} /></button>
                 )}
               </div>
-              <select aria-label="Filtrar por setor" value={u.deptFilter} onChange={(e) => u.setDeptFilter(e.target.value)} className="field-input w-auto max-w-[14rem] rounded-full py-1.5 text-sm">
+              <select aria-label="Filtrar por setor" value={u.deptFilter} onChange={(e) => u.setDeptFilter(e.target.value)} className="field-input field-sm w-auto max-w-[14rem] rounded-full text-sm">
                 <option value="">Todos os setores</option>
                 {u.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>
               {u.units.length > 0 && (
-                <select aria-label="Filtrar por núcleo" value={u.unitFilter} onChange={(e) => u.setUnitFilter(e.target.value)} className="field-input w-auto max-w-[12rem] rounded-full py-1.5 text-sm">
+                <select aria-label="Filtrar por núcleo" value={u.unitFilter} onChange={(e) => u.setUnitFilter(e.target.value)} className="field-input field-sm w-auto max-w-[12rem] rounded-full text-sm">
                   <option value="">Todos os núcleos</option>
                   {u.units.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
                 </select>

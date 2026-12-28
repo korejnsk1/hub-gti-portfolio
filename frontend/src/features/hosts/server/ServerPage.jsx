@@ -66,7 +66,7 @@ function useServer() {
 }
 
 function ServerError({ error: { status, code }, onRefresh }) {
-  const settings = <Link className="btn-secondary px-3 py-1.5 text-sm" to={SETTINGS}>Sistema › Zabbix / AD</Link>;
+  const settings = <Link className="btn-secondary btn-sm text-sm" to={SETTINGS}>Sistema › Zabbix / AD</Link>;
   if (status === 403 && code === "HOSTS_DISABLED") {
     return <EmptyState icon={ShieldOff} title="Módulo Monitoramento desligado" action={settings}
       description="Ligue o módulo em Configurações › Sistema › Zabbix / AD para acompanhar o servidor." />;
@@ -114,7 +114,7 @@ function StatusBar({ data: { host, collectedAt, uptimeSec }, range, loading, onR
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Segmented options={RANGES} value={range} onChange={onRange} />
-        <button type="button" onClick={onRefresh} disabled={loading} className="btn-secondary px-3 py-1.5 text-xs">
+        <button type="button" onClick={onRefresh} disabled={loading} className="btn-secondary btn-sm">
           {loading ? <Spinner className="h-4 w-4" /> : <RefreshCw size={14} />} Atualizar
         </button>
       </div>
@@ -126,7 +126,7 @@ function Problems({ problems }) {
   if (!problems.length) return null;
   return (
     <SectionCard icon={AlertTriangle} title="Problemas" count={problems.length}>
-      <ul className="divide-y divide-slate-100 dark:divide-gray-800">
+      <ul className="divide-y divide-line-soft">
         {problems.map(({ eventId, name, severity, since, acknowledged }) => {
           const level = SEVERITY[severity];
           return (
@@ -286,7 +286,7 @@ function Containers({ containers: { running, total, list } }) {
   return (
     <SectionCard title="Contêineres" icon={Boxes}
       action={<span className={muted}>{measure(running)} / {measure(total)} em execução</span>}>
-      <input type="search" className="field-input max-w-sm py-1.5 text-sm" placeholder="Filtrar por nome"
+      <input type="search" className="field-input field-sm max-w-sm text-sm" placeholder="Filtrar por nome"
         aria-label="Filtrar contêineres por nome" value={filter} onChange={(event) => setFilter(event.target.value)} />
       <div className="overflow-x-auto">
         <table className="w-full whitespace-nowrap text-left text-xs tabular-nums">
@@ -298,7 +298,7 @@ function Containers({ containers: { running, total, list } }) {
               <th className="text-right">Memória</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
+          <tbody className="divide-y divide-line-soft">
             {rows.map((item) => (
               <tr key={item.name}>
                 <td className="py-2 pr-4 font-medium">{item.name}</td>

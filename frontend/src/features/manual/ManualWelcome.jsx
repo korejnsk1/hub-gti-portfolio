@@ -37,8 +37,8 @@ export default function ManualWelcome() {
     <div role="dialog" aria-modal="true" aria-label="Manual do usuário" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
       <div className="card w-full max-w-sm space-y-4 p-6">
         <div className="flex items-start justify-between gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-600 dark:bg-brand-900/40 dark:text-brand-400"><BookOpen size={22} /></span>
-          <button type="button" onClick={dismiss} aria-label="Fechar" className="mt-0.5 text-slate-400 transition hover:text-slate-600 dark:hover:text-gray-200"><X size={18} /></button>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-600 dark:bg-brand-900/40 dark:text-brand-400"><BookOpen size={20} /></span>
+          <button type="button" onClick={dismiss} aria-label="Fechar" className="mt-0.5 text-slate-400 transition hover:text-slate-600 dark:hover:text-gray-200"><X size={16} /></button>
         </div>
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-gray-100">Olá, {user?.name?.split(" ")[0]}!</h2>
@@ -47,7 +47,7 @@ export default function ManualWelcome() {
           </p>
         </div>
         <div className="flex flex-col gap-2 pt-1">
-          <Link to="/manual" onClick={dismiss} className="btn-primary w-full"><BookOpen size={15} /> Ver o manual</Link>
+          <Link to="/manual" onClick={dismiss} className="btn-primary w-full"><BookOpen size={16} /> Ver o manual</Link>
           <button type="button" onClick={dismiss} className="py-1.5 text-sm text-slate-500 transition hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200">Agora não</button>
         </div>
       </div>

@@ -62,7 +62,7 @@ function FieldRow({ label, help, children }) {
     <div>
       <label className="field-label">{label}</label>
       {children}
-      {help && <p className="mt-1 text-[11px] text-slate-400 dark:text-gray-500">{help}</p>}
+      {help && <p className="mt-1 text-micro text-slate-400 dark:text-gray-500">{help}</p>}
     </div>
   );
 }
@@ -111,7 +111,7 @@ function TeamTab({ code, onChanged }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
-      <section className="card divide-y divide-slate-100 dark:divide-gray-700/60" aria-label="Equipe do módulo">
+      <section className="card divide-y divide-line-soft" aria-label="Equipe do módulo">
         <header className="px-4 py-3 text-sm font-semibold text-slate-700 dark:text-gray-300">Equipe ({members.length})</header>
         {members.length === 0 && <p className="px-4 py-6 text-sm text-slate-400">Ninguém atende este módulo ainda. Adicione pessoas ao lado.</p>}
         {members.map((m) => (
@@ -125,7 +125,7 @@ function TeamTab({ code, onChanged }) {
               </p>
             </div>
             {m.lotado ? (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-gray-800 dark:text-gray-400" title="Lotado neste módulo: para tirá-lo da equipe, mude a lotação em Usuários">Lotado</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-500 dark:bg-gray-800 dark:text-gray-400" title="Lotado neste módulo: para tirá-lo da equipe, mude a lotação em Usuários">Lotado</span>
             ) : (
               <button
                 type="button" disabled={busy === m.id} aria-label={`Remover ${m.name} da equipe`} title="Remover da equipe"
@@ -153,7 +153,7 @@ function TeamTab({ code, onChanged }) {
               <Avatar name={u.name} src={u.photoUrl} size="lg" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm text-slate-800 dark:text-gray-100">{u.name}</p>
-                <p className="truncate text-[11px] text-slate-400">{[ROLE_LABEL[u.role] ?? u.role, u.department].filter(Boolean).join(" · ")}</p>
+                <p className="truncate text-micro text-slate-400">{[ROLE_LABEL[u.role] ?? u.role, u.department].filter(Boolean).join(" · ")}</p>
               </div>
               <button type="button" disabled={busy === u.id} className="btn-secondary !px-2.5 !py-1 text-xs"
                 onClick={() => act(u.id, () => api.post(`/sectors/${code}/members`, { userId: u.id }), `${u.name} entrou na equipe.`)}>
@@ -162,7 +162,7 @@ function TeamTab({ code, onChanged }) {
             </li>
           ))}
         </ul>
-        <p className="border-t border-slate-100 pt-2 text-[11px] text-slate-400 dark:border-gray-700">Técnicos que trabalham <strong>só</strong> neste módulo são lotados nele em Usuários: assim não veem a GTI.</p>
+        <p className="border-t border-slate-100 pt-2 text-micro text-slate-400 dark:border-gray-700">Técnicos que trabalham <strong>só</strong> neste módulo são lotados nele em Usuários: assim não veem a GTI.</p>
       </section>
     </div>
   );
@@ -289,11 +289,11 @@ export default function SectorSettingsPage() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {!server.active ? <Link to={sectorPath(code, "/previa")} className="btn-secondary px-3.5 py-2 text-sm"><Eye size={14} /> Pré-visualizar</Link> : null}
+            {!server.active ? <Link to={sectorPath(code, "/previa")} className="btn-secondary btn-md"><Eye size={14} /> Pré-visualizar</Link> : null}
             {savable && (
               <>
-                {dirty && <button type="button" className="btn-secondary px-3.5 py-2 text-sm" onClick={() => { setDraft(editable(server)); setSaveError(""); }}><RotateCcw size={14} /> Descartar</button>}
-                <button type="button" className="btn-primary px-4 py-2 text-sm" disabled={!dirty || saving || draft.name.trim().length < 2} onClick={save}>
+                {dirty && <button type="button" className="btn-secondary btn-md" onClick={() => { setDraft(editable(server)); setSaveError(""); }}><RotateCcw size={14} /> Descartar</button>}
+                <button type="button" className="btn-primary btn-md" disabled={!dirty || saving || draft.name.trim().length < 2} onClick={save}>
                   {saving ? <Spinner className="h-4 w-4 !text-white" /> : <Save size={14} />} Salvar alterações
                 </button>
               </>
@@ -303,7 +303,7 @@ export default function SectorSettingsPage() {
 
         {savable && dirty && (
           <div role="status" className="flex items-start gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-800 dark:bg-brand-900/20 dark:text-brand-200">
-            <Info size={15} className="mt-0.5 shrink-0" /> <span>Há alterações não salvas.</span>
+            <Info size={16} className="mt-0.5 shrink-0" /> <span>Há alterações não salvas.</span>
           </div>
         )}
         <Alert message={saveError} />
@@ -329,7 +329,7 @@ export default function SectorSettingsPage() {
               <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-300">Administração</h2>
               {!server.canAdmin && (
                 <p className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-gray-800/60 dark:text-gray-400">
-                  <Info size={13} className="mt-0.5 shrink-0" /> Prefixo, departamento e ativação são alterados pelo administrador do sistema.
+                  <Info size={14} className="mt-0.5 shrink-0" /> Prefixo, departamento e ativação são alterados pelo administrador do sistema.
                 </p>
               )}
               <FieldRow label="Prefixo do número" help={`Novas solicitações: ${draft.prefix || "—"}-20261019-0001. As antigas mantêm o número.`}>
@@ -378,7 +378,7 @@ export default function SectorSettingsPage() {
 
         {tab === "telas" && (
           <div className="grid gap-4 lg:grid-cols-2">
-            <section className="card divide-y divide-slate-100 dark:divide-gray-700/60" aria-label="Telas do módulo">
+            <section className="card divide-y divide-line-soft" aria-label="Telas do módulo">
               <header className="px-5 py-3 text-sm font-semibold text-slate-700 dark:text-gray-300">Telas e recursos</header>
               {FEATURES.map((f) => (
                 <div key={f.key} className="flex items-start justify-between gap-4 px-5 py-3.5">
@@ -398,7 +398,7 @@ export default function SectorSettingsPage() {
                 value={s.panelView} onChange={(panelView) => setSettings({ panelView })}
               />
               <div className="flex items-center gap-2 text-xs text-slate-400">
-                {s.panelView === "board" ? <LayoutGrid size={13} /> : <List size={13} />}
+                {s.panelView === "board" ? <LayoutGrid size={14} /> : <List size={14} />}
                 {s.panelView === "board" ? "Colunas por status, como um kanban." : "Uma linha por solicitação, ordenadas pelo prazo."}
               </div>
             </section>
@@ -435,7 +435,7 @@ export default function SectorSettingsPage() {
                 </FieldRow>
               </div>
               <p className="flex items-start gap-2 text-xs text-slate-500 dark:text-gray-400">
-                <Info size={13} className="mt-0.5 shrink-0" />
+                <Info size={14} className="mt-0.5 shrink-0" />
                 <span>As mensagens mostradas ao solicitante em cada status ficam em <button type="button" onClick={() => onTab("fluxo")} className="text-brand-600 hover:underline dark:text-brand-400">Fluxo e status</button>.</span>
               </p>
             </section>

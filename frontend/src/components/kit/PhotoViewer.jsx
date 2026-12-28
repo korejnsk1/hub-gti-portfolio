@@ -34,7 +34,7 @@ export default function PhotoViewer({ src, name, onClose }) {
           <ExternalLink size={16} />
         </a>
         <button ref={closeRef} type="button" onClick={onClose} aria-label="Fechar" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20">
-          <X size={18} />
+          <X size={16} />
         </button>
       </div>
 

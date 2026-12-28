@@ -13,7 +13,7 @@ import backdropClose from "../../lib/backdropClose";
 const BTN = "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition";
 const PRIMARY = `${BTN} bg-blue-600 text-white hover:bg-blue-700`;
 const GREEN = `${BTN} bg-emerald-600 text-white hover:bg-emerald-700`;
-const OUTLINE = `${BTN} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700`;
+const OUTLINE = `${BTN} border border-line bg-white text-slate-700 hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700`;
 
 // Ícone da ação a partir do que ela faz no fluxo (o fluxo é editável, então nada aqui depende do nome do status):
 // entrega = check, encerramento/destrutiva = X, volta de um status final = reabrir, o resto = avançar
@@ -34,7 +34,7 @@ export function TransitionModal({ action, onClose, onConfirm, busy }) {
           <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} autoFocus placeholder="Observação para o histórico..." className="field-input resize-none text-sm" />
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="btn-secondary px-4 py-2 text-sm">Cancelar</button>
+          <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
           <button
             type="button" onClick={() => onConfirm(note.trim())} disabled={busy || (action.requiresNote && !note.trim())}
             className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white transition disabled:opacity-60 ${action.danger ? "bg-red-600 hover:bg-red-700" : "bg-blue-600 hover:bg-blue-700"}`}
@@ -73,7 +73,7 @@ export function DeleteRequestModal({ req, busy, onClose, onConfirm }) {
           <textarea id="delete-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="Ex.: pedido duplicado, aberto por engano…" className="field-input resize-none text-sm" />
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={busy} className="btn-secondary px-4 py-2 text-sm">Cancelar</button>
+          <button type="button" onClick={onClose} disabled={busy} className="btn-secondary btn-md">Cancelar</button>
           <button type="button" onClick={() => onConfirm(reason.trim())} disabled={busy} className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60">
             {busy ? <Spinner className="h-4 w-4 !text-white" /> : <Trash2 size={14} />} Excluir
           </button>
@@ -96,7 +96,7 @@ export default function RequestHeader({ req, backTo, backLabel, statusOf, onActi
       <div className="mx-auto flex max-w-[81.25rem] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 md:px-6">
         <Link to={backTo} className="flex items-center gap-1.5 text-sm text-slate-500 transition hover:text-slate-800 dark:text-gray-400 dark:hover:text-gray-100"><ArrowLeft size={14} /> {backLabel}</Link>
         <span className="font-mono text-base font-semibold text-slate-900 dark:text-gray-100">{req.number}</span>
-        <span className="rounded bg-brand-50 px-1.5 py-0.5 text-xs font-medium text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">{req.typeName}</span>
+        <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-medium text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">{req.typeName}</span>
         <StatusPill status={req.status} statusOf={statusOf} />
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -109,7 +109,7 @@ export default function RequestHeader({ req, backTo, backLabel, statusOf, onActi
 
           {(danger.length > 0 || (req.can.delete && onDelete)) && (
             <Popover align="right" width="w-56" className="shrink-0" trigger={({ toggle }) => (
-              <button type="button" onClick={toggle} aria-label="Mais ações" title="Mais ações" className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"><MoreHorizontal size={16} /></button>
+              <button type="button" onClick={toggle} aria-label="Mais ações" title="Mais ações" className="flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-white text-slate-500 transition hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"><MoreHorizontal size={16} /></button>
             )}>
               {({ close }) => (
                 <div className="-m-2 space-y-0.5">

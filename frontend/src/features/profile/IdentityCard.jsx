@@ -18,7 +18,7 @@ function Row({ icon: Icon, label, value, mono, copy }) {
   if (!value) return null;
   return (
     <div className="flex items-center gap-3 py-2.5">
-      <Icon size={15} className="shrink-0 text-slate-400 dark:text-gray-500" />
+      <Icon size={16} className="shrink-0 text-slate-400 dark:text-gray-500" />
       <div className="min-w-0 flex-1">
         <p className="text-xs text-slate-400 dark:text-gray-500">{label}</p>
         <p className={`truncate text-sm text-slate-800 dark:text-gray-100 ${mono ? "font-mono" : ""}`} title={String(value)}>{value}</p>
@@ -38,7 +38,7 @@ export default function IdentityCard() {
         <div className="min-w-0">
           <p className="break-words text-base font-semibold text-slate-900 dark:text-gray-100">{user?.name}</p>
           <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-gray-700/50 dark:text-gray-300">
-            <Shield size={10} /> {user?.role === "SECTOR_STAFF" ? (user.sectorInfo?.name ?? user.sector) : (ROLE_LABEL[user?.role] ?? user?.role)}
+            <Shield size={12} /> {user?.role === "SECTOR_STAFF" ? (user.sectorInfo?.name ?? user.sector) : (ROLE_LABEL[user?.role] ?? user?.role)}
           </span>
         </div>
       </div>
@@ -47,7 +47,7 @@ export default function IdentityCard() {
         <ProfileEditForm onDone={() => setEditing(false)} />
       ) : (
         <>
-          <div className="mt-4 divide-y divide-slate-100 border-t border-slate-100 dark:divide-gray-700/60 dark:border-gray-700/60">
+          <div className="mt-4 divide-y divide-line-soft border-t border-slate-100 dark:border-gray-700/60">
             <Row icon={Hash} label="CPF" value={user?.cpf ? maskCpf(user.cpf) : ""} mono copy />
             <Row icon={Mail} label="E-mail" value={user?.email} copy />
             <Row icon={Phone} label="Telefone" value={user?.telefone ? maskPhone(user.telefone) : ""} copy />
@@ -56,7 +56,7 @@ export default function IdentityCard() {
             <Row icon={Briefcase} label="Vínculo" value={VINCULO[user?.prefixo]} />
             <Row icon={Shield} label="Núcleo" value={user?.unit?.name} />
           </div>
-          <button type="button" onClick={() => setEditing(true)} className="btn-secondary mt-4 w-full px-4 py-2 text-sm"><Pencil size={14} /> Editar meus dados</button>
+          <button type="button" onClick={() => setEditing(true)} className="btn-secondary btn-md mt-4 w-full"><Pencil size={14} /> Editar meus dados</button>
         </>
       )}
 

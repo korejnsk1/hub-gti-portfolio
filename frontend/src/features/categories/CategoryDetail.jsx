@@ -28,7 +28,7 @@ function Chip({ children, tone = "neutral", title }) {
     brand: "bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300",
     amber: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
   }[tone];
-  return <span title={title} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${cls}`}>{children}</span>;
+  return <span title={title} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-medium ${cls}`}>{children}</span>;
 }
 
 function SubRow({ sub, onEdit, onDelete, onGripPointerDown, isDragging }) {
@@ -42,17 +42,17 @@ function SubRow({ sub, onEdit, onDelete, onGripPointerDown, isDragging }) {
         <span className="truncate text-sm font-medium text-slate-800 dark:text-gray-100">{sub.name}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-1">
           {priority && priority.value !== "MEDIUM" && <Chip>{priority.label}</Chip>}
-          {sub.slaExempt ? <Chip title="Esta subcategoria não é cobrada por SLA"><Clock size={10} /> Sem SLA</Chip>
-            : sub.slaHours && <Chip title="SLA de solução, em horas úteis"><Clock size={10} /> {sub.slaHours}h</Chip>}
+          {sub.slaExempt ? <Chip title="Esta subcategoria não é cobrada por SLA"><Clock size={12} /> Sem SLA</Chip>
+            : sub.slaHours && <Chip title="SLA de solução, em horas úteis"><Clock size={12} /> {sub.slaHours}h</Chip>}
           {sub.nucleoResponsavel && <Chip tone="brand" title="Núcleo responsável">{sub.nucleoResponsavel}</Chip>}
-          {sub.requiresApproval && <Chip tone="amber" title={sub.dualApproval ? "Aprovação dupla" : "Requer aprovação do chefe"}><ShieldCheck size={10} /> {sub.dualApproval ? "Aprovação dupla" : "Aprovação"}</Chip>}
-          {form && <Chip title="Formulário extra"><AlignLeft size={10} /> {form}</Chip>}
-          {tips > 0 && <Chip title="Dicas N1 mostradas antes de abrir"><Lightbulb size={10} /> {tips} dica{tips === 1 ? "" : "s"}</Chip>}
+          {sub.requiresApproval && <Chip tone="amber" title={sub.dualApproval ? "Aprovação dupla" : "Requer aprovação do chefe"}><ShieldCheck size={12} /> {sub.dualApproval ? "Aprovação dupla" : "Aprovação"}</Chip>}
+          {form && <Chip title="Formulário extra"><AlignLeft size={12} /> {form}</Chip>}
+          {tips > 0 && <Chip title="Dicas N1 mostradas antes de abrir"><Lightbulb size={12} /> {tips} dica{tips === 1 ? "" : "s"}</Chip>}
           {sub.requiresPresential === false && <Chip title="Sem deslocamento do técnico">Remoto</Chip>}
         </span>
       </button>
-      <button type="button" onClick={onEdit} aria-label={`Editar ${sub.name}`} title="Editar" className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-brand-600 dark:hover:bg-gray-700"><Pencil size={13} /></button>
-      <button type="button" onClick={onDelete} aria-label={`Excluir ${sub.name}`} title="Excluir" className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"><Trash2 size={13} /></button>
+      <button type="button" onClick={onEdit} aria-label={`Editar ${sub.name}`} title="Editar" className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-brand-600 dark:hover:bg-gray-700"><Pencil size={14} /></button>
+      <button type="button" onClick={onDelete} aria-label={`Excluir ${sub.name}`} title="Excluir" className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"><Trash2 size={14} /></button>
     </div>
   );
 }
@@ -64,14 +64,14 @@ function IdentityPicker({ cat, onIcon, onColor }) {
       width="w-64"
       trigger={({ toggle }) => (
         <button type="button" onClick={toggle} title="Alterar ícone e cor" aria-label="Alterar ícone e cor" className={`group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition ${getCatColor(cat)}`}>
-          <Icon size={22} />
+          <Icon size={20} />
           <span className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/25 opacity-0 transition group-hover:opacity-100"><Pencil size={12} className="text-white" /></span>
         </button>
       )}
     >
       <div className="space-y-3">
         <div>
-          <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-gray-500">Ícone</p>
+          <p className="mb-2 text-micro font-medium uppercase tracking-wide text-slate-400 dark:text-gray-500">Ícone</p>
           <div className="grid grid-cols-5 gap-1">
             {ICON_PALETTE.map(({ name, label, Component }) => {
               const active = cat.icon === name || (!cat.icon && CAT_ICONS[cat.code] === Component);
@@ -85,7 +85,7 @@ function IdentityPicker({ cat, onIcon, onColor }) {
           </div>
         </div>
         <div className="border-t border-slate-100 pt-3 dark:border-gray-700">
-          <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-gray-500">Cor</p>
+          <p className="mb-2 text-micro font-medium uppercase tracking-wide text-slate-400 dark:text-gray-500">Cor</p>
           <div className="flex flex-wrap gap-2">
             {COLOR_PALETTE.map(({ name, dot }) => (
               <button key={name} type="button" onClick={() => onColor(name)} title={name} aria-label={`Cor ${name}`} aria-pressed={cat.color === name}
@@ -192,7 +192,7 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
           <div className="min-w-0 flex-1">
             {editingName ? (
               <form onSubmit={(e) => { e.preventDefault(); saveName(); }} className="flex items-center gap-1.5">
-                <input autoFocus aria-label="Nome da categoria" className="field-input py-1.5 text-base font-semibold" maxLength={60} value={name}
+                <input autoFocus aria-label="Nome da categoria" className="field-input field-sm text-base font-semibold" maxLength={60} value={name}
                   onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { setEditingName(false); setName(cat.name); } }} />
                 <button type="submit" aria-label="Salvar nome" className="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30"><Check size={16} /></button>
                 <button type="button" aria-label="Cancelar" onClick={() => { setEditingName(false); setName(cat.name); }} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-gray-800"><X size={16} /></button>
@@ -200,7 +200,7 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
             ) : (
               <button type="button" onClick={() => setEditingName(true)} className="group flex items-center gap-2 text-left" title="Renomear">
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-gray-100">{cat.name}</h2>
-                <Pencil size={13} className="text-slate-400 opacity-0 transition group-hover:opacity-100" />
+                <Pencil size={14} className="text-slate-400 opacity-0 transition group-hover:opacity-100" />
               </button>
             )}
             <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-400">
@@ -208,11 +208,11 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setPreview(true)} className="btn-secondary px-3.5 py-2 text-sm"><Eye size={14} /> Pré-visualizar</button>
-            <button type="button" onClick={() => setEditingBlocks(true)} className="btn-secondary px-3.5 py-2 text-sm"
+            <button type="button" onClick={() => setPreview(true)} className="btn-secondary btn-md"><Eye size={14} /> Pré-visualizar</button>
+            <button type="button" onClick={() => setEditingBlocks(true)} className="btn-secondary btn-md"
               title="Bloqueios por texto que valem para todas as subcategorias desta categoria">
               <Ban size={14} className={activeBlocks ? "text-red-500" : ""} /> Bloqueios
-              {activeBlocks > 0 && <span className="rounded-full bg-red-100 px-1.5 text-[11px] font-semibold text-red-700 dark:bg-red-900/40 dark:text-red-300">{activeBlocks}</span>}
+              {activeBlocks > 0 && <span className="rounded-full bg-red-100 px-1.5 text-micro font-semibold text-red-700 dark:bg-red-900/40 dark:text-red-300">{activeBlocks}</span>}
             </button>
             <button type="button" onClick={() => setConfirmDelete(true)} aria-label="Excluir categoria" title="Excluir categoria" className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"><Trash2 size={16} /></button>
           </div>
@@ -221,7 +221,7 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
         {confirmDelete && (
           <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-300">
             <span className="flex-1">Excluir a categoria <strong>{cat.name}</strong>{subcats.length ? ` e as ${subcats.length} subcategorias` : ""}? Categorias com chamados não podem ser excluídas.</span>
-            <button type="button" onClick={() => setConfirmDelete(false)} className="btn-secondary px-3 py-1.5 text-xs">Cancelar</button>
+            <button type="button" onClick={() => setConfirmDelete(false)} className="btn-secondary btn-sm">Cancelar</button>
             <button type="button" onClick={deleteCategory} className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"><Trash2 size={12} /> Excluir</button>
           </div>
         )}
@@ -255,7 +255,7 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
 
       {cat.allowsFreeText ? (
         <div className="card flex items-start gap-3 p-5 text-sm text-slate-500 dark:text-gray-400">
-          <Type size={18} className="mt-0.5 shrink-0 text-slate-400" />
+          <Type size={20} className="mt-0.5 shrink-0 text-slate-400" />
           <p>Nesta categoria não há subcategorias: quem pede escreve uma descrição livre. Para oferecer opções prontas, troque para <strong className="font-medium text-slate-700 dark:text-gray-200">Escolhe uma subcategoria</strong>.</p>
         </div>
       ) : (
@@ -265,7 +265,7 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
             <p className="hidden text-xs text-slate-400 sm:block">Arraste para mudar a ordem · clique para editar</p>
           </div>
           {subcats.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-sm text-slate-400 dark:border-gray-700">Nenhuma subcategoria. Adicione a primeira abaixo.</p>
+            <p className="rounded-xl border border-dashed border-line py-6 text-center text-sm text-slate-400">Nenhuma subcategoria. Adicione a primeira abaixo.</p>
           ) : (
             <div ref={listRef} className="space-y-1.5">
               {subcats.map((sub, idx) => (
@@ -279,7 +279,7 @@ export default function CategoryDetail({ cat, onUpdate, onDeleted }) {
           )}
           <form onSubmit={addSub} className="flex gap-2 pt-1">
             <input className="field-input flex-1 text-sm" placeholder="Nova subcategoria..." aria-label="Nova subcategoria" value={newSub} maxLength={80} onChange={(e) => setNewSub(e.target.value)} />
-            <button type="submit" disabled={!newSub.trim() || adding} className="btn-secondary shrink-0 px-3.5 py-2 text-sm">{adding ? <Spinner className="h-4 w-4" /> : <Plus size={14} />} Adicionar</button>
+            <button type="submit" disabled={!newSub.trim() || adding} className="btn-secondary btn-md shrink-0">{adding ? <Spinner className="h-4 w-4" /> : <Plus size={14} />} Adicionar</button>
           </form>
         </div>
       )}

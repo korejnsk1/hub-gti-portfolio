@@ -177,7 +177,7 @@ export default function QuickSearch({ onClose }) {
             key={f.key}
             type="button"
             onClick={() => insertFilter(f)}
-            className="rounded-md bg-white dark:bg-gray-900 px-2 py-1 text-xs ring-1 ring-slate-200 dark:ring-gray-700 hover:ring-brand-300 dark:hover:ring-brand-700 transition"
+            className="rounded-md bg-white dark:bg-gray-900 px-2 py-1 text-xs ring-1 ring-line hover:ring-brand-300 dark:hover:ring-brand-700 transition"
           >
             <span className="font-mono font-semibold text-brand-600 dark:text-brand-400">{f.key}:</span>{" "}
             <span className="text-slate-500 dark:text-gray-400">{f.label}</span>
@@ -190,9 +190,9 @@ export default function QuickSearch({ onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 px-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-xl bg-white dark:bg-gray-900 rounded-2xl border border-slate-200 dark:border-gray-700 shadow-2xl overflow-hidden">
-        <div className="flex items-start gap-3 px-4 py-3 border-b border-slate-100 dark:border-gray-800" onClick={() => inputRef.current?.focus()}>
-          <Search size={18} className="mt-0.5 text-slate-400 dark:text-gray-500 shrink-0" />
+      <div className="relative w-full max-w-xl bg-white dark:bg-gray-900 rounded-2xl border border-line shadow-2xl overflow-hidden">
+        <div className="flex items-start gap-3 px-4 py-3 border-b border-line-soft" onClick={() => inputRef.current?.focus()}>
+          <Search size={20} className="mt-0.5 text-slate-400 dark:text-gray-500 shrink-0" />
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
             {chips.map((c) => (
               <span
@@ -207,7 +207,7 @@ export default function QuickSearch({ onClose }) {
                   aria-label={`Remover filtro ${c.key}`}
                   className="text-brand-400 hover:text-brand-700 dark:hover:text-brand-200"
                 >
-                  <X size={11} />
+                  <X size={12} />
                 </button>
               </span>
             ))}
@@ -222,14 +222,14 @@ export default function QuickSearch({ onClose }) {
             />
           </div>
           {text || chips.length ? (
-            <button type="button" onClick={clearAll} aria-label="Limpar busca" className="mt-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-gray-300"><X size={15} /></button>
+            <button type="button" onClick={clearAll} aria-label="Limpar busca" className="mt-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-gray-300"><X size={16} /></button>
           ) : (
-            <kbd className="hidden sm:inline text-[10px] text-slate-400 dark:text-gray-500 border border-slate-200 dark:border-gray-700 rounded px-1.5 py-0.5 font-mono">Esc</kbd>
+            <kbd className="hidden sm:inline text-micro text-slate-400 dark:text-gray-500 border border-line rounded-md px-1.5 py-0.5 font-mono">Esc</kbd>
           )}
         </div>
 
         {suggestions.length > 0 && (
-          <div className="flex items-center gap-2 border-b border-slate-100 dark:border-gray-800 px-4 py-2 text-xs">
+          <div className="flex items-center gap-2 border-b border-line-soft px-4 py-2 text-xs">
             <span className="text-slate-400 dark:text-gray-500">Filtrar por</span>
             {suggestions.map((f) => (
               <button
@@ -242,7 +242,7 @@ export default function QuickSearch({ onClose }) {
               </button>
             ))}
             <span className="ml-auto text-slate-400 dark:text-gray-500">
-              <kbd className="rounded border border-slate-200 dark:border-gray-700 px-1 font-mono">Tab</kbd> completa
+              <kbd className="rounded border border-line px-1 font-mono">Tab</kbd> completa
             </span>
           </div>
         )}
@@ -257,7 +257,7 @@ export default function QuickSearch({ onClose }) {
               <div className="px-4 py-4 text-sm text-slate-400 dark:text-gray-500 text-center">Nenhuma pessoa encontrada</div>
             ) : (
               <ul className="py-1">
-                <li className="px-4 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Pessoas</li>
+                <li className="px-4 pb-1 pt-2 text-micro font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Pessoas</li>
                 {people.map((p) => (
                   <li key={p.id}>
                     <button
@@ -266,20 +266,20 @@ export default function QuickSearch({ onClose }) {
                       className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-gray-800 transition"
                     >
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400">
-                        <UserIcon size={15} />
+                        <UserIcon size={16} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200">
                           <span className="truncate font-medium">{p.name}</span>
                           {!p.active && (
-                            <span className="shrink-0 rounded-full bg-red-100 dark:bg-red-900/30 px-1.5 py-0.5 text-[10px] font-semibold text-red-600 dark:text-red-400">Inativo</span>
+                            <span className="shrink-0 rounded-full bg-red-100 dark:bg-red-900/30 px-1.5 py-0.5 text-micro font-semibold text-red-600 dark:text-red-400">Inativo</span>
                           )}
                         </span>
-                        <span className="block truncate font-mono text-[11px] text-slate-400 dark:text-gray-500">
+                        <span className="block truncate font-mono text-micro text-slate-400 dark:text-gray-500">
                           CPF {p.cpf}{p.telefone ? ` · ${p.telefone}` : ""}{p.matricula ? ` · Mat. ${p.matricula}` : ""}
                         </span>
                       </span>
-                      <span className="max-w-[40%] shrink-0 truncate text-right text-[11px] text-slate-400 dark:text-gray-500">
+                      <span className="max-w-[40%] shrink-0 truncate text-right text-micro text-slate-400 dark:text-gray-500">
                         {ROLE_LABEL[p.role] || p.role}{p.department ? ` · ${p.department.name}` : ""}
                       </span>
                     </button>
@@ -298,12 +298,12 @@ export default function QuickSearch({ onClose }) {
                   <li key={t.id}>
                     <Link to={`/painel/chamado/${t.id}`} onClick={onClose}
                       className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-gray-800 transition">
-                      <span className="font-mono text-[11px] text-slate-400 dark:text-gray-500 shrink-0 w-28">#{t.ticketNumber}</span>
+                      <span className="font-mono text-micro text-slate-400 dark:text-gray-500 shrink-0 w-28">#{t.ticketNumber}</span>
                       <span className="flex-1 text-sm text-slate-700 dark:text-gray-200 truncate">
                         {t.requesterName || "—"}
                         {t.department && <span className="text-slate-400 dark:text-gray-500"> · {t.department}</span>}
                       </span>
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                      <span className={`text-micro font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                         t.status === "COMPLETED" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" :
                         t.status === "CANCELADO" ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" :
                         "bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-400"

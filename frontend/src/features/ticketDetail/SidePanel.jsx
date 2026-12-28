@@ -31,7 +31,7 @@ export default function SidePanel({ tab, onTab, unseen, commentsCount, children 
               <Icon size={14} className="shrink-0" />
               <span className="truncate">{label}</span>
               {note > 0 && <span className="shrink-0 text-xs font-normal text-slate-400 dark:text-gray-500">{note}</span>}
-              {count > 0 && <span className="min-w-[1.1rem] shrink-0 rounded-full bg-brand-600 px-1.5 text-center text-[10px] font-semibold leading-4 text-white">{count}</span>}
+              {count > 0 && <span className="min-w-[1.1rem] shrink-0 rounded-full bg-brand-600 px-1.5 text-center text-micro font-semibold leading-4 text-white">{count}</span>}
             </button>
           );
         })}

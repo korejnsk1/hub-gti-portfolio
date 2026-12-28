@@ -72,12 +72,12 @@ export function ResetResultDialog({ result, whatsappEnabled, onClose }) {
   return (
     <Dialog tone="green" icon={KeyRound} title="Senha redefinida" subtitle="Comunique ao usuário" onClose={onClose}>
       <p className="text-sm text-slate-600 dark:text-gray-300">A senha de <strong>{result.name}</strong> foi redefinida e as sessões abertas da conta foram encerradas.</p>
-      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
+      <div className="rounded-xl border border-line bg-slate-50 px-4 py-3 dark:bg-gray-800">
         <p className="mb-1 text-xs text-slate-500 dark:text-gray-400">Senha provisória{expiresLabel ? ` · vale até ${expiresLabel}` : ""}</p>
         <div className="flex items-center justify-between gap-2">
           <span className="select-all font-mono text-xl font-bold tracking-wider text-slate-800 dark:text-gray-100">{result.tempPassword}</span>
-          <button type="button" onClick={copyPassword} className="btn-secondary shrink-0 gap-1.5 px-2.5 py-1.5 text-xs" aria-label="Copiar senha provisória">
-            {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copiada" : "Copiar"}
+          <button type="button" onClick={copyPassword} className="btn-secondary btn-sm shrink-0 gap-1.5" aria-label="Copiar senha provisória">
+            {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copiada" : "Copiar"}
           </button>
         </div>
       </div>
@@ -96,12 +96,12 @@ export function ResetResultDialog({ result, whatsappEnabled, onClose }) {
           )}
           {requestPhoneDiffers && (
             <p className="flex items-start gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">
-              <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
               <span>O pedido informou outro número (<strong>{result.requestPhone}</strong>). A mensagem vai só para o do cadastro; confirme com o usuário antes se o pedido parecer suspeito.</span>
             </p>
           )}
           <button type="button" onClick={sendWhatsapp} disabled={sending || sent || !result.telefone} className="btn-secondary w-full gap-2 disabled:opacity-50">
-            {sending ? <Spinner className="h-4 w-4" /> : sent ? <Check size={15} /> : <MessageCircle size={15} />}
+            {sending ? <Spinner className="h-4 w-4" /> : sent ? <Check size={16} /> : <MessageCircle size={16} />}
             {sent ? "Enviado pelo WhatsApp" : "Enviar pelo WhatsApp"}
           </button>
         </div>
@@ -120,7 +120,7 @@ export function AdminDialog({ user, action, onConfirm, onClose }) {
         <strong>{user.name}</strong> {grant ? "terá acesso total ao sistema." : "perderá o acesso de administrador."}
       </p>
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onClose} className="btn-secondary px-4 py-2 text-sm">Cancelar</button>
+        <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
         <button type="button" onClick={onConfirm} className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-600">
           <Crown size={14} /> {grant ? "Conceder Admin" : "Revogar Admin"}
         </button>
@@ -134,7 +134,7 @@ export function DeleteDialog({ user, onConfirm, onClose }) {
     <Dialog tone="red" icon={AlertTriangle} title="Excluir usuário" subtitle="Esta ação não pode ser desfeita" onClose={onClose}>
       <p className="text-sm text-slate-700 dark:text-gray-300">Excluir <strong>{user.name}</strong>? O CPF ficará disponível para novo cadastro.</p>
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onClose} className="btn-secondary px-4 py-2 text-sm">Cancelar</button>
+        <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
         <button type="button" onClick={onConfirm} className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700">
           <Trash2 size={14} /> Excluir
         </button>

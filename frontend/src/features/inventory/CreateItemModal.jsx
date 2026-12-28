@@ -56,7 +56,7 @@ export default function CreateItemModal({ onClose, onCreate, categories, assetSu
       <div className="card max-h-[92vh] w-full max-w-lg overflow-y-auto">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4 dark:border-gray-700/60 dark:bg-[#151925]">
           <h2 className="flex items-center gap-2 text-base font-semibold text-slate-800 dark:text-gray-100"><Package size={16} className="text-slate-400" /> Novo item</h2>
-          <button type="button" onClick={onClose} aria-label="Fechar" className="text-slate-400 transition hover:text-slate-600 dark:hover:text-gray-200"><X size={18} /></button>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="text-slate-400 transition hover:text-slate-600 dark:hover:text-gray-200"><X size={16} /></button>
         </div>
 
         <form onSubmit={submit} className="space-y-4 p-6">
@@ -70,7 +70,7 @@ export default function CreateItemModal({ onClose, onCreate, categories, assetSu
             {categories.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-1.5">
                 {categories.map((c) => (
-                  <button key={c} type="button" aria-pressed={form.category === c} onClick={() => set("category", form.category === c ? "" : c)} className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${form.category === c ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 text-slate-600 hover:border-brand-400 hover:text-brand-600 dark:border-gray-700 dark:text-gray-400 dark:hover:text-brand-400"}`}>{c}</button>
+                  <button key={c} type="button" aria-pressed={form.category === c} onClick={() => set("category", form.category === c ? "" : c)} className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${form.category === c ? "border-brand-600 bg-brand-600 text-white" : "border-line text-slate-600 hover:border-brand-400 hover:text-brand-600 dark:text-gray-400 dark:hover:text-brand-400"}`}>{c}</button>
                 ))}
               </div>
             )}
@@ -98,7 +98,7 @@ export default function CreateItemModal({ onClose, onCreate, categories, assetSu
             <span className="field-label">Como esse item é controlado?</span>
             <div className="grid grid-cols-2 gap-2">
               {MODES.map((m) => (
-                <button key={m.key} type="button" role="radio" aria-checked={form.trackingMode === m.key} onClick={() => set("trackingMode", m.key)} className={`rounded-xl border px-3 py-2.5 text-left transition ${form.trackingMode === m.key ? "border-brand-500 bg-brand-50 ring-1 ring-brand-500 dark:bg-brand-900/20" : "border-slate-200 hover:border-brand-300 dark:border-gray-700"}`}>
+                <button key={m.key} type="button" role="radio" aria-checked={form.trackingMode === m.key} onClick={() => set("trackingMode", m.key)} className={`rounded-xl border px-3 py-2.5 text-left transition ${form.trackingMode === m.key ? "border-brand-500 bg-brand-50 ring-1 ring-brand-500 dark:bg-brand-900/20" : "border-line hover:border-brand-300"}`}>
                   <span className="block text-sm font-medium text-slate-800 dark:text-gray-100">{m.title}</span>
                   <span className="mt-0.5 block text-xs text-slate-500 dark:text-gray-400">{m.desc}</span>
                 </button>
@@ -126,7 +126,7 @@ export default function CreateItemModal({ onClose, onCreate, categories, assetSu
             </div>
           )}
 
-          <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 px-3 py-2 dark:border-gray-700">
+          <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-line px-3 py-2">
             <input type="checkbox" className="mt-0.5" checked={form.requestable} onChange={(e) => set("requestable", e.target.checked)} />
             <span className="text-sm text-slate-700 dark:text-gray-300">
               Pode ser solicitado em chamados
@@ -142,8 +142,8 @@ export default function CreateItemModal({ onClose, onCreate, categories, assetSu
           {err && <p role="alert" className="flex items-center gap-1.5 text-sm text-red-600 dark:text-red-400"><AlertTriangle size={14} /> {err}</p>}
 
           <div className="flex gap-3 pt-1">
-            <button type="button" onClick={onClose} className="btn-secondary flex-1 py-2 text-sm">Cancelar</button>
-            <button type="submit" disabled={saving} className="btn-primary flex-1 py-2 text-sm">
+            <button type="button" onClick={onClose} className="btn-secondary btn-md flex-1">Cancelar</button>
+            <button type="submit" disabled={saving} className="btn-primary btn-md flex-1">
               {saving ? <Spinner className="h-4 w-4 !text-white" /> : <Plus size={14} />} Criar item
             </button>
           </div>

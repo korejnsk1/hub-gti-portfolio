@@ -24,7 +24,7 @@ export default function OsImageField({ label, required, value, onChange }) {
       <label className="field-label">{label}{required && " *"}</label>
       {value ? (
         <div className="relative inline-block">
-          <img src={value} alt={label} className="max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-contain" />
+          <img src={value} alt={label} className="max-h-40 rounded-lg border border-line object-contain" />
           <button
             type="button"
             onClick={() => onChange("")}
@@ -35,8 +35,8 @@ export default function OsImageField({ label, required, value, onChange }) {
           </button>
         </div>
       ) : (
-        <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
-          <ImageIcon size={18} />
+        <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-line py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
+          <ImageIcon size={20} />
           <span className="text-xs">Selecionar imagem</span>
           <input type="file" accept="image/*" className="sr-only" onChange={handleImageFile} />
         </label>

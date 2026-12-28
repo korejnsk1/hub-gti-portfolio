@@ -47,7 +47,7 @@ export default function Lightbox({ image, onClose }) {
         onClick={onClose}
         className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition"
       >
-        <X size={18} />
+        <X size={16} />
       </button>
 
       <div

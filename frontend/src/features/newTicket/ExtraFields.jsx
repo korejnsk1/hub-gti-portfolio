@@ -43,11 +43,11 @@ export default function ExtraFields({ formType, fields, setFields, departments, 
                 className={`flex items-center gap-3 rounded-xl border cursor-pointer p-3 transition ${
                   fields.printerModel === m.id
                     ? "border-brand-500 bg-brand-50 dark:bg-brand-900/20 ring-1 ring-brand-500/30"
-                    : "border-slate-200 dark:border-gray-700 hover:border-slate-300 dark:hover:border-gray-600 hover:bg-slate-50 dark:hover:bg-gray-800"
+                    : "border-line hover:border-slate-300 dark:hover:border-gray-600 hover:bg-slate-50 dark:hover:bg-gray-800"
                 }`}
               >
                 <div className={`h-4 w-4 shrink-0 rounded-full border-2 flex items-center justify-center transition ${
-                  fields.printerModel === m.id ? "border-brand-600 bg-brand-600" : "border-slate-300 dark:border-gray-600"
+                  fields.printerModel === m.id ? "border-brand-600 bg-brand-600" : "border-line-strong"
                 }`}>
                   {fields.printerModel === m.id && <div className="h-1.5 w-1.5 rounded-full bg-white" />}
                 </div>
@@ -64,7 +64,7 @@ export default function ExtraFields({ formType, fields, setFields, departments, 
         {selectedModel && (
           <div className="rounded-xl border border-blue-200 dark:border-blue-700/60 bg-blue-50 dark:bg-blue-900/15 px-4 py-3.5 space-y-2.5">
             <div className="flex items-center gap-2 text-sm font-semibold text-blue-800 dark:text-blue-300">
-              <Printer size={15} />
+              <Printer size={16} />
               Como imprimir o contador — {selectedModel.label}
             </div>
             <p className="text-xs text-blue-700 dark:text-blue-400">

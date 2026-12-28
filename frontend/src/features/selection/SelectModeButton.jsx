@@ -17,7 +17,7 @@ export default function SelectModeButton() {
           : "text-slate-500 hover:bg-slate-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800"
       }`}
     >
-      <CheckSquare size={15} /> Selecionar
+      <CheckSquare size={16} /> Selecionar
     </button>
   );
 }

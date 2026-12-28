@@ -128,7 +128,7 @@ export default function TicketBulkBar({ tickets, onReload }) {
               <input type="checkbox" checked={moveNucleo} onChange={(e) => setMoveNucleo(e.target.checked)} />
               Transferir para o núcleo do técnico{techNucleo ? ` (${techNucleo})` : ""}
             </label>
-            <p className="mt-1.5 text-[11px] text-slate-400 dark:text-gray-500">{moveNucleo && techNucleo ? `Os chamados vão para o núcleo ${techNucleo}, junto com o técnico.` : "Os chamados continuam no núcleo em que estão; só o responsável muda."} Só chamados em andamento são transferidos.</p>
+            <p className="mt-1.5 text-micro text-slate-400 dark:text-gray-500">{moveNucleo && techNucleo ? `Os chamados vão para o núcleo ${techNucleo}, junto com o técnico.` : "Os chamados continuam no núcleo em que estão; só o responsável muda."} Só chamados em andamento são transferidos.</p>
           </div>
         </BulkDialog>
       )}
@@ -147,7 +147,7 @@ export default function TicketBulkBar({ tickets, onReload }) {
             <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-gray-300">
               <input type="checkbox" checked={showToUser} onChange={(e) => setShowToUser(e.target.checked)} /> Mostrar o motivo ao solicitante
             </label>
-            <p className="text-[11px] text-slate-400 dark:text-gray-500">Chamados cancelados podem ser reabertos um a um. Os já encerrados são ignorados.</p>
+            <p className="text-micro text-slate-400 dark:text-gray-500">Chamados cancelados podem ser reabertos um a um. Os já encerrados são ignorados.</p>
           </div>
         </BulkDialog>
       )}

@@ -111,7 +111,7 @@ function IconToggle({ options, value, onChange }) {
           aria-label={label}
           aria-pressed={value === v}
           className={`rounded-md p-1.5 transition ${value === v ? "bg-white text-brand-600 shadow-sm dark:bg-gray-700 dark:text-brand-400" : "text-slate-400 hover:text-slate-600 dark:hover:text-gray-300"}`}
-        ><Icon size={13} /></button>
+        ><Icon size={14} /></button>
       ))}
     </div>
   );

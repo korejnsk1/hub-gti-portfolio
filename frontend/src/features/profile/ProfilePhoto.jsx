@@ -74,12 +74,12 @@ export default function ProfilePhoto() {
       <div className="space-y-1.5">
         <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={pick} />
         <div className="flex flex-wrap justify-center gap-2">
-          <button type="button" onClick={() => inputRef.current?.click()} className="btn-secondary px-3 py-1.5 text-xs"><Camera size={14} /> {user?.photoUrl ? "Trocar foto" : "Escolher foto"}</button>
+          <button type="button" onClick={() => inputRef.current?.click()} className="btn-secondary btn-sm"><Camera size={14} /> {user?.photoUrl ? "Trocar foto" : "Escolher foto"}</button>
           {user?.photoUrl && (
-            <button type="button" onClick={remove} disabled={removing} className="btn-secondary px-3 py-1.5 text-xs"><Trash2 size={14} /> Remover</button>
+            <button type="button" onClick={remove} disabled={removing} className="btn-secondary btn-sm"><Trash2 size={14} /> Remover</button>
           )}
         </div>
-        <p className="text-[11px] text-slate-400 dark:text-gray-500">JPG, PNG ou WebP. Sua foto aparece ao lado do seu nome no sistema.</p>
+        <p className="text-micro text-slate-400 dark:text-gray-500">JPG, PNG ou WebP. Sua foto aparece ao lado do seu nome no sistema.</p>
         {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
       </div>
       {viewing && user?.photoUrl && <PhotoViewer src={user.photoUrl} name={user.name} onClose={() => setViewing(false)} />}

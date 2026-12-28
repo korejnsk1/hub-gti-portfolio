@@ -61,7 +61,7 @@ export default function RequestDetailPage() {
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas dark:bg-gray-950">
         <AlertTriangle size={32} className="text-red-400" />
         <p className="text-slate-600 dark:text-gray-400">{loadErr}</p>
-        <button type="button" onClick={load} className="btn-secondary px-4 py-2 text-sm">Tentar novamente</button>
+        <button type="button" onClick={load} className="btn-secondary btn-md">Tentar novamente</button>
       </div>
     );
   }
@@ -148,12 +148,12 @@ export default function RequestDetailPage() {
       <main className="mx-auto max-w-[81.25rem] space-y-4 p-4 md:p-6">
         {statusOf(req.status).final && !statusOf(req.status).done && req.cancelNote && (
           <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
-            <AlertTriangle size={15} className="mt-0.5 shrink-0" /> <span><b>{statusOf(req.status).label}:</b> {req.cancelNote}</span>
+            <AlertTriangle size={16} className="mt-0.5 shrink-0" /> <span><b>{statusOf(req.status).label}:</b> {req.cancelNote}</span>
           </div>
         )}
         {statusOf(req.status).requesterNotice && !staff && !watching && (
           <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-300">
-            <Info size={15} className="mt-0.5 shrink-0" />
+            <Info size={16} className="mt-0.5 shrink-0" />
             <span>{statusOf(req.status).requesterNotice}</span>
           </div>
         )}
@@ -204,9 +204,9 @@ export default function RequestDetailPage() {
                     <span aria-hidden="true" className="absolute left-0 top-1 h-[11px] w-[11px] rounded-full ring-4 ring-white dark:ring-gray-900" style={{ backgroundColor: statusOf(h.toStatus).color }} />
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">{statusOf(h.toStatus).label}</span>
-                      {h.fromStatus && <span className="text-[11px] text-slate-400 dark:text-gray-500">de {statusOf(h.fromStatus).label}</span>}
+                      {h.fromStatus && <span className="text-micro text-slate-400 dark:text-gray-500">de {statusOf(h.fromStatus).label}</span>}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-slate-400 dark:text-gray-500">
+                    <div className="mt-0.5 text-micro text-slate-400 dark:text-gray-500">
                       {fmtDateTime(h.createdAt)}{h.actor ? ` · ${h.actor.name}` : ""}
                     </div>
                     {h.note && (
@@ -243,7 +243,7 @@ export default function RequestDetailPage() {
 
             <SectionCard compact icon={Users} title="Responsável">
               {req.can.assign ? (
-                <select value={req.assignedTo?.id ?? ""} onChange={(e) => assign(e.target.value)} aria-label="Responsável" className="field-input w-full py-1.5 text-xs">
+                <select value={req.assignedTo?.id ?? ""} onChange={(e) => assign(e.target.value)} aria-label="Responsável" className="field-input field-sm w-full text-xs">
                   <option value="">Sem responsável</option>
                   {team.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>

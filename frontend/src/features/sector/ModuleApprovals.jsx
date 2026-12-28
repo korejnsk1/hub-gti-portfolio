@@ -54,8 +54,8 @@ export default function ModuleApprovals({ data }) {
   return (
     <section aria-label="Solicitações de módulos aguardando aprovação">
       <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-gray-100">
-        <Megaphone size={15} className="text-slate-400 dark:text-gray-500" /> Solicitações de setores aguardando sua aprovação
-        <span className="rounded-full bg-slate-200 px-2 text-[11px] font-semibold leading-5 text-slate-600 dark:bg-gray-700 dark:text-gray-300">{data.items.length}</span>
+        <Megaphone size={16} className="text-slate-400 dark:text-gray-500" /> Solicitações de setores aguardando sua aprovação
+        <span className="rounded-full bg-slate-200 px-2 text-micro font-semibold leading-5 text-slate-600 dark:bg-gray-700 dark:text-gray-300">{data.items.length}</span>
       </h2>
       <ul className="motion-stagger grid gap-3 xl:grid-cols-2">
         {data.items.map((item) => (
@@ -73,8 +73,8 @@ export default function ModuleApprovals({ data }) {
               <ChevronRight size={16} className="mt-1 shrink-0 text-slate-300 transition group-hover:text-brand-500" />
             </Link>
             <div className="flex justify-end gap-2">
-              <button type="button" disabled={acting === item.id} onClick={() => { setError(""); setRejecting(item); }} className="btn-secondary px-3 py-1.5 text-sm text-red-600">Reprovar</button>
-              <button type="button" disabled={acting === item.id} onClick={() => decide(item, "APPROVE")} className="btn-primary px-3 py-1.5 text-sm"><CheckCircle2 size={14} /> Aprovar</button>
+              <button type="button" disabled={acting === item.id} onClick={() => { setError(""); setRejecting(item); }} className="btn-secondary btn-sm text-sm text-red-600">Reprovar</button>
+              <button type="button" disabled={acting === item.id} onClick={() => decide(item, "APPROVE")} className="btn-primary btn-sm text-sm"><CheckCircle2 size={14} /> Aprovar</button>
             </div>
           </li>
         ))}

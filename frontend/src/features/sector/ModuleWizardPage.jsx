@@ -35,7 +35,7 @@ function StepNav({ step, maxReached, onGo }) {
               className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm transition disabled:cursor-default ${active ? "bg-brand-50 font-semibold text-brand-700 dark:bg-brand-900/30 dark:text-brand-300" : reachable ? "text-slate-600 hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-800" : "text-slate-400 dark:text-gray-600"}`}
             >
               <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${done || active ? "bg-brand-600 text-white" : "bg-slate-200 text-slate-500 dark:bg-gray-700 dark:text-gray-400"}`}>
-                {done ? <Check size={13} /> : i + 1}
+                {done ? <Check size={14} /> : i + 1}
               </span>
               {label}
             </button>
@@ -52,7 +52,7 @@ function FieldRow({ label, help, error, children, htmlFor }) {
     <div>
       <label className="field-label" htmlFor={htmlFor}>{label}</label>
       {children}
-      {error ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p> : help && <p className="mt-1 text-[11px] text-slate-400 dark:text-gray-500">{help}</p>}
+      {error ? <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p> : help && <p className="mt-1 text-micro text-slate-400 dark:text-gray-500">{help}</p>}
     </div>
   );
 }
@@ -95,18 +95,18 @@ function IdentityStep({ form, set, setCode, setPrefix, check }) {
 
       <aside className="space-y-3" aria-label="Como vai aparecer">
         <div className="card space-y-2 p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">No menu</p>
-          <div className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 dark:text-gray-200 dark:ring-gray-700">
-            <Icon size={18} className="shrink-0" /> <span className="truncate">{form.name.trim() || "Nome do módulo"}</span>
+          <p className="text-micro font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">No menu</p>
+          <div className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 ring-1 ring-line dark:text-gray-200">
+            <Icon size={20} className="shrink-0" /> <span className="truncate">{form.name.trim() || "Nome do módulo"}</span>
           </div>
         </div>
         <div className="card space-y-2 p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Em "Abrir chamado"</p>
+          <p className="text-micro font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Em "Abrir chamado"</p>
           <div className="flex items-center gap-3 rounded-xl border-2 border-brand-500 bg-brand-50 p-2.5 dark:border-brand-400 dark:bg-brand-900/25">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white"><Icon size={17} /></span>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white"><Icon size={16} /></span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-brand-700 dark:text-brand-300">{form.name.trim() || "Nome do módulo"}</span>
-              <span className="block truncate text-[11px] text-slate-400 dark:text-gray-500">{form.description.split(" — ")[0] || "Descrição curta"}</span>
+              <span className="block truncate text-micro text-slate-400 dark:text-gray-500">{form.description.split(" — ")[0] || "Descrição curta"}</span>
             </span>
           </div>
         </div>
@@ -131,9 +131,9 @@ function StartStep({ templates, modules, start, setStart, copyFrom, setCopyFrom,
             return (
               <button
                 key={t.key} type="button" role="radio" aria-checked={on} onClick={() => setStart(t.key)}
-                className={`flex items-start gap-3 rounded-2xl border-2 p-4 text-left transition ${on ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:border-brand-400 dark:bg-brand-900/25" : "border-slate-200 bg-white hover:border-slate-300 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-gray-600"}`}
+                className={`flex items-start gap-3 rounded-2xl border-2 p-4 text-left transition ${on ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:border-brand-400 dark:bg-brand-900/25" : "border-line bg-white hover:border-slate-300 dark:bg-gray-900 dark:hover:border-gray-600"}`}
               >
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${on ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"}`}><Icon size={17} /></span>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${on ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"}`}><Icon size={16} /></span>
                 <span className="min-w-0">
                   <span className={`block text-sm font-semibold ${on ? "text-brand-700 dark:text-brand-300" : "text-slate-800 dark:text-gray-100"}`}>{t.name}</span>
                   <span className="mt-0.5 block text-xs text-slate-500 dark:text-gray-400">{t.summary}</span>
@@ -142,10 +142,10 @@ function StartStep({ templates, modules, start, setStart, copyFrom, setCopyFrom,
             );
           })}
           <div
-            className={`rounded-2xl border-2 p-4 transition sm:col-span-2 ${start === START_COPY ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:border-brand-400 dark:bg-brand-900/25" : "border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-900"}`}
+            className={`rounded-2xl border-2 p-4 transition sm:col-span-2 ${start === START_COPY ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/20 dark:border-brand-400 dark:bg-brand-900/25" : "border-line bg-white dark:bg-gray-900"}`}
           >
             <button type="button" role="radio" aria-checked={start === START_COPY} onClick={() => setStart(START_COPY)} disabled={modules.length === 0} className="flex w-full items-start gap-3 text-left disabled:opacity-50">
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${start === START_COPY ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"}`}><Copy size={17} /></span>
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${start === START_COPY ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"}`}><Copy size={16} /></span>
               <span className="min-w-0">
                 <span className={`block text-sm font-semibold ${start === START_COPY ? "text-brand-700 dark:text-brand-300" : "text-slate-800 dark:text-gray-100"}`}>Copiar um módulo existente</span>
                 <span className="mt-0.5 block text-xs text-slate-500 dark:text-gray-400">Traz fluxo, formulário, catálogo, tags e textos. Fotos do catálogo e responsáveis padrão não vêm junto.</span>
@@ -163,7 +163,7 @@ function StartStep({ templates, modules, start, setStart, copyFrom, setCopyFrom,
       <aside className="card space-y-4 p-4 lg:sticky lg:top-4" aria-label="O que vem no ponto de partida">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-300">O que já vem pronto</h2>
-          <button type="button" onClick={onPreview} disabled={!summary} className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-600 hover:underline disabled:opacity-40 dark:text-brand-400"><Eye size={13} /> Ver como quem pede</button>
+          <button type="button" onClick={onPreview} disabled={!summary} className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-600 hover:underline disabled:opacity-40 dark:text-brand-400"><Eye size={14} /> Ver como quem pede</button>
         </div>
         {!summary ? <div className="flex justify-center py-8"><Spinner /></div> : (
           <>
@@ -171,7 +171,7 @@ function StartStep({ templates, modules, start, setStart, copyFrom, setCopyFrom,
               <p className="mb-1.5 text-xs font-medium text-slate-500 dark:text-gray-400">Fluxo ({summary.statuses.length} status)</p>
               <div className="flex flex-wrap gap-1">
                 {summary.statuses.map((s) => (
-                  <span key={s.key} className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ backgroundColor: `${s.color}1f`, color: s.color }}>{s.label}</span>
+                  <span key={s.key} className="rounded-full px-2 py-0.5 text-micro font-medium" style={{ backgroundColor: `${s.color}1f`, color: s.color }}>{s.label}</span>
                 ))}
               </div>
             </div>
@@ -247,10 +247,10 @@ function PeopleStep({ form, set, departments, members, setMembers }) {
                 <Avatar name={u.name} src={u.photoUrl} size="lg" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-slate-800 dark:text-gray-100">{u.name}</p>
-                  <p className="truncate text-[11px] text-slate-400">{[ROLE_LABEL[u.role] ?? u.role, u.department].filter(Boolean).join(" · ")}</p>
+                  <p className="truncate text-micro text-slate-400">{[ROLE_LABEL[u.role] ?? u.role, u.department].filter(Boolean).join(" · ")}</p>
                 </div>
                 <button type="button" disabled={chosen.has(u.id)} className="btn-secondary !px-2.5 !py-1 text-xs" onClick={() => setMembers([...members, u])}>
-                  {chosen.has(u.id) ? <Check size={13} /> : <UserPlus size={13} />} {chosen.has(u.id) ? "Na equipe" : "Adicionar"}
+                  {chosen.has(u.id) ? <Check size={14} /> : <UserPlus size={14} />} {chosen.has(u.id) ? "Na equipe" : "Adicionar"}
                 </button>
               </li>
             ))}
@@ -283,7 +283,7 @@ function ReviewStep({ form, startLabel, summary, departments, members, onGo }) {
   );
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <section className="card divide-y divide-slate-100 px-5 dark:divide-gray-700/60" aria-label="Resumo">
+      <section className="card divide-y divide-line-soft px-5" aria-label="Resumo">
         <Row label="Módulo" step={0}>
           <div className="flex items-center gap-3">
             <SectorBadge icon={form.icon} color={form.color} />
@@ -416,7 +416,7 @@ export default function ModuleWizardPage() {
               <p className="text-xs text-slate-500 dark:text-gray-400">Um setor que recebe solicitações pelo sistema, com catálogo, formulário, fluxo e equipe próprios.</p>
             </div>
           </div>
-          <Link to="/painel/modulos" className="btn-secondary px-3.5 py-2 text-sm"><X size={14} /> Cancelar</Link>
+          <Link to="/painel/modulos" className="btn-secondary btn-md"><X size={14} /> Cancelar</Link>
         </div>
 
         <StepNav step={step} maxReached={maxReached} onGo={go} />
@@ -451,13 +451,13 @@ export default function ModuleWizardPage() {
           </div>
         )}
 
-        <div className="sticky bottom-10 z-10 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 backdrop-blur dark:border-gray-700 dark:bg-gray-900/90">
-          <button type="button" onClick={() => go(step - 1)} disabled={step === 0} className="btn-secondary px-4 py-2 text-sm disabled:opacity-40"><ArrowLeft size={14} /> Voltar</button>
+        <div className="sticky bottom-10 z-10 flex items-center justify-between gap-3 rounded-2xl border border-line bg-white/90 px-4 py-3 backdrop-blur dark:bg-gray-900/90">
+          <button type="button" onClick={() => go(step - 1)} disabled={step === 0} className="btn-secondary btn-md disabled:opacity-40"><ArrowLeft size={14} /> Voltar</button>
           <span className="text-xs text-slate-400 dark:text-gray-500">Etapa {step + 1} de {STEPS.length}</span>
           {step < STEPS.length - 1 ? (
-            <button type="button" onClick={() => go(step + 1)} disabled={!canNext} className="btn-primary px-4 py-2 text-sm">Continuar <ArrowRight size={14} /></button>
+            <button type="button" onClick={() => go(step + 1)} disabled={!canNext} className="btn-primary btn-md">Continuar <ArrowRight size={14} /></button>
           ) : (
-            <button type="button" onClick={create} disabled={busy || !identityOk} className="btn-primary px-4 py-2 text-sm">
+            <button type="button" onClick={create} disabled={busy || !identityOk} className="btn-primary btn-md">
               {busy ? <Spinner className="h-4 w-4 !text-white" /> : <CheckCircle2 size={14} />} Criar rascunho
             </button>
           )}

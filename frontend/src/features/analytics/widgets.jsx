@@ -74,7 +74,7 @@ export function Heatmap({ matrix, noun = "chamado" }) {
           <div className="grid items-center gap-[3px]" style={{ gridTemplateColumns: "2.25rem repeat(24, minmax(0, 1fr))" }}>
             <span />
             {Array.from({ length: 24 }, (_, h) => (
-              <span key={h} className="text-center text-[10px] text-slate-400 dark:text-gray-500">{h % 3 === 0 ? String(h).padStart(2, "0") : ""}</span>
+              <span key={h} className="text-center text-micro text-slate-400 dark:text-gray-500">{h % 3 === 0 ? String(h).padStart(2, "0") : ""}</span>
             ))}
             {matrix.map((row, d) => (
               <div key={d} className="contents" role="row">

@@ -31,7 +31,7 @@ export default function SectorRequestCard({ code, request: r, final, showStatus 
         <TypeTile photo={r.typePhoto} name={r.typeName} className="mt-px h-8 w-10" />
         <div className="min-w-0">
           <p className="line-clamp-2 text-sm leading-snug text-slate-800 dark:text-gray-100">{r.typeName}</p>
-          <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-gray-500">
+          <p className="mt-0.5 truncate text-micro text-slate-500 dark:text-gray-500">
             {[requesterLine(r), requestSummary(r)].filter(Boolean).join(" · ")}
           </p>
         </div>
@@ -47,10 +47,10 @@ export default function SectorRequestCard({ code, request: r, final, showStatus 
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] text-slate-400 dark:text-gray-500">{r.number}</span>
+        <span className="font-mono text-micro text-slate-400 dark:text-gray-500">{r.number}</span>
         {r.movedAt && (
-          <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-gray-400" title={`Última movimentação: ${fmtDateTime(r.movedAt)}`} aria-label={`Última movimentação ${fmtMoment(r.movedAt)}`}>
-            <History size={11} className="shrink-0" /> {fmtMoment(r.movedAt)}
+          <span className="ml-auto inline-flex items-center gap-1 text-micro text-slate-500 dark:text-gray-400" title={`Última movimentação: ${fmtDateTime(r.movedAt)}`} aria-label={`Última movimentação ${fmtMoment(r.movedAt)}`}>
+            <History size={12} className="shrink-0" /> {fmtMoment(r.movedAt)}
           </span>
         )}
         <Avatar name={r.assignedTo?.name} userId={r.assignedTo?.id > 0 ? r.assignedTo.id : undefined} src={r.assignedTo?.photoUrl} />

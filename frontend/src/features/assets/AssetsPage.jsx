@@ -96,7 +96,7 @@ export default function AssetsPage() {
   const toolbarRight = (
     <>
       {isAdmin && showItems && <SelectModeButton />}
-      <button type="button" onClick={a.reload} title="Atualizar" aria-label="Atualizar" className={iconBtn}><RefreshCw size={15} className={a.loading ? "animate-spin" : ""} /></button>
+      <button type="button" onClick={a.reload} title="Atualizar" aria-label="Atualizar" className={iconBtn}><RefreshCw size={16} className={a.loading ? "animate-spin" : ""} /></button>
       {isAdmin && (
         <button
           type="button"
@@ -106,7 +106,7 @@ export default function AssetsPage() {
           aria-label="Importar de chamados"
           className={iconBtn}
         >
-          {backfilling ? <Spinner className="h-4 w-4" /> : <Download size={15} />}
+          {backfilling ? <Spinner className="h-4 w-4" /> : <Download size={16} />}
         </button>
       )}
     </>
@@ -116,13 +116,13 @@ export default function AssetsPage() {
     <div className="space-y-3">
       <div>
         <label className="field-label" htmlFor="asset-setor-filter">Setor</label>
-        <input id="asset-setor-filter" type="text" value={a.setor} onChange={(e) => a.setSetor(e.target.value)} placeholder="Parte do nome do setor" className="field-input py-1.5 text-sm" />
+        <input id="asset-setor-filter" type="text" value={a.setor} onChange={(e) => a.setSetor(e.target.value)} placeholder="Parte do nome do setor" className="field-input field-sm text-sm" />
       </div>
       <div>
         <label className="field-label" htmlFor="asset-sub-filter">Subcategoria</label>
         <select
           id="asset-sub-filter"
-          className="field-input py-1.5 text-sm"
+          className="field-input field-sm text-sm"
           value={a.nav.sub ?? ""}
           onChange={(e) => a.jumpToSub(e.target.value ? Number(e.target.value) : null)}
         >
@@ -164,8 +164,8 @@ export default function AssetsPage() {
                 )}
               </div>
             </div>
-            <button type="button" onClick={() => setShowCreate(true)} disabled={!a.catalog.loaded || a.catalog.subcategories.length === 0} className="btn-primary px-3.5 py-2 text-sm disabled:opacity-50">
-              <Plus size={15} /> Novo item
+            <button type="button" onClick={() => setShowCreate(true)} disabled={!a.catalog.loaded || a.catalog.subcategories.length === 0} className="btn-primary btn-md disabled:opacity-50">
+              <Plus size={16} /> Novo item
             </button>
           </div>
 
@@ -185,7 +185,7 @@ export default function AssetsPage() {
 
           {a.error && (
             <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
-              <AlertTriangle size={15} /> {a.error}
+              <AlertTriangle size={16} /> {a.error}
             </div>
           )}
 
@@ -219,7 +219,7 @@ export default function AssetsPage() {
               title={searching ? "Nenhum item encontrado para esta busca" : "Nenhum item cadastrado nesta subcategoria"}
               action={searching
                 ? <button type="button" onClick={clearFilters} className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Limpar filtros</button>
-                : <button type="button" onClick={() => setShowCreate(true)} className="btn-primary px-4 py-2 text-sm"><Plus size={14} /> Cadastrar primeiro item</button>}
+                : <button type="button" onClick={() => setShowCreate(true)} className="btn-primary btn-md"><Plus size={14} /> Cadastrar primeiro item</button>}
             />
           )}
 
@@ -231,7 +231,7 @@ export default function AssetsPage() {
               <div className="flex flex-col items-center gap-1 pt-5">
                 <p className="text-xs text-slate-400 dark:text-gray-500">Mostrando {a.items.length} de {a.total}</p>
                 {a.hasMore && (
-                  <button type="button" onClick={a.loadMore} disabled={a.loadingMore} className="btn-secondary px-4 py-2 text-sm disabled:opacity-60">
+                  <button type="button" onClick={a.loadMore} disabled={a.loadingMore} className="btn-secondary btn-md disabled:opacity-60">
                     {a.loadingMore ? <Spinner className="h-4 w-4" /> : null} Carregar mais
                   </button>
                 )}

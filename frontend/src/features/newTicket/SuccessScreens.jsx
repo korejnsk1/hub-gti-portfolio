@@ -37,7 +37,7 @@ export function WhatsappPrintSuccessScreen({ ticketNumber, trackToken, wppPhone,
 
           {/* Preview da mensagem */}
           <div className="rounded-lg bg-white dark:bg-gray-800 border border-green-200 dark:border-green-700/40 px-3 py-2.5">
-            <p className="text-[10px] text-green-600 dark:text-green-400 font-semibold mb-1 uppercase tracking-wide">Mensagem que será enviada</p>
+            <p className="text-micro text-green-600 dark:text-green-400 font-semibold mb-1 uppercase tracking-wide">Mensagem que será enviada</p>
             <p className="text-xs text-slate-700 dark:text-gray-200 leading-relaxed">
               Olá! Sou <strong>{userName}</strong>, protocolo do chamado:{" "}
               <strong className="font-mono">{ticketNumber}</strong>. Segue o arquivo solicitado para impressão.
@@ -95,7 +95,7 @@ export function PrinterCounterSuccessScreen({ ticketNumber, trackToken, printerM
         {model && (
           <div className="rounded-xl border border-blue-200 dark:border-blue-700/60 bg-blue-50 dark:bg-blue-900/15 px-4 py-3.5 space-y-2.5">
             <div className="flex items-center gap-2 text-sm font-semibold text-blue-800 dark:text-blue-300">
-              <Printer size={15} />
+              <Printer size={16} />
               Imprima o contador agora — {model.label}
             </div>
             <p className="text-xs text-blue-700 dark:text-blue-400">No painel da impressora, navegue pelo menu:</p>
@@ -181,7 +181,7 @@ export function RemoteSuccessScreen({ ticketNumber, trackToken }) {
           <h2 className="text-xl font-bold text-slate-900 dark:text-gray-100">Chamado aberto!</h2>
           <p className="text-sm text-slate-500 dark:text-gray-400 mt-1">Atendimento remoto via AnyDesk</p>
         </div>
-        <div className="rounded-xl bg-slate-50 dark:bg-gray-800 border border-slate-200 dark:border-gray-700 px-4 py-3">
+        <div className="rounded-xl bg-slate-50 dark:bg-gray-800 border border-line px-4 py-3">
           <div className="text-xs text-slate-500 dark:text-gray-400 mb-1">Protocolo</div>
           <div className="flex items-center justify-center gap-2">
             <span className="font-mono font-bold text-slate-800 dark:text-gray-100 text-lg">{ticketNumber}</span>

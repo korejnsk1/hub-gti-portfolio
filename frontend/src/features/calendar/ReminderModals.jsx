@@ -19,14 +19,14 @@ function ToggleOption({ icon: Icon, label, checked, onChange, disabled }) {
       aria-pressed={checked}
       className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition ${
         disabled
-          ? "opacity-50 cursor-not-allowed border-slate-200 dark:border-gray-700"
+          ? "opacity-50 cursor-not-allowed border-line"
           : checked
             ? "border-brand-300 bg-brand-50 dark:border-brand-700/60 dark:bg-brand-900/20"
-            : "border-slate-200 dark:border-gray-700 hover:border-slate-300 dark:hover:border-gray-600"
+            : "border-line hover:border-slate-300 dark:hover:border-gray-600"
       }`}
     >
       <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded transition ${
-        checked ? "bg-brand-600 text-white" : "border border-slate-300 dark:border-gray-600"
+        checked ? "bg-brand-600 text-white" : "border border-line-strong"
       }`}>
         {checked && <Check size={12} strokeWidth={3} />}
       </span>
@@ -79,7 +79,7 @@ export function CreateReminderModal({ initialDate, onClose, onCreated, sectorCod
     >
       <div className="card w-full max-w-md p-6 space-y-4">
         <div className="flex items-center gap-2">
-          <Bell size={18} className="text-brand-600" />
+          <Bell size={20} className="text-brand-600" />
           <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">Novo lembrete</h2>
         </div>
 
@@ -156,7 +156,7 @@ export function CreateReminderModal({ initialDate, onClose, onCreated, sectorCod
               Cancelar
             </button>
             <button type="submit" disabled={saving} className="btn-primary flex-1 gap-2 disabled:opacity-50">
-              {saving ? <Spinner className="h-4 w-4" /> : <Plus size={15} />}
+              {saving ? <Spinner className="h-4 w-4" /> : <Plus size={16} />}
               Criar lembrete
             </button>
           </div>
@@ -196,13 +196,13 @@ export function ViewReminderModal({ reminder, canDelete, onClose, onDeleted, sec
             <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100 truncate">{reminder.title}</h2>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-300 shrink-0">
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-gray-400">
           <span>{parseDay(reminder.date).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}</span>
-          {!sectorCode && <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${
+          {!sectorCode && <span className={`text-xs font-medium px-1.5 py-0.5 rounded-md ${
             reminder.isPublic
               ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
               : "bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"
@@ -210,8 +210,8 @@ export function ViewReminderModal({ reminder, canDelete, onClose, onDeleted, sec
             {reminder.isPublic ? "Público" : "Restrito"}
           </span>}
           {reminder.isAnnouncement && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-              <Megaphone size={11} /> Anúncio
+            <span className="inline-flex items-center gap-1 text-xs font-medium px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+              <Megaphone size={12} /> Anúncio
             </span>
           )}
         </div>

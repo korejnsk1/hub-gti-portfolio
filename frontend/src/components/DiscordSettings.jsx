@@ -47,7 +47,7 @@ function Section({ title, description, children }) {
 function Note({ ok, children }) {
   return (
     <p role="status" className={`flex items-start gap-1.5 text-xs ${ok ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
-      {ok ? <CheckCircle2 size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />}
+      {ok ? <CheckCircle2 size={14} className="mt-0.5 shrink-0" /> : <AlertTriangle size={14} className="mt-0.5 shrink-0" />}
       {children}
     </p>
   );
@@ -62,7 +62,7 @@ function ChannelRow({ id, label, value, onChange, onTest, testing, disabled, res
           onChange={(e) => onChange(digits(e.target.value))} placeholder="ID do canal" spellCheck={false} />
         {extra}
         <button type="button" onClick={onTest} disabled={disabled} className="btn-secondary gap-2 disabled:opacity-40">
-          {testing ? <Spinner className="h-4 w-4" /> : <Send size={15} />}
+          {testing ? <Spinner className="h-4 w-4" /> : <Send size={16} />}
           Enviar teste
         </button>
       </div>
@@ -219,16 +219,16 @@ export default function DiscordSettings() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-200 dark:border-gray-700 px-3 py-3 space-y-2">
+        <div className="rounded-lg border border-line px-3 py-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-medium text-slate-700 dark:text-gray-200">Envios</p>
             <div className="flex gap-2">
-              <button type="button" onClick={refresh} disabled={busy !== null} className="btn-secondary gap-1.5 px-2.5 py-1 text-xs disabled:opacity-40">
-                {busy === "refresh" ? <Spinner className="h-3 w-3" /> : <RefreshCw size={13} />} Atualizar
+              <button type="button" onClick={refresh} disabled={busy !== null} className="btn-secondary btn-sm gap-1.5 disabled:opacity-40">
+                {busy === "refresh" ? <Spinner className="h-3 w-3" /> : <RefreshCw size={14} />} Atualizar
               </button>
               {d.failed24h > 0 && (
-                <button type="button" onClick={retry} disabled={busy !== null} className="btn-secondary gap-1.5 px-2.5 py-1 text-xs disabled:opacity-40">
-                  {busy === "retry" ? <Spinner className="h-3 w-3" /> : <Send size={13} />} Reenviar falhas
+                <button type="button" onClick={retry} disabled={busy !== null} className="btn-secondary btn-sm gap-1.5 disabled:opacity-40">
+                  {busy === "retry" ? <Spinner className="h-3 w-3" /> : <Send size={14} />} Reenviar falhas
                 </button>
               )}
             </div>
@@ -356,7 +356,7 @@ export default function DiscordSettings() {
           </div>
           <button type="button" onClick={digestNow} disabled={busy !== null || dirty || !settings.enabled}
             title={dirty ? "Salve as alterações antes" : undefined} className="btn-secondary gap-2 disabled:opacity-40">
-            {busy === "digest" ? <Spinner className="h-4 w-4" /> : <Sun size={15} />}
+            {busy === "digest" ? <Spinner className="h-4 w-4" /> : <Sun size={16} />}
             Enviar resumo agora
           </button>
         </div>
@@ -396,13 +396,13 @@ export default function DiscordSettings() {
                 onChange={(e) => setExtras(extras().map((x, j) => (j === i ? digits(e.target.value) : x)))}
                 placeholder="ID do canal" spellCheck={false} />
               <button type="button" aria-label="Remover canal" onClick={() => setExtras(extras().filter((_, j) => j !== i))} className="btn-secondary px-2.5">
-                <X size={15} />
+                <X size={16} />
               </button>
             </div>
           ))}
           {extras().length < 20 && (
-            <button type="button" onClick={() => setExtras([...extras(), ""])} className="btn-secondary gap-1.5 px-2.5 py-1 text-xs">
-              <Plus size={13} /> Adicionar canal
+            <button type="button" onClick={() => setExtras([...extras(), ""])} className="btn-secondary btn-sm gap-1.5">
+              <Plus size={14} /> Adicionar canal
             </button>
           )}
         </div>
@@ -412,14 +412,14 @@ export default function DiscordSettings() {
             <>
               <span className="text-xs text-amber-700 dark:text-amber-300">Apagar agora as mensagens de todos os canais da limpeza?</span>
               <button type="button" onClick={cleanNow} disabled={busy !== null} className="btn-secondary gap-2 text-red-600 dark:text-red-400 disabled:opacity-40">
-                {busy === "cleanup" ? <Spinner className="h-4 w-4" /> : <Eraser size={15} />} Sim, limpar
+                {busy === "cleanup" ? <Spinner className="h-4 w-4" /> : <Eraser size={16} />} Sim, limpar
               </button>
               <button type="button" onClick={() => setConfirmClean(false)} className="btn-secondary">Cancelar</button>
             </>
           ) : (
             <button type="button" onClick={() => setConfirmClean(true)} disabled={busy !== null || dirty || !settings.enabled}
               title={dirty ? "Salve as alterações antes" : undefined} className="btn-secondary gap-2 disabled:opacity-40">
-              {busy === "cleanup" ? <Spinner className="h-4 w-4" /> : <Eraser size={15} />}
+              {busy === "cleanup" ? <Spinner className="h-4 w-4" /> : <Eraser size={16} />}
               Limpar agora
             </button>
           )}
@@ -491,11 +491,11 @@ export default function DiscordSettings() {
           disabled={!dirty || saving}
           className="btn-secondary gap-2 disabled:opacity-40"
         >
-          <RotateCcw size={15} />
+          <RotateCcw size={16} />
           Descartar
         </button>
         <button type="submit" disabled={!dirty || saving} className="btn-primary gap-2 disabled:opacity-40">
-          {saving ? <Spinner className="h-4 w-4" /> : <Save size={15} />}
+          {saving ? <Spinner className="h-4 w-4" /> : <Save size={16} />}
           Salvar alterações
         </button>
       </div>

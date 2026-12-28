@@ -40,7 +40,7 @@ function Section({ icon: Icon, title, description, children, action }) {
 
 function Toggle({ id, checked, onChange, label, help }) {
   return (
-    <label htmlFor={id} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 transition hover:bg-slate-50 dark:hover:bg-gray-800/50 ${checked ? "border-brand-200 bg-brand-50/50 dark:border-brand-700 dark:bg-brand-900/10" : "border-slate-200 dark:border-gray-700"}`}>
+    <label htmlFor={id} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 transition hover:bg-slate-50 dark:hover:bg-gray-800/50 ${checked ? "border-brand-200 bg-brand-50/50 dark:border-brand-700 dark:bg-brand-900/10" : "border-line"}`}>
       <input id={id} type="checkbox" className="sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${checked ? "bg-brand-600" : "bg-slate-200 dark:bg-gray-600"}`}>
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-4" : "translate-x-0.5"}`} />
@@ -125,10 +125,10 @@ export default function TypeEditor({ existing, onSaved, onCancel, onDelete }) {
       <div className="card sticky top-2 z-10 flex flex-wrap items-center gap-3 px-4 py-3">
         <span className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ backgroundColor: form.color }} />
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold text-slate-900 dark:text-gray-100">{isEdit ? existing.name : "Novo tipo de OS"}</h2>
-        {err && <span role="alert" className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400"><AlertTriangle size={13} /> {err}</span>}
-        {isEdit && dirty && <button type="button" onClick={() => setForm(fromType(existing))} className="btn-secondary px-3 py-1.5 text-sm"><RotateCcw size={13} /> Descartar</button>}
-        {!isEdit && <button type="button" onClick={onCancel} className="btn-secondary px-3 py-1.5 text-sm">Cancelar</button>}
-        <button type="submit" disabled={saving || !form.name.trim() || (isEdit && !dirty)} className="btn-primary px-4 py-1.5 text-sm">
+        {err && <span role="alert" className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400"><AlertTriangle size={14} /> {err}</span>}
+        {isEdit && dirty && <button type="button" onClick={() => setForm(fromType(existing))} className="btn-secondary btn-sm text-sm"><RotateCcw size={14} /> Descartar</button>}
+        {!isEdit && <button type="button" onClick={onCancel} className="btn-secondary btn-sm text-sm">Cancelar</button>}
+        <button type="submit" disabled={saving || !form.name.trim() || (isEdit && !dirty)} className="btn-primary btn-sm text-sm">
           {saving ? <Spinner className="h-4 w-4 !text-white" /> : <Check size={14} />} {isEdit ? "Salvar alterações" : "Criar tipo"}
         </button>
       </div>
@@ -146,7 +146,7 @@ export default function TypeEditor({ existing, onSaved, onCancel, onDelete }) {
                 <button key={c} type="button" onClick={() => set({ color: c })} aria-label={`Cor ${c}`} aria-pressed={form.color === c}
                   className={`h-6 w-6 rounded-full border-2 transition ${form.color === c ? "scale-110 border-slate-700 dark:border-gray-200" : "border-transparent"}`} style={{ backgroundColor: c }} />
               ))}
-              <input type="color" aria-label="Outra cor" value={form.color} onChange={(e) => set({ color: e.target.value })} className="h-7 w-8 cursor-pointer rounded border border-slate-200 bg-transparent dark:border-gray-700" />
+              <input type="color" aria-label="Outra cor" value={form.color} onChange={(e) => set({ color: e.target.value })} className="h-7 w-8 cursor-pointer rounded border border-line bg-transparent" />
             </div>
           </div>
         </div>
@@ -180,10 +180,10 @@ export default function TypeEditor({ existing, onSaved, onCancel, onDelete }) {
 
       <Section
         icon={ClipboardList} title={`Campos do formulário (${form.fields.length})`} description="O que o técnico preenche ao abrir uma OS deste tipo. Arraste para mudar a ordem."
-        action={<button type="button" onClick={addField} className="btn-secondary px-3 py-1.5 text-xs"><Plus size={13} /> Campo</button>}
+        action={<button type="button" onClick={addField} className="btn-secondary btn-sm"><Plus size={14} /> Campo</button>}
       >
         {form.fields.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-sm text-slate-400 dark:border-gray-700">Nenhum campo ainda.</p>
+          <p className="rounded-xl border border-dashed border-line py-6 text-center text-sm text-slate-400">Nenhum campo ainda.</p>
         ) : (
           <div className="space-y-2">
             {form.fields.map((field, i) => (
@@ -232,11 +232,11 @@ export default function TypeEditor({ existing, onSaved, onCancel, onDelete }) {
           {confirmDelete ? (
             <>
               <span className="text-sm text-slate-600 dark:text-gray-300">Excluir o tipo {existing.name}?</span>
-              <button type="button" onClick={() => setConfirmDelete(false)} className="btn-secondary px-3 py-1.5 text-sm">Cancelar</button>
-              <button type="button" onClick={() => onDelete(existing)} className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700"><Trash2 size={13} /> Excluir</button>
+              <button type="button" onClick={() => setConfirmDelete(false)} className="btn-secondary btn-sm text-sm">Cancelar</button>
+              <button type="button" onClick={() => onDelete(existing)} className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700"><Trash2 size={14} /> Excluir</button>
             </>
           ) : (
-            <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"><Trash2 size={13} /> Excluir tipo</button>
+            <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"><Trash2 size={14} /> Excluir tipo</button>
           )}
         </div>
       )}

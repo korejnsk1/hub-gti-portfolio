@@ -69,7 +69,7 @@ export default function NewTicketPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas dark:bg-gray-950">
-      <header className="flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 dark:border-gray-700 dark:bg-gray-900">
+      <header className="flex h-14 items-center gap-3 border-b border-line bg-white px-4 md:px-6 dark:bg-gray-900">
         <button type="button" onClick={() => nav("/")} className="flex items-center gap-1.5 text-sm text-slate-500 transition hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200"><ArrowLeft size={16} /> Voltar</button>
         <span className="h-4 w-px bg-slate-200 dark:bg-gray-700" />
         <h1 className="text-sm font-semibold text-slate-800 dark:text-gray-100">Abrir chamado</h1>
@@ -78,14 +78,14 @@ export default function NewTicketPage() {
             <Avatar name={user?.name} userId={user?.id} src={user?.photoUrl} size="lg" />
             <div className="leading-tight">
               <p className="max-w-[14rem] truncate text-sm font-medium text-slate-800 dark:text-gray-100">{user?.name}</p>
-              <p className="max-w-[14rem] truncate text-[11px] text-slate-400 dark:text-gray-500">{user?.department?.name || "Sem setor"}</p>
+              <p className="max-w-[14rem] truncate text-micro text-slate-400 dark:text-gray-500">{user?.department?.name || "Sem setor"}</p>
             </div>
           </div>
           <button type="button" onClick={async () => { await logout(); nav("/"); }} className="flex items-center gap-1.5 text-sm text-slate-500 transition hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400"><LogOut size={16} /> Sair</button>
         </div>
       </header>
 
-      <main className="w-full flex-1 p-4 md:p-8">
+      <main className="w-full flex-1 p-4 md:p-6">
         <Stepper step={step} steps={steps} />
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[14rem_380px_minmax(0,1fr)]">
@@ -106,7 +106,7 @@ export default function NewTicketPage() {
           <section ref={detailsRef} aria-label="Detalhes" className="card min-h-[420px] scroll-mt-4 p-6">
             {!category ? (
               <div className="flex flex-col items-center justify-center gap-3 py-16 text-center text-slate-400 dark:text-gray-600">
-                <ArrowLeft size={22} className="rotate-90 opacity-60 lg:rotate-180" />
+                <ArrowLeft size={20} className="rotate-90 opacity-60 lg:rotate-180" />
                 <p className="text-sm">Selecione uma categoria para ver os detalhes</p>
               </div>
             ) : (

@@ -38,8 +38,8 @@ function FlowMap({ statuses }) {
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 pl-2 text-slate-500 dark:text-gray-400">
                 {s.next.map((e, i) => (
                   <span key={`${e.to}-${i}`} className="inline-flex items-center gap-1" title={WHO.find((w) => w.value === e.by)?.label}>
-                    <ArrowRight size={11} /> {label(e.to)}
-                    <span className="text-[10px] text-slate-400">({WHO_SHORT[e.by] ?? WHO_SHORT.staff})</span>
+                    <ArrowRight size={12} /> {label(e.to)}
+                    <span className="text-micro text-slate-400">({WHO_SHORT[e.by] ?? WHO_SHORT.staff})</span>
                   </span>
                 ))}
               </div>
@@ -55,20 +55,20 @@ function EdgeRow({ edge, statuses, self, disabled, onChange, onRemove }) {
   const targets = statuses.filter((s) => s.key !== self.key);
   const target = statuses.find((s) => s.key === edge.to);
   return (
-    <div className="grid gap-2 rounded-xl border border-slate-200 p-2.5 dark:border-gray-700 md:grid-cols-[1fr_1fr_11rem_auto]">
+    <div className="grid gap-2 rounded-xl border border-line p-2.5 md:grid-cols-[1fr_1fr_11rem_auto]">
       <div>
-        <label className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-slate-400">Texto do botão</label>
-        <input disabled={disabled} className="field-input py-1.5 text-sm" maxLength={40} placeholder={target?.label ?? "Ex.: Iniciar criação"} value={edge.label ?? ""} onChange={(e) => onChange({ ...edge, label: e.target.value })} />
+        <label className="mb-0.5 block text-micro font-medium uppercase tracking-wide text-slate-400">Texto do botão</label>
+        <input disabled={disabled} className="field-input field-sm text-sm" maxLength={40} placeholder={target?.label ?? "Ex.: Iniciar criação"} value={edge.label ?? ""} onChange={(e) => onChange({ ...edge, label: e.target.value })} />
       </div>
       <div>
-        <label className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-slate-400">Leva para</label>
-        <select disabled={disabled} className="field-input py-1.5 text-sm" value={edge.to} onChange={(e) => onChange({ ...edge, to: e.target.value })}>
+        <label className="mb-0.5 block text-micro font-medium uppercase tracking-wide text-slate-400">Leva para</label>
+        <select disabled={disabled} className="field-input field-sm text-sm" value={edge.to} onChange={(e) => onChange({ ...edge, to: e.target.value })}>
           {targets.map((s) => <option key={s.key} value={s.key}>{s.label || "Sem nome"}</option>)}
         </select>
       </div>
       <div>
-        <label className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-slate-400">Quem pode</label>
-        <select disabled={disabled} className="field-input py-1.5 text-sm" value={edge.by} onChange={(e) => onChange({ ...edge, by: e.target.value })}>
+        <label className="mb-0.5 block text-micro font-medium uppercase tracking-wide text-slate-400">Quem pode</label>
+        <select disabled={disabled} className="field-input field-sm text-sm" value={edge.by} onChange={(e) => onChange({ ...edge, by: e.target.value })}>
           {WHO.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
         </select>
       </div>
@@ -106,8 +106,8 @@ function StatusCard({ status: s, index, total, statuses, count, disabled, open, 
     <section className="card overflow-hidden" aria-label={s.label || "Status sem nome"}>
       <header className="flex items-center gap-2 px-3 py-2.5">
         <div className="flex flex-col">
-          <button type="button" disabled={disabled || index === 0} onClick={() => onMove(-1)} aria-label="Subir" className="rounded p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30 dark:hover:text-gray-200"><ArrowUp size={13} /></button>
-          <button type="button" disabled={disabled || index === total - 1} onClick={() => onMove(1)} aria-label="Descer" className="rounded p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30 dark:hover:text-gray-200"><ArrowDown size={13} /></button>
+          <button type="button" disabled={disabled || index === 0} onClick={() => onMove(-1)} aria-label="Subir" className="rounded p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30 dark:hover:text-gray-200"><ArrowUp size={14} /></button>
+          <button type="button" disabled={disabled || index === total - 1} onClick={() => onMove(1)} aria-label="Descer" className="rounded p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30 dark:hover:text-gray-200"><ArrowDown size={14} /></button>
         </div>
         <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
         <input
@@ -115,11 +115,11 @@ function StatusCard({ status: s, index, total, statuses, count, disabled, open, 
           onChange={(e) => onChange({ ...s, label: e.target.value })}
           className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-semibold text-slate-800 hover:border-slate-200 focus:border-brand-500 focus:bg-white dark:text-gray-100 dark:hover:border-gray-700 dark:focus:bg-gray-800"
         />
-        <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-medium text-slate-600 dark:bg-gray-700/50 dark:text-gray-300 sm:inline">{KINDS.find((k) => k.key === kind).label}</span>
-        {count > 0 && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10.5px] font-medium text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">{count} pedido{count !== 1 ? "s" : ""}</span>}
+        <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-600 dark:bg-gray-700/50 dark:text-gray-300 sm:inline">{KINDS.find((k) => k.key === kind).label}</span>
+        {count > 0 && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-micro font-medium text-brand-700 dark:bg-brand-900/30 dark:text-brand-300">{count} pedido{count !== 1 ? "s" : ""}</span>}
         <button type="button" onClick={onToggle} aria-label={open ? "Recolher" : "Editar detalhes"} aria-expanded={open} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 dark:hover:bg-gray-800"><ChevronDown size={16} className={`transition-transform ${open ? "rotate-180" : ""}`} /></button>
         {!disabled && (
-          <button type="button" onClick={onRemove} disabled={count > 0} aria-label="Excluir status" title={count > 0 ? "Há pedidos neste status: mova-os antes" : "Excluir status"} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-red-900/20"><Trash2 size={15} /></button>
+          <button type="button" onClick={onRemove} disabled={count > 0} aria-label="Excluir status" title={count > 0 ? "Há pedidos neste status: mova-os antes" : "Excluir status"} className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-red-900/20"><Trash2 size={16} /></button>
         )}
       </header>
 
@@ -138,7 +138,7 @@ function StatusCard({ status: s, index, total, statuses, count, disabled, open, 
                   <button key={c} type="button" disabled={disabled} onClick={() => onChange({ ...s, color: c })} aria-label={`Cor ${c}`} aria-pressed={s.color === c}
                     className={`h-6 w-6 rounded-full border-2 transition ${s.color === c ? "scale-110 border-slate-700 dark:border-gray-200" : "border-transparent"}`} style={{ backgroundColor: c }} />
                 ))}
-                <input disabled={disabled} type="color" value={s.color} onChange={(e) => onChange({ ...s, color: e.target.value })} aria-label="Outra cor" className="h-6 w-8 cursor-pointer rounded border border-slate-200 bg-transparent p-0 dark:border-gray-700" />
+                <input disabled={disabled} type="color" value={s.color} onChange={(e) => onChange({ ...s, color: e.target.value })} aria-label="Outra cor" className="h-6 w-8 cursor-pointer rounded border border-line bg-transparent p-0" />
               </div>
             </div>
           </div>

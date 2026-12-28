@@ -11,7 +11,7 @@ export default function ApprovalSection({ title, queue, rejectTitle, hint, tone 
   return (
     <section className="space-y-3">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-gray-100">
-        <ShieldCheck size={15} className={tone === "amber" ? "text-amber-500" : "text-brand-500"} />
+        <ShieldCheck size={16} className={tone === "amber" ? "text-amber-500" : "text-brand-500"} />
         {title} ({queue.items.length})
       </h2>
       {hint && <p className="-mt-1 text-xs text-slate-500 dark:text-gray-400">{hint}</p>}
@@ -24,7 +24,7 @@ export default function ApprovalSection({ title, queue, rejectTitle, hint, tone 
           <div className="card w-full max-w-sm space-y-4 p-6">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400">
-                <ThumbsDown size={18} />
+                <ThumbsDown size={20} />
               </span>
               <div>
                 <h3 className="font-semibold text-slate-900 dark:text-gray-100">{rejectTitle}</h3>
@@ -41,7 +41,7 @@ export default function ApprovalSection({ title, queue, rejectTitle, hint, tone 
             />
             {queue.err && <p className="text-sm text-red-600 dark:text-red-400">{queue.err}</p>}
             <div className="flex justify-end gap-2">
-              <button onClick={queue.cancelReject} className="btn-secondary px-4 py-2 text-sm">Cancelar</button>
+              <button onClick={queue.cancelReject} className="btn-secondary btn-md">Cancelar</button>
               <button
                 onClick={queue.confirmReject}
                 disabled={queue.acting}

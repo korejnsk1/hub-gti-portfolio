@@ -158,9 +158,9 @@ export default function TrackPage() {
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-gray-950">
-      <header className="flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 dark:border-gray-700 dark:bg-gray-900">
+      <header className="flex h-14 items-center gap-3 border-b border-line bg-white px-4 dark:bg-gray-900">
         <Link to="/" className="flex items-center gap-1.5 text-sm text-slate-500 transition hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200">
-          <Home size={15} /> Início
+          <Home size={16} /> Início
         </Link>
         <div className="h-4 w-px bg-slate-200 dark:bg-gray-700" />
         <span className="text-sm text-slate-600 dark:text-gray-300">Acompanhamento do chamado</span>
@@ -183,7 +183,7 @@ export default function TrackPage() {
                 className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium transition ${view === key ? "bg-white text-slate-900 shadow-sm dark:bg-gray-700 dark:text-gray-50" : "text-slate-500 dark:text-gray-400"}`}
               >
                 {key === "chat" && <MessageSquare size={14} />} {label}
-                {count > 0 && <span className="min-w-[1.1rem] rounded-full bg-brand-600 px-1.5 text-center text-[10px] font-semibold leading-4 text-white">{count}</span>}
+                {count > 0 && <span className="min-w-[1.1rem] rounded-full bg-brand-600 px-1.5 text-center text-micro font-semibold leading-4 text-white">{count}</span>}
               </button>
             ))}
           </div>
@@ -219,7 +219,7 @@ export default function TrackPage() {
       {lightbox && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={() => setLightbox(null)}>
           <button className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20" onClick={() => setLightbox(null)} aria-label="Fechar">
-            <X size={18} />
+            <X size={16} />
           </button>
           <img src={lightbox} alt="imagem ampliada" className="max-h-full max-w-full rounded-lg object-contain shadow-2xl" onClick={(e) => e.stopPropagation()} />
         </div>

@@ -43,7 +43,7 @@ export default function FeedbackCommentCard({ c, onResponded, onVoided }) {
   }
 
   return (
-    <div className="rounded-xl border border-slate-100 dark:border-gray-800 bg-slate-50 dark:bg-gray-800/50 px-4 py-3">
+    <div className="rounded-xl border border-line-soft bg-slate-50 dark:bg-gray-800/50 px-4 py-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1.5 flex-wrap">
@@ -60,7 +60,7 @@ export default function FeedbackCommentCard({ c, onResponded, onVoided }) {
               {c.rating}/5
             </span>
             {c.ticketNumber && (
-              <span className="font-mono text-[11px] text-slate-400 dark:text-gray-500">
+              <span className="font-mono text-micro text-slate-400 dark:text-gray-500">
                 #{c.ticketNumber}
               </span>
             )}
@@ -80,9 +80,9 @@ export default function FeedbackCommentCard({ c, onResponded, onVoided }) {
             <button
               onClick={() => setConfirmingVoid(true)}
               title="Anular avaliação"
-              className="flex items-center gap-1 text-[11px] text-slate-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 transition"
+              className="flex items-center gap-1 text-micro text-slate-300 dark:text-gray-600 hover:text-red-500 dark:hover:text-red-400 transition"
             >
-              <Ban size={11} /> Anular
+              <Ban size={12} /> Anular
             </button>
           )}
         </div>

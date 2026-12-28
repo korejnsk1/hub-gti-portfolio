@@ -80,7 +80,7 @@ export default function FloatingCard({ anchor, offset = 0, container, label, res
     <Overlay
       role="dialog"
       aria-label={label}
-      className={`z-30 flex cursor-auto select-text flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200 dark:bg-gray-900 dark:ring-gray-700 motion-pop ${dragging ? "select-none ring-brand-300 dark:ring-brand-700" : ""}`}
+      className={`z-30 flex cursor-auto select-text flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-line dark:bg-gray-900 motion-pop ${dragging ? "select-none ring-brand-300 dark:ring-brand-700" : ""}`}
       style={style}
     >
       {compact ? (

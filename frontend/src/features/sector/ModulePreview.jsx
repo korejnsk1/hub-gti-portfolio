@@ -20,7 +20,7 @@ export default function ModulePreview({ config, code, resetKey }) {
   return (
     <section aria-label="Pré-visualização da tela de pedido" className="overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-canvas dark:border-gray-700 dark:bg-gray-950">
       <div className="flex items-center gap-2 border-b border-dashed border-slate-300 bg-white/70 px-4 py-2 text-xs text-slate-500 dark:border-gray-700 dark:bg-gray-900/60 dark:text-gray-400">
-        <Eye size={13} className="shrink-0" />
+        <Eye size={14} className="shrink-0" />
         <span>Pré-visualização de <strong className="font-medium text-slate-700 dark:text-gray-200">Abrir chamado</strong> para quem pede. Nada é enviado.</span>
       </div>
       <div className="p-4 md:p-6">

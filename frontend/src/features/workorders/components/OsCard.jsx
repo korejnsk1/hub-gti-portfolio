@@ -32,7 +32,7 @@ function TechAvatar({ techs }) {
     <span className="relative shrink-0">
       <Avatar name={first.name} userId={first.id} src={first.photoUrl} size="xl" title={techs.map((t) => t.name).join(", ")} />
       {techs.length > 1 && (
-        <span className="absolute -bottom-1 -right-1 rounded-full bg-slate-600 px-1 text-[9px] font-semibold leading-4 text-white ring-2 ring-white dark:bg-gray-500 dark:ring-gray-800">
+        <span className="absolute -bottom-1 -right-1 rounded-full bg-slate-600 px-1 text-micro font-semibold leading-4 text-white ring-2 ring-white dark:bg-gray-500 dark:ring-gray-800">
           +{techs.length - 1}
         </span>
       )}
@@ -70,22 +70,22 @@ export default function OsCard({ os }) {
           <p className={titleCls}>{heading.title}</p>
           <OsFlagChips flags={os.flags} className="mt-1" />
           {heading.name && <p className={titleCls}>{heading.name}</p>}
-          {heading.secondary && <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-gray-500">{heading.secondary}</p>}
+          {heading.secondary && <p className="mt-0.5 truncate text-micro text-slate-500 dark:text-gray-500">{heading.secondary}</p>}
         </div>
         <TechAvatar techs={techs} />
       </div>
 
       {heading.isEvent && (heading.place || heading.start) && (
-        <div className="space-y-0.5 text-[11px] text-slate-500 dark:text-gray-400">
+        <div className="space-y-0.5 text-micro text-slate-500 dark:text-gray-400">
           {heading.place && (
             <p className="flex items-start gap-1">
-              <MapPin size={11} className="mt-0.5 shrink-0" />
+              <MapPin size={12} className="mt-0.5 shrink-0" />
               <span className="line-clamp-2">{heading.place}</span>
             </p>
           )}
           {heading.start && (
             <p className="flex items-center gap-1">
-              <CalendarClock size={11} className="shrink-0" />
+              <CalendarClock size={12} className="shrink-0" />
               <span>Início {heading.start}</span>
             </p>
           )}
@@ -93,21 +93,21 @@ export default function OsCard({ os }) {
       )}
 
       {(prazo || os.assets?.length > 0 || recipient) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-gray-500">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-slate-500 dark:text-gray-500">
           {prazo && (
             <span className={`inline-flex items-center gap-1 ${overdue ? "font-medium text-red-600 dark:text-red-400" : ""}`}>
-              <Clock size={11} /> Prazo {fmtDate(prazo)}{overdue && " · vencido"}
+              <Clock size={12} /> Prazo {fmtDate(prazo)}{overdue && " · vencido"}
             </span>
           )}
           {os.assets?.length > 0 && (
             <span className="inline-flex min-w-0 items-center gap-1">
-              <Monitor size={11} className="shrink-0" />
+              <Monitor size={12} className="shrink-0" />
               <span className="truncate">{os.assets[0].hostname || os.assets[0].tombo}{os.assets.length > 1 && ` +${os.assets.length - 1}`}</span>
             </span>
           )}
           {recipient && (
             <span className="inline-flex min-w-0 items-center gap-1">
-              <PackageCheck size={11} className="shrink-0" />
+              <PackageCheck size={12} className="shrink-0" />
               <span className="truncate">{recipient}</span>
             </span>
           )}
@@ -116,16 +116,16 @@ export default function OsCard({ os }) {
 
       {blockers.length > 0 && (
         <p
-          className="flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400"
+          className="flex items-center gap-1 text-micro font-medium text-amber-700 dark:text-amber-400"
           title={blockers.map((b) => b.label).join(" · ")}
         >
-          <Hourglass size={11} className="shrink-0" />
+          <Hourglass size={12} className="shrink-0" />
           <span className="truncate">{blockers[0].label}{blockers.length > 1 && ` +${blockers.length - 1}`}</span>
         </p>
       )}
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <span className="font-mono text-[11px] text-slate-400 dark:text-gray-500">{os.osNumber}</span>
+        <span className="font-mono text-micro text-slate-400 dark:text-gray-500">{os.osNumber}</span>
         {age && <Tag title={age.title}>{age.label}</Tag>}
         {os.chain && <span className="ml-auto"><ChainDots chain={os.chain} /></span>}
       </div>

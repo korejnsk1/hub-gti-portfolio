@@ -100,7 +100,7 @@ export default function DateTimeInput({ value, onChange, className = "" }) {
             open ? "ring-2 ring-brand-500 border-brand-500" : ""
           } ${!dateStr ? "opacity-50 cursor-not-allowed" : ""}`}
         >
-          <Clock size={13} className={rawTime ? "text-brand-500" : "text-slate-400"} />
+          <Clock size={14} className={rawTime ? "text-brand-500" : "text-slate-400"} />
           <span className={`text-sm font-mono ${rawTime ? "text-slate-700 dark:text-gray-200" : "text-slate-400"}`}>
             {rawTime || "HH:MM"}
           </span>
@@ -109,7 +109,7 @@ export default function DateTimeInput({ value, onChange, className = "" }) {
         {/* Popover — always rendered, animated with opacity/scale */}
         <div
           ref={popRef}
-          className={`absolute z-50 mt-1 right-0 bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-700 rounded-2xl shadow-xl p-3 w-64 transition-all duration-150 ease-out origin-top-right ${
+          className={`absolute z-50 mt-1 right-0 bg-white dark:bg-gray-900 border border-line rounded-2xl shadow-xl p-3 w-64 transition-all duration-150 ease-out origin-top-right ${
             open
               ? "opacity-100 scale-100 translate-y-0 pointer-events-auto"
               : "opacity-0 scale-95 -translate-y-1 pointer-events-none"
@@ -117,7 +117,7 @@ export default function DateTimeInput({ value, onChange, className = "" }) {
         >
           {/* Text input for fast typing */}
           <div className="mb-3">
-            <label className="text-[11px] text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1 block">
+            <label className="text-micro text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1 block">
               Digitar horário
             </label>
             <input
@@ -135,7 +135,7 @@ export default function DateTimeInput({ value, onChange, className = "" }) {
           <div className="grid grid-cols-2 gap-3">
             {/* Hours */}
             <div>
-              <div className="text-[11px] text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">Hora</div>
+              <div className="text-micro text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">Hora</div>
               <div className="grid grid-cols-4 gap-0.5 max-h-36 overflow-y-auto">
                 {hours.map((h) => {
                   const active = parseInt(hh) === h;
@@ -159,7 +159,7 @@ export default function DateTimeInput({ value, onChange, className = "" }) {
 
             {/* Minutes */}
             <div>
-              <div className="text-[11px] text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">Minuto</div>
+              <div className="text-micro text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">Minuto</div>
               <div className="grid grid-cols-2 gap-0.5">
                 {minutes.map((m) => {
                   const active = parseInt(mm) === m;

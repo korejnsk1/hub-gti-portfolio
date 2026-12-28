@@ -170,14 +170,14 @@ function TypeModal({ code, config, type, categoryId, onClose, onSaved }) {
           <div>
             <label className="field-label">SLA (horas)</label>
             <input type="number" min={1} max={8760} className="field-input" value={form.slaHours} placeholder="Sem SLA" onChange={(e) => setForm({ ...form, slaHours: e.target.value })} />
-            <p className="mt-1 text-[11px] text-slate-400">Prazo de atendimento a partir da abertura. Ex.: 48 = 2 dias.</p>
+            <p className="mt-1 text-micro text-slate-400">Prazo de atendimento a partir da abertura. Ex.: 48 = 2 dias.</p>
           </div>
           <div>
             <label className="field-label">Prioridade inicial</label>
             <select className="field-input" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })}>
               {PRIORITIES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
             </select>
-            <p className="mt-1 text-[11px] text-slate-400">A equipe pode mudar em cada solicitação.</p>
+            <p className="mt-1 text-micro text-slate-400">A equipe pode mudar em cada solicitação.</p>
           </div>
           <div>
             <label className="field-label">Responsável padrão</label>
@@ -185,7 +185,7 @@ function TypeModal({ code, config, type, categoryId, onClose, onSaved }) {
               <option value="">Ninguém (a equipe assume)</option>
               {team.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
-            <p className="mt-1 text-[11px] text-slate-400">Já recebe a solicitação ao ser aberta.</p>
+            <p className="mt-1 text-micro text-slate-400">Já recebe a solicitação ao ser aberta.</p>
           </div>
         </div>
 
@@ -208,7 +208,7 @@ function TypeModal({ code, config, type, categoryId, onClose, onSaved }) {
           <div>
             <label className="field-label">Foto de exemplo</label>
             <div className="flex items-center gap-3">
-              {photo ? <img src={photo} alt="" className="h-20 w-28 rounded-lg object-cover" /> : <div className="flex h-20 w-28 items-center justify-center rounded-lg bg-slate-100 text-slate-300 dark:bg-gray-800"><ImageOff size={22} /></div>}
+              {photo ? <img src={photo} alt="" className="h-20 w-28 rounded-lg object-cover" /> : <div className="flex h-20 w-28 items-center justify-center rounded-lg bg-slate-100 text-slate-300 dark:bg-gray-800"><ImageOff size={20} /></div>}
               <div className="flex flex-col gap-1.5">
                 <button type="button" className="btn-secondary !py-1.5" onClick={() => input.current?.click()}><Upload size={14} /> Enviar foto</button>
                 {photo && <button type="button" className="text-xs text-red-500 hover:underline" onClick={removePhoto}>Remover foto</button>}
@@ -297,32 +297,32 @@ export default function CatalogPage({ embedded = false, onChanged }) {
             {!embedded && <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">{settings.catalogLabel} · {config.name}</h1>}
             <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-500">Categorias e o que se pode pedir em cada uma. Itens desativados ficam ocultos, mas o histórico é mantido.</p>
           </div>
-          {canEdit && <button className="btn-primary px-4 py-2 text-sm" onClick={() => setEditingCategory("new")}><FolderPlus size={15} /> Nova categoria</button>}
+          {canEdit && <button className="btn-primary btn-md" onClick={() => setEditingCategory("new")}><FolderPlus size={16} /> Nova categoria</button>}
         </div>
 
         {groups.map(({ category: c, items }, ci) => (
           <section key={c?.id ?? "none"} className={`card overflow-hidden ${c && !c.active ? "opacity-60" : ""}`} aria-label={c?.name ?? "Sem categoria"}>
-            <header className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-4 py-2.5 dark:border-gray-800 dark:bg-gray-800/30">
+            <header className="flex flex-wrap items-center gap-2 border-b border-line-soft bg-slate-50/60 px-4 py-2.5 dark:bg-gray-800/30">
               <div className="min-w-0 flex-1">
                 <h2 className="truncate text-sm font-semibold text-slate-800 dark:text-gray-100">{c?.name ?? "Sem categoria"} {c && !c.active && <span className="ml-1 text-xs font-normal text-slate-400">(inativa)</span>}</h2>
                 {c?.description && <p className="truncate text-xs text-slate-500 dark:text-gray-400">{c.description}</p>}
               </div>
               {canEdit && c && (
                 <div className="flex items-center">
-                  <IconBtn title="Subir categoria" disabled={ci === 0} onClick={() => moveCategory(ci, -1)}><ArrowUp size={15} /></IconBtn>
-                  <IconBtn title="Descer categoria" disabled={ci === categories.length - 1} onClick={() => moveCategory(ci, 1)}><ArrowDown size={15} /></IconBtn>
-                  <IconBtn title={c.active ? "Desativar categoria" : "Ativar categoria"} onClick={() => act(() => api.patch(`/sectors/${code}/categories/${c.id}`, { active: !c.active }), "Não foi possível alterar.")}>{c.active ? <Eye size={15} /> : <EyeOff size={15} />}</IconBtn>
-                  <IconBtn title="Editar categoria" onClick={() => setEditingCategory(c)}><Pencil size={15} /></IconBtn>
-                  <IconBtn title="Remover categoria" danger onClick={() => removeCategory(c)}><Trash2 size={15} /></IconBtn>
-                  <button type="button" className="btn-secondary ml-1 !px-2.5 !py-1 text-xs" onClick={() => setEditingType({ categoryId: c.id })}><Plus size={13} /> Novo {item}</button>
+                  <IconBtn title="Subir categoria" disabled={ci === 0} onClick={() => moveCategory(ci, -1)}><ArrowUp size={16} /></IconBtn>
+                  <IconBtn title="Descer categoria" disabled={ci === categories.length - 1} onClick={() => moveCategory(ci, 1)}><ArrowDown size={16} /></IconBtn>
+                  <IconBtn title={c.active ? "Desativar categoria" : "Ativar categoria"} onClick={() => act(() => api.patch(`/sectors/${code}/categories/${c.id}`, { active: !c.active }), "Não foi possível alterar.")}>{c.active ? <Eye size={16} /> : <EyeOff size={16} />}</IconBtn>
+                  <IconBtn title="Editar categoria" onClick={() => setEditingCategory(c)}><Pencil size={16} /></IconBtn>
+                  <IconBtn title="Remover categoria" danger onClick={() => removeCategory(c)}><Trash2 size={16} /></IconBtn>
+                  <button type="button" className="btn-secondary ml-1 !px-2.5 !py-1 text-xs" onClick={() => setEditingType({ categoryId: c.id })}><Plus size={14} /> Novo {item}</button>
                 </div>
               )}
             </header>
-            <div className="divide-y divide-slate-100 dark:divide-gray-800">
+            <div className="divide-y divide-line-soft">
               {items.length === 0 && <p className="px-4 py-4 text-sm text-slate-400">Nenhum {item} nesta categoria.</p>}
               {items.map((t, i) => (
                 <div key={t.id} className={`flex items-center gap-3 px-4 py-3 ${t.active ? "" : "opacity-50"}`}>
-                  {t.photo ? <img src={t.photo} alt="" loading="lazy" className="h-14 w-20 shrink-0 rounded-lg object-cover" /> : <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-300 dark:bg-gray-800"><ImageOff size={18} /></div>}
+                  {t.photo ? <img src={t.photo} alt="" loading="lazy" className="h-14 w-20 shrink-0 rounded-lg object-cover" /> : <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-300 dark:bg-gray-800"><ImageOff size={20} /></div>}
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-slate-800 dark:text-gray-100">{t.name} {!t.active && <span className="ml-1 text-xs font-normal text-slate-400">(inativo)</span>}</div>
                     <div className="truncate text-xs text-slate-500 dark:text-gray-400">
@@ -331,11 +331,11 @@ export default function CatalogPage({ embedded = false, onChanged }) {
                   </div>
                   {canEdit && (
                     <div className="flex items-center">
-                      <IconBtn title="Subir" disabled={i === 0} onClick={() => moveType(t, -1)}><ArrowUp size={15} /></IconBtn>
-                      <IconBtn title="Descer" disabled={i === items.length - 1} onClick={() => moveType(t, 1)}><ArrowDown size={15} /></IconBtn>
-                      <IconBtn title={t.active ? "Desativar" : "Ativar"} onClick={() => act(() => api.patch(`/sectors/${code}/types/${t.id}`, { active: !t.active }), "Não foi possível alterar.")}>{t.active ? <Eye size={15} /> : <EyeOff size={15} />}</IconBtn>
-                      <IconBtn title="Editar" onClick={() => setEditingType({ type: t })}><Pencil size={15} /></IconBtn>
-                      <IconBtn title="Remover" danger onClick={() => removeType(t)}><Trash2 size={15} /></IconBtn>
+                      <IconBtn title="Subir" disabled={i === 0} onClick={() => moveType(t, -1)}><ArrowUp size={16} /></IconBtn>
+                      <IconBtn title="Descer" disabled={i === items.length - 1} onClick={() => moveType(t, 1)}><ArrowDown size={16} /></IconBtn>
+                      <IconBtn title={t.active ? "Desativar" : "Ativar"} onClick={() => act(() => api.patch(`/sectors/${code}/types/${t.id}`, { active: !t.active }), "Não foi possível alterar.")}>{t.active ? <Eye size={16} /> : <EyeOff size={16} />}</IconBtn>
+                      <IconBtn title="Editar" onClick={() => setEditingType({ type: t })}><Pencil size={16} /></IconBtn>
+                      <IconBtn title="Remover" danger onClick={() => removeType(t)}><Trash2 size={16} /></IconBtn>
                     </div>
                   )}
                 </div>

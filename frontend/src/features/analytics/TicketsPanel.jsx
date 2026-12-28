@@ -56,7 +56,7 @@ function Summary({ report }) {
         ) : (
           <ul className="grid max-h-96 gap-2 overflow-y-auto md:grid-cols-2">
             {others.map((o) => (
-              <li key={o.id} className="rounded-xl border border-slate-200 px-4 py-3 dark:border-gray-700">
+              <li key={o.id} className="rounded-xl border border-line px-4 py-3">
                 <div className="mb-1 flex items-center gap-2">
                   <span className="font-mono text-xs text-slate-500 dark:text-gray-400">{o.ticketNumber}</span>
                   <span className="text-xs text-slate-400 dark:text-gray-500">{o.category?.name}</span>

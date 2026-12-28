@@ -54,7 +54,7 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
       {!inline && <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 dark:border-gray-700">
         <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-200">Detalhes do usuário</h2>
         <button type="button" onClick={onClose} aria-label="Fechar detalhes" className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 dark:hover:bg-gray-700">
-          <X size={15} />
+          <X size={16} />
         </button>
       </div>}
 
@@ -65,8 +65,8 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
             <p className="break-words font-semibold text-slate-900 dark:text-gray-100">{user.name}</p>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <RoleTag role={user.role} sector={user.sector} />
-              {user.isChefe && user.role !== "CHEFE_SETOR" && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-medium text-slate-600 dark:bg-gray-700/50 dark:text-gray-300">Chefe*</span>}
-              {!user.active && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10.5px] font-medium text-red-600 dark:bg-red-900/20 dark:text-red-400">Inativo</span>}
+              {user.isChefe && user.role !== "CHEFE_SETOR" && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-600 dark:bg-gray-700/50 dark:text-gray-300">Chefe*</span>}
+              {!user.active && <span className="rounded-full bg-red-50 px-2 py-0.5 text-micro font-medium text-red-600 dark:bg-red-900/20 dark:text-red-400">Inativo</span>}
             </div>
           </div>
         </div>}
@@ -99,13 +99,13 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
                 {(isTech || isAdmin) && (
                   <div className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-gray-800/60">
                     <p className="text-lg font-semibold tabular-nums text-slate-800 dark:text-gray-100">{assigned}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-gray-400">Chamados atendidos</p>
+                    <p className="text-micro text-slate-500 dark:text-gray-400">Chamados atendidos</p>
                   </div>
                 )}
                 {(!(isTech || isAdmin) || opened > 0) && (
                   <div className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-gray-800/60">
                     <p className="text-lg font-semibold tabular-nums text-slate-800 dark:text-gray-100">{opened}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-gray-400">Chamados abertos</p>
+                    <p className="text-micro text-slate-500 dark:text-gray-400">Chamados abertos</p>
                   </div>
                 )}
               </div>
@@ -117,7 +117,7 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
           </div>
         )}
 
-        <div className={inline ? "space-y-2 border-t border-slate-200 pt-4 dark:border-gray-700 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0" : "space-y-2 border-t border-slate-100 pt-4 dark:border-gray-700"}>
+        <div className={inline ? "space-y-2 border-t border-line pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0" : "space-y-2 border-t border-slate-100 pt-4 dark:border-gray-700"}>
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500">Ações</p>
           <div className="flex flex-wrap gap-2">
             {isBase && <button type="button" onClick={() => onUpdate(user.id, { role: "TECHNICIAN" })} className={ACTION_PRIMARY}><UserCheck size={12} /> Tornar Técnico</button>}
@@ -129,7 +129,7 @@ export default function UserDetailPanel({ user, me, units, departments, onUpdate
             {isTech && !isMe && sectors.length > 0 && (
               <select
                 aria-label="Equipe do técnico" value={user.sector ?? "GTI"} onChange={(e) => onUpdate(user.id, { sector: e.target.value })}
-                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                className="rounded-xl border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:bg-gray-800 dark:text-gray-200"
               >
                 <option value="GTI">Equipe: GTI</option>
                 {sectors.map((s) => <option key={s.code} value={s.code}>Equipe: {s.name}</option>)}

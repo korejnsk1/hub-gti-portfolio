@@ -59,11 +59,11 @@ export default function ChatWindow({ pin }) {
         <Avatar name={pin.requesterName} size="md" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-slate-800 dark:text-gray-100">{pin.requesterName}</p>
-          <p className="truncate font-mono text-[10px] text-slate-400 dark:text-gray-500" title={pin.label}>{pin.ticketNumber} · {pin.label}</p>
+          <p className="truncate font-mono text-micro text-slate-400 dark:text-gray-500" title={pin.label}>{pin.ticketNumber} · {pin.label}</p>
         </div>
-        <Link to={`/painel/chamado/${pin.id}`} title="Abrir chamado" aria-label="Abrir chamado" className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-gray-800"><ArrowUpRight size={14} /></Link>
-        <button type="button" onClick={() => unpin(pin.id)} title="Desafixar" aria-label="Desafixar" className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-gray-800"><PinOff size={14} /></button>
-        <button type="button" onClick={() => closeWindow(pin.id)} title="Minimizar" aria-label="Minimizar" className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-gray-800"><Minus size={14} /></button>
+        <Link to={`/painel/chamado/${pin.id}`} title="Abrir chamado" aria-label="Abrir chamado" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-gray-800"><ArrowUpRight size={14} /></Link>
+        <button type="button" onClick={() => unpin(pin.id)} title="Desafixar" aria-label="Desafixar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-gray-800"><PinOff size={14} /></button>
+        <button type="button" onClick={() => closeWindow(pin.id)} title="Minimizar" aria-label="Minimizar" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-gray-800"><Minus size={14} /></button>
       </header>
 
       <div className="flex-1 space-y-2 overflow-y-auto bg-slate-50 p-3 dark:bg-gray-950/40">
@@ -76,18 +76,18 @@ export default function ChatWindow({ pin }) {
           const newDay = i === 0 || dayLabel(messages[i - 1].createdAt) !== dayLabel(m.createdAt);
           return (
             <div key={m.id}>
-              {newDay && <p className="my-2 text-center text-[10px] text-slate-400 dark:text-gray-500">{dayLabel(m.createdAt)}</p>}
+              {newDay && <p className="my-2 text-center text-micro text-slate-400 dark:text-gray-500">{dayLabel(m.createdAt)}</p>}
               <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                 <div className={`max-w-[85%] rounded-2xl px-3 py-1.5 text-sm ${
                   mine ? "rounded-br-sm bg-brand-600 text-white" : "rounded-bl-sm bg-white text-slate-800 shadow-sm dark:bg-gray-800 dark:text-gray-100"
                 }`}>
-                  {!mine && <p className="text-[10px] font-medium text-slate-400 dark:text-gray-400">{m.author?.name ?? pin.requesterName}</p>}
+                  {!mine && <p className="text-micro font-medium text-slate-400 dark:text-gray-400">{m.author?.name ?? pin.requesterName}</p>}
                   {isImage(m.content) ? (
                     <a href={m.content} target="_blank" rel="noopener noreferrer"><img src={m.content} alt="Imagem enviada" className="mt-1 max-h-40 rounded-lg" /></a>
                   ) : (
                     <p className="whitespace-pre-wrap break-words"><Linkify text={m.content} /></p>
                   )}
-                  <p className={`mt-0.5 text-right text-[10px] ${mine ? "text-white/70" : "text-slate-400 dark:text-gray-500"}`}>{hhmm(m.createdAt)}</p>
+                  <p className={`mt-0.5 text-right text-micro ${mine ? "text-white/70" : "text-slate-400 dark:text-gray-500"}`}>{hhmm(m.createdAt)}</p>
                 </div>
               </div>
             </div>
@@ -105,7 +105,7 @@ export default function ChatWindow({ pin }) {
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
           placeholder="Escreva uma mensagem…"
           aria-label="Mensagem"
-          className="field-input max-h-24 min-h-[2.25rem] flex-1 resize-none py-1.5 text-sm"
+          className="field-input field-sm max-h-24 min-h-[2.25rem] flex-1 resize-none text-sm"
         />
         <button
           type="button"
@@ -114,7 +114,7 @@ export default function ChatWindow({ pin }) {
           aria-label="Enviar"
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white transition hover:bg-brand-700 disabled:opacity-40"
         >
-          {sending ? <Spinner className="h-4 w-4 !text-white" /> : <Send size={15} />}
+          {sending ? <Spinner className="h-4 w-4 !text-white" /> : <Send size={16} />}
         </button>
       </div>
     </div>

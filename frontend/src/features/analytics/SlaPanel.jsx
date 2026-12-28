@@ -202,8 +202,8 @@ function Breakdown({ report, range }) {
     <TableCard
       title={`Cumprimento por ${meta.label.toLowerCase()}`} icon={Users}
       right={
-        <button type="button" onClick={() => downloadCsv(`sla-${meta.label.toLowerCase()}-${range.from}-${range.to}.csv`, columns.map((c) => (c.key.startsWith("avg") ? { ...c, label: `${c.label} (min úteis)` } : c)), rows)} disabled={!rows.length} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-40">
-          <Download size={13} /> CSV
+        <button type="button" onClick={() => downloadCsv(`sla-${meta.label.toLowerCase()}-${range.from}-${range.to}.csv`, columns.map((c) => (c.key.startsWith("avg") ? { ...c, label: `${c.label} (min úteis)` } : c)), rows)} disabled={!rows.length} className="btn-secondary btn-sm disabled:opacity-40">
+          <Download size={14} /> CSV
         </button>
       }
       note="Tempos em horas úteis, sem as pausas. O traço na barra é a meta."
@@ -284,7 +284,7 @@ function ViolationsView({ remote, range }) {
         right={
           <div className="flex flex-wrap items-center gap-2">
             <Segmented options={[{ key: "todos", label: "Todos" }, { key: "abertos", label: "Em aberto" }, { key: "sem", label: "Sem justificativa" }]} value={only} onChange={setOnly} />
-            <button type="button" onClick={() => downloadCsv(`sla-fora-do-prazo-${range.from}-${range.to}.csv`, csvColumns, rows)} disabled={!rows.length} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-40"><Download size={13} /> CSV</button>
+            <button type="button" onClick={() => downloadCsv(`sla-fora-do-prazo-${range.from}-${range.to}.csv`, csvColumns, rows)} disabled={!rows.length} className="btn-secondary btn-sm disabled:opacity-40"><Download size={14} /> CSV</button>
           </div>
         }
         note={r.totals.violations > r.violations.length ? `Lista limitada aos ${r.violations.length} maiores atrasos de ${r.totals.violations}.` : undefined}
@@ -313,7 +313,7 @@ export default function SlaPanel({ range }) {
         <Segmented options={VIEWS} value={view} onChange={setView} className="max-w-full overflow-x-auto" />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {user?.role === "ADMIN" && <Segmented options={NUCLEOS} value={nucleo} onChange={setNucleo} />}
-          <select aria-label="Prioridade" className="field-input w-auto py-1.5 text-sm" value={priority} onChange={(e) => setPriority(e.target.value)}>
+          <select aria-label="Prioridade" className="field-input field-sm w-auto text-sm" value={priority} onChange={(e) => setPriority(e.target.value)}>
             {PRIORITIES.map(([k, label]) => <option key={k} value={k}>{k ? label : "Todas as prioridades"}</option>)}
           </select>
         </div>
@@ -323,7 +323,7 @@ export default function SlaPanel({ range }) {
         <EmptyState
           icon={Timer} title="O SLA está desligado"
           description="Defina as metas, o expediente e os feriados e ligue o SLA. A partir daí os chamados novos passam a ter prazo e este relatório começa a contar."
-          action={user?.role === "ADMIN" && <Link to="/painel/sla" className="btn-primary inline-flex px-4 py-2 text-sm"><Settings2 size={14} /> Configurar SLA</Link>}
+          action={user?.role === "ADMIN" && <Link to="/painel/sla" className="btn-primary btn-md inline-flex"><Settings2 size={14} /> Configurar SLA</Link>}
         />
       )}
       {sla.enabled && view === "agora" && <LiveView params={extra ? `?${extra.slice(1)}` : ""} />}

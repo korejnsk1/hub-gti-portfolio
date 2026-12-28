@@ -28,12 +28,12 @@ export default function AssetHeader({ asset, canCreateOs, editing, isAdmin, on }
           <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLE[asset.status]}`}>{STATUS_LABEL[asset.status]}</span>
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <button type="button" onClick={on.allocate} className="btn-primary px-3.5 py-2 text-sm"><Plus size={14} /> Registrar Movimentação</button>
-            {canCreateOs && <button type="button" onClick={on.createOs} className="btn-secondary px-3.5 py-2 text-sm"><ClipboardList size={14} /> Nova OS</button>}
-            {!editing && <button type="button" onClick={on.edit} className="btn-secondary px-3.5 py-2 text-sm"><Edit2 size={14} /> Editar</button>}
+            <button type="button" onClick={on.allocate} className="btn-primary btn-md"><Plus size={14} /> Registrar Movimentação</button>
+            {canCreateOs && <button type="button" onClick={on.createOs} className="btn-secondary btn-md"><ClipboardList size={14} /> Nova OS</button>}
+            {!editing && <button type="button" onClick={on.edit} className="btn-secondary btn-md"><Edit2 size={14} /> Editar</button>}
             {isAdmin && (
               <Popover align="right" width="w-48" trigger={({ toggle }) => (
-                <button type="button" onClick={toggle} aria-label="Mais ações" title="Mais ações" className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"><MoreHorizontal size={16} /></button>
+                <button type="button" onClick={toggle} aria-label="Mais ações" title="Mais ações" className="flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-white text-slate-500 transition hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"><MoreHorizontal size={16} /></button>
               )}>
                 {({ close }) => (
                   <div className="-m-2">
@@ -48,9 +48,9 @@ export default function AssetHeader({ asset, canCreateOs, editing, isAdmin, on }
         {sub && (
           <nav aria-label="Caminho no catálogo" className="flex items-center gap-0.5 text-xs text-slate-400 dark:text-gray-500">
             {dept && <button type="button" onClick={() => goTo(dept, null, null)} className={crumb}>{dept.name}</button>}
-            {dept && cat && <ChevronRight size={10} className="shrink-0" />}
+            {dept && cat && <ChevronRight size={12} className="shrink-0" />}
             {cat && <button type="button" onClick={() => goTo(dept, cat, null)} className={crumb}>{cat.name}</button>}
-            {cat && <ChevronRight size={10} className="shrink-0" />}
+            {cat && <ChevronRight size={12} className="shrink-0" />}
             <button type="button" onClick={() => goTo(dept, cat, sub)} className={crumb}>{sub.name}</button>
           </nav>
         )}
@@ -58,8 +58,8 @@ export default function AssetHeader({ asset, canCreateOs, editing, isAdmin, on }
         {asset.flags?.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {asset.flags.map((f) => (
-              <Link key={f.id} to={`/painel/os/${f.workOrderId}`} title={`Flag da OS ${f.osNumber}`} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition hover:brightness-95" style={{ backgroundColor: `${f.color ?? "#f59e0b"}1f`, color: f.color ?? "#f59e0b", boxShadow: `inset 0 0 0 1px ${f.color ?? "#f59e0b"}55` }}>
-                <Flag size={10} className="shrink-0" /> {f.label}
+              <Link key={f.id} to={`/painel/os/${f.workOrderId}`} title={`Flag da OS ${f.osNumber}`} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-medium transition hover:brightness-95" style={{ backgroundColor: `${f.color ?? "#f59e0b"}1f`, color: f.color ?? "#f59e0b", boxShadow: `inset 0 0 0 1px ${f.color ?? "#f59e0b"}55` }}>
+                <Flag size={12} className="shrink-0" /> {f.label}
               </Link>
             ))}
           </div>

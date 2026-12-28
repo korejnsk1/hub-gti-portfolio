@@ -21,9 +21,9 @@ export function CopyButton({ value, copyLabel }) {
       onClick={copy}
       title={state === "fail" ? "Não foi possível copiar" : `Copiar ${copyLabel}`}
       aria-label={`Copiar ${copyLabel}`}
-      className="shrink-0 rounded-md p-1.5 text-slate-300 transition hover:bg-slate-100 hover:text-brand-600 focus-visible:text-brand-600 dark:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-brand-400"
+      className="shrink-0 rounded-lg p-1.5 text-slate-300 transition hover:bg-slate-100 hover:text-brand-600 focus-visible:text-brand-600 dark:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-brand-400"
     >
-      {state === "ok" ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} className={state === "fail" ? "text-red-500" : ""} />}
+      {state === "ok" ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} className={state === "fail" ? "text-red-500" : ""} />}
     </button>
   );
 }
@@ -75,7 +75,7 @@ export default function UserInfoModal({ userId, onClose }) {
           <>
             <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
             <div className="flex justify-end">
-              <button onClick={onClose} className="btn-secondary text-sm py-2 px-4">Fechar</button>
+              <button onClick={onClose} className="btn-secondary btn-md">Fechar</button>
             </div>
           </>
         ) : (

@@ -12,7 +12,7 @@ function Section({ icon: Icon, title, children, disabled }) {
   return (
     <section className={`card space-y-4 p-5 ${disabled ? "opacity-60" : ""}`} aria-disabled={disabled || undefined}>
       <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-gray-200">
-        <Icon size={15} className="text-slate-400 dark:text-gray-500" /> {title}
+        <Icon size={16} className="text-slate-400 dark:text-gray-500" /> {title}
       </h2>
       {children}
     </section>
@@ -25,7 +25,7 @@ function Field({ id, label, type = "text", placeholder, mono, value, onChange, d
       <label className="field-label" htmlFor={id}>{label}</label>
       <input id={id} type={type} maxLength={maxLength} disabled={disabled} placeholder={placeholder} autoComplete="off" value={value ?? ""} onChange={(e) => onChange?.(e.target.value)}
         className={`field-input ${disabled ? "cursor-not-allowed" : ""} ${mono ? "font-mono text-xs" : ""}`} />
-      {hint && <p className="text-[11px] text-slate-400 dark:text-gray-500">{hint}</p>}
+      {hint && <p className="text-micro text-slate-400 dark:text-gray-500">{hint}</p>}
     </div>
   );
 }
@@ -132,7 +132,7 @@ function ZabbixSection() {
           hint="Nome técnico do host do servidor no Zabbix, mostrado em Monitoramento › Servidor. Deixe vazio para desligar." />
       </div>
 
-      <div className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-gray-700">
+      <div className="space-y-3 rounded-xl border border-line p-4">
         <SwitchRow
           title="Avisar problemas no mapa"
           description="O computador pisca na aba Hosts até alguém abrir e ver o problema; depois fica com o sinal até o problema ser resolvido no Zabbix. Cada pessoa vê piscar o que ela ainda não abriu."
@@ -143,7 +143,7 @@ function ZabbixSection() {
           <SeveritySelect id="zbx-notify-min" label="Problemas em geral" value={draft.notify.minSeverity} onChange={setNotify("minSeverity")} />
           <SeveritySelect id="zbx-notify-sec" label="Avisos de segurança" value={draft.notify.securityMinSeverity} onChange={setNotify("securityMinSeverity")} />
         </div>
-        <p className="text-[11px] text-slate-400 dark:text-gray-500">
+        <p className="text-micro text-slate-400 dark:text-gray-500">
           Os problemas abaixo do limite continuam na aba Problemas de cada computador, sem sinal no mapa. Com o aviso desligado, o sinal fica, mas nada pisca.
         </p>
       </div>
@@ -169,11 +169,11 @@ function ZabbixSection() {
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {msg.text && <span role="status" className={`mr-auto text-xs ${msg.type === "error" ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{msg.text}</span>}
-        <button type="button" onClick={runTest} disabled={!!busy || !draft.url.trim() || (!saved.tokenSet && !draft.token.trim())} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50">
-          {busy === "test" ? <Spinner className="h-3.5 w-3.5" /> : <PlugZap size={13} />} Testar conexão
+        <button type="button" onClick={runTest} disabled={!!busy || !draft.url.trim() || (!saved.tokenSet && !draft.token.trim())} className="btn-secondary btn-sm disabled:opacity-50">
+          {busy === "test" ? <Spinner className="h-3.5 w-3.5" /> : <PlugZap size={14} />} Testar conexão
         </button>
-        <button type="button" onClick={save} disabled={!!busy || !dirty} className="btn-primary px-3 py-1.5 text-xs disabled:opacity-40">
-          {busy === "save" ? <Spinner className="h-3.5 w-3.5" /> : <Save size={13} />} Salvar
+        <button type="button" onClick={save} disabled={!!busy || !dirty} className="btn-primary btn-sm disabled:opacity-40">
+          {busy === "save" ? <Spinner className="h-3.5 w-3.5" /> : <Save size={14} />} Salvar
         </button>
       </div>
     </Section>
@@ -316,13 +316,13 @@ function SwitchWebSection() {
           placeholder={saved.passwordSet ? "•••••••• (definida; deixe vazio para manter)" : "Senha da conta"} />
       </div>
 
-      <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+      <p className="flex items-start gap-1.5 text-micro text-amber-700 dark:text-amber-400">
         <AlertTriangle size={12} className="mt-0.5 shrink-0" />
         O site desses switches é HTTP: a senha passa pela rede praticamente aberta, como quando alguém entra pelo navegador. Não use a conta de administrador.
       </p>
 
       {saved.status.length > 0 && (
-        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-xs dark:divide-gray-800 dark:border-gray-700">
+        <ul className="divide-y divide-line-soft rounded-lg border border-line text-xs">
           {saved.status.map((s) => (
             <li key={s.ip} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2">
               <span className="font-mono text-slate-700 dark:text-gray-200">{s.ip}</span>
@@ -344,16 +344,16 @@ function SwitchWebSection() {
       <div className="flex flex-wrap items-center justify-end gap-2">
         {msg.text && <span role="status" className={`mr-auto text-xs ${msg.type === "error" ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{msg.text}</span>}
         <input aria-label="IP para testar" value={draft.testIp} onChange={(e) => set("testIp")(e.target.value)} placeholder="IP para testar"
-          className="field-input w-36 py-1.5 font-mono text-xs" />
+          className="field-input field-sm w-36 font-mono text-xs" />
         <button type="button" onClick={runTest} disabled={!!busy || !draft.testIp.trim() || !draft.user.trim() || (!saved.passwordSet && !draft.password)}
-          className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50">
-          {busy === "test" ? <Spinner className="h-3.5 w-3.5" /> : <PlugZap size={13} />} Testar
+          className="btn-secondary btn-sm disabled:opacity-50">
+          {busy === "test" ? <Spinner className="h-3.5 w-3.5" /> : <PlugZap size={14} />} Testar
         </button>
-        <button type="button" onClick={() => run("reload", load)} disabled={!!busy} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50">
-          {busy === "reload" ? <Spinner className="h-3.5 w-3.5" /> : <RefreshCw size={13} />} Atualizar
+        <button type="button" onClick={() => run("reload", load)} disabled={!!busy} className="btn-secondary btn-sm disabled:opacity-50">
+          {busy === "reload" ? <Spinner className="h-3.5 w-3.5" /> : <RefreshCw size={14} />} Atualizar
         </button>
-        <button type="button" onClick={save} disabled={!!busy || !dirty} className="btn-primary px-3 py-1.5 text-xs disabled:opacity-40">
-          {busy === "save" ? <Spinner className="h-3.5 w-3.5" /> : <Save size={13} />} Salvar
+        <button type="button" onClick={save} disabled={!!busy || !dirty} className="btn-primary btn-sm disabled:opacity-40">
+          {busy === "save" ? <Spinner className="h-3.5 w-3.5" /> : <Save size={14} />} Salvar
         </button>
       </div>
     </Section>
@@ -381,11 +381,11 @@ function TlsResult({ result }) {
   return (
     <div role="status" className={`space-y-1 rounded-lg px-3 py-2 text-xs ring-1 ring-inset ${result.ok ? "bg-emerald-50 text-emerald-800 ring-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-300 dark:ring-emerald-900" : "bg-red-50 text-red-800 ring-red-200 dark:bg-red-900/20 dark:text-red-300 dark:ring-red-900"}`}>
       <p className="flex items-start gap-1.5 font-medium">
-        {result.ok ? <CheckCircle2 size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />}
+        {result.ok ? <CheckCircle2 size={14} className="mt-0.5 shrink-0" /> : <AlertTriangle size={14} className="mt-0.5 shrink-0" />}
         {result.ok ? `Certificado aceito em ${result.host}${result.ip ? ` (${result.ip})` : ""}:${result.port}` : result.error}
       </p>
       {result.warning && <p>Aviso: {result.warning}</p>}
-      {c && <p className="font-mono text-[11px] opacity-80">{(c.names?.length ? c.names.join(", ") : c.subject)} · emitido por {c.issuer} · vence em {fmtDay(c.validTo)}</p>}
+      {c && <p className="font-mono text-micro opacity-80">{(c.names?.length ? c.names.join(", ") : c.subject)} · emitido por {c.issuer} · vence em {fmtDay(c.validTo)}</p>}
     </div>
   );
 }
@@ -467,7 +467,7 @@ function AdSection() {
             <option value="mock">Demonstração local (diretório de exemplo)</option>
             <option value="ldaps">LDAPS no controlador de domínio (login e lista de usuários)</option>
           </select>
-          <p className="text-[11px] text-slate-400 dark:text-gray-500">
+          <p className="text-micro text-slate-400 dark:text-gray-500">
             {draft.mode === "ldaps"
               ? "Cada administrador entra com o próprio CPF e a senha do AD e vê as contas da OU de usuários, só para leitura. Salvar desconecta quem estiver no AD."
               : "Na demonstração as contas vêm do cadastro do HUB e nenhuma ação chega ao AD."}
@@ -510,38 +510,38 @@ function AdSection() {
             </span>
           </div>
           <textarea id="ad-ca" rows={4} spellCheck={false} value={draft.caCert} onChange={(e) => set("caCert")(e.target.value)}
-            placeholder={"-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----"} className="field-input font-mono text-[11px] leading-snug" />
+            placeholder={"-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----"} className="field-input font-mono text-micro leading-snug" />
           {saved.caInfo?.length > 0 && draft.caCert === saved.caCert && (
-            <ul className="space-y-0.5 text-[11px] text-slate-500 dark:text-gray-400">
+            <ul className="space-y-0.5 text-micro text-slate-500 dark:text-gray-400">
               {saved.caInfo.map((c) => (
                 <li key={c.fingerprint}><span className="font-medium text-slate-700 dark:text-gray-200">{c.subject}</span> · vence em {fmtDay(c.validTo)} · <span className="font-mono">SHA-256 {c.fingerprint.slice(0, 23)}…</span></li>
               ))}
             </ul>
           )}
-          <p className="text-[11px] text-slate-400 dark:text-gray-500">
+          <p className="text-micro text-slate-400 dark:text-gray-500">
             Necessário quando o controlador usa certificado da CA interna (ex.: orgao-SRVAD01-CA). Para exportar: no servidor da CA, <span className="font-mono">certutil -ca.cert ca.cer</span>; ou num PC do domínio, certlm.msc › Autoridades de Certificação Raiz Confiáveis › Exportar em Base-64. Confira a impressão digital com a do servidor.
           </p>
         </div>
       </div>
 
       <div className="flex flex-wrap items-start gap-2">
-        <button type="button" onClick={testTls} disabled={testing || !draft.server.trim()} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-40">
-          {testing ? <Spinner className="h-3.5 w-3.5" /> : <PlugZap size={13} />} Testar conexão
+        <button type="button" onClick={testTls} disabled={testing || !draft.server.trim()} className="btn-secondary btn-sm disabled:opacity-40">
+          {testing ? <Spinner className="h-3.5 w-3.5" /> : <PlugZap size={14} />} Testar conexão
         </button>
-        <p className="mt-1.5 text-[11px] text-slate-400 dark:text-gray-500">Confere o certificado com os valores do formulário, sem salvar e sem senha.</p>
+        <p className="mt-1.5 text-micro text-slate-400 dark:text-gray-500">Confere o certificado com os valores do formulário, sem salvar e sem senha.</p>
       </div>
       <TlsResult result={tlsResult} />
 
-      <p className="flex items-start gap-1.5 text-[11px] text-slate-500 dark:text-gray-400">
+      <p className="flex items-start gap-1.5 text-micro text-slate-500 dark:text-gray-400">
         <KeyRound size={12} className="mt-0.5 shrink-0" />
         Cada administrador entra com a própria conta do AD na aba Hosts › Gerenciamento AD. O HUB não guarda senha do AD.
       </p>
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {msg.text && <span role="status" className={`mr-auto text-xs ${msg.type === "error" ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>{msg.text}</span>}
-        <Link to="/painel/monitoramento?aba=ad" className="btn-secondary px-3 py-1.5 text-xs"><ExternalLink size={13} /> Abrir Gerenciamento AD</Link>
-        <button type="button" onClick={save} disabled={busy || !dirty} className="btn-primary px-3 py-1.5 text-xs disabled:opacity-40">
-          {busy ? <Spinner className="h-3.5 w-3.5" /> : <Save size={13} />} Salvar
+        <Link to="/painel/monitoramento?aba=ad" className="btn-secondary btn-sm"><ExternalLink size={14} /> Abrir Gerenciamento AD</Link>
+        <button type="button" onClick={save} disabled={busy || !dirty} className="btn-primary btn-sm disabled:opacity-40">
+          {busy ? <Spinner className="h-3.5 w-3.5" /> : <Save size={14} />} Salvar
         </button>
       </div>
     </Section>
@@ -625,7 +625,7 @@ function AdAccessSection() {
         <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar administrador" aria-label="Buscar administrador" className="field-input pl-9" />
       </div>
-      <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-lg ring-1 ring-slate-200 dark:divide-gray-800 dark:ring-gray-700">
+      <ul className="max-h-72 divide-y divide-line-soft overflow-y-auto rounded-lg ring-1 ring-line">
         {shown.map((u) => (
           <li key={u.id}>
             <label className="flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-slate-50 dark:hover:bg-white/5">
@@ -648,7 +648,7 @@ function AdAccessSection() {
         <span role="status" className={`text-xs ${msg.type === "error" ? "text-red-600 dark:text-red-400" : msg.type === "ok" ? "text-emerald-700 dark:text-emerald-400" : "text-slate-400 dark:text-gray-500"}`}>
           {msg.text || `${picked.size - stale.length} ${picked.size - stale.length === 1 ? "pessoa marcada" : "pessoas marcadas"}`}
         </span>
-        <button type="button" onClick={save} disabled={busy || (!dirty && stale.length === 0)} className="btn-primary px-4 py-2 text-sm disabled:opacity-50">
+        <button type="button" onClick={save} disabled={busy || (!dirty && stale.length === 0)} className="btn-primary btn-md disabled:opacity-50">
           {busy ? <Spinner className="h-4 w-4 !text-white" /> : <Save size={14} />} Salvar lista
         </button>
       </div>

@@ -29,7 +29,7 @@ function NumberCell({ value, inherited, unit, label, disabled, max, onSave }) {
       <input
         type="number" min="1" max={max} inputMode="numeric" aria-label={label} disabled={disabled} value={text} placeholder={inherited ?? "—"}
         onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-        className="field-input w-20 px-2 py-1 text-right text-sm tabular-nums disabled:opacity-40"
+        className="field-input field-sm w-20 px-2 text-right text-sm tabular-nums disabled:opacity-40"
       />
       <span className="text-xs text-slate-400 dark:text-gray-500">{unit}</span>
     </span>
@@ -114,13 +114,13 @@ export default function SlaCoverageTab() {
         </p>
         <div className="relative w-full sm:w-64">
           <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input className="field-input py-1.5 pl-8 text-sm" placeholder="Buscar categoria" aria-label="Buscar categoria" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input className="field-input field-sm pl-8 text-sm" placeholder="Buscar categoria" aria-label="Buscar categoria" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px]">
           <thead>
-            <tr className="border-b border-slate-200 text-left text-xs font-semibold text-slate-500 dark:border-gray-700 dark:text-gray-400">
+            <tr className="border-b border-line text-left text-xs font-semibold text-slate-500 dark:text-gray-400">
               <th scope="col" className="py-2 pr-3">Categoria / subcategoria</th>
               <th scope="col" className="py-2 pr-3 text-right" title="Chamados abertos nos últimos 90 dias">90 dias</th>
               <th scope="col" className="py-2 pr-3">1º atendimento</th>
@@ -132,7 +132,7 @@ export default function SlaCoverageTab() {
           {groups.map((c) => {
             const Icon = categoryIcon(c);
             return (
-              <tbody key={c.id} className="divide-y divide-slate-100 border-b border-slate-200 dark:divide-gray-800 dark:border-gray-700">
+              <tbody key={c.id} className="divide-y divide-line-soft border-b border-line">
                 <Row
                   item={c} perSub={!c.allowsFreeText && c.subcategories.length > 0} icon={<span className={`mr-2 inline-flex h-6 w-6 items-center justify-center rounded-md align-middle ${categoryTone(c)}`}><Icon size={14} /></span>}
                   busy={busy === `c${c.id}`} onPatch={(b) => patch(`c${c.id}`, `/categories/${c.id}`, b)}

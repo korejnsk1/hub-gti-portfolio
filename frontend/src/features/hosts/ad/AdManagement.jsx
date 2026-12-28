@@ -52,15 +52,15 @@ function SessionBar({ session, cfg, onRefresh, refreshing }) {
       <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{cfg.server}</span>
       <span className="text-xs text-slate-500 dark:text-gray-400">desde {fmtTime(session.since)} · cai em {left} min sem uso</span>
       {session.mode === "mock"
-        ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Demonstração</span>
-        : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-gray-800 dark:text-gray-300">AD real</span>}
+        ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-micro font-semibold uppercase tracking-wide text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Demonstração</span>
+        : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-micro font-semibold uppercase tracking-wide text-slate-600 dark:bg-gray-800 dark:text-gray-300">AD real</span>}
       <span className="ml-auto flex gap-2">
         {onRefresh && (
-          <button type="button" onClick={onRefresh} disabled={refreshing} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-50">
-            {refreshing ? <Spinner className="h-3.5 w-3.5" /> : <RefreshCw size={13} />} Atualizar lista
+          <button type="button" onClick={onRefresh} disabled={refreshing} className="btn-secondary btn-sm disabled:opacity-50">
+            {refreshing ? <Spinner className="h-3.5 w-3.5" /> : <RefreshCw size={14} />} Atualizar lista
           </button>
         )}
-        <button type="button" onClick={() => adLogout()} className="btn-secondary px-3 py-1.5 text-xs"><LogOut size={13} /> Sair do AD</button>
+        <button type="button" onClick={() => adLogout()} className="btn-secondary btn-sm"><LogOut size={14} /> Sair do AD</button>
       </span>
     </div>
   );
@@ -79,7 +79,7 @@ function UserRow({ user, active, onPick }) {
           </span>
         </span>
         <span className="hidden flex-wrap justify-end gap-1 sm:flex"><HubBadge user={user} size="xs" /><StateBadges user={user} size="xs" /></span>
-        <span className="hidden w-24 shrink-0 text-right text-[11px] text-slate-400 md:block" title="Último logon">{fmtShort(user.lastLogon)}</span>
+        <span className="hidden w-24 shrink-0 text-right text-micro text-slate-400 md:block" title="Último logon">{fmtShort(user.lastLogon)}</span>
       </button>
     </li>
   );
@@ -102,16 +102,16 @@ function UsersTab({ dir, cfg, selectedId, onSelect, me, hubById, onAct, onOpenGr
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_420px]">
       <section aria-label="Usuários do AD" className="card overflow-hidden">
-        <div className="space-y-3 border-b border-slate-100 p-4 dark:border-gray-800">
+        <div className="space-y-3 border-b border-line-soft p-4">
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative min-w-[14rem] flex-1">
               <span className="sr-only">Buscar usuário</span>
               <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setText(""); }}
-                placeholder="Nome, CPF, e-mail, setor ou cargo" className="field-input py-1.5 pl-8 pr-8 text-sm" />
+                placeholder="Nome, CPF, e-mail, setor ou cargo" className="field-input field-sm pl-8 pr-8 text-sm" />
               {text && <button type="button" onClick={() => setText("")} aria-label="Limpar busca" className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600"><X size={14} /></button>}
             </label>
-            <select value={ou} onChange={(e) => setOu(e.target.value)} aria-label="Unidade organizacional" className="field-input w-auto max-w-[16rem] py-1.5 text-sm">
+            <select value={ou} onChange={(e) => setOu(e.target.value)} aria-label="Unidade organizacional" className="field-input field-sm w-auto max-w-[16rem] text-sm">
               <option value="">Todas as OUs</option>
               {dir.ous.map((o) => <option key={o} value={o}>{o}</option>)}
             </select>
@@ -119,7 +119,7 @@ function UsersTab({ dir, cfg, selectedId, onSelect, me, hubById, onAct, onOpenGr
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Situação da conta">
             {USER_FILTERS.map((f) => (
               <button key={f.key} type="button" role="radio" aria-checked={filter === f.key} onClick={() => setFilter(f.key)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition ${filter === f.key ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-gray-700"}`}>
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition ${filter === f.key ? "bg-brand-600 text-white ring-brand-600" : "bg-white text-slate-600 ring-line hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"}`}>
                 {f.label} <span className={`tabular-nums ${filter === f.key ? "text-white/80" : "text-slate-400"}`}>{counts[f.key]}</span>
               </button>
             ))}
@@ -128,7 +128,7 @@ function UsersTab({ dir, cfg, selectedId, onSelect, me, hubById, onAct, onOpenGr
         </div>
         {list.length === 0
           ? <p className="p-8 text-center text-sm text-slate-500 dark:text-gray-400">Nenhuma conta encontrada.</p>
-          : <ul className="max-h-[calc(100vh-22rem)] min-h-[20rem] divide-y divide-slate-100 overflow-y-auto dark:divide-gray-800">{list.map((u) => <UserRow key={u.id} user={u} active={u.id === selectedId} onPick={pick} />)}</ul>}
+          : <ul className="max-h-[calc(100vh-22rem)] min-h-[20rem] divide-y divide-line-soft overflow-y-auto">{list.map((u) => <UserRow key={u.id} user={u} active={u.id === selectedId} onPick={pick} />)}</ul>}
       </section>
 
       <aside ref={detailRef} aria-label="Ficha do usuário" className="card h-fit scroll-mt-4 p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
@@ -137,7 +137,7 @@ function UsersTab({ dir, cfg, selectedId, onSelect, me, hubById, onAct, onOpenGr
             onAct={onAct} onOpenGroup={onOpenGroup} onOpenHubUser={onOpenHubUser} onClose={() => onSelect(null)} readOnly={readOnly} />
         ) : (
           <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-slate-500 dark:text-gray-400">
-            <Users size={24} className="text-slate-300 dark:text-gray-600" />
+            <Users size={20} className="text-slate-300 dark:text-gray-600" />
             {readOnly ? "Escolha uma conta para ver o cadastro." : "Escolha uma conta para ver o cadastro e as ações."}
           </div>
         )}
@@ -155,14 +155,14 @@ function GroupsTab({ dir, selectedId, onSelect, onOpenUser }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_420px]">
       <section aria-label="Grupos do AD" className="card overflow-hidden">
-        <div className="border-b border-slate-100 p-4 dark:border-gray-800">
+        <div className="border-b border-line-soft p-4">
           <label className="relative block">
             <span className="sr-only">Buscar grupo</span>
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar grupo" className="field-input py-1.5 pl-8 text-sm" />
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar grupo" className="field-input field-sm pl-8 text-sm" />
           </label>
         </div>
-        <ul className="max-h-[calc(100vh-18rem)] min-h-[20rem] divide-y divide-slate-100 overflow-y-auto dark:divide-gray-800">
+        <ul className="max-h-[calc(100vh-18rem)] min-h-[20rem] divide-y divide-line-soft overflow-y-auto">
           {list.map((g) => (
             <li key={g.id}>
               <button type="button" onClick={() => onSelect(g.id)} aria-current={g.id === selectedId || undefined}
@@ -172,7 +172,7 @@ function GroupsTab({ dir, selectedId, onSelect, onOpenUser }) {
                   <span className="block truncate text-sm font-semibold text-slate-800 dark:text-gray-100">{g.name}</span>
                   <span className="block truncate text-xs text-slate-500 dark:text-gray-400">{g.description}</span>
                 </span>
-                <span className="hidden text-[11px] text-slate-400 sm:block">{g.type} · {g.scope}</span>
+                <span className="hidden text-micro text-slate-400 sm:block">{g.type} · {g.scope}</span>
                 <span className="w-10 text-right text-xs tabular-nums text-slate-500">{g.members.length}</span>
               </button>
             </li>
@@ -185,9 +185,9 @@ function GroupsTab({ dir, selectedId, onSelect, onOpenUser }) {
             <header>
               <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">{group.name}</h2>
               <p className="text-xs text-slate-500 dark:text-gray-400">{group.description}</p>
-              <p className="mt-1 break-all font-mono text-[11px] text-slate-400 dark:text-gray-500">{group.dn}</p>
+              <p className="mt-1 break-all font-mono text-micro text-slate-400 dark:text-gray-500">{group.dn}</p>
             </header>
-            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Membros ({members.length})</h3>
+            <h3 className="text-micro font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Membros ({members.length})</h3>
             <ul className="space-y-0.5">
               {members.map((u) => (
                 <li key={u.id}>
@@ -195,9 +195,9 @@ function GroupsTab({ dir, selectedId, onSelect, onOpenUser }) {
                     <Avatar user={u} size={28} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-slate-800 dark:text-gray-100">{u.name}</span>
-                      <span className="block truncate text-[11px] text-slate-500 dark:text-gray-400">{u.department ?? u.description}</span>
+                      <span className="block truncate text-micro text-slate-500 dark:text-gray-400">{u.department ?? u.description}</span>
                     </span>
-                    {!u.enabled && <span className="text-[10.5px] text-slate-400">desabilitada</span>}
+                    {!u.enabled && <span className="text-micro text-slate-400">desabilitada</span>}
                   </button>
                 </li>
               ))}
@@ -205,7 +205,7 @@ function GroupsTab({ dir, selectedId, onSelect, onOpenUser }) {
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-slate-500 dark:text-gray-400">
-            <UsersRound size={24} className="text-slate-300 dark:text-gray-600" />
+            <UsersRound size={20} className="text-slate-300 dark:text-gray-600" />
             Escolha um grupo para ver os membros.
           </div>
         )}
@@ -296,7 +296,7 @@ function OuMissingNotice({ missing, searchedIn, ous }) {
           <ul className="space-y-0.5">
             {ous.map((o) => (
               <li key={o.dn} className="flex items-center gap-2">
-                <code className="min-w-0 truncate font-mono text-[11px]" title={o.dn}>{o.dn}</code>
+                <code className="min-w-0 truncate font-mono text-micro" title={o.dn}>{o.dn}</code>
                 <span className="shrink-0 tabular-nums opacity-80">{o.count}</span>
                 <button type="button" onClick={() => copy(o.dn)} className="shrink-0 underline">{copied === o.dn ? "Copiado" : "Copiar"}</button>
               </li>
@@ -372,9 +372,9 @@ export default function AdManagement({ onOpenHubUser }) {
       <div className="space-y-4">
         <SessionBar session={session} cfg={cfg} onRefresh={live.refresh} refreshing={live.loading} />
         <div className="card flex flex-col items-center gap-3 p-8 text-center">
-          <AlertTriangle size={24} className="text-amber-500" />
+          <AlertTriangle size={20} className="text-amber-500" />
           <p className="text-sm text-slate-700 dark:text-gray-200">{live.error}</p>
-          <button type="button" onClick={live.refresh} disabled={live.loading} className="btn-secondary px-3 py-1.5 text-xs"><RefreshCw size={13} /> Tentar de novo</button>
+          <button type="button" onClick={live.refresh} disabled={live.loading} className="btn-secondary btn-sm"><RefreshCw size={14} /> Tentar de novo</button>
         </div>
       </div>
     );

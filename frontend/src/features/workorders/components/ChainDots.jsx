@@ -26,7 +26,7 @@ export default function ChainDots({ chain }) {
               role={clickable ? "link" : undefined}
               onClick={clickable ? (e) => { e.preventDefault(); e.stopPropagation(); nav(`/painel/os/${step.id}`); } : undefined}
               className={`h-2.5 w-2.5 rounded-full ${
-                step.id ? DOT[step.status] ?? "bg-slate-400" : "border border-slate-300 dark:border-gray-600"
+                step.id ? DOT[step.status] ?? "bg-slate-400" : "border border-line-strong"
               } ${step.current ? "ring-2 ring-brand-500 ring-offset-1 ring-offset-white dark:ring-offset-gray-800" : ""} ${
                 clickable ? "cursor-pointer transition hover:scale-125" : ""
               }`}

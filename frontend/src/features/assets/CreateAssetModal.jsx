@@ -39,15 +39,15 @@ function DynamicField({ field, value, onChange }) {
         <label className="field-label">{field.label}{field.required && " *"}</label>
         {val ? (
           <div className="relative inline-block">
-            <img src={val} alt={field.label} className="max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-contain" />
+            <img src={val} alt={field.label} className="max-h-40 rounded-lg border border-line object-contain" />
             <button type="button" onClick={() => onChange("")}
               className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition">
               <X size={12} />
             </button>
           </div>
         ) : (
-          <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
-            <ImageIcon size={18} />
+          <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-line py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
+            <ImageIcon size={20} />
             <span className="text-xs">Selecionar imagem</span>
             <input type="file" accept="image/*" className="sr-only" onChange={handleImageFile} />
           </label>
@@ -101,7 +101,7 @@ function DynamicField({ field, value, onChange }) {
               className={`text-xs rounded-full px-2.5 py-1 font-medium transition border ${
                 arr.includes(o)
                   ? "bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 border-brand-300 dark:border-brand-700"
-                  : "bg-white dark:bg-gray-900 text-slate-500 dark:text-gray-400 border-slate-200 dark:border-gray-700"
+                  : "bg-white dark:bg-gray-900 text-slate-500 dark:text-gray-400 border-line"
               }`}>
               {o}
             </button>
@@ -240,15 +240,15 @@ export function CreateAssetModal({ subcategory, onClose, onCreate, bulkEnabled =
               <div className="flex items-center gap-3">
                 {preview ? (
                   <div className="relative">
-                    <img src={preview} alt="" className="h-14 w-14 rounded-lg object-cover border border-slate-200 dark:border-gray-700" />
+                    <img src={preview} alt="" className="h-14 w-14 rounded-lg object-cover border border-line" />
                     <button type="button" onClick={() => handlePhoto(null)} title="Remover foto"
                       className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition">
-                      <X size={11} />
+                      <X size={12} />
                     </button>
                   </div>
                 ) : (
-                  <div className="h-14 w-14 rounded-lg border-2 border-dashed border-slate-200 dark:border-gray-700 flex items-center justify-center text-slate-300 dark:text-gray-600">
-                    <ImageIcon size={18} />
+                  <div className="h-14 w-14 rounded-lg border-2 border-dashed border-line flex items-center justify-center text-slate-300 dark:text-gray-600">
+                    <ImageIcon size={20} />
                   </div>
                 )}
                 <label className="cursor-pointer text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline">
@@ -270,7 +270,7 @@ export function CreateAssetModal({ subcategory, onClose, onCreate, bulkEnabled =
           {bulkEnabled && (
             <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-300 border-t border-slate-100 dark:border-gray-700 pt-3">
               <input type="checkbox" checked={availableInStock} onChange={(e) => setAvailableInStock(e.target.checked)}
-                className="rounded border-slate-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500" />
+                className="rounded border-line-strong text-brand-600 focus:ring-brand-500" />
               Disponibilizar {qtyNum > 1 ? `${qtyNum} unidades` : "1 unidade"} no Estoque
             </label>
           )}
@@ -288,7 +288,7 @@ export function CreateAssetModal({ subcategory, onClose, onCreate, bulkEnabled =
           {err && <p className="text-xs text-red-600 dark:text-red-400">{err}</p>}
 
           <div className="flex gap-2 justify-end pt-1">
-            <button type="button" onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+            <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
             <button
               type="submit" disabled={saving}
               className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"

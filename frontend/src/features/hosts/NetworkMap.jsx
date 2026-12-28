@@ -89,7 +89,7 @@ const HostCard = memo(function HostCard({ host, signals, pos, paint, colorBy, se
         focus-visible:ring-2 focus-visible:ring-brand-500 ${dragging ? "z-20 cursor-grabbing" : "cursor-pointer"} ${dimmed ? "opacity-30" : ""} ${highlight ? "z-10" : ""}
         ${marked ? "bg-brand-500/10 ring-2 ring-brand-400/70 dark:bg-brand-400/10" : ""}`}
     >
-      <span className={`rounded-md bg-white/95 px-1.5 py-0.5 leading-tight shadow-sm ring-1 dark:bg-gray-900/95 ${highlight ? "ring-brand-400 dark:ring-brand-500" : "ring-slate-200 dark:ring-gray-700"}`}>
+      <span className={`rounded-md bg-white/95 px-1.5 py-0.5 leading-tight shadow-sm ring-1 dark:bg-gray-900/95 ${highlight ? "ring-brand-400 dark:ring-brand-500" : "ring-line"}`}>
         <span className="block font-mono text-[10.5px] text-slate-500 dark:text-gray-400">{host.ip}</span>
         <span className="block max-w-[120px] truncate text-[11px] font-semibold text-slate-800 dark:text-gray-100">{host.hostname}</span>
       </span>
@@ -99,7 +99,7 @@ const HostCard = memo(function HostCard({ host, signals, pos, paint, colorBy, se
         <span
           className={`relative flex h-12 w-12 items-center justify-center rounded-xl border-2 bg-white shadow-sm transition dark:bg-gray-900
             ${dragging ? "scale-105 shadow-lg" : "group-hover:-translate-y-0.5 group-hover:shadow-md"}
-            ${highlight ? "border-brand-500 text-brand-600 dark:text-brand-400" : tinted ? "text-slate-600 dark:text-gray-300" : "border-slate-200 text-slate-600 dark:border-gray-700 dark:text-gray-300"}
+            ${highlight ? "border-brand-500 text-brand-600 dark:text-brand-400" : tinted ? "text-slate-600 dark:text-gray-300" : "border-line text-slate-600 dark:text-gray-300"}
             ${host.status === "offline" && !signals?.blink ? "opacity-60" : ""} ${signals?.blink ? "host-blink" : ""}`}
           style={tinted && !highlight ? { borderColor: paint.color, borderWidth: 3 } : undefined}
         >
@@ -149,7 +149,7 @@ function Minimap({ box, items, view, size, onCenter }) {
     onCenter(miniToWorld(t, e.clientX - rect.left, e.clientY - rect.top));
   };
   return (
-    <Overlay className="bottom-14 right-3 z-20 overflow-hidden rounded-lg bg-white/90 shadow-md ring-1 ring-slate-200 dark:bg-gray-900/90 dark:ring-gray-700">
+    <Overlay className="bottom-14 right-3 z-20 overflow-hidden rounded-lg bg-white/90 shadow-md ring-1 ring-line dark:bg-gray-900/90">
       <svg
         width={MINI.w} height={MINI.h} role="img" aria-label="Minimapa: clique ou arraste para ir a outra parte do mapa"
         className="block cursor-crosshair touch-none"
@@ -283,7 +283,7 @@ const World = memo(function World({
               onClick={() => act("onToggleCollapse", c.group.id)}
               aria-label={c.folded ? `Expandir o grupo ${c.group.name}` : `Recolher o grupo ${c.group.name}`}
               title={c.folded ? "Expandir: mostrar os computadores" : "Recolher: mostrar só a bolha com os totais"}
-              className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-white text-slate-700 shadow-md ring-1 ring-slate-200 transition hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700"
+              className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-white text-slate-700 shadow-md ring-1 ring-line transition hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-200"
             >
               {c.folded ? <ChevronsUpDown size={14} /> : <ChevronsDownUp size={14} />}
             </button>
@@ -559,7 +559,7 @@ export default function NetworkMap({
       {ready && miniItems && <Minimap box={worldBox} items={miniItems} view={view} size={size} onCenter={centerMini} />}
 
       {!tv && (
-        <Overlay className="bottom-3 right-3 flex items-center divide-x divide-slate-200 overflow-hidden rounded-lg bg-white/95 shadow-md ring-1 ring-slate-200 dark:divide-gray-700 dark:bg-gray-900/95 dark:ring-gray-700">
+        <Overlay className="bottom-3 right-3 flex items-center divide-x divide-slate-200 overflow-hidden rounded-lg bg-white/95 shadow-md ring-1 ring-line dark:divide-gray-700 dark:bg-gray-900/95">
           <ToolButton label="Diminuir zoom" onClick={() => onView(zoomAt(view, size.width / 2, size.height / 2, 1 / 1.25))}><Minus size={15} /></ToolButton>
           <span className="w-12 text-center text-xs tabular-nums text-slate-500 dark:text-gray-400">{Math.round(k * 100)}%</span>
           <ToolButton label="Aumentar zoom" onClick={() => onView(zoomAt(view, size.width / 2, size.height / 2, 1.25))}><Plus size={15} /></ToolButton>

@@ -19,7 +19,7 @@ function Meter({ target: t }) {
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{TARGET_LABEL[t.kind]}</span>
-        <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-4 ${TONE_PILL[t.status]}`}>{STATUS_TEXT[t.status]}</span>
+        <span className={`rounded-full px-2 py-0.5 text-micro font-medium leading-4 ${TONE_PILL[t.status]}`}>{STATUS_TEXT[t.status]}</span>
       </div>
       <div
         className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-gray-800"

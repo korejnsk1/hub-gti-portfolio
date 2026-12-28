@@ -39,7 +39,7 @@ function AttentionList({ title, badge, hosts, onPick }) {
         {hosts.map((h) => (
           <li key={h.id}>
             <button type="button" onClick={() => onPick(h.id)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 py-1 pl-1 pr-2.5 text-xs text-slate-700 ring-1 ring-inset ring-slate-200 transition hover:bg-slate-100 dark:bg-gray-800/60 dark:text-gray-200 dark:ring-gray-700 dark:hover:bg-gray-800">
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 py-1 pl-1 pr-2.5 text-xs text-slate-700 ring-1 ring-inset ring-line transition hover:bg-slate-100 dark:bg-gray-800/60 dark:text-gray-200 dark:hover:bg-gray-800">
               {badge} {h.hostname}
             </button>
           </li>
@@ -58,7 +58,7 @@ function CenterDetails({ center, hosts, signals, onPick, onClose, children }) {
   return (
     <div className="space-y-5">
       <header className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white"><Building2 size={22} /></span>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white"><Building2 size={20} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold text-slate-900 dark:text-gray-100">{center.name}</h2>
           <p className="text-xs text-slate-500 dark:text-gray-400">{center.description}</p>
@@ -78,7 +78,7 @@ function CenterDetails({ center, hosts, signals, onPick, onClose, children }) {
           {["online", "warning", "offline", "stale"].map((st) => (
             <div key={st} className="rounded-xl bg-slate-50 py-2 dark:bg-gray-800/60">
               <div className={`text-xl font-semibold tabular-nums ${STATUS[st].text}`}>{count(st)}</div>
-              <div className="text-[11px] text-slate-500 dark:text-gray-400">{STATUS[st].label}</div>
+              <div className="text-micro text-slate-500 dark:text-gray-400">{STATUS[st].label}</div>
             </div>
           ))}
         </div>
@@ -107,16 +107,16 @@ function SearchBox({ value, onChange, onEnter, onClear, result, className = "" }
         }}
         placeholder="Hostname, IP, pessoa ou setor"
         title="Enter vai para o próximo resultado"
-        className={`field-input w-full py-1.5 pl-8 text-sm ${result ? "pr-24" : ""}`}
+        className={`field-input field-sm w-full pl-8 text-sm ${result ? "pr-24" : ""}`}
       />
       {result && (
         <span className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
-          <span aria-live="polite" className={`rounded-md px-1.5 py-0.5 text-[11px] tabular-nums ${result.count ? "bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-gray-300" : "bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300"}`}>
+          <span aria-live="polite" className={`rounded-md px-1.5 py-0.5 text-micro tabular-nums ${result.count ? "bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-gray-300" : "bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300"}`}>
             {result.count ? `${result.count} de ${result.total}` : "nenhum"}
           </span>
           <button type="button" onClick={onClear} aria-label="Limpar busca e filtros" title="Limpar busca e filtros"
             className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-white/10 dark:hover:text-gray-200">
-            <X size={13} />
+            <X size={14} />
           </button>
         </span>
       )}
@@ -132,7 +132,7 @@ function Chip({ on, onClick, children, count, tone = "brand" }) {
   }[tone];
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition ${on ? active : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 dark:bg-gray-900 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-gray-800"}`}>
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition ${on ? active : "bg-white text-slate-600 ring-line hover:bg-slate-50 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"}`}>
       {children}
       {count != null && <span className={`tabular-nums ${on ? "text-white/80" : "text-slate-400 dark:text-gray-500"}`}>{count}</span>}
     </button>
@@ -147,7 +147,7 @@ function FilterBar({ filters, onChange, counts, groups, className = "" }) {
     <div role="group" aria-label="Filtros" className={`flex flex-wrap items-center gap-1.5 ${className}`}>
       <Segmented options={STATUS_FILTERS.map((s) => ({ ...s, label: s.key === "all" ? s.label : `${s.label} ${counts[s.key]}` }))} value={filters.status} onChange={(v) => set("status", v)} />
       <Chip on={filters.maintenance} onClick={() => set("maintenance", !filters.maintenance)} count={counts.maintenance} tone="red">
-        <MaintenanceBadge size={13} /> Em manutenção
+        <MaintenanceBadge size={14} /> Em manutenção
       </Chip>
       <Chip on={filters.security} onClick={() => set("security", !filters.security)} count={counts.security} tone="amber">
         <SecurityBadge size={14} /> Aviso de segurança
@@ -156,7 +156,7 @@ function FilterBar({ filters, onChange, counts, groups, className = "" }) {
         <AlertTriangle size={12} /> Com alerta
       </Chip>
       <select aria-label="Filtrar por grupo" value={filters.group} onChange={(e) => set("group", e.target.value)}
-        className={`field-input w-auto py-1 pl-2.5 pr-7 text-xs ${filters.group ? "!border-brand-500 !text-brand-700 dark:!text-brand-300" : ""}`}>
+        className={`field-input field-sm w-auto pl-2.5 pr-7 text-xs ${filters.group ? "!border-brand-500 !text-brand-700 dark:!text-brand-300" : ""}`}>
         <option value="">Todos os grupos</option>
         <option value="none">Sem grupo</option>
         {groups.map((g) => <option key={g.id} value={String(g.id)}>{g.name} ({g.hostIds.length})</option>)}
@@ -177,17 +177,17 @@ function RelayoutButton({ onConfirm }) {
     );
   }
   return (
-    <button type="button" onClick={() => setAsking(true)} className="btn-secondary px-3 py-1.5 text-xs" title="Recoloca todos os computadores, com os grupos juntos">
-      <LayoutGrid size={13} /> Reorganizar
+    <button type="button" onClick={() => setAsking(true)} className="btn-secondary btn-sm" title="Recoloca todos os computadores, com os grupos juntos">
+      <LayoutGrid size={14} /> Reorganizar
     </button>
   );
 }
 
 function FullscreenButton({ on, onToggle }) {
   return (
-    <button type="button" onClick={onToggle} aria-pressed={on} className="btn-secondary px-3 py-1.5 text-xs"
+    <button type="button" onClick={onToggle} aria-pressed={on} className="btn-secondary btn-sm"
       title={on ? "Volta à tela normal (Esc)" : "Mapa na janela inteira, sem a barra lateral"}>
-      {on ? <Minimize2 size={13} /> : <Maximize2 size={13} />} {on ? "Sair da tela cheia" : "Tela cheia"}
+      {on ? <Minimize2 size={14} /> : <Maximize2 size={14} />} {on ? "Sair da tela cheia" : "Tela cheia"}
     </button>
   );
 }
@@ -223,16 +223,16 @@ function NewGroupButton({ count, onClick }) {
   return (
     <button type="button" onClick={onClick} className={`${count ? "btn-primary" : "btn-secondary"} px-3 py-1.5 text-xs`}
       title={count ? "Cria um grupo com os computadores selecionados" : "Dica: Shift + clique nos computadores para selecionar vários"}>
-      <Layers size={13} /> {count ? `Criar grupo (${count})` : "Novo grupo"}
+      <Layers size={14} /> {count ? `Criar grupo (${count})` : "Novo grupo"}
     </button>
   );
 }
 
 function SelectionBar({ count, onCreate, onClear }) {
   return (
-    <Overlay className="bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl bg-white/95 px-3 py-2 text-sm shadow-lg ring-1 ring-slate-200 motion-pop dark:bg-gray-900/95 dark:ring-gray-700">
+    <Overlay className="bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl bg-white/95 px-3 py-2 text-sm shadow-lg ring-1 ring-line motion-pop dark:bg-gray-900/95">
       <span className="font-medium text-slate-700 dark:text-gray-200">{count} selecionado{count === 1 ? "" : "s"}</span>
-      <button type="button" onClick={onCreate} className="btn-primary px-3 py-1 text-xs"><Layers size={13} /> Criar grupo</button>
+      <button type="button" onClick={onCreate} className="btn-primary btn-sm"><Layers size={14} /> Criar grupo</button>
       <button type="button" onClick={onClear} className="rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/10">Limpar</button>
     </Overlay>
   );
@@ -247,7 +247,7 @@ function TvBoard({ counts, total, sync }) {
     </span>
   );
   return (
-    <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center divide-x divide-slate-200 rounded-2xl bg-white/90 py-3 shadow-lg ring-1 ring-slate-200 dark:divide-gray-700 dark:bg-gray-900/90 dark:ring-gray-700">
+    <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center divide-x divide-slate-200 rounded-2xl bg-white/90 py-3 shadow-lg ring-1 ring-line dark:divide-gray-700 dark:bg-gray-900/90">
       {item(total, "Computadores", "text-slate-800 dark:text-gray-100")}
       {item(counts.online, "Online", "text-emerald-600 dark:text-emerald-400")}
       {item(counts.offline, "Offline", "text-slate-500 dark:text-gray-400")}
@@ -326,14 +326,14 @@ function LoadState({ state }) {
   return (
     <main className="mx-auto max-w-lg p-4 pt-16 md:p-6 md:pt-24">
       <div className="card space-y-4 p-6 text-center">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"><Network size={24} /></span>
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-gray-800 dark:text-gray-400"><Network size={20} /></span>
         <div className="space-y-1">
           <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">{notReady ? "Zabbix ainda não configurado" : "Não foi possível falar com o Zabbix"}</h1>
           <p className="text-sm text-slate-500 dark:text-gray-400">{state.error}</p>
         </div>
         <div className="flex flex-wrap justify-center gap-2">
-          {!notReady && <button type="button" onClick={state.refresh} className="btn-secondary px-4 py-2 text-sm"><RefreshCw size={15} /> Tentar de novo</button>}
-          <Link to="/painel/sistema?tab=zabbix" className="btn-primary inline-flex px-4 py-2 text-sm"><Settings size={15} /> Configuração do Zabbix</Link>
+          {!notReady && <button type="button" onClick={state.refresh} className="btn-secondary btn-md"><RefreshCw size={16} /> Tentar de novo</button>}
+          <Link to="/painel/sistema?tab=zabbix" className="btn-primary btn-md inline-flex"><Settings size={16} /> Configuração do Zabbix</Link>
         </div>
       </div>
     </main>
@@ -741,46 +741,46 @@ function HostsView({ hosts, alerts, problems, notify, serverSeen, center, server
             <TvBoard counts={counts} total={hosts.length} sync={`Atualizado às ${fmtTime(syncedAt)}`} />
             <Overlay className="right-3 top-3 z-20 flex gap-1.5 opacity-40 transition hover:opacity-100 focus-within:opacity-100">
               <FullscreenButton on={full} onToggle={toggleFull} />
-              <button type="button" onClick={() => setPref("tv", false)} className="btn-secondary px-3 py-1.5 text-xs" title="Volta a mostrar a barra de ferramentas">
-                <Eye size={13} /> Mostrar barras
+              <button type="button" onClick={() => setPref("tv", false)} className="btn-secondary btn-sm" title="Volta a mostrar a barra de ferramentas">
+                <Eye size={14} /> Mostrar barras
               </button>
             </Overlay>
           </>
         ) : (
           /* A faixa do topo não pega cliques: só os controles dentro dela, para o mapa seguir arrastável */
           <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2">
-            <Overlay className="!static pointer-events-auto flex max-w-full flex-wrap items-center gap-2 rounded-xl bg-white/95 p-2 shadow-lg ring-1 ring-slate-200 dark:bg-gray-900/95 dark:ring-gray-700">
+            <Overlay className="!static pointer-events-auto flex max-w-full flex-wrap items-center gap-2 rounded-xl bg-white/95 p-2 shadow-lg ring-1 ring-line dark:bg-gray-900/95">
               {tabList.length > 1 && <Segmented options={tabList.map((t) => ({ key: t.key, label: t.label }))} value="mapa" onChange={setTab} />}
               <SearchBox value={search} onChange={setSearch} onEnter={goToNextMatch} onClear={clearSearch} className="w-64"
                 result={searching ? { count: listed.length, total: hosts.length } : null} />
               <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-gray-300" title="Pinta cada computador por um critério; a legenda fica no canto de baixo">
-                <Palette size={13} className="text-slate-400" />
+                <Palette size={14} className="text-slate-400" />
                 <span className="sr-only sm:not-sr-only">Cor</span>
                 <select value={prefs.colorBy} onChange={(e) => setPref("colorBy", e.target.value)} aria-label="Colorir o mapa por"
-                  className="field-input w-auto py-1 pl-2 pr-7 text-xs">
+                  className="field-input field-sm w-auto pl-2 pr-7 text-xs">
                   {COLOR_MODES.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
                 </select>
               </label>
               <button type="button" onClick={() => setSelected((s) => (s?.type === "center" ? null : { type: "center" }))}
-                className={`btn-secondary px-3 py-1.5 text-xs ${selected?.type === "center" ? "!bg-brand-50 !text-brand-700 dark:!bg-brand-900/30 dark:!text-brand-300" : ""}`}>
-                <Building2 size={13} /> Rede e grupos
+                className={`btn-secondary btn-sm ${selected?.type === "center" ? "!bg-brand-50 !text-brand-700 dark:!bg-brand-900/30 dark:!text-brand-300" : ""}`}>
+                <Building2 size={14} /> Rede e grupos
               </button>
               <NewGroupButton count={marked.length} onClick={openNewGroup} />
               {layoutGroups.length > 0 && (
-                <button type="button" onClick={() => setPref("collapsed", allCollapsed ? [] : layoutGroups.map((g) => g.id))} className="btn-secondary px-3 py-1.5 text-xs"
+                <button type="button" onClick={() => setPref("collapsed", allCollapsed ? [] : layoutGroups.map((g) => g.id))} className="btn-secondary btn-sm"
                   title={allCollapsed ? "Mostrar os computadores de todos os grupos" : "Mostrar só as bolhas dos grupos, com os totais"}>
-                  {allCollapsed ? <ChevronsUpDown size={13} /> : <ChevronsDownUp size={13} />} {allCollapsed ? "Expandir grupos" : "Recolher grupos"}
+                  {allCollapsed ? <ChevronsUpDown size={14} /> : <ChevronsDownUp size={14} />} {allCollapsed ? "Expandir grupos" : "Recolher grupos"}
                 </button>
               )}
               <RelayoutButton onConfirm={relayout} />
               <FullscreenButton on={full} onToggle={toggleFull} />
-              <button type="button" onClick={() => { setPref("tv", true); setSelected(null); setMarked([]); }} className="btn-secondary px-3 py-1.5 text-xs"
+              <button type="button" onClick={() => { setPref("tv", true); setSelected(null); setMarked([]); }} className="btn-secondary btn-sm"
                 title="Esconde as barras e mostra o placar: bom para deixar numa TV. Atualiza sozinho.">
-                <Tv size={13} /> Modo TV
+                <Tv size={14} /> Modo TV
               </button>
-              <FilterBar filters={filters} onChange={setFilters} counts={counts} groups={groups} className="w-full border-t border-slate-100 pt-2 dark:border-gray-800" />
+              <FilterBar filters={filters} onChange={setFilters} counts={counts} groups={groups} className="w-full border-t border-line-soft pt-2" />
             </Overlay>
-            <Overlay className="!static pointer-events-auto rounded-xl bg-white/95 px-2 py-1.5 shadow-lg ring-1 ring-slate-200 dark:bg-gray-900/95 dark:ring-gray-700">
+            <Overlay className="!static pointer-events-auto rounded-xl bg-white/95 px-2 py-1.5 shadow-lg ring-1 ring-line dark:bg-gray-900/95">
               {sync}
             </Overlay>
           </div>

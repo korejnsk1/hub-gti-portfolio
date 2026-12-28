@@ -67,7 +67,7 @@ export default function GuestPickupModal({ os, onClose, onConfirmed }) {
             </div>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-red-500 transition shrink-0">
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
@@ -90,7 +90,7 @@ export default function GuestPickupModal({ os, onClose, onConfirmed }) {
         </div>
 
         {!generated ? (
-          <div className="flex items-start gap-2 rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800/60 px-3 py-2.5 text-xs text-slate-600 dark:text-gray-400">
+          <div className="flex items-start gap-2 rounded-xl border border-line bg-slate-50 dark:bg-gray-800/60 px-3 py-2.5 text-xs text-slate-600 dark:text-gray-400">
             <AlertTriangle size={14} className="shrink-0 mt-0.5" />
             <span>Gere o documento, imprima e colha a assinatura antes de confirmar a retirada.</span>
           </div>
@@ -104,13 +104,13 @@ export default function GuestPickupModal({ os, onClose, onConfirmed }) {
         {err && <p className="text-xs text-red-600 dark:text-red-400">{err}</p>}
 
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+          <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
           {!generated ? (
             <button
               type="button"
               onClick={handleGenerate}
               disabled={generating}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-gray-700 py-2 px-4 text-sm font-semibold text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-gray-800 transition disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line py-2 px-4 text-sm font-semibold text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-gray-800 transition disabled:opacity-50"
             >
               {generating ? <Spinner className="h-4 w-4" /> : <FileDown size={14} />}
               Gerar documento (PDF)
@@ -120,7 +120,7 @@ export default function GuestPickupModal({ os, onClose, onConfirmed }) {
               type="button"
               onClick={handleConfirm}
               disabled={saving}
-              className="btn-primary text-sm py-2 px-4 flex items-center gap-1.5 disabled:opacity-50"
+              className="btn-primary btn-md flex items-center gap-1.5 disabled:opacity-50"
             >
               {saving && <Spinner className="h-4 w-4" />}
               Confirmar retirada assinada

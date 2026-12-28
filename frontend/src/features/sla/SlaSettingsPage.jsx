@@ -66,9 +66,9 @@ function DurationInput({ value, onChange, label }) {
       <input
         type="number" min="1" inputMode="numeric" aria-label={label} value={shown} placeholder="sem meta"
         onChange={(e) => { const n = Math.floor(Number(e.target.value)); onChange(e.target.value === "" || !(n > 0) ? null : n * factor); }}
-        className="field-input w-24 px-2 py-1.5 text-right text-sm tabular-nums"
+        className="field-input field-sm w-24 px-2 text-right text-sm tabular-nums"
       />
-      <select aria-label={`Unidade de ${label}`} value={unit} onChange={(e) => changeUnit(e.target.value)} className="field-input w-auto px-2 py-1.5 text-sm">
+      <select aria-label={`Unidade de ${label}`} value={unit} onChange={(e) => changeUnit(e.target.value)} className="field-input field-sm w-auto px-2 text-sm">
         <option value="min">min</option>
         <option value="h">horas</option>
       </select>
@@ -89,14 +89,14 @@ function GoalsTab({ draft, set, cal, now }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px]">
             <thead>
-              <tr className="border-b border-slate-200 text-left text-xs font-semibold text-slate-500 dark:border-gray-700 dark:text-gray-400">
+              <tr className="border-b border-line text-left text-xs font-semibold text-slate-500 dark:text-gray-400">
                 <th scope="col" className="py-2 pr-3">Prioridade</th>
                 <th scope="col" className="py-2 pr-3">1º atendimento</th>
                 <th scope="col" className="py-2 pr-3">Solução</th>
                 <th scope="col" className="py-2">{open ? "Se abrisse agora, venceria" : `Aberto agora contaria de ${fullDate(nextOpenAt(cal, now))}`}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-line-soft">
               {SLA_PRIORITIES.map((p) => {
                 const label = PRIORITY_OPTIONS.find((o) => o.value === p).label;
                 const t = draft.targets[p];
@@ -125,14 +125,14 @@ function GoalsTab({ draft, set, cal, now }) {
         <div>
           <label className="field-label" htmlFor="sla-warn">Alerta de “vencendo”</label>
           <span className="inline-flex items-center gap-2 text-sm text-slate-600 dark:text-gray-300">
-            <input id="sla-warn" type="number" min="10" max="99" className="field-input w-20 px-2 py-1.5 text-right" value={draft.warnPct} onChange={(e) => set({ warnPct: Number(e.target.value) })} /> % do prazo usado
+            <input id="sla-warn" type="number" min="10" max="99" className="field-input field-sm w-20 px-2 text-right" value={draft.warnPct} onChange={(e) => set({ warnPct: Number(e.target.value) })} /> % do prazo usado
           </span>
           <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">A partir daí o chamado aparece como “Vencendo” e quem atende é avisado.</p>
         </div>
         <div>
           <label className="field-label" htmlFor="sla-goal">Meta de cumprimento</label>
           <span className="inline-flex items-center gap-2 text-sm text-slate-600 dark:text-gray-300">
-            <input id="sla-goal" type="number" min="1" max="100" className="field-input w-20 px-2 py-1.5 text-right" value={draft.goalPct} onChange={(e) => set({ goalPct: Number(e.target.value) })} /> % dos chamados no prazo
+            <input id="sla-goal" type="number" min="1" max="100" className="field-input field-sm w-20 px-2 text-right" value={draft.goalPct} onChange={(e) => set({ goalPct: Number(e.target.value) })} /> % dos chamados no prazo
           </span>
           <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">É a linha de referência dos relatórios.</p>
         </div>
@@ -168,7 +168,7 @@ function CalendarTab({ draft, set }) {
         {c.mode === "24X7" ? (
           <p className="text-sm text-slate-500 dark:text-gray-400">O prazo corre o tempo todo, inclusive à noite, nos fins de semana e nos feriados.</p>
         ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-gray-800">
+          <ul className="divide-y divide-line-soft">
             {WEEK_ORDER.map((d) => (
               <li key={d} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
                 <label className="flex w-28 shrink-0 items-center gap-2 text-sm text-slate-700 dark:text-gray-200">
@@ -180,9 +180,9 @@ function CalendarTab({ draft, set }) {
                     const setW = (k, v) => setDay(d, c.week[d].map((x, j) => (j === i ? (k === 0 ? [v, x[1]] : [x[0], v]) : x)));
                     return (
                       <span key={i} className="inline-flex items-center gap-1.5">
-                        <input type="time" aria-label={`${DAYS[d]}: início do turno ${i + 1}`} className={`field-input w-32 px-2 py-1 text-sm ${w[0] >= w[1] ? "!border-red-400" : ""}`} value={w[0]} onChange={(e) => setW(0, e.target.value)} />
+                        <input type="time" aria-label={`${DAYS[d]}: início do turno ${i + 1}`} className={`field-input field-sm w-32 px-2 text-sm ${w[0] >= w[1] ? "!border-red-400" : ""}`} value={w[0]} onChange={(e) => setW(0, e.target.value)} />
                         <span className="text-xs text-slate-400">às</span>
-                        <input type="time" aria-label={`${DAYS[d]}: fim do turno ${i + 1}`} className={`field-input w-32 px-2 py-1 text-sm ${w[0] >= w[1] ? "!border-red-400" : ""}`} value={w[1]} onChange={(e) => setW(1, e.target.value)} />
+                        <input type="time" aria-label={`${DAYS[d]}: fim do turno ${i + 1}`} className={`field-input field-sm w-32 px-2 text-sm ${w[0] >= w[1] ? "!border-red-400" : ""}`} value={w[1]} onChange={(e) => setW(1, e.target.value)} />
                         {c.week[d].length > 1 && (
                           <button type="button" aria-label={`Remover turno ${i + 1} de ${DAYS[d]}`} title="Remover turno" onClick={() => setDay(d, c.week[d].filter((_, j) => j !== i))} className="rounded-lg p-1 text-slate-400 hover:text-red-500"><X size={14} /></button>
                         )}
@@ -206,7 +206,7 @@ function CalendarTab({ draft, set }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-200">Feriados e dias sem expediente</h2>
           <button
-            type="button" className="btn-secondary px-3 py-1.5 text-xs"
+            type="button" className="btn-secondary btn-sm"
             onClick={() => setCal({ holidays: mergeHolidays(c.holidays, suggestedHolidays(new Date(serverNow()).getFullYear())) })}
           >
             <CalendarPlus size={14} /> Sugerir nacionais, do AM e de Manaus
@@ -214,14 +214,14 @@ function CalendarTab({ draft, set }) {
         </div>
         <form onSubmit={addHoliday} className="flex flex-wrap items-center gap-2">
           <DateInput key={c.holidays.length} value={holiday.date} onChange={(v) => setHoliday({ ...holiday, date: v || "" })} className="w-36" />
-          <input className="field-input min-w-[10rem] flex-1 py-1.5 text-sm" maxLength={60} placeholder="Nome (ex.: ponto facultativo)" aria-label="Nome do feriado" value={holiday.name} onChange={(e) => setHoliday({ ...holiday, name: e.target.value })} />
+          <input className="field-input field-sm min-w-[10rem] flex-1 text-sm" maxLength={60} placeholder="Nome (ex.: ponto facultativo)" aria-label="Nome do feriado" value={holiday.name} onChange={(e) => setHoliday({ ...holiday, name: e.target.value })} />
           <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-gray-300"><input type="checkbox" checked={holiday.yearly} onChange={(e) => setHoliday({ ...holiday, yearly: e.target.checked })} /> Todo ano</label>
-          <button type="submit" disabled={!holiday.date || !holiday.name.trim()} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-40"><Plus size={14} /> Adicionar</button>
+          <button type="submit" disabled={!holiday.date || !holiday.name.trim()} className="btn-secondary btn-sm disabled:opacity-40"><Plus size={14} /> Adicionar</button>
         </form>
         {c.holidays.length === 0 ? (
           <p className="py-4 text-center text-sm text-slate-400 dark:text-gray-500">Nenhum feriado: o prazo corre em todos os dias de expediente.</p>
         ) : (
-          <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto dark:divide-gray-800">
+          <ul className="max-h-80 divide-y divide-line-soft overflow-y-auto">
             {sortHolidays(c.holidays).map((h) => (
               <li key={`${h.date}-${h.name}`} className="flex items-center gap-3 py-1.5 text-sm">
                 <span className="w-24 shrink-0 tabular-nums text-slate-500 dark:text-gray-400">{h.date.slice(8)}/{h.date.slice(5, 7)}{h.yearly ? "" : `/${h.date.slice(0, 4)}`}</span>
@@ -244,7 +244,7 @@ function NoticesTab({ draft, set }) {
       <SwitchRow title="Avisar quando estiver vencendo" description="Para o técnico responsável; sem técnico, para a equipe do núcleo." checked={draft.notify.warn} onChange={setN("warn")} />
       <SwitchRow title="Avisar quando estourar" description="No 1º atendimento e na solução. Cada prazo avisa uma vez só." checked={draft.notify.breach} onChange={setN("breach")} />
       <SwitchRow title="Escalonar o estouro para a gestão" description="Administradores e o chefe da GTI também recebem o aviso de estouro." checked={draft.notify.escalate} onChange={setN("escalate")} />
-      <hr className="border-slate-100 dark:border-gray-800" />
+      <hr className="border-line-soft" />
       <SwitchRow title="Mostrar a previsão para quem pediu" description="“Previsão: até…” no acompanhamento e em Meus chamados. Fica oculta se o chamado estiver pausado ou se o prazo já passou." checked={draft.showToRequester} onChange={(v) => set({ showToRequester: v })} />
       <p className="text-xs text-slate-500 dark:text-gray-400">Cada pessoa pode desligar os avisos de prazo em Perfil › Receber notificações.</p>
     </section>
@@ -274,7 +274,7 @@ function StatusCard({ saved, draft, set, open, dirty, onApply, applying }) {
       </div>
 
       {saved.enabled && (open.untracked > 0 || open.tracked > 0) && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-gray-800 dark:text-gray-400">
+        <div className="flex flex-wrap items-center gap-2 border-t border-line-soft pt-3 text-xs text-slate-500 dark:text-gray-400">
           {scope ? (
             <>
               <span className="text-slate-700 dark:text-gray-200">
@@ -282,13 +282,13 @@ function StatusCard({ saved, draft, set, open, dirty, onApply, applying }) {
                   ? `Começar a contar agora o SLA de até ${open.untracked} chamado(s) em aberto sem prazo? (os isentos ficam de fora)`
                   : "Refazer os prazos de todos os chamados em aberto com as metas e o expediente salvos? Quem já assumiu ou estourou pode mudar de situação."}
               </span>
-              <button type="button" disabled={applying} className="btn-primary px-3 py-1.5 text-xs" onClick={async () => { await onApply(scope); setScope(null); }}>{applying && <Spinner className="h-3 w-3 !text-white" />} Confirmar</button>
-              <button type="button" disabled={applying} className="btn-secondary px-3 py-1.5 text-xs" onClick={() => setScope(null)}>Cancelar</button>
+              <button type="button" disabled={applying} className="btn-primary btn-sm" onClick={async () => { await onApply(scope); setScope(null); }}>{applying && <Spinner className="h-3 w-3 !text-white" />} Confirmar</button>
+              <button type="button" disabled={applying} className="btn-secondary btn-sm" onClick={() => setScope(null)}>Cancelar</button>
             </>
           ) : (
             <>
-              {open.untracked > 0 && <button type="button" disabled={dirty} title={dirty ? "Salve as alterações antes" : undefined} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-40" onClick={() => setScope("untracked")}>Aplicar aos {open.untracked} em aberto sem SLA</button>}
-              <button type="button" disabled={dirty} title={dirty ? "Salve as alterações antes" : undefined} className="btn-secondary px-3 py-1.5 text-xs disabled:opacity-40" onClick={() => setScope("all")}>Recalcular todos os abertos</button>
+              {open.untracked > 0 && <button type="button" disabled={dirty} title={dirty ? "Salve as alterações antes" : undefined} className="btn-secondary btn-sm disabled:opacity-40" onClick={() => setScope("untracked")}>Aplicar aos {open.untracked} em aberto sem SLA</button>}
+              <button type="button" disabled={dirty} title={dirty ? "Salve as alterações antes" : undefined} className="btn-secondary btn-sm disabled:opacity-40" onClick={() => setScope("all")}>Recalcular todos os abertos</button>
             </>
           )}
         </div>
@@ -357,7 +357,7 @@ export default function SlaSettingsPage() {
   return (
     <main className="space-y-5 p-4 pb-24 md:p-6 md:pb-24">
       <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400"><Timer size={18} /></div>
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400"><Timer size={20} /></div>
         <div>
           <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">SLA dos chamados</h1>
           <p className="text-sm text-slate-500 dark:text-gray-400">Prazos de atendimento da GTI. Módulos de setor têm o próprio SLA no catálogo deles.</p>
@@ -377,10 +377,10 @@ export default function SlaSettingsPage() {
           {tab === "avisos" && <NoticesTab draft={draft} set={set} />}
 
           {dirty && (
-            <div className="sticky bottom-12 z-20 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-card-md backdrop-blur dark:border-gray-700 dark:bg-gray-900/95">
+            <div className="sticky bottom-12 z-20 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-line bg-white/95 px-4 py-3 shadow-card-md backdrop-blur dark:bg-gray-900/95">
               <span className="mr-auto text-sm text-slate-600 dark:text-gray-300">Há alterações não salvas</span>
-              <button type="button" disabled={busy} onClick={() => { setDraft(saved); setErr(""); }} className="btn-secondary px-4 py-2 text-sm"><RotateCcw size={14} /> Descartar</button>
-              <button type="button" disabled={busy} onClick={save} className="btn-primary px-4 py-2 text-sm">{busy ? <Spinner className="h-4 w-4 !text-white" /> : <Save size={14} />} Salvar</button>
+              <button type="button" disabled={busy} onClick={() => { setDraft(saved); setErr(""); }} className="btn-secondary btn-md"><RotateCcw size={14} /> Descartar</button>
+              <button type="button" disabled={busy} onClick={save} className="btn-primary btn-md">{busy ? <Spinner className="h-4 w-4 !text-white" /> : <Save size={14} />} Salvar</button>
             </div>
           )}
         </>

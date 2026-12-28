@@ -29,7 +29,7 @@ export default function MovementsCard({ itemId }) {
   return (
     <section aria-label="Movimentações" className="card overflow-hidden">
       <header className="flex items-center gap-2 border-b border-slate-100 px-5 py-4 dark:border-gray-700/60">
-        <History size={15} className="text-slate-400" />
+        <History size={16} className="text-slate-400" />
         <h2 className="text-sm font-semibold text-slate-700 dark:text-gray-200">Movimentações</h2>
       </header>
 
@@ -37,7 +37,7 @@ export default function MovementsCard({ itemId }) {
         <div className="flex items-center justify-center py-10"><Spinner /></div>
       ) : movements.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-          <History size={24} className="text-slate-200 dark:text-gray-700" />
+          <History size={20} className="text-slate-200 dark:text-gray-700" />
           <p className="text-sm text-slate-400 dark:text-gray-500">Nenhuma movimentação registrada ainda.</p>
         </div>
       ) : (
@@ -51,12 +51,12 @@ export default function MovementsCard({ itemId }) {
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     <span className={`font-medium ${cls}`}>{label}</span>
                     <span className="tabular-nums text-slate-700 dark:text-gray-300">{m.quantity}</span>
-                    {m.ticket && <Link to={`/painel/chamado/${m.ticket.id}`} className="flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-400"><ClipboardList size={11} /> {m.ticket.ticketNumber}</Link>}
-                    {m.workOrder && <Link to={`/painel/os/${m.workOrder.id}`} className="flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-400"><Wrench size={11} /> {m.workOrder.osNumber}</Link>}
+                    {m.ticket && <Link to={`/painel/chamado/${m.ticket.id}`} className="flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-400"><ClipboardList size={12} /> {m.ticket.ticketNumber}</Link>}
+                    {m.workOrder && <Link to={`/painel/os/${m.workOrder.id}`} className="flex items-center gap-1 text-xs text-brand-600 hover:underline dark:text-brand-400"><Wrench size={12} /> {m.workOrder.osNumber}</Link>}
                   </div>
                   {m.note && <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-400">{m.note}</p>}
                   <p className="mt-1 flex items-center gap-1 text-xs text-slate-400 dark:text-gray-500">
-                    <User size={10} /> {m.createdBy?.name}
+                    <User size={12} /> {m.createdBy?.name}
                     {m.deliveredTo && <span>· entregue a {m.deliveredTo.name}</span>}
                     <span className="ml-1">· {fmtDateTime(m.createdAt)}</span>
                   </p>

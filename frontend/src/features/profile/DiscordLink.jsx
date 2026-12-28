@@ -55,7 +55,7 @@ export default function DiscordLink({ token, onDone }) {
           <div className="flex gap-2">
             <button type="button" disabled={busy} className="btn-primary gap-2 disabled:opacity-40"
               onClick={() => run(() => api.post("/auth/discord-link", { token }), "Discord vinculado. Volte ao Discord e clique de novo.")}>
-              {busy ? <Spinner className="h-4 w-4" /> : <Link2 size={15} />} Vincular
+              {busy ? <Spinner className="h-4 w-4" /> : <Link2 size={16} />} Vincular
             </button>
             <button type="button" disabled={busy} className="btn-secondary" onClick={() => { setPending(null); onDone?.(); }}>Agora não</button>
           </div>
@@ -67,7 +67,7 @@ export default function DiscordLink({ token, onDone }) {
           </p>
           <button type="button" disabled={busy} className="btn-secondary gap-2 disabled:opacity-40"
             onClick={() => run(() => api.delete("/auth/discord-link"), "Discord desvinculado.")}>
-            {busy ? <Spinner className="h-4 w-4" /> : <Unlink size={15} />} Desvincular
+            {busy ? <Spinner className="h-4 w-4" /> : <Unlink size={16} />} Desvincular
           </button>
         </div>
       ) : null}

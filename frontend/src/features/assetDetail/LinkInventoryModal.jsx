@@ -70,7 +70,7 @@ export default function LinkInventoryModal({ asset, onClose, onSaved }) {
           </div>
         </div>
 
-        <div className="flex rounded-lg border border-slate-200 dark:border-gray-700 p-0.5 text-xs">
+        <div className="flex rounded-lg border border-line p-0.5 text-xs">
           <button
             type="button" onClick={() => { setMode("existing"); setErr(""); }}
             className={`flex-1 rounded-md py-1.5 font-medium transition ${mode === "existing" ? "bg-brand-600 text-white" : "text-slate-500 dark:text-gray-400"}`}
@@ -88,7 +88,7 @@ export default function LinkInventoryModal({ asset, onClose, onSaved }) {
         {mode === "existing" ? (
           <div className="space-y-2">
             {selected ? (
-              <div className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-gray-700 px-3 py-2 text-sm">
+              <div className="flex items-center justify-between rounded-lg border border-line px-3 py-2 text-sm">
                 <span className="text-slate-700 dark:text-gray-200">{selected.name}</span>
                 <button type="button" onClick={() => setSelected(null)} className="text-slate-400 hover:text-red-500 transition"><X size={14} /></button>
               </div>
@@ -100,7 +100,7 @@ export default function LinkInventoryModal({ asset, onClose, onSaved }) {
                 />
                 {searching && <Spinner className="h-3.5 w-3.5 absolute right-2.5 top-2.5" />}
                 {results.length > 0 && (
-                  <div className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg">
+                  <div className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto rounded-lg border border-line bg-white dark:bg-gray-900 shadow-lg">
                     {results.map((r) => (
                       <button
                         key={r.id} type="button" onClick={() => { setSelected(r); setSearch(""); setResults([]); }}
@@ -126,7 +126,7 @@ export default function LinkInventoryModal({ asset, onClose, onSaved }) {
         {err && <p className="text-xs text-red-600 dark:text-red-400">{err}</p>}
 
         <div className="flex gap-2 justify-end pt-1">
-          <button type="button" onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+          <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
           <button
             type="button" onClick={mode === "existing" ? linkExisting : createNew}
             disabled={saving || (mode === "existing" && !selected)}

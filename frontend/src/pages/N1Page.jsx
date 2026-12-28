@@ -81,7 +81,7 @@ export default function N1Page() {
       <main className="max-w-3xl mx-auto p-4 md:p-6 space-y-6">
         <div className="flex items-start gap-4">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
-            <Lightbulb size={22} />
+            <Lightbulb size={20} />
           </span>
           <div>
             <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Suporte N1</h1>
@@ -100,7 +100,7 @@ export default function N1Page() {
             {withTips.length > 0 && (
               <section className="space-y-2">
                 <h2 className="text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wider px-1 flex items-center gap-2">
-                  <CheckCircle2 size={13} className="text-emerald-500" />
+                  <CheckCircle2 size={14} className="text-emerald-500" />
                   Com instruções ({withTips.length})
                 </h2>
                 <div className="space-y-2">
@@ -192,14 +192,14 @@ function CategoryCard({ cat, onSaved }) {
         className="w-full flex items-center gap-3 px-5 py-4 text-left hover:bg-slate-50 dark:hover:bg-gray-800/40 transition"
       >
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${iconColor}`}>
-          <Icon size={17} />
+          <Icon size={16} />
         </span>
 
         <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
           <span className="font-medium text-slate-800 dark:text-gray-100">{cat.name}</span>
           {tipCount > 0 ? (
             <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400">
-              <CheckCircle2 size={10} />
+              <CheckCircle2 size={12} />
               {tipCount} {tipCount !== 1 ? "instruções" : "instrução"}
             </span>
           ) : (
@@ -221,7 +221,7 @@ function CategoryCard({ cat, onSaved }) {
           <Alert message={err} />
 
           {tips.length === 0 ? (
-            <div className="text-center py-6 text-sm text-slate-400 dark:text-gray-500 border border-dashed border-slate-200 dark:border-gray-700 rounded-xl">
+            <div className="text-center py-6 text-sm text-slate-400 dark:text-gray-500 border border-dashed border-line rounded-xl">
               Nenhuma instrução ainda. Adicione abaixo.
             </div>
           ) : (
@@ -238,21 +238,21 @@ function CategoryCard({ cat, onSaved }) {
                       className="flex h-6 w-6 items-center justify-center rounded text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300 disabled:opacity-20 transition"
                       title="Mover para cima"
                     >
-                      <ArrowUp size={13} />
+                      <ArrowUp size={14} />
                     </button>
                     <button
                       onClick={() => move(i, 1)} disabled={i === tips.length - 1}
                       className="flex h-6 w-6 items-center justify-center rounded text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300 disabled:opacity-20 transition"
                       title="Mover para baixo"
                     >
-                      <ArrowDown size={13} />
+                      <ArrowDown size={14} />
                     </button>
                     <button
                       onClick={() => removeTip(i)}
                       className="flex h-6 w-6 items-center justify-center rounded text-slate-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 transition"
                       title="Remover"
                     >
-                      <X size={13} />
+                      <X size={14} />
                     </button>
                   </div>
                 </li>
@@ -274,7 +274,7 @@ function CategoryCard({ cat, onSaved }) {
               disabled={!newTip.trim()}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-gray-700 hover:bg-slate-200 dark:hover:bg-gray-600 text-slate-700 dark:text-gray-200 text-sm font-medium transition disabled:opacity-40 shrink-0"
             >
-              <Plus size={15} />
+              <Plus size={16} />
               Adicionar
             </button>
           </div>
@@ -299,9 +299,9 @@ function CategoryCard({ cat, onSaved }) {
               {saving ? (
                 <Spinner className="h-4 w-4" />
               ) : saved && !dirty ? (
-                <CheckCircle2 size={15} />
+                <CheckCircle2 size={16} />
               ) : (
-                <Save size={15} />
+                <Save size={16} />
               )}
               {saved && !dirty ? "Salvo" : "Salvar"}
             </button>

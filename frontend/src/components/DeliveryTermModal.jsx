@@ -54,11 +54,11 @@ export default function DeliveryTermModal({ os, onClose, onConfirmed }) {
             </div>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-red-500 transition shrink-0">
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        <div className="rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800/60 p-4 space-y-3 text-sm text-slate-700 dark:text-gray-300">
+        <div className="rounded-xl border border-line bg-slate-50 dark:bg-gray-800/60 p-4 space-y-3 text-sm text-slate-700 dark:text-gray-300">
           <p className="font-medium text-slate-800 dark:text-gray-100">Ao confirmar o recebimento do equipamento, declaro que:</p>
           <ul className="space-y-2 list-disc pl-4">
             {TERM_PARAGRAPHS.map((p, i) => <li key={i}>{p}</li>)}
@@ -78,12 +78,12 @@ export default function DeliveryTermModal({ os, onClose, onConfirmed }) {
         {err && <p className="text-xs text-red-600 dark:text-red-400">{err}</p>}
 
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+          <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
           <button
             type="button"
             onClick={handleConfirm}
             disabled={saving || !agreed}
-            className="btn-primary text-sm py-2 px-4 flex items-center gap-1.5 disabled:opacity-50"
+            className="btn-primary btn-md flex items-center gap-1.5 disabled:opacity-50"
           >
             {saving && <Spinner className="h-4 w-4" />}
             Confirmar Recebimento

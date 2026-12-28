@@ -48,7 +48,7 @@ export default function SectorPeek({ code, id }) {
   const assume = () => action.run(() => api.patch(`/sectors/${code}/requests/${id}/assign`, { assignedToId: user.id }), "Você assumiu a solicitação");
 
   const actions = req?.can.assign && !final && !mine && (
-    <button type="button" disabled={action.busy} onClick={assume} className="btn-primary px-3 py-1.5 text-xs"><UserCheck size={14} /> Assumir</button>
+    <button type="button" disabled={action.busy} onClick={assume} className="btn-primary btn-sm"><UserCheck size={14} /> Assumir</button>
   );
 
   // Primeira resposta de texto longo (ex.: ASCOM → conteúdo do material), como resumo do pedido
@@ -106,7 +106,7 @@ export default function SectorPeek({ code, id }) {
 
           {req.files.length > 0 && (
             <PeekSection title="Anexos">
-              <p className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-gray-200"><Paperclip size={13} className="text-slate-400" /> {req.files.length} arquivo{req.files.length !== 1 ? "s" : ""}</p>
+              <p className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-gray-200"><Paperclip size={14} className="text-slate-400" /> {req.files.length} arquivo{req.files.length !== 1 ? "s" : ""}</p>
             </PeekSection>
           )}
 

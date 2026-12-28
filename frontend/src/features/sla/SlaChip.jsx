@@ -9,8 +9,8 @@ export function SlaPill({ badge, className = "" }) {
   if (!badge) return null;
   const Icon = ICON[badge.tone];
   return (
-    <span title={badge.title} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-4 ${TONE_PILL[badge.tone]} ${className}`}>
-      <Icon size={11} className="shrink-0" /> {badge.label}
+    <span title={badge.title} className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-micro font-medium leading-4 ${TONE_PILL[badge.tone]} ${className}`}>
+      <Icon size={12} className="shrink-0" /> {badge.label}
     </span>
   );
 }

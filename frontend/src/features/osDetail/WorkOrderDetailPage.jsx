@@ -52,7 +52,7 @@ export default function WorkOrderDetailPage() {
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas dark:bg-gray-950">
         <AlertTriangle size={32} className="text-red-400" />
         <p className="text-slate-600 dark:text-gray-400">Não foi possível carregar a OS.</p>
-        <button type="button" onClick={d.load} className="btn-secondary px-4 py-2 text-sm">Tentar novamente</button>
+        <button type="button" onClick={d.load} className="btn-secondary btn-md">Tentar novamente</button>
       </div>
     );
   }
@@ -84,7 +84,7 @@ export default function WorkOrderDetailPage() {
       <main className="mx-auto max-w-[81.25rem] space-y-4 p-4 md:p-6">
         {d.err && (
           <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
-            <AlertTriangle size={15} className="shrink-0" /> <span className="flex-1">{d.err}</span>
+            <AlertTriangle size={16} className="shrink-0" /> <span className="flex-1">{d.err}</span>
             <button type="button" onClick={() => d.setErr("")} aria-label="Fechar aviso"><X size={14} /></button>
           </div>
         )}
@@ -93,7 +93,7 @@ export default function WorkOrderDetailPage() {
 
         {blockers.length > 0 && (
           <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-700/50 dark:bg-amber-900/20 dark:text-amber-300">
-            <Info size={15} className="mt-0.5 shrink-0" />
+            <Info size={16} className="mt-0.5 shrink-0" />
             <span>{blockers.join(" · ")}</span>
           </div>
         )}

@@ -11,9 +11,9 @@ const MAX_BYTES = 2.2 * 1024 * 1024;
 
 function Option({ active, label, desc, onSelect, children }) {
   return (
-    <div className={`flex items-center gap-1 rounded-xl ring-1 transition ${active ? "bg-brand-50 ring-brand-600 dark:bg-brand-900/20" : "bg-slate-50 ring-slate-200 hover:bg-slate-100 dark:bg-gray-800/60 dark:ring-gray-700 dark:hover:bg-gray-800"}`}>
+    <div className={`flex items-center gap-1 rounded-xl ring-1 transition ${active ? "bg-brand-50 ring-brand-600 dark:bg-brand-900/20" : "bg-slate-50 ring-line hover:bg-slate-100 dark:bg-gray-800/60 dark:hover:bg-gray-800"}`}>
       <button type="button" role="radio" aria-checked={active} onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-4 py-3 text-left">
-        <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${active ? "border-brand-600" : "border-slate-300 dark:border-gray-600"}`}>
+        <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${active ? "border-brand-600" : "border-line-strong"}`}>
           {active && <span className="h-2 w-2 rounded-full bg-brand-600" />}
         </span>
         <span className="min-w-0">
@@ -69,17 +69,17 @@ export default function SoundPicker() {
 
   return (
     <section aria-labelledby="sound-h" className="card p-5">
-      <h2 id="sound-h" className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-gray-300"><Volume2 size={15} /> Som dos avisos</h2>
+      <h2 id="sound-h" className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-gray-300"><Volume2 size={16} /> Som dos avisos</h2>
       <div role="radiogroup" aria-labelledby="sound-h" className="grid grid-cols-1 gap-2 xl:grid-cols-2">
         {SOUND_THEMES.map((t) => (
           <Option key={t.id} active={theme === t.id} label={t.label} desc={t.desc} onSelect={() => choose(t.id)}>
-            {t.id !== "silencioso" && <button type="button" title="Testar som" aria-label={`Testar som ${t.label}`} onClick={() => { try { t.play(); } catch { /* sem áudio */ } }} className={iconBtn}><Play size={13} /></button>}
+            {t.id !== "silencioso" && <button type="button" title="Testar som" aria-label={`Testar som ${t.label}`} onClick={() => { try { t.play(); } catch { /* sem áudio */ } }} className={iconBtn}><Play size={14} /></button>}
           </Option>
         ))}
         {canCustom && user.hasCustomNotificationSound && (
           <Option active={theme === CUSTOM_THEME_ID} label="Meu áudio" desc="Arquivo enviado por você" onSelect={() => choose(CUSTOM_THEME_ID)}>
-            <button type="button" title="Testar som" aria-label="Testar meu áudio" onClick={() => new Audio("/api/users/me/notification-sound").play().catch(() => {})} className={iconBtn}><Play size={13} /></button>
-            <button type="button" title="Remover áudio" aria-label="Remover meu áudio" onClick={removeCustom} className={`${iconBtn} hover:text-red-600 dark:hover:text-red-400`}><Trash2 size={13} /></button>
+            <button type="button" title="Testar som" aria-label="Testar meu áudio" onClick={() => new Audio("/api/users/me/notification-sound").play().catch(() => {})} className={iconBtn}><Play size={14} /></button>
+            <button type="button" title="Remover áudio" aria-label="Remover meu áudio" onClick={removeCustom} className={`${iconBtn} hover:text-red-600 dark:hover:text-red-400`}><Trash2 size={14} /></button>
           </Option>
         )}
       </div>

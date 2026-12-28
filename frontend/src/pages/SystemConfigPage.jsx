@@ -8,7 +8,8 @@ import DiscordSettings from "../components/DiscordSettings";
 import SwitchRow from "../components/SwitchRow";
 import { loadOsRules } from "../features/workorders/osRules";
 import ZabbixAdSettings from "../components/ZabbixAdSettings";
-import { Save, RotateCcw, SlidersHorizontal, Settings2, Webhook, MessageCircle, Bot, Network } from "lucide-react";
+import Tabs from "../components/kit/Tabs";
+import { Save, RotateCcw, Settings2, Webhook, MessageCircle, Bot, Network } from "lucide-react";
 
 const TABS = [
   { key: "geral",    label: "Geral",    icon: Settings2 },
@@ -81,35 +82,13 @@ export default function SystemConfigPage() {
 
   return (
     <>
-      <main className="px-4 py-8 space-y-6">
-
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400">
-            <SlidersHorizontal size={18} />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 dark:text-gray-100">Configurações do sistema</h1>
-            <p className="text-sm text-slate-500 dark:text-gray-400">Alterações entram em vigor imediatamente, sem necessidade de redeploy.</p>
-          </div>
+      <main className="space-y-5 p-4 md:p-6">
+        <div>
+          <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Configurações do sistema</h1>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">Alterações entram em vigor imediatamente, sem necessidade de redeploy.</p>
         </div>
 
-        <div className="flex gap-2 flex-wrap">
-          {TABS.map(({ key, label, icon: Icon }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
-                tab === key
-                  ? "bg-brand-600 text-white"
-                  : "bg-white dark:bg-gray-800 text-slate-600 dark:text-gray-300 ring-1 ring-slate-200 dark:ring-gray-700 hover:bg-slate-50 dark:hover:bg-gray-700"
-              }`}
-            >
-              <Icon size={15} />
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs items={TABS} value={tab} onChange={setTab} />
 
         {tab === "webhooks" ? (
           <OsWebhooksSettings />
@@ -232,7 +211,7 @@ export default function SystemConfigPage() {
               disabled={!dirty || saving}
               className="btn-secondary gap-2 disabled:opacity-40"
             >
-              <RotateCcw size={15} />
+              <RotateCcw size={16} />
               Descartar
             </button>
 
@@ -241,7 +220,7 @@ export default function SystemConfigPage() {
               disabled={!dirty || saving}
               className="btn-primary gap-2 disabled:opacity-40"
             >
-              {saving ? <Spinner className="h-4 w-4" /> : <Save size={15} />}
+              {saving ? <Spinner className="h-4 w-4" /> : <Save size={16} />}
               {saved && !dirty ? "Salvo" : "Salvar alterações"}
             </button>
           </div>

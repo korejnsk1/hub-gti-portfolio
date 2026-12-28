@@ -108,7 +108,7 @@ export default function CreateOsModal({ asset, types, onClose, onCreate }) {
                         <label key={opt} className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm cursor-pointer transition ${
                           checked
                             ? "border-brand-400 dark:border-brand-600 bg-brand-50 dark:bg-brand-900/20 text-brand-700 dark:text-brand-300"
-                            : "border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-300"
+                            : "border-line text-slate-600 dark:text-gray-300"
                         }`}>
                           <input
                             type="checkbox"
@@ -152,7 +152,7 @@ export default function CreateOsModal({ asset, types, onClose, onCreate }) {
           {err && <p className="text-xs text-red-600 dark:text-red-400">{err}</p>}
 
           <div className="flex gap-2 justify-end pt-1">
-            <button type="button" onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+            <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
             <button type="submit" disabled={saving || !tipoId}
               className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60">
               {saving ? <Spinner className="h-4 w-4" /> : <Plus size={14} />}

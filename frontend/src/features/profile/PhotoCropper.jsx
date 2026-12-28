@@ -80,7 +80,7 @@ export default function PhotoCropper({ file, onCancel, onSave }) {
       <div className="card w-full max-w-sm space-y-4 p-5">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-slate-900 dark:text-gray-100">Ajustar foto</h3>
-          <button type="button" onClick={onCancel} disabled={saving} aria-label="Fechar" className="text-slate-400 transition hover:text-slate-600 dark:hover:text-gray-200"><X size={18} /></button>
+          <button type="button" onClick={onCancel} disabled={saving} aria-label="Fechar" className="text-slate-400 transition hover:text-slate-600 dark:hover:text-gray-200"><X size={16} /></button>
         </div>
 
         <div className="flex justify-center">
@@ -115,12 +115,12 @@ export default function PhotoCropper({ file, onCancel, onSave }) {
           Zoom
           <input type="range" min="1" max={MAX_ZOOM} step="0.01" value={zoom} onChange={(e) => changeZoom(Number(e.target.value))} disabled={!img} className="mt-1 w-full accent-brand-600" />
         </label>
-        <p className="text-[11px] text-slate-400 dark:text-gray-500">Arraste a imagem para enquadrar o rosto dentro do círculo.</p>
+        <p className="text-micro text-slate-400 dark:text-gray-500">Arraste a imagem para enquadrar o rosto dentro do círculo.</p>
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onCancel} disabled={saving} className="btn-secondary px-4 py-2 text-sm">Cancelar</button>
-          <button type="button" onClick={save} disabled={!img || saving} className="btn-primary px-4 py-2 text-sm disabled:opacity-50">
+          <button type="button" onClick={onCancel} disabled={saving} className="btn-secondary btn-md">Cancelar</button>
+          <button type="button" onClick={save} disabled={!img || saving} className="btn-primary btn-md disabled:opacity-50">
             {saving && <Spinner className="h-4 w-4 !text-white" />} Salvar foto
           </button>
         </div>

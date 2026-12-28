@@ -53,16 +53,16 @@ export default function InventoryItemPicker({ value, onChange, allowedItems = []
   return (
     <div className="space-y-2">
       {items.map((it) => (
-        <div key={it.itemId} className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2 gap-2">
+        <div key={it.itemId} className="flex items-center justify-between rounded-xl border border-line bg-slate-50 dark:bg-gray-800 px-3 py-2 gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <Package size={13} className="text-brand-500 shrink-0" />
+            <Package size={14} className="text-brand-500 shrink-0" />
             <span className="text-sm font-medium text-slate-800 dark:text-gray-100 truncate">{it.itemName}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <input
               type="number"
               min="1"
-              className="field-input w-20 py-1 text-sm"
+              className="field-input field-sm w-20 text-sm"
               value={it.quantity ?? 1}
               onChange={(e) => updateItem(it.itemId, { quantity: Number(e.target.value) || 1 })}
             />
@@ -107,7 +107,7 @@ export default function InventoryItemPicker({ value, onChange, allowedItems = []
           </div>
         )}
         {results.length > 0 && (
-          <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+          <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-line bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
             {results.map((item) => {
               const alreadyAdded = items.some((i) => i.itemId === item.id);
               return (

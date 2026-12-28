@@ -39,7 +39,7 @@ export default function RequestTriage({ code, req, config, final, onChanged }) {
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="text-slate-400 dark:text-gray-500">Prioridade</span>
           {canEdit ? (
-            <select value={req.priority} disabled={busy} aria-label="Prioridade" className="field-input w-32 py-1 text-xs"
+            <select value={req.priority} disabled={busy} aria-label="Prioridade" className="field-input field-sm w-32 text-xs"
               onChange={(e) => run(() => api.patch(`${base}/priority`, { priority: e.target.value }))}>
               {PRIORITIES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
             </select>

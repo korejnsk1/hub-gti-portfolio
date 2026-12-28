@@ -18,7 +18,7 @@ function Progress({ readiness }) {
   const pct = Math.round((readiness.done / readiness.total) * 100);
   return (
     <div className="w-full max-w-[14rem]">
-      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-gray-400">
+      <div className="flex items-center justify-between text-micro text-slate-500 dark:text-gray-400">
         <span>{readiness.ready ? "Pronto para publicar" : `${readiness.done} de ${readiness.total} itens`}</span>
         <span>{pct}%</span>
       </div>
@@ -40,8 +40,8 @@ function ModuleRow({ m, index, total, onMove, onPublish, onDelete, publishing, d
       <div className="flex items-center gap-1 text-slate-300 dark:text-gray-600">
         <GripVertical size={16} className="cursor-grab" aria-hidden />
         <div className="flex flex-col">
-          <button type="button" aria-label={`Subir ${m.name}`} disabled={index === 0} onClick={() => onMove(index, -1)} className="rounded p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30 dark:hover:text-gray-200"><ArrowUp size={13} /></button>
-          <button type="button" aria-label={`Descer ${m.name}`} disabled={index === total - 1} onClick={() => onMove(index, 1)} className="rounded p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30 dark:hover:text-gray-200"><ArrowDown size={13} /></button>
+          <button type="button" aria-label={`Subir ${m.name}`} disabled={index === 0} onClick={() => onMove(index, -1)} className="rounded p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30 dark:hover:text-gray-200"><ArrowUp size={14} /></button>
+          <button type="button" aria-label={`Descer ${m.name}`} disabled={index === total - 1} onClick={() => onMove(index, 1)} className="rounded p-0.5 text-slate-400 hover:text-slate-700 disabled:opacity-30 dark:hover:text-gray-200"><ArrowDown size={14} /></button>
         </div>
       </div>
 
@@ -51,7 +51,7 @@ function ModuleRow({ m, index, total, onMove, onPublish, onDelete, publishing, d
         <div className="flex flex-wrap items-center gap-2">
           <Link to={sectorPath(m.code, "/configuracoes")} className="truncate font-semibold text-slate-900 hover:text-brand-600 dark:text-gray-100 dark:hover:text-brand-400">{m.name}</Link>
           <ModuleStateChip active={m.active} published={m.published} />
-          <span className="font-mono text-[11px] text-slate-400">{m.code} · {m.prefix}</span>
+          <span className="font-mono text-micro text-slate-400">{m.code} · {m.prefix}</span>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-gray-400">
           {m.department
@@ -67,15 +67,15 @@ function ModuleRow({ m, index, total, onMove, onPublish, onDelete, publishing, d
       <div className="flex flex-wrap items-center gap-1.5">
         {draft && m.readiness.ready && (
           <button type="button" onClick={() => onPublish(m)} disabled={publishing === m.code} className="btn-primary !px-3 !py-1.5 text-xs">
-            {publishing === m.code ? <Spinner className="h-3.5 w-3.5 !text-white" /> : <Rocket size={13} />} Publicar
+            {publishing === m.code ? <Spinner className="h-3.5 w-3.5 !text-white" /> : <Rocket size={14} />} Publicar
           </button>
         )}
-        <Link to={sectorPath(m.code, "/previa")} className="btn-secondary !px-3 !py-1.5 text-xs" title="Ver a tela de pedido como quem pede"><Eye size={13} /> Prévia</Link>
-        <Link to={`/painel/modulos/novo?copiar=${m.code.toLowerCase()}`} className="btn-secondary !px-3 !py-1.5 text-xs" title="Criar um módulo novo a partir deste"><Copy size={13} /> Duplicar</Link>
-        <Link to={sectorPath(m.code, "/configuracoes")} className="btn-secondary !px-3 !py-1.5 text-xs"><Settings2 size={13} /> Configurar</Link>
+        <Link to={sectorPath(m.code, "/previa")} className="btn-secondary !px-3 !py-1.5 text-xs" title="Ver a tela de pedido como quem pede"><Eye size={14} /> Prévia</Link>
+        <Link to={`/painel/modulos/novo?copiar=${m.code.toLowerCase()}`} className="btn-secondary !px-3 !py-1.5 text-xs" title="Criar um módulo novo a partir deste"><Copy size={14} /> Duplicar</Link>
+        <Link to={sectorPath(m.code, "/configuracoes")} className="btn-secondary !px-3 !py-1.5 text-xs"><Settings2 size={14} /> Configurar</Link>
         {m.totalRequests === 0 && (
           <button type="button" onClick={() => onDelete(m)} aria-label={`Excluir ${m.name}`} title="Excluir (nunca recebeu solicitação)" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20">
-            <Trash2 size={15} />
+            <Trash2 size={16} />
           </button>
         )}
       </div>
@@ -144,10 +144,10 @@ export default function ModulesAdminPage() {
   const drafts = modules?.filter((m) => m.active && !m.published).length ?? 0;
 
   return (
-    <main className="space-y-5 px-4 py-8 md:px-6">
+    <main className="space-y-5 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400"><Blocks size={18} /></div>
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400"><Blocks size={20} /></div>
           <div>
             <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Módulos</h1>
             <p className="text-xs text-slate-500 dark:text-gray-400">
@@ -156,7 +156,7 @@ export default function ModulesAdminPage() {
             </p>
           </div>
         </div>
-        <Link to="/painel/modulos/novo" className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Novo módulo</Link>
+        <Link to="/painel/modulos/novo" className="btn-primary btn-md"><Plus size={16} /> Novo módulo</Link>
       </div>
 
       <Alert message={error} />
@@ -164,7 +164,7 @@ export default function ModulesAdminPage() {
       {modules?.length === 0 && (
         <EmptyState
           icon={Blocks} title="Nenhum módulo ainda" description="Crie o primeiro módulo para um setor começar a receber solicitações."
-          action={<Link to="/painel/modulos/novo" className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Novo módulo</Link>}
+          action={<Link to="/painel/modulos/novo" className="btn-primary btn-md"><Plus size={16} /> Novo módulo</Link>}
         />
       )}
       {modules?.length > 0 && (

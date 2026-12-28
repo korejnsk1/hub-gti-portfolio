@@ -183,13 +183,13 @@ export default function WorkOrdersPage() {
           onChange={(e) => setGroupBy(e.target.value)}
           aria-label="Agrupar quadro"
           title="Agrupar o quadro em raias"
-          className="field-input w-auto rounded-full py-1.5 text-xs"
+          className="field-input field-sm w-auto rounded-full text-xs"
         >
           {GROUP_OPTIONS.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
         </select>
       )}
       <button type="button" onClick={reload} title="Atualizar" aria-label="Atualizar" className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800">
-        <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} />
+        <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
       </button>
     </>
   );
@@ -230,7 +230,7 @@ export default function WorkOrdersPage() {
             onClick={() => setShowCreate(true)}
             className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-brand-700"
           >
-            <Plus size={15} /> Nova OS
+            <Plus size={16} /> Nova OS
           </button>
         </div>
 
@@ -258,7 +258,7 @@ export default function WorkOrdersPage() {
         {isHistory && <ChipGroup label="Fechadas nos últimos" options={HISTORY_RANGES} value={histRange} onChange={setHistRange} />}
 
         {loading && (
-          <div className="card divide-y divide-slate-100 dark:divide-gray-700/60">
+          <div className="card divide-y divide-line-soft">
             {[...Array(6)].map((_, i) => <TicketSkeletonRow key={i} />)}
           </div>
         )}
@@ -295,7 +295,7 @@ export default function WorkOrdersPage() {
                 action={f.hasFilters && emptyFilters}
               />
             ) : (
-              <div className="card divide-y divide-slate-100 dark:divide-gray-700/60">
+              <div className="card divide-y divide-line-soft">
                 {historyVisible.map((os) => <OsRow key={os.id} os={os} />)}
               </div>
             )}
@@ -307,7 +307,7 @@ export default function WorkOrdersPage() {
                   disabled={searching ? found.loadingMore : data.histLoading}
                   className="flex items-center gap-1.5 text-sm font-medium text-brand-600 transition hover:text-brand-700 disabled:opacity-50 dark:text-brand-400"
                 >
-                  <RefreshCw size={13} className={(searching ? found.loadingMore : data.histLoading) ? "animate-spin" : ""} /> Carregar mais{searching ? "" : ` ${HISTORY_PAGE_SIZE}`}
+                  <RefreshCw size={14} className={(searching ? found.loadingMore : data.histLoading) ? "animate-spin" : ""} /> Carregar mais{searching ? "" : ` ${HISTORY_PAGE_SIZE}`}
                 </button>
               </div>
             )}

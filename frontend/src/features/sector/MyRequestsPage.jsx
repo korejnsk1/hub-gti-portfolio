@@ -74,7 +74,7 @@ export default function MyRequestsPage() {
             <button type="button" onClick={() => load(true)} disabled={refreshing} title="Atualizar" aria-label="Atualizar" className="rounded-xl p-2 text-slate-500 transition hover:bg-white hover:text-brand-600 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800">
               <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
             </button>
-            <Link to={newRequestPath(code)} className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Abrir chamado</Link>
+            <Link to={newRequestPath(code)} className="btn-primary btn-md"><Plus size={16} /> Abrir chamado</Link>
           </div>
         </div>
 
@@ -83,7 +83,7 @@ export default function MyRequestsPage() {
             <Segmented options={options} value={group} onChange={setGroup} />
             <div className="relative min-w-[200px] flex-1 sm:max-w-sm">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Número ou o que foi pedido" aria-label="Buscar pedido" className="field-input rounded-full py-1.5 pl-8 pr-8 text-sm" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Número ou o que foi pedido" aria-label="Buscar pedido" className="field-input field-sm rounded-full pl-8 pr-8 text-sm" />
               {search && <button type="button" onClick={() => setSearch("")} aria-label="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"><X size={14} /></button>}
             </div>
           </div>
@@ -97,7 +97,7 @@ export default function MyRequestsPage() {
           <EmptyState
             icon={Inbox} title="Você ainda não fez nenhum pedido"
             description={`Precisa de banner, flyer, card ou outro material? Abra um chamado para a ${config.name} e acompanhe tudo por aqui.`}
-            action={<Link to={newRequestPath(code)} className="btn-primary"><Plus size={15} /> Abrir chamado</Link>}
+            action={<Link to={newRequestPath(code)} className="btn-primary"><Plus size={16} /> Abrir chamado</Link>}
           />
         ) : visible.length === 0 ? (
           <EmptyState icon={Search} title={search ? "Nenhum pedido encontrado para esta busca" : "Nenhum pedido nesta categoria"} action={<button type="button" onClick={() => { setSearch(""); setGroup(""); }} className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Limpar filtros</button>} />

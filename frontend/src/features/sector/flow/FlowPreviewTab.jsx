@@ -35,20 +35,20 @@ function AddCardForm({ ctx, statuses, onAdd, close }) {
       <h3 className="text-sm font-semibold text-slate-800 dark:text-gray-100">Cartão de exemplo</h3>
       <div>
         <label className="field-label" htmlFor="mock-status">Status</label>
-        <select id="mock-status" className="field-input py-1.5 text-sm" value={statusKey} onChange={(e) => setStatusKey(e.target.value)}>
+        <select id="mock-status" className="field-input field-sm text-sm" value={statusKey} onChange={(e) => setStatusKey(e.target.value)}>
           {statuses.map((s) => <option key={s.key} value={s.key}>{s.label || "Sem nome"}{s.final && !s.done ? " (vai para o histórico)" : ""}</option>)}
         </select>
       </div>
       <div>
         <label className="field-label" htmlFor="mock-type">Item do catálogo</label>
-        <select id="mock-type" className="field-input py-1.5 text-sm" value={typeId} onChange={(e) => setTypeId(e.target.value)}>
+        <select id="mock-type" className="field-input field-sm text-sm" value={typeId} onChange={(e) => setTypeId(e.target.value)}>
           {ctx.types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </div>
-      <p className="text-[11px] text-slate-400 dark:text-gray-500">Só para visualizar: o cartão não é salvo e some ao recarregar a página.</p>
+      <p className="text-micro text-slate-400 dark:text-gray-500">Só para visualizar: o cartão não é salvo e some ao recarregar a página.</p>
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={close} className="btn-secondary px-3 py-1.5 text-sm">Cancelar</button>
-        <button type="submit" className="btn-primary px-3 py-1.5 text-sm"><Plus size={14} /> Adicionar</button>
+        <button type="button" onClick={close} className="btn-secondary btn-sm text-sm">Cancelar</button>
+        <button type="submit" className="btn-primary btn-sm text-sm"><Plus size={14} /> Adicionar</button>
       </div>
     </form>
   );
@@ -69,10 +69,10 @@ function SimulationPanel({ card, statuses, statusOf, viewer, onAction, onApprova
         <TypeTile photo={card.typePhoto} name={card.typeName} className="h-10 w-12" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-slate-800 dark:text-gray-100">{card.typeName}</p>
-          <p className="font-mono text-[11px] text-slate-400 dark:text-gray-500">{card.number}</p>
+          <p className="font-mono text-micro text-slate-400 dark:text-gray-500">{card.number}</p>
           <div className="mt-1"><StatusPill status={card.status} statusOf={statusOf} /></div>
         </div>
-        <button type="button" onClick={onClose} aria-label="Fechar simulação" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-gray-800"><X size={15} /></button>
+        <button type="button" onClick={onClose} aria-label="Fechar simulação" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-gray-800"><X size={16} /></button>
       </div>
 
       {viewer === "requester" && status?.requesterNotice && (
@@ -85,8 +85,8 @@ function SimulationPanel({ card, statuses, statusOf, viewer, onAction, onApprova
         <div className="space-y-2 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2.5 text-xs text-violet-800 dark:border-violet-700/50 dark:bg-violet-900/20 dark:text-violet-200">
           <p>Aguardando aprovação: a equipe só move depois da decisão; quem pediu ainda pode cancelar.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => onApproval(true)} className={`${BTN} bg-emerald-600 px-2.5 py-1 text-xs text-white hover:bg-emerald-700`}><ShieldCheck size={13} /> Simular aprovação</button>
-            <button type="button" onClick={() => onApproval(false)} className={`${BTN} border border-red-200 bg-white px-2.5 py-1 text-xs text-red-600 hover:bg-red-50 dark:border-red-800 dark:bg-gray-800 dark:text-red-400`}><ShieldX size={13} /> Reprovar</button>
+            <button type="button" onClick={() => onApproval(true)} className={`${BTN} bg-emerald-600 px-2.5 py-1 text-xs text-white hover:bg-emerald-700`}><ShieldCheck size={14} /> Simular aprovação</button>
+            <button type="button" onClick={() => onApproval(false)} className={`${BTN} border border-red-200 bg-white px-2.5 py-1 text-xs text-red-600 hover:bg-red-50 dark:border-red-800 dark:bg-gray-800 dark:text-red-400`}><ShieldX size={14} /> Reprovar</button>
           </div>
         </div>
       )}
@@ -137,7 +137,7 @@ function SimulationPanel({ card, statuses, statusOf, viewer, onAction, onApprova
       )}
 
       <button type="button" onClick={onRemove} className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400">
-        <Trash2 size={13} /> Remover este cartão de exemplo
+        <Trash2 size={14} /> Remover este cartão de exemplo
       </button>
     </aside>
   );
@@ -203,7 +203,7 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
   return (
     <div className="space-y-4">
       <div role="note" className="flex items-start gap-2 rounded-xl border border-dashed border-slate-300 bg-white/60 px-4 py-3 text-sm text-slate-600 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
-        <Eye size={15} className="mt-0.5 shrink-0 text-slate-400" />
+        <Eye size={16} className="mt-0.5 shrink-0 text-slate-400" />
         <span>
           Prévia do painel com <b className="font-medium">dados fictícios</b> e o fluxo {dirty ? <b className="font-medium text-brand-700 dark:text-brand-300">do rascunho (ainda não salvo)</b> : "salvo"}.
           {" "}Arraste os cartões entre as colunas ou clique num deles para simular as ações da equipe e de quem pediu. Nada aqui é gravado.
@@ -219,11 +219,11 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
           <p className="text-xs text-slate-500 dark:text-gray-400">{cards.length} {cards.length === 1 ? "cartão" : "cartões"} de exemplo</p>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <button type="button" onClick={restore} className="btn-secondary px-3 py-1.5 text-sm" title="Volta aos cartões gerados a partir do fluxo atual"><RotateCcw size={14} /> Restaurar exemplos</button>
+          <button type="button" onClick={restore} className="btn-secondary btn-sm text-sm" title="Volta aos cartões gerados a partir do fluxo atual"><RotateCcw size={14} /> Restaurar exemplos</button>
           <Popover
             align="right" width="w-72" keepOnEdit
             trigger={({ toggle, open }) => (
-              <button type="button" onClick={toggle} aria-expanded={open} disabled={statuses.length === 0 || cards.length >= MAX_MOCKS} title={cards.length >= MAX_MOCKS ? `No máximo ${MAX_MOCKS} cartões de exemplo` : undefined} className="btn-primary px-3 py-1.5 text-sm">
+              <button type="button" onClick={toggle} aria-expanded={open} disabled={statuses.length === 0 || cards.length >= MAX_MOCKS} title={cards.length >= MAX_MOCKS ? `No máximo ${MAX_MOCKS} cartões de exemplo` : undefined} className="btn-primary btn-sm text-sm">
                 <Plus size={14} /> Cartão de exemplo
               </button>
             )}
@@ -251,7 +251,7 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
                 )}
               />
               {!selected && cards.length > 0 && (
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500"><MousePointerClick size={13} /> Arraste um cartão para outra coluna ou clique nele para ver as ações.</p>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500"><MousePointerClick size={14} /> Arraste um cartão para outra coluna ou clique nele para ver as ações.</p>
               )}
             </>
           )}
@@ -277,9 +277,9 @@ export default function FlowPreviewTab({ config, statuses, dirty, mocks, setMock
               return (
                 <li key={s.key} className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50 px-2.5 py-1.5 dark:bg-gray-800/60">
                   <StatusPill status={s.key} statusOf={statusOf} />
-                  {here.length === 0 && <span className="text-[11px] text-slate-400">nenhum</span>}
+                  {here.length === 0 && <span className="text-micro text-slate-400">nenhum</span>}
                   {here.map((c) => (
-                    <button key={c.id} type="button" onClick={() => select(c.id)} aria-pressed={c.id === selectedId} aria-label={`${c.typeName} · ${c.number}`} title={c.typeName} className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] transition ${c.id === selectedId ? "bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300" : "text-slate-500 hover:bg-slate-200 dark:text-gray-400 dark:hover:bg-gray-700"}`}>
+                    <button key={c.id} type="button" onClick={() => select(c.id)} aria-pressed={c.id === selectedId} aria-label={`${c.typeName} · ${c.number}`} title={c.typeName} className={`rounded-md px-1.5 py-0.5 font-mono text-micro transition ${c.id === selectedId ? "bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300" : "text-slate-500 hover:bg-slate-200 dark:text-gray-400 dark:hover:bg-gray-700"}`}>
                       {c.number.slice(-4)}
                     </button>
                   ))}

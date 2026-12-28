@@ -18,7 +18,7 @@ export default function OsLine({ activeWorkOrder, osSteps = null, progress }) {
   const status = OS_STATUS_LABEL[os.status] || os.status;
   const bar = progress ?? (osSteps ? <OsProgress steps={osSteps} /> : null);
   return (
-    <div className="flex w-full min-w-0 flex-col gap-1 text-[11px]" title={`${os.osNumber} · ${os.tipo?.name || "OS"} · ${status}`}>
+    <div className="flex w-full min-w-0 flex-col gap-1 text-micro" title={`${os.osNumber} · ${os.tipo?.name || "OS"} · ${status}`}>
       <span
         className="flex w-full min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 font-medium leading-4"
         style={{ backgroundColor: `${color}1f`, color, boxShadow: `inset 0 0 0 1px ${color}55` }}

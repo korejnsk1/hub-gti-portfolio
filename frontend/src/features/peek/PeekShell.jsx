@@ -10,8 +10,8 @@ import { usePeek } from "./PeekContext";
 
 export function PeekSection({ title, children }) {
   return (
-    <section className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-gray-800">
-      <h3 className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">{title}</h3>
+    <section className="space-y-1.5 border-t border-line-soft pt-3">
+      <h3 className="text-micro font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">{title}</h3>
       {children}
     </section>
   );
@@ -53,7 +53,7 @@ export default function PeekShell({ eyebrow, title, subtitle, fullHref, loading,
     <div className="flex h-full flex-col">
       <header className="flex items-start gap-2 border-b border-slate-200 p-4 dark:border-gray-800">
         <div className="min-w-0 flex-1">
-          {eyebrow && <p className="font-mono text-[11px] text-slate-400 dark:text-gray-500">{eyebrow}</p>}
+          {eyebrow && <p className="font-mono text-micro text-slate-400 dark:text-gray-500">{eyebrow}</p>}
           <h2 className="mt-0.5 text-base font-semibold leading-snug text-slate-900 dark:text-gray-100">{title}</h2>
           {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-400">{subtitle}</p>}
         </div>

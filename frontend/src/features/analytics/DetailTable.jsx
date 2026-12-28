@@ -69,8 +69,8 @@ export default function DetailTable({ kind, range }) {
       title={cfg.title}
       icon={Table2}
       right={(
-        <button type="button" onClick={exportCsv} disabled={!rows.length} className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-40">
-          <Download size={13} /> Exportar planilha (CSV)
+        <button type="button" onClick={exportCsv} disabled={!rows.length} className="btn-secondary btn-sm inline-flex items-center gap-1.5 disabled:opacity-40">
+          <Download size={14} /> Exportar planilha (CSV)
         </button>
       )}
       note={data ? `${rows.length} de ${data.length} registro${data.length === 1 ? "" : "s"}${data.length >= 5000 ? " — o servidor devolve no máximo 5.000" : ""}.` : undefined}
@@ -79,17 +79,17 @@ export default function DetailTable({ kind, range }) {
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setShown(PAGE); }}
                 placeholder="Buscar na tabela..."
                 aria-label="Buscar na tabela"
-                className="field-input w-56 py-1.5 pl-8 text-xs"
+                className="field-input field-sm w-56 pl-8 text-xs"
               />
             </div>
-            <select aria-label="Filtrar por situação" value={status} onChange={(e) => { setStatus(e.target.value); setShown(PAGE); }} className="field-input w-44 py-1.5 text-xs">
+            <select aria-label="Filtrar por situação" value={status} onChange={(e) => { setStatus(e.target.value); setShown(PAGE); }} className="field-input field-sm w-44 text-xs">
               <option value="">Todas as situações</option>
               {statuses.map((s) => <option key={s} value={s}>{cfg.statusLabel(s)}</option>)}
             </select>

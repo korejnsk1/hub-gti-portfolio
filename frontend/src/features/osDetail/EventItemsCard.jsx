@@ -111,16 +111,16 @@ export default function EventItemsCard({ os, canEdit, onUpdated }) {
       </div>
 
       {showPicker && (
-        <div className="rounded-xl border border-slate-200 dark:border-gray-700 p-3 space-y-2 bg-slate-50 dark:bg-gray-800/40">
+        <div className="rounded-xl border border-line p-3 space-y-2 bg-slate-50 dark:bg-gray-800/40">
           {selected.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {selected.map((s) => (
-                <span key={s.itemId} className="inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-gray-900 border border-slate-200 dark:border-gray-700 pl-2.5 pr-1.5 py-1 text-xs">
+                <span key={s.itemId} className="inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-gray-900 border border-line pl-2.5 pr-1.5 py-1 text-xs">
                   {s.itemName}
                   <input
                     type="number" min={1} max={s.available} value={s.quantity}
                     onChange={(e) => updateSelectedQty(s.itemId, e.target.value)}
-                    className="w-12 rounded border border-slate-200 dark:border-gray-700 bg-transparent px-1 py-0.5 text-xs text-center"
+                    className="w-12 rounded-md border border-line bg-transparent px-1 py-0.5 text-xs text-center"
                   />
                   <button type="button" onClick={() => removeSelected(s.itemId)} className="text-slate-400 hover:text-red-500 transition"><X size={12} /></button>
                 </span>
@@ -134,7 +134,7 @@ export default function EventItemsCard({ os, canEdit, onUpdated }) {
             />
             {searching && <Spinner className="h-3.5 w-3.5 absolute right-2.5 top-2.5" />}
             {results.length > 0 && (
-              <div className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg">
+              <div className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto rounded-lg border border-line bg-white dark:bg-gray-900 shadow-lg">
                 {results.filter((r) => !selected.some((s) => s.itemId === r.id)).map((r) => (
                   <button
                     key={r.id} type="button" onClick={() => addSelected(r)}
@@ -152,13 +152,13 @@ export default function EventItemsCard({ os, canEdit, onUpdated }) {
             <button
               type="button"
               onClick={() => { setShowPicker(false); setSelected([]); setSearch(""); setResults([]); setAddErr(""); }}
-              className="btn-secondary text-xs py-1.5 px-3"
+              className="btn-secondary btn-sm"
             >
               Cancelar
             </button>
             <button
               type="button" onClick={submitAdd} disabled={selected.length === 0 || adding}
-              className="btn-primary text-xs py-1.5 px-3 disabled:opacity-50 flex items-center gap-1.5"
+              className="btn-primary btn-sm disabled:opacity-50 flex items-center gap-1.5"
             >
               {adding && <Spinner className="h-3.5 w-3.5" />} Confirmar itens
             </button>
@@ -175,14 +175,14 @@ export default function EventItemsCard({ os, canEdit, onUpdated }) {
       {activeItems.length > 0 && (
         <div className="space-y-2">
           {activeItems.map((row) => (
-            <div key={row.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-gray-700 px-3 py-2">
+            <div key={row.id} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
               <div className="min-w-0">
                 <p className="text-sm text-slate-800 dark:text-gray-100 truncate">{row.inventoryItem?.name}</p>
                 <p className="text-xs text-slate-400 dark:text-gray-500">
                   Adicionado por {row.addedBy?.name ?? "—"} · {fmtDate(row.createdAt)}
                 </p>
                 {row.returnedAt && (
-                  <span className={`inline-flex mt-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  <span className={`inline-flex mt-1 rounded-full px-2 py-0.5 text-micro font-medium ${
                     row.returned
                       ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
                       : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
@@ -196,12 +196,12 @@ export default function EventItemsCard({ os, canEdit, onUpdated }) {
                   <>
                     <input
                       type="number" min={1} value={editQty} onChange={(e) => setEditQty(e.target.value)}
-                      className="w-16 field-input text-sm py-1"
+                      className="w-16 field-input field-sm text-sm"
                     />
                     <button onClick={() => saveQty(row.id)} disabled={savingQty} className="text-emerald-600 hover:text-emerald-700 transition disabled:opacity-50">
-                      {savingQty ? <Spinner className="h-3.5 w-3.5" /> : <Check size={15} />}
+                      {savingQty ? <Spinner className="h-3.5 w-3.5" /> : <Check size={16} />}
                     </button>
-                    <button onClick={() => setEditingRowId(null)} className="text-slate-400 hover:text-red-500 transition"><X size={15} /></button>
+                    <button onClick={() => setEditingRowId(null)} className="text-slate-400 hover:text-red-500 transition"><X size={16} /></button>
                   </>
                 ) : (
                   <span className="text-sm font-medium text-slate-700 dark:text-gray-200">
@@ -214,10 +214,10 @@ export default function EventItemsCard({ os, canEdit, onUpdated }) {
                       onClick={() => { setEditingRowId(row.id); setEditQty(String(row.quantity)); }}
                       title="Editar quantidade" className="text-slate-400 hover:text-brand-600 transition"
                     >
-                      <Edit2 size={13} />
+                      <Edit2 size={14} />
                     </button>
                     <button onClick={() => setConfirmRemoveId(row.id)} title="Remover" className="text-slate-400 hover:text-red-500 transition">
-                      <Trash2 size={13} />
+                      <Trash2 size={14} />
                     </button>
                   </>
                 )}
@@ -228,9 +228,9 @@ export default function EventItemsCard({ os, canEdit, onUpdated }) {
                       onClick={() => removeRow(row.id)} disabled={removingId === row.id}
                       className="text-red-600 hover:text-red-700 transition disabled:opacity-50"
                     >
-                      {removingId === row.id ? <Spinner className="h-3.5 w-3.5" /> : <Check size={15} />}
+                      {removingId === row.id ? <Spinner className="h-3.5 w-3.5" /> : <Check size={16} />}
                     </button>
-                    <button onClick={() => setConfirmRemoveId(null)} className="text-slate-400 hover:text-slate-600 transition"><X size={15} /></button>
+                    <button onClick={() => setConfirmRemoveId(null)} className="text-slate-400 hover:text-slate-600 transition"><X size={16} /></button>
                   </>
                 )}
               </div>
@@ -245,7 +245,7 @@ export default function EventItemsCard({ os, canEdit, onUpdated }) {
             {showHistory ? "Ocultar histórico" : `Ver histórico (${history.length})`}
           </button>
           {showHistory && (
-            <ul className="mt-2 space-y-1.5 text-xs text-slate-500 dark:text-gray-400 border-t border-slate-100 dark:border-gray-800 pt-2">
+            <ul className="mt-2 space-y-1.5 text-xs text-slate-500 dark:text-gray-400 border-t border-line-soft pt-2">
               {[...history].reverse().map((h) => (
                 <li key={h.id}>
                   <span className="font-medium text-slate-700 dark:text-gray-300">{ITEM_HISTORY_ACTION_LABEL[h.action] ?? h.action}</span>

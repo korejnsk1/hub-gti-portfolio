@@ -24,14 +24,14 @@ function EventRow({ ev, code, statusOf, onOpenReminder }) {
               <span className="truncate">{[requesterLine(ev.request), requestSummary(ev.request)].filter(Boolean).join(" · ")}</span>
             </>
           ) : (
-            <span className="inline-flex items-center gap-1"><Bell size={10} /> Lembrete</span>
+            <span className="inline-flex items-center gap-1"><Bell size={12} /> Lembrete</span>
           )}
         </span>
-        {ev.request && <span className="mt-1.5 flex items-center gap-1.5">{ev.kind === "delivery" ? <CalendarClock size={11} className="text-slate-400" /> : <PartyPopper size={11} className="text-slate-400" />}<StatusPill status={ev.request.status} statusOf={statusOf} /></span>}
+        {ev.request && <span className="mt-1.5 flex items-center gap-1.5">{ev.kind === "delivery" ? <CalendarClock size={12} className="text-slate-400" /> : <PartyPopper size={12} className="text-slate-400" />}<StatusPill status={ev.request.status} statusOf={statusOf} /></span>}
       </span>
     </>
   );
-  const cls = "flex w-full items-start gap-3 rounded-xl border border-slate-100 p-3 text-left transition hover:border-slate-200 hover:bg-slate-50 dark:border-gray-800 dark:hover:border-gray-700 dark:hover:bg-gray-800/60";
+  const cls = "flex w-full items-start gap-3 rounded-xl border border-line-soft p-3 text-left transition hover:border-slate-200 hover:bg-slate-50 dark:hover:border-gray-700 dark:hover:bg-gray-800/60";
   return (
     <li>
       {ev.request
@@ -51,7 +51,7 @@ export default function SectorDayPanel({ code, day, events, canCreate, onNewRemi
           <p className="text-xs text-slate-400 dark:text-gray-500">{events.length === 0 ? "Sem eventos" : `${events.length} ${events.length === 1 ? "evento" : "eventos"}`}</p>
         </div>
         {canCreate && (
-          <button type="button" onClick={onNewReminder} title="Novo lembrete neste dia" className="btn-secondary shrink-0 gap-1 px-2.5 py-1.5 text-xs"><Plus size={13} /> Lembrete</button>
+          <button type="button" onClick={onNewReminder} title="Novo lembrete neste dia" className="btn-secondary btn-sm shrink-0 gap-1"><Plus size={14} /> Lembrete</button>
         )}
       </div>
 

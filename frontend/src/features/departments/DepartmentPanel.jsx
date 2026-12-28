@@ -65,7 +65,7 @@ function Tickets({ dept }) {
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
         {Object.entries(byStatus).map(([s, n]) => (
-          <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 dark:bg-gray-800 dark:text-gray-300">{n} {STATUS_LABEL[s] ?? s}</span>
+          <span key={s} className="rounded-full bg-slate-100 px-2 py-0.5 text-micro text-slate-600 dark:bg-gray-800 dark:text-gray-300">{n} {STATUS_LABEL[s] ?? s}</span>
         ))}
         <button type="button" onClick={load} aria-label="Atualizar chamados" className="ml-auto text-slate-400 hover:text-brand-600"><RefreshCw size={12} className={loading ? "animate-spin" : ""} /></button>
       </div>
@@ -107,7 +107,7 @@ export default function DepartmentPanel({ dept: d, onRename, onToggle, onDelete,
     <Shell inline={inline}>
       {!inline && <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3 dark:border-gray-700">
         <h2 className="text-sm font-semibold text-slate-800 dark:text-gray-200">Detalhes do setor</h2>
-        <button type="button" onClick={onClose} aria-label="Fechar detalhes" className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 dark:hover:bg-gray-700"><X size={15} /></button>
+        <button type="button" onClick={onClose} aria-label="Fechar detalhes" className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 dark:hover:bg-gray-700"><X size={16} /></button>
       </div>}
 
       <div className={inline ? "grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]" : "max-h-[calc(100vh-9rem)] space-y-4 overflow-y-auto p-5"}>
@@ -115,7 +115,7 @@ export default function DepartmentPanel({ dept: d, onRename, onToggle, onDelete,
         {editing ? (
           <form onSubmit={(e) => { e.preventDefault(); save(); }} className="flex items-center gap-2">
             <input
-              autoFocus aria-label="Nome do setor" className="field-input flex-1 py-1.5 text-sm" value={name} maxLength={100}
+              autoFocus aria-label="Nome do setor" className="field-input field-sm flex-1 text-sm" value={name} maxLength={100}
               onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { setEditing(false); setName(d.name); } }}
             />
             <button type="submit" disabled={saving || name.trim().length < 2} aria-label="Salvar nome" className="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-50 disabled:opacity-40 dark:hover:bg-emerald-900/30">{saving ? <Spinner className="h-4 w-4" /> : <Check size={16} />}</button>
@@ -135,7 +135,7 @@ export default function DepartmentPanel({ dept: d, onRename, onToggle, onDelete,
           {[["Pessoas", d.people.length], ["Chamados", d.tickets], ["Chefes", d.chiefs.length]].map(([label, n]) => (
             <div key={label} className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-gray-800/60">
               <p className="text-lg font-semibold tabular-nums text-slate-800 dark:text-gray-100">{n}</p>
-              <p className="text-[11px] text-slate-500 dark:text-gray-400">{label}</p>
+              <p className="text-micro text-slate-500 dark:text-gray-400">{label}</p>
             </div>
           ))}
         </div>
@@ -145,11 +145,11 @@ export default function DepartmentPanel({ dept: d, onRename, onToggle, onDelete,
             <ul className="space-y-1.5">{d.chiefs.map((u) => <Person key={u.id} u={u} />)}</ul>
           ) : d.declared.length > 0 ? (
             <>
-              <ul className="space-y-1.5">{d.declared.map((u) => <Person key={u.id} u={u} extra={<span className="text-[10.5px] font-medium text-amber-600 dark:text-amber-400">Chefe*</span>} />)}</ul>
-              <p className="text-[11px] text-amber-600 dark:text-amber-400">* Declarou-se chefe no cadastro. Valide em Usuários (Tornar Chefe de Setor) para aprovar os chamados do setor.</p>
+              <ul className="space-y-1.5">{d.declared.map((u) => <Person key={u.id} u={u} extra={<span className="text-micro font-medium text-amber-600 dark:text-amber-400">Chefe*</span>} />)}</ul>
+              <p className="text-micro text-amber-600 dark:text-amber-400">* Declarou-se chefe no cadastro. Valide em Usuários (Tornar Chefe de Setor) para aprovar os chamados do setor.</p>
             </>
           ) : (
-            <p className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500"><ShieldAlert size={13} /> Ninguém chefia este setor: chamados que pedem aprovação seguem sem a etapa do chefe.</p>
+            <p className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-gray-500"><ShieldAlert size={14} /> Ninguém chefia este setor: chamados que pedem aprovação seguem sem a etapa do chefe.</p>
           )}
         </Section>
 
@@ -181,7 +181,7 @@ export default function DepartmentPanel({ dept: d, onRename, onToggle, onDelete,
             <button type="button" onClick={() => onToggle(d)} className={d.active ? ACTION_NEUTRAL : ACTION_PRIMARY}><Power size={12} /> {d.active ? "Desativar" : "Reativar"}</button>
             <button type="button" onClick={() => onDelete(d)} disabled={d.tickets > 0} title={d.tickets > 0 ? "Tem chamados: desative em vez de excluir" : "Excluir setor"} className={ACTION_DANGER}><Trash2 size={12} /> Excluir</button>
           </div>
-          {d.tickets > 0 && <p className="text-[11px] text-slate-400 dark:text-gray-500">Com chamados vinculados, o setor não pode ser excluído; desative-o para tirá-lo das listas.</p>}
+          {d.tickets > 0 && <p className="text-micro text-slate-400 dark:text-gray-500">Com chamados vinculados, o setor não pode ser excluído; desative-o para tirá-lo das listas.</p>}
         </div>
         </div>
       </div>

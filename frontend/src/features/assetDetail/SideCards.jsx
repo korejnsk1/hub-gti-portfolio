@@ -26,13 +26,13 @@ export function OriginCard({ asset, editing, onUnlink, onLink }) {
     <SectionCard compact icon={Package} title="Origem">
       {asset.ticket && (
         <div className={row}>
-          <span className={label}><ClipboardList size={11} /> Chamado</span>
+          <span className={label}><ClipboardList size={12} /> Chamado</span>
           <Link to={`/painel/chamado/${asset.ticket.id}`} className="font-mono text-brand-600 hover:underline dark:text-brand-400">{asset.ticket.ticketNumber}</Link>
         </div>
       )}
       {asset.inventoryItem ? (
         <div className={row}>
-          <span className={label}><Package size={11} /> Item de estoque</span>
+          <span className={label}><Package size={12} /> Item de estoque</span>
           <span className="flex items-center gap-1.5">
             <Link to={`/painel/inventario/${asset.inventoryItem.id}`} className="max-w-[120px] truncate text-right text-brand-600 hover:underline dark:text-brand-400">{asset.inventoryItem.name}</Link>
             {!editing && <button type="button" onClick={onUnlink} title="Desvincular do estoque" aria-label="Desvincular do estoque" className="text-slate-300 transition hover:text-red-500 dark:text-gray-600"><X size={12} /></button>}
@@ -40,13 +40,13 @@ export function OriginCard({ asset, editing, onUnlink, onLink }) {
         </div>
       ) : !editing && (
         <button type="button" onClick={onLink} className={`${row} w-full text-brand-600 hover:underline dark:text-brand-400`}>
-          <span className={label}><Package size={11} /> Item de estoque</span>
+          <span className={label}><Package size={12} /> Item de estoque</span>
           <span className="font-medium">Vincular ao Estoque</span>
         </button>
       )}
       {asset.assignedUser && (
         <div className={row}>
-          <span className={label}><User size={11} /> Usuário vinculado</span>
+          <span className={label}><User size={12} /> Usuário vinculado</span>
           <span className="text-slate-700 dark:text-gray-300">{asset.assignedUser.name}</span>
         </div>
       )}

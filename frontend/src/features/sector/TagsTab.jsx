@@ -55,13 +55,13 @@ export default function TagsTab({ code, onChanged }) {
           <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-gray-300"><Tags size={14} className="text-slate-400" /> Tags</h2>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-gray-400">A equipe marca as solicitações com elas. Viram filtro no painel e gráfico nos relatórios. Quem pediu não as vê.</p>
         </div>
-        <ul className="divide-y divide-slate-100 dark:divide-gray-800">
+        <ul className="divide-y divide-line-soft">
           {tags.length === 0 && <li className="py-3 text-sm text-slate-400">Nenhuma tag ainda.</li>}
           {tags.map((t) => (
             <li key={t.id} className={`py-2.5 ${t.active ? "" : "opacity-50"}`}>
               {editing?.id === t.id ? (
                 <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); run(async () => { await api.patch(`/sectors/${code}/tags/${t.id}`, { label: editing.label.trim(), color: editing.color }); setEditing(null); }); }}>
-                  <input className="field-input py-1.5 text-sm" value={editing.label} maxLength={40} autoFocus onChange={(e) => setEditing({ ...editing, label: e.target.value })} />
+                  <input className="field-input field-sm text-sm" value={editing.label} maxLength={40} autoFocus onChange={(e) => setEditing({ ...editing, label: e.target.value })} />
                   <ColorPicker value={editing.color} onChange={(color) => setEditing({ ...editing, color })} />
                   <div className="flex gap-2">
                     <button type="submit" disabled={busy || !editing.label.trim()} className="btn-primary !py-1 text-xs"><Save size={12} /> Salvar</button>
@@ -83,7 +83,7 @@ export default function TagsTab({ code, onChanged }) {
         </ul>
         <form onSubmit={create} className="space-y-2 border-t border-slate-100 pt-3 dark:border-gray-700">
           <div className="flex gap-2">
-            <input className="field-input min-w-0 flex-1 py-1.5 text-sm" value={draft.label} maxLength={40} placeholder="Nova tag (ex.: Evento externo)" aria-label="Nome da nova tag" onChange={(e) => setDraft({ ...draft, label: e.target.value })} />
+            <input className="field-input field-sm min-w-0 flex-1 text-sm" value={draft.label} maxLength={40} placeholder="Nova tag (ex.: Evento externo)" aria-label="Nome da nova tag" onChange={(e) => setDraft({ ...draft, label: e.target.value })} />
             <button type="submit" disabled={busy || !draft.label.trim()} className="btn-primary !px-3 !py-1.5 text-sm"><Plus size={14} /> Criar</button>
           </div>
           <ColorPicker value={draft.color} onChange={(color) => setDraft({ ...draft, color })} />

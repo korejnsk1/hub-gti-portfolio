@@ -32,13 +32,13 @@ export function N1TipsBox({ tips, title }) {
   return (
     <div className="rounded-xl border border-amber-200 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 px-4 py-3.5 space-y-2">
       <div className="flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-300">
-        <Lightbulb size={15} />
+        <Lightbulb size={16} />
         Antes de continuar — {title}
       </div>
       <ul className="space-y-1.5">
         {tips.map((tip, i) => (
           <li key={i} className="flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
-            <span className="mt-0.5 shrink-0 w-4 h-4 rounded-full bg-amber-200 dark:bg-amber-800/60 text-amber-700 dark:text-amber-300 font-bold flex items-center justify-center text-[10px]">
+            <span className="mt-0.5 shrink-0 w-4 h-4 rounded-full bg-amber-200 dark:bg-amber-800/60 text-amber-700 dark:text-amber-300 font-bold flex items-center justify-center text-micro">
               {i + 1}
             </span>
             {tip}

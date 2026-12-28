@@ -112,7 +112,7 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
             <div className="flex flex-wrap gap-1 mt-1">
               {PRIORITY_OPTIONS.map((opt) => (
                 <button key={opt.value} type="button" onClick={() => setPriority(opt.value)}
-                  className={`rounded-full border text-[11px] font-semibold transition px-2 py-0.5 ${priority === opt.value ? `${opt.active} border-transparent` : `${opt.cls} border-transparent hover:opacity-80`}`}>
+                  className={`rounded-full border text-micro font-semibold transition px-2 py-0.5 ${priority === opt.value ? `${opt.active} border-transparent` : `${opt.cls} border-transparent hover:opacity-80`}`}>
                   {opt.label}
                 </button>
               ))}
@@ -132,18 +132,18 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
 
         {/* Comportamento */}
         <div>
-          <p className="text-[11px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-2">Comportamento</p>
+          <p className="text-micro font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-2">Comportamento</p>
           <div className="space-y-2">
             <ToggleRow label="Requer aprovação do Chefe de Setor" description="Chamado fica em PENDENTE até aprovação antes de avançar" checked={requiresApproval} onChange={(v) => { setRequiresApproval(v); if (!v) { setDualApproval(false); setLinkedOsTypeId(""); } }} />
             {requiresApproval && <ToggleRow label="Aprovação dupla (remanejamento)" description="Exige dois chefes de setor diferentes — para movimentação entre setores" checked={dualApproval} onChange={setDualApproval} indent />}
             {requiresApproval && (
               <div className="ml-6 space-y-1">
-                <label className="field-label text-[11px]">OS vinculada <span className="font-normal text-slate-400">(Solicitação de Evento)</span></label>
-                <p className="text-[11px] text-slate-400 dark:text-gray-500 -mt-0.5 mb-1">Ao definir uma OS, a aprovação passa a ser dupla (Setor + GTI) e a OS é criada automaticamente na aprovação total.</p>
+                <label className="field-label text-micro">OS vinculada <span className="font-normal text-slate-400">(Solicitação de Evento)</span></label>
+                <p className="text-micro text-slate-400 dark:text-gray-500 -mt-0.5 mb-1">Ao definir uma OS, a aprovação passa a ser dupla (Setor + GTI) e a OS é criada automaticamente na aprovação total.</p>
                 <select
                   value={linkedOsTypeId}
                   onChange={(e) => setLinkedOsTypeId(e.target.value)}
-                  className="field-input text-sm py-1.5"
+                  className="field-input field-sm text-sm"
                 >
                   <option value="">Nenhuma (aprovação simples)</option>
                   {osTypes.filter((t) => t.active).map((t) => (
@@ -159,8 +159,8 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
                 <ToggleRow label="Campo de texto livre complementar" description="Textarea extra no formulário, abaixo do formulário principal" checked={allowsFreeText} onChange={setAllowsFreeText} />
                 {allowsFreeText && (
                   <div className="ml-6 space-y-1">
-                    <label className="field-label text-[11px]">Label do campo <span className="font-normal text-slate-400">(opcional)</span></label>
-                    <input className="field-input text-sm py-1.5" placeholder='Ex: "Descreva o equipamento com defeito"' value={freeTextLabel} onChange={(e) => setFreeTextLabel(e.target.value)} maxLength={100} />
+                    <label className="field-label text-micro">Label do campo <span className="font-normal text-slate-400">(opcional)</span></label>
+                    <input className="field-input field-sm text-sm" placeholder='Ex: "Descreva o equipamento com defeito"' value={freeTextLabel} onChange={(e) => setFreeTextLabel(e.target.value)} maxLength={100} />
                   </div>
                 )}
               </>
@@ -170,14 +170,14 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
 
         {/* Formulário extra */}
         <div>
-          <p className="text-[11px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-2">Formulário extra</p>
+          <p className="text-micro font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-2">Formulário extra</p>
           <div className="space-y-3">
             <div>
               <label className="field-label">Tipo de formulário</label>
               <select className="field-input" value={formTypeVal} onChange={(e) => { setFormTypeVal(e.target.value); if (e.target.value !== "custom") setCustomFieldsList([]); }}>
                 {FORM_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
-              <p className="text-[10px] text-slate-400 dark:text-gray-500 mt-1">
+              <p className="text-micro text-slate-400 dark:text-gray-500 mt-1">
                 Define os campos exibidos no formulário de chamado ao selecionar esta subcategoria.
               </p>
             </div>
@@ -192,7 +192,7 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
                   onChange={(e) => setFreeTextLabel(e.target.value.replace(/\D/g, ""))}
                   inputMode="numeric"
                 />
-                <p className="text-[10px] text-slate-400 dark:text-gray-500 mt-1">
+                <p className="text-micro text-slate-400 dark:text-gray-500 mt-1">
                   Formato internacional sem "+" — ex: <strong>559281234567</strong>. O solicitante verá um botão para abrir direto no WhatsApp.
                 </p>
               </div>
@@ -204,11 +204,11 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
                   <p className="text-xs font-medium text-slate-600 dark:text-gray-300">Campos personalizados</p>
                   <button onClick={addCustomField}
                     className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-900/20 text-brand-700 dark:text-brand-400 hover:bg-brand-100 dark:hover:bg-brand-900/40 transition font-medium">
-                    <Plus size={11} /> Adicionar campo
+                    <Plus size={12} /> Adicionar campo
                   </button>
                 </div>
                 {customFieldsList.length === 0 ? (
-                  <p className="text-xs text-slate-400 dark:text-gray-500 italic text-center py-3 border border-dashed border-slate-200 dark:border-gray-700 rounded-xl">
+                  <p className="text-xs text-slate-400 dark:text-gray-500 italic text-center py-3 border border-dashed border-line rounded-xl">
                     Nenhum campo. Clique em "Adicionar campo".
                   </p>
                 ) : (
@@ -235,10 +235,10 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
 
         {/* Bloqueio por texto */}
         <div>
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">
-            <Ban size={11} className="text-red-500" /> Bloqueio por texto
+          <p className="flex items-center gap-1.5 text-micro font-semibold text-slate-400 dark:text-gray-500 uppercase tracking-wide mb-1">
+            <Ban size={12} className="text-red-500" /> Bloqueio por texto
           </p>
-          <p className="text-[11px] text-slate-400 dark:text-gray-500 mb-2">
+          <p className="text-micro text-slate-400 dark:text-gray-500 mb-2">
             Impede a abertura do chamado quando a descrição casar com uma regex, mostrando a mensagem da regra.
             Estas são lidas antes dos bloqueios universais da categoria (botão “Bloqueios” ao lado de Pré-visualizar).
           </p>
@@ -254,13 +254,13 @@ export default function SubEditModal({ sub, cat, onClose, onUpdate }) {
           <textarea rows={3} className="field-input resize-none text-sm"
             placeholder={"Ex:\nReinicie o computador e tente novamente\nVerifique se o cabo está conectado"}
             value={n1Tips} onChange={(e) => setN1Tips(e.target.value)} />
-          <p className="text-[10px] text-slate-400 dark:text-gray-500 mt-1">
+          <p className="text-micro text-slate-400 dark:text-gray-500 mt-1">
             Cada linha vira uma dica numerada exibida ao solicitante antes de abrir o chamado.
           </p>
         </div>
 
         <div className="flex gap-2 justify-end pt-1 border-t border-slate-100 dark:border-gray-700">
-          <button type="button" onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+          <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
           <button type="button" onClick={handleSave} disabled={saving || !name.trim()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60">
             {saving ? <Spinner className="h-4 w-4" /> : <Check size={14} />} Salvar

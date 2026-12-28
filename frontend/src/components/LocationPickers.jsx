@@ -20,7 +20,7 @@ export function SetorPicker({ label = "Setor", value, onChange, placeholder = "B
     <div>
       <label className="field-label">{label}</label>
       {value ? (
-        <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2">
+        <div className="flex items-center justify-between rounded-xl border border-line bg-slate-50 dark:bg-gray-800 px-3 py-2">
           <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{value}</span>
           <button type="button" onClick={() => onChange("")} className="text-slate-400 hover:text-red-500 transition">
             <X size={14} />
@@ -38,7 +38,7 @@ export function SetorPicker({ label = "Setor", value, onChange, placeholder = "B
             className="field-input text-sm"
           />
           {open && filtered.length > 0 && (
-            <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+            <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-line bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
               {filtered.map((d) => (
                 <button
                   type="button"
@@ -84,7 +84,7 @@ export function ResponsavelPicker({ label = "Responsável", value, onChange, pla
     <div>
       <label className="field-label">{label}</label>
       {value ? (
-        <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2">
+        <div className="flex items-center justify-between rounded-xl border border-line bg-slate-50 dark:bg-gray-800 px-3 py-2">
           <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{value}</span>
           <button type="button" onClick={() => onChange("")} className="text-slate-400 hover:text-red-500 transition">
             <X size={14} />
@@ -105,7 +105,7 @@ export function ResponsavelPicker({ label = "Responsável", value, onChange, pla
             </div>
           )}
           {results.length > 0 && (
-            <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+            <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-line bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
               {results.map((u) => (
                 <button
                   type="button"

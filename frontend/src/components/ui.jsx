@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { Loader2 } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { OS_STATUS_LABEL, OS_STATUS_STYLE } from "../lib/osConstants";
 
 // ── Texto com links clicáveis ────────────────────────────────────────────────
@@ -114,7 +114,7 @@ export function Alert({ message }) {
   if (!message) return null;
   return (
     <div className="flex items-start gap-2 rounded-xl bg-red-50 dark:bg-red-900/30 px-4 py-3 text-sm text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-200 dark:ring-red-700">
-      <span className="mt-0.5 shrink-0">⚠</span>
+      <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
       <span>{message}</span>
     </div>
   );
@@ -153,23 +153,13 @@ export function InfoItem({ label, value, onClick }) {
 export function KpiCard({ title, value, icon: Icon, highlight = false, sub }) {
   return (
     <div
-      className={`card px-5 py-4 relative overflow-hidden flex items-center gap-4 ${
+      className={`card px-5 py-4 flex items-center gap-4 ${
         highlight ? "ring-2 ring-red-300 dark:ring-red-700 bg-red-50 dark:bg-red-900/20" : ""
       }`}
     >
-      {/* Decorative background icon */}
-      {Icon && (
-        <Icon
-          size={64}
-          className={`absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none ${
-            highlight ? "text-red-500 opacity-[0.07]" : "text-brand-600 opacity-[0.06]"
-          }`}
-        />
-      )}
-
       {Icon && (
         <span
-          className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
             highlight
               ? "bg-red-100 dark:bg-red-800/50 text-red-600 dark:text-red-400"
               : "bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400"
@@ -178,7 +168,7 @@ export function KpiCard({ title, value, icon: Icon, highlight = false, sub }) {
           <Icon size={20} />
         </span>
       )}
-      <div className="relative">
+      <div>
         <div className="text-xs text-slate-500 dark:text-gray-400">{title}</div>
         <div className={`text-2xl font-bold leading-tight ${highlight ? "text-red-700 dark:text-red-400" : "text-slate-800 dark:text-gray-100"}`}>
           {value}

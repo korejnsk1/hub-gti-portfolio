@@ -52,7 +52,7 @@ export default function DistributionBar({ items, noun = "chamado", nounPlural, e
           />
         ))}
       </div>
-      <div className="mt-1.5 flex min-h-[1rem] flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600 dark:text-gray-400">
+      <div className="mt-1.5 flex min-h-[1rem] flex-wrap gap-x-4 gap-y-1 text-micro text-slate-600 dark:text-gray-400">
         {total === 0 ? (
           <span className="text-slate-500 dark:text-gray-500">{emptyText}</span>
         ) : (

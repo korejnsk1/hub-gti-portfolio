@@ -28,7 +28,7 @@ export default function FilterToolbar({
             onChange={(e) => onSearch(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
-            className="field-input rounded-full py-1.5 pl-8 pr-8 text-sm"
+            className="field-input field-sm rounded-full pl-8 pr-8 text-sm"
           />
           {search && (
             <button type="button" onClick={() => onSearch("")} aria-label="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500">
@@ -59,7 +59,7 @@ export default function FilterToolbar({
           <span key={a.key} className="inline-flex items-center gap-1 rounded-full bg-slate-200/70 py-1 pl-2.5 pr-1.5 text-xs text-slate-700 dark:bg-gray-800 dark:text-gray-300">
             {a.label}
             <button type="button" onClick={a.onClear} aria-label={`Remover filtro ${a.label}`} className="rounded-full p-0.5 hover:bg-slate-300 dark:hover:bg-gray-700">
-              <X size={11} />
+              <X size={12} />
             </button>
           </span>
         ))}

@@ -28,7 +28,7 @@ export default function CategoryBlockRulesModal({ cat, onSave, onClose }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-gray-100">
-              <Ban size={15} className="text-red-500" /> Bloqueios universais
+              <Ban size={16} className="text-red-500" /> Bloqueios universais
             </h3>
             <p className="text-xs text-slate-400 dark:text-gray-500 mt-0.5">{cat.name}</p>
           </div>
@@ -44,7 +44,7 @@ export default function CategoryBlockRulesModal({ cat, onSave, onClose }) {
         <BlockRulesEditor rules={rules} onChange={setRules} />
 
         <div className="flex gap-2 justify-end pt-1 border-t border-slate-100 dark:border-gray-700">
-          <button type="button" onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+          <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
           <button type="button" onClick={handleSave} disabled={saving}
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60">
             {saving ? <Spinner className="h-4 w-4" /> : <Check size={14} />} Salvar

@@ -11,7 +11,7 @@ export const PRIORITIES = [
 export const priorityOf = (key) => PRIORITIES.find((p) => p.key === key) ?? PRIORITIES[1];
 export const priorityRank = (key) => priorityOf(key).rank;
 
-const pill = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-4";
+const pill = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-medium leading-4";
 
 // `quiet`: nas listas só chama atenção quando é Alta ou Urgente
 export function PriorityBadge({ priority, quiet = false }) {
@@ -38,14 +38,14 @@ export function SlaChip({ dueAt, final, quiet = false }) {
   const tone = s.tone === "late" ? "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300"
     : s.tone === "soon" ? "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
       : "bg-slate-100 text-slate-600 dark:bg-gray-700/50 dark:text-gray-300";
-  return <span className={`${pill} ${tone}`} title={`Limite do SLA: ${s.when}`}><Timer size={10} /> {s.label}</span>;
+  return <span className={`${pill} ${tone}`} title={`Limite do SLA: ${s.when}`}><Timer size={12} /> {s.label}</span>;
 }
 
 export function TagChip({ tag, onClick, active = true }) {
   const style = active
     ? { backgroundColor: `${tag.color}1f`, color: tag.color, boxShadow: `inset 0 0 0 1px ${tag.color}40` }
     : undefined;
-  const cls = `${pill} ${active ? "" : "bg-white text-slate-400 ring-1 ring-inset ring-slate-200 dark:bg-gray-900 dark:ring-gray-700"}`;
+  const cls = `${pill} ${active ? "" : "bg-white text-slate-400 ring-1 ring-inset ring-line dark:bg-gray-900"}`;
   return onClick
     ? <button type="button" onClick={onClick} aria-pressed={active} className={`${cls} transition hover:opacity-80`} style={style}>{tag.label}</button>
     : <span className={cls} style={style}>{tag.label}</span>;
@@ -64,7 +64,7 @@ export function TagList({ tags, max = 2 }) {
 
 // Situação da aprovação do chefe: só aparece enquanto espera ou quando reprovou
 export function ApprovalBadge({ status }) {
-  if (status === "PENDING") return <span className={`${pill} bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300`} title="Aguardando aprovação"><ShieldQuestion size={10} /> Aguardando aprovação</span>;
-  if (status === "REJECTED") return <span className={`${pill} bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300`}><ShieldX size={10} /> Reprovada</span>;
+  if (status === "PENDING") return <span className={`${pill} bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300`} title="Aguardando aprovação"><ShieldQuestion size={12} /> Aguardando aprovação</span>;
+  if (status === "REJECTED") return <span className={`${pill} bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300`}><ShieldX size={12} /> Reprovada</span>;
   return null;
 }

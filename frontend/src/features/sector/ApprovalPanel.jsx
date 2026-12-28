@@ -58,8 +58,8 @@ export default function ApprovalPanel({ code, req, onChanged }) {
       </ol>
       {req.can.approve && (
         <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 dark:border-gray-700/60">
-          <button type="button" disabled={acting} onClick={() => { setError(""); setRejecting(true); }} className="btn-secondary px-4 py-2 text-sm text-red-600">Reprovar</button>
-          <button type="button" disabled={acting} onClick={() => decide("APPROVE")} className="btn-primary px-4 py-2 text-sm"><CheckCircle2 size={15} /> Aprovar</button>
+          <button type="button" disabled={acting} onClick={() => { setError(""); setRejecting(true); }} className="btn-secondary btn-md text-red-600">Reprovar</button>
+          <button type="button" disabled={acting} onClick={() => decide("APPROVE")} className="btn-primary btn-md"><CheckCircle2 size={16} /> Aprovar</button>
         </div>
       )}
       {rejecting && (

@@ -27,10 +27,10 @@ function TypeRow({ type: t, index, total, selected, onSelect, onMove }) {
           <span className={`block truncate text-sm font-semibold ${selected ? "text-brand-700 dark:text-brand-300" : "text-slate-800 dark:text-gray-100"}`}>{t.name}</span>
           <span className="flex items-center gap-2 text-xs text-slate-400 dark:text-gray-500">
             {n} campo{n === 1 ? "" : "s"}
-            {!t.active && <span className="rounded-full bg-slate-100 px-1.5 text-[10px] text-slate-500 dark:bg-gray-800 dark:text-gray-400">inativo</span>}
-            {(t.requiresRecipientAuth || t.requiresDeliveryTerm) && <ShieldCheck size={11} title="Tem aceite" />}
-            {t.calendarDateField && <CalendarDays size={11} title="Aparece no calendário" />}
-            {(t.releasesAssetOnLink || t.assetStatusOnConclude) && <Package size={11} title="Mexe nos ativos" />}
+            {!t.active && <span className="rounded-full bg-slate-100 px-1.5 text-micro text-slate-500 dark:bg-gray-800 dark:text-gray-400">inativo</span>}
+            {(t.requiresRecipientAuth || t.requiresDeliveryTerm) && <ShieldCheck size={12} title="Tem aceite" />}
+            {t.calendarDateField && <CalendarDays size={12} title="Aparece no calendário" />}
+            {(t.releasesAssetOnLink || t.assetStatusOnConclude) && <Package size={12} title="Mexe nos ativos" />}
           </span>
         </span>
       </button>
@@ -93,13 +93,13 @@ export default function OsTypesPage() {
             <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Tipos de OS</h1>
             <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">Cada tipo define os campos da OS, os aceites e o que acontece com os ativos</p>
           </div>
-          <button type="button" onClick={() => select("novo")} className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Novo tipo</button>
+          <button type="button" onClick={() => select("novo")} className="btn-primary btn-md"><Plus size={16} /> Novo tipo</button>
         </div>
 
         {loading ? (
           <div className="flex justify-center py-16"><Spinner className="h-8 w-8" /></div>
         ) : types.length === 0 && !creating ? (
-          <EmptyState icon={ClipboardList} title="Nenhum tipo cadastrado" description="Crie o primeiro tipo de Ordem de Serviço." action={<button type="button" onClick={() => select("novo")} className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Novo tipo</button>} />
+          <EmptyState icon={ClipboardList} title="Nenhum tipo cadastrado" description="Crie o primeiro tipo de Ordem de Serviço." action={<button type="button" onClick={() => select("novo")} className="btn-primary btn-md"><Plus size={16} /> Novo tipo</button>} />
         ) : (
           <div className="flex flex-col items-start gap-4 lg:flex-row">
             <nav aria-label="Tipos de OS" className="card w-full shrink-0 space-y-0.5 p-2 lg:sticky lg:top-4 lg:w-80">

@@ -13,7 +13,7 @@ export function SwitchDetails({ sw, hosts, onPick, onClose }) {
   return (
     <div className="space-y-5">
       <header className="flex items-center gap-3">
-        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white ${sw.status === "offline" ? "bg-slate-500" : "bg-teal-700"}`}><Router size={22} /></span>
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white ${sw.status === "offline" ? "bg-slate-500" : "bg-teal-700"}`}><Router size={20} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold text-slate-900 dark:text-gray-100">{sw.name}</h2>
           <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-gray-400">
@@ -34,19 +34,19 @@ export function SwitchDetails({ sw, hosts, onPick, onClose }) {
       </Block>
       {sw.webError && (
         <p className="flex gap-2 rounded-lg bg-red-50 p-3 text-xs text-red-700 dark:bg-red-900/20 dark:text-red-300">
-          <AlertTriangle size={15} className="shrink-0" />
+          <AlertTriangle size={16} className="shrink-0" />
           Leitura pelo site: {sw.webError}{sw.collectedAt ? " Mostrando a última tabela lida." : ""}
         </p>
       )}
       {!sw.collectedAt && !sw.webError && (
         <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-          <AlertTriangle size={15} className="shrink-0" />
+          <AlertTriangle size={16} className="shrink-0" />
           Ainda não há tabela MAC deste switch. Ligue nele o template "HUB - Switch MAC table by SNMP" (docs/zabbix) ou, se ele não a entrega por SNMP, cadastre o IP em Configurações › Sistema › Zabbix / AD › Switches pela web.
         </p>
       )}
       <Block title={`Computadores nas portas (${attached.length})`}>
         {attached.length ? (
-          <ul className="divide-y divide-slate-100 text-sm dark:divide-gray-800">
+          <ul className="divide-y divide-line-soft text-sm">
             {attached.map((h) => (
               <li key={h.id}>
                 <button type="button" onClick={() => onPick(h.id)}
@@ -55,8 +55,8 @@ export function SwitchDetails({ sw, hosts, onPick, onClose }) {
                   <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS[h.status].dot}`} />
                   <span className="min-w-0 flex-1 truncate font-medium text-slate-800 dark:text-gray-100">{h.hostname}</span>
                   {h.switchPort.lastSeenAt
-                    ? <span className="shrink-0 text-[11px] text-slate-400 dark:text-gray-500" title="Fora da tabela do switch agora (desligado): é a última porta em que foi visto">visto {fmt(h.switchPort.lastSeenAt)}</span>
-                    : h.switchPort.vlan != null && <span className="shrink-0 text-[11px] text-slate-400 dark:text-gray-500">VLAN {h.switchPort.vlan}</span>}
+                    ? <span className="shrink-0 text-micro text-slate-400 dark:text-gray-500" title="Fora da tabela do switch agora (desligado): é a última porta em que foi visto">visto {fmt(h.switchPort.lastSeenAt)}</span>
+                    : h.switchPort.vlan != null && <span className="shrink-0 text-micro text-slate-400 dark:text-gray-500">VLAN {h.switchPort.vlan}</span>}
                 </button>
               </li>
             ))}
@@ -80,8 +80,8 @@ export function SwitchList({ switches, hosts, error, onSelect }) {
         {switches.map((s) => (
           <li key={s.id}>
             <button type="button" onClick={() => onSelect(s.id)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 py-1 pl-1.5 pr-2.5 text-xs text-slate-700 ring-1 ring-inset ring-slate-200 transition hover:bg-slate-100 dark:bg-gray-800/60 dark:text-gray-200 dark:ring-gray-700 dark:hover:bg-gray-800">
-              <Router size={13} className={s.status === "offline" ? "text-slate-400" : "text-teal-600 dark:text-teal-400"} />
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 py-1 pl-1.5 pr-2.5 text-xs text-slate-700 ring-1 ring-inset ring-line transition hover:bg-slate-100 dark:bg-gray-800/60 dark:text-gray-200 dark:hover:bg-gray-800">
+              <Router size={14} className={s.status === "offline" ? "text-slate-400" : "text-teal-600 dark:text-teal-400"} />
               {s.name}
               <span className="tabular-nums text-slate-400 dark:text-gray-500">{s.collectedAt ? s.hosts : "sem tabela"}</span>
             </button>
@@ -89,7 +89,7 @@ export function SwitchList({ switches, hosts, error, onSelect }) {
         ))}
       </ul>
       {switches.length > 0 && unlocated > 0 && (
-        <p className="mt-2 text-[11px] text-slate-400 dark:text-gray-500">
+        <p className="mt-2 text-micro text-slate-400 dark:text-gray-500">
           {unlocated} computador{unlocated > 1 ? "es" : ""} sem switch achado (sem o MAC no Zabbix ou ligado num switch que o Zabbix não lê): ficam no grupo do setor.
         </p>
       )}

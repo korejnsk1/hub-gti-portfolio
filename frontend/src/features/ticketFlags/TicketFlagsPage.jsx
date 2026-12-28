@@ -40,7 +40,7 @@ function FlagForm({ initial = EMPTY, submitLabel, busy, placeholder, hint, onSub
   const [form, setForm] = useState({ ...EMPTY, ...initial, description: initial.description ?? "" });
   return (
     <form
-      className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-gray-700 dark:bg-gray-800/40"
+      className="space-y-3 rounded-xl border border-line bg-slate-50/60 p-4 dark:bg-gray-800/40"
       onSubmit={(e) => { e.preventDefault(); onSubmit({ label: form.label.trim(), color: form.color, description: form.description.trim() || null }); }}
     >
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
@@ -62,8 +62,8 @@ function FlagForm({ initial = EMPTY, submitLabel, busy, placeholder, hint, onSub
           {form.label.trim() || "Prévia"}
         </span>
         <div className="flex gap-2">
-          <button type="button" onClick={onCancel} className="btn-secondary px-3 py-1.5 text-sm">Cancelar</button>
-          <button type="submit" disabled={busy || form.label.trim().length < 2} className="btn-primary px-3 py-1.5 text-sm">{busy ? <Spinner className="h-4 w-4 !text-white" /> : <Save size={14} />} {submitLabel}</button>
+          <button type="button" onClick={onCancel} className="btn-secondary btn-sm text-sm">Cancelar</button>
+          <button type="submit" disabled={busy || form.label.trim().length < 2} className="btn-primary btn-sm text-sm">{busy ? <Spinner className="h-4 w-4 !text-white" /> : <Save size={14} />} {submitLabel}</button>
         </div>
       </div>
     </form>
@@ -132,7 +132,7 @@ export default function TicketFlagsPage() {
             <h1 className="text-lg font-semibold text-slate-900 dark:text-gray-100">Flags</h1>
             <p className="mt-0.5 text-sm text-slate-500 dark:text-gray-400">{kind.intro}</p>
           </div>
-          {!creating && <button type="button" onClick={() => { setCreating(true); setEditing(null); }} className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Nova flag</button>}
+          {!creating && <button type="button" onClick={() => { setCreating(true); setEditing(null); }} className="btn-primary btn-md"><Plus size={16} /> Nova flag</button>}
         </div>
 
         <Segmented
@@ -151,7 +151,7 @@ export default function TicketFlagsPage() {
         {tab === "tickets" && (
           <section aria-label="Flags padrão" className="space-y-1.5">
             <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-gray-400">Padrão do sistema</h2>
-            <ul className="card divide-y divide-slate-100 overflow-hidden dark:divide-gray-700/60">
+            <ul className="card divide-y divide-line-soft overflow-hidden">
               {BUILT_IN_FLAGS.map((f) => (
                 <li key={f.key} className="flex items-center gap-3 px-4 py-3">
                   <Dot color={f.color} hollow={f.none} />
@@ -159,7 +159,7 @@ export default function TicketFlagsPage() {
                     <p className="text-sm font-medium text-slate-800 dark:text-gray-100">{f.label}</p>
                     <p className="truncate text-xs text-slate-500 dark:text-gray-400">{f.description}</p>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 dark:text-gray-500" title="Faz parte do sistema e não pode ser alterada"><Lock size={11} /> fixa</span>
+                  <span className="inline-flex items-center gap-1 text-micro text-slate-400 dark:text-gray-500" title="Faz parte do sistema e não pode ser alterada"><Lock size={12} /> fixa</span>
                 </li>
               ))}
             </ul>
@@ -173,7 +173,7 @@ export default function TicketFlagsPage() {
           ) : flags.length === 0 ? (
             <EmptyState icon={Flag} title={kind.emptyTitle} description={kind.empty} />
           ) : (
-            <ul className="card motion-fade divide-y divide-slate-100 overflow-hidden dark:divide-gray-700/60">
+            <ul className="card motion-fade divide-y divide-line-soft overflow-hidden">
               {flags.map((f, i) => (
                 <li key={f.id} data-flag={f.label} className={f.active ? "" : "bg-slate-50/60 dark:bg-gray-800/30"}>
                   {editing === f.id ? (
@@ -187,7 +187,7 @@ export default function TicketFlagsPage() {
                       <div className="min-w-0 flex-1">
                         <p className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-gray-100">
                           {f.label}
-                          {!f.active && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-medium text-slate-500 dark:bg-gray-800 dark:text-gray-400">Desativada</span>}
+                          {!f.active && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-500 dark:bg-gray-800 dark:text-gray-400">Desativada</span>}
                         </p>
                         <p className="truncate text-xs text-slate-500 dark:text-gray-400">{f.description || "Sem descrição"} · {kind.usage(f)}</p>
                       </div>

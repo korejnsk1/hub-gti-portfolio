@@ -78,9 +78,9 @@ export default function OsPeek({ id }) {
 
   const actions = os && !finished && (
     iAmIn ? (
-      <button type="button" disabled={action.busy} onClick={leave} className="btn-secondary px-3 py-1.5 text-xs"><LogOut size={14} /> Sair da OS</button>
+      <button type="button" disabled={action.busy} onClick={leave} className="btn-secondary btn-sm"><LogOut size={14} /> Sair da OS</button>
     ) : (
-      <button type="button" disabled={action.busy} onClick={join} className="btn-primary px-3 py-1.5 text-xs"><UserCheck size={14} /> Assumir</button>
+      <button type="button" disabled={action.busy} onClick={join} className="btn-primary btn-sm"><UserCheck size={14} /> Assumir</button>
     )
   );
 
@@ -108,14 +108,14 @@ export default function OsPeek({ id }) {
 
           {blockers.length > 0 && (
             <p className="flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-              <Hourglass size={13} className="shrink-0" /> {blockers.map((b) => b.label).join(" · ")}
+              <Hourglass size={14} className="shrink-0" /> {blockers.map((b) => b.label).join(" · ")}
             </p>
           )}
 
           {(heading.place || heading.start || prazo) && (
             <PeekSection title="Quando e onde">
-              {heading.place && <p className="flex items-start gap-1.5 text-sm text-slate-700 dark:text-gray-200"><MapPin size={13} className="mt-0.5 shrink-0 text-slate-400" /> {heading.place}</p>}
-              {heading.start && <p className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-gray-200"><CalendarClock size={13} className="shrink-0 text-slate-400" /> Início {heading.start}</p>}
+              {heading.place && <p className="flex items-start gap-1.5 text-sm text-slate-700 dark:text-gray-200"><MapPin size={14} className="mt-0.5 shrink-0 text-slate-400" /> {heading.place}</p>}
+              {heading.start && <p className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-gray-200"><CalendarClock size={14} className="shrink-0 text-slate-400" /> Início {heading.start}</p>}
               {prazo && <p className={`text-sm ${overdue ? "font-medium text-red-600 dark:text-red-400" : "text-slate-700 dark:text-gray-200"}`}>Prazo {fmtDate(prazo)}{overdue && " · vencido"}</p>}
             </PeekSection>
           )}
@@ -130,11 +130,11 @@ export default function OsPeek({ id }) {
             ) : <p className="text-sm text-slate-400 dark:text-gray-500">Nenhum técnico atribuído</p>}
             {!finished && (
               <div className="flex gap-2 pt-1">
-                <select className="field-input flex-1 py-1.5 text-sm" value={addId} onFocus={openAdd} onChange={(e) => setAddId(e.target.value)} aria-label="Adicionar técnico">
+                <select className="field-input field-sm flex-1 text-sm" value={addId} onFocus={openAdd} onChange={(e) => setAddId(e.target.value)} aria-label="Adicionar técnico">
                   <option value="">Adicionar técnico…</option>
                   {(technicians ?? []).filter((x) => !os.tecnicos?.some((t) => t.id === x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select>
-                <button type="button" disabled={!addId || action.busy} onClick={add} className="btn-secondary px-3 py-1.5 text-xs">Adicionar</button>
+                <button type="button" disabled={!addId || action.busy} onClick={add} className="btn-secondary btn-sm">Adicionar</button>
               </div>
             )}
           </PeekSection>

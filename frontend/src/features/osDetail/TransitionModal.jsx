@@ -101,7 +101,7 @@ export default function TransitionModal({ toStatus, onConfirm, onClose, initialP
                 <label className="field-label">Foto da entrega do equipamento *</label>
                 {deliveryPhoto ? (
                   <div className="relative inline-block">
-                    <img src={deliveryPhoto} alt="Foto da entrega" className="max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-contain" />
+                    <img src={deliveryPhoto} alt="Foto da entrega" className="max-h-40 rounded-lg border border-line object-contain" />
                     <button
                       type="button"
                       onClick={() => setDeliveryPhoto("")}
@@ -112,8 +112,8 @@ export default function TransitionModal({ toStatus, onConfirm, onClose, initialP
                     </button>
                   </div>
                 ) : (
-                  <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
-                    <ImageIcon size={18} />
+                  <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-line py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
+                    <ImageIcon size={20} />
                     <span className="text-xs">Selecionar foto do equipamento entregue</span>
                     <input type="file" accept="image/*" className="sr-only" onChange={(e) => handlePhotoFile(e, setDeliveryPhoto)} />
                   </label>
@@ -137,7 +137,7 @@ export default function TransitionModal({ toStatus, onConfirm, onClose, initialP
         {err && <p className="text-sm text-red-600 dark:text-red-400">{err}</p>}
 
         <div className="flex gap-2 justify-end">
-          <button onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+          <button onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
           <button
             onClick={confirm} disabled={saving}
             className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${cfg?.cls}`}

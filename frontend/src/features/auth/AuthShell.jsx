@@ -34,7 +34,7 @@ export default function AuthShell({ title, subtitle, children, wide = false, foo
       {notice && (
         <div role="status" className="relative z-10 border-b border-amber-200 bg-amber-50 px-4 py-2.5 dark:border-amber-700/50 dark:bg-amber-900/20">
           <p className="mx-auto flex max-w-3xl items-start justify-center gap-2 text-center text-sm text-amber-800 dark:text-amber-300">
-            <AlertTriangle size={15} className="mt-0.5 shrink-0" /> <span>{notice}</span>
+            <AlertTriangle size={16} className="mt-0.5 shrink-0" /> <span>{notice}</span>
           </p>
         </div>
       )}
@@ -66,7 +66,7 @@ export default function AuthShell({ title, subtitle, children, wide = false, foo
 
       <div className="relative flex items-center justify-center gap-3 px-4 pb-5">
         <img src="/logo-governo-am.png" alt="" className="h-8 rounded-md bg-white px-1.5 py-0.5 object-contain shadow-card" />
-        <p className="text-[11px] leading-snug text-slate-500 dark:text-gray-400">
+        <p className="text-micro leading-snug text-slate-500 dark:text-gray-400">
           Secretaria de Estado (órgão de exemplo)
         </p>
       </div>

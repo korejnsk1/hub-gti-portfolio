@@ -13,7 +13,7 @@ const INLINE_MAX = 5;
 
 function UnreadBadge({ count }) {
   if (!count) return null;
-  return <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-semibold leading-4 text-white">{count > 9 ? "9+" : count}</span>;
+  return <span className="rounded-full bg-red-500 px-1.5 text-micro font-semibold leading-4 text-white">{count > 9 ? "9+" : count}</span>;
 }
 
 function PinTab({ pin, isOpen, unread, onToggle, onUnpin }) {
@@ -31,7 +31,7 @@ function PinTab({ pin, isOpen, unread, onToggle, onUnpin }) {
         aria-label={`Desafixar ${pin.ticketNumber}`}
         className="absolute right-0.5 top-0.5 hidden rounded-md bg-white p-0.5 text-slate-400 shadow-sm hover:text-slate-700 group-hover:block dark:bg-gray-800 dark:hover:text-gray-100"
       >
-        <X size={11} />
+        <X size={12} />
       </button>
     </div>
   );
@@ -67,7 +67,7 @@ export default function ChatDock() {
       ) : (
         <div className="pointer-events-auto w-64 overflow-hidden rounded-t-xl border border-b-0 border-slate-300 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-900">
           {trayOpen && (
-            <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto border-b border-slate-100 dark:divide-gray-800 dark:border-gray-800">
+            <ul className="max-h-72 divide-y divide-line-soft overflow-y-auto border-b border-line-soft">
               {pinned.map((p) => {
                 const isOpen = openIds.includes(p.id);
                 return (
@@ -76,12 +76,12 @@ export default function ChatDock() {
                       <Avatar name={p.requesterName} size="md" />
                       <span className="min-w-0 flex-1">
                         <span className={`block truncate text-sm ${unread[p.id] ? "font-semibold text-slate-900 dark:text-gray-50" : "text-slate-700 dark:text-gray-200"}`}>{p.requesterName}</span>
-                        <span className="block truncate font-mono text-[10px] text-slate-400 dark:text-gray-500">{p.ticketNumber} · {p.label}</span>
+                        <span className="block truncate font-mono text-micro text-slate-400 dark:text-gray-500">{p.ticketNumber} · {p.label}</span>
                       </span>
                       <UnreadBadge count={unread[p.id]} />
                     </button>
-                    <button type="button" onClick={() => dock.unpin(p.id)} title="Desafixar" aria-label={`Desafixar ${p.ticketNumber}`} className="rounded-md p-1 text-slate-300 opacity-0 transition hover:bg-slate-100 hover:text-slate-600 group-hover:opacity-100 focus:opacity-100 dark:hover:bg-gray-700">
-                      <X size={13} />
+                    <button type="button" onClick={() => dock.unpin(p.id)} title="Desafixar" aria-label={`Desafixar ${p.ticketNumber}`} className="rounded-lg p-1.5 text-slate-300 opacity-0 transition hover:bg-slate-100 hover:text-slate-600 group-hover:opacity-100 focus:opacity-100 dark:hover:bg-gray-700">
+                      <X size={14} />
                     </button>
                   </li>
                 );

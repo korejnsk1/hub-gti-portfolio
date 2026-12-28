@@ -35,10 +35,10 @@ export default function TrackHero({ ticket: t, canRate, onRate }) {
           {t.priority && (
             <span className="inline-flex items-center gap-1"><PriorityIcon priority={t.priority} size={12} /> {PRIORITY_LABEL[t.priority] ?? t.priority}</span>
           )}
-          {active && <span className="inline-flex items-center gap-1"><Clock size={11} /> Aberto há {formatTicketOpenElapsed(t, serverNow())}</span>}
+          {active && <span className="inline-flex items-center gap-1"><Clock size={12} /> Aberto há {formatTicketOpenElapsed(t, serverNow())}</span>}
           {/* Só quando a GTI liga a previsão (Configurações › SLA); passada a data, não promete mais nada */}
           {active && t.expectedBy && new Date(t.expectedBy).getTime() > serverNow() && (
-            <span className="inline-flex items-center gap-1"><CalendarClock size={11} /> Previsão: até {deadlineLabel(t.expectedBy, serverNow())}</span>
+            <span className="inline-flex items-center gap-1"><CalendarClock size={12} /> Previsão: até {deadlineLabel(t.expectedBy, serverNow())}</span>
           )}
         </div>
         {/* key = título: a frase troca com um leve "subir e aparecer" quando o estado muda */}
@@ -52,17 +52,17 @@ export default function TrackHero({ ticket: t, canRate, onRate }) {
         <div className="flex items-center gap-3">
           <Avatar name={t.technician} src={t.technicianPhotoUrl} size="xl" zoomable title={t.technician || "Aguardando um técnico"} />
           <div className="min-w-0">
-            <p className="text-[11px] text-slate-400 dark:text-gray-500">Técnico responsável</p>
+            <p className="text-micro text-slate-400 dark:text-gray-500">Técnico responsável</p>
             <p className="truncate text-sm font-medium text-slate-800 dark:text-gray-100">{t.technician || "Aguardando atribuição"}</p>
           </div>
         </div>
         {t.unit && (
           <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-gray-300">
-            <MapPin size={13} className="text-slate-400" /> {t.unit}
+            <MapPin size={14} className="text-slate-400" /> {t.unit}
           </div>
         )}
         {canRate && (
-          <button type="button" onClick={onRate} className="btn-primary ml-auto px-4 py-2 text-sm"><Star size={15} /> Avaliar atendimento</button>
+          <button type="button" onClick={onRate} className="btn-primary btn-md ml-auto"><Star size={16} /> Avaliar atendimento</button>
         )}
       </div>
 

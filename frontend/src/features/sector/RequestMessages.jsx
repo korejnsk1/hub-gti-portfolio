@@ -32,7 +32,7 @@ export function Attachments({ code, id, files, mine, plain, onOpen }) {
       {docs.map((f) => (
         <a
           key={f.id} href={fileUrl(code, id, f.id)} target="_blank" rel="noopener noreferrer" download={f.originalName}
-          className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs transition ${mine ? "bg-white/15 hover:bg-white/25" : plain ? "bg-slate-50 ring-1 ring-inset ring-slate-200 hover:bg-slate-100 dark:bg-gray-800/60 dark:ring-gray-700 dark:hover:bg-gray-800" : "bg-white hover:bg-slate-50 dark:bg-gray-900/60 dark:hover:bg-gray-900"}`}
+          className={`flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs transition ${mine ? "bg-white/15 hover:bg-white/25" : plain ? "bg-slate-50 ring-1 ring-inset ring-line hover:bg-slate-100 dark:bg-gray-800/60 dark:hover:bg-gray-800" : "bg-white hover:bg-slate-50 dark:bg-gray-900/60 dark:hover:bg-gray-900"}`}
         >
           <FileText size={16} className="shrink-0 opacity-70" />
           <span className="min-w-0 flex-1">
@@ -91,7 +91,7 @@ export function Composer({ onSend, placeholder = "Escreva uma mensagem…", send
         <ul aria-label="Anexos a enviar" className="flex flex-wrap gap-1.5">
           {files.map((f, i) => (
             <li key={`${f.name}-${f.size}`} className="inline-flex max-w-[16rem] items-center gap-1.5 rounded-full bg-slate-100 py-1 pl-2.5 pr-1 text-xs text-slate-700 dark:bg-gray-800 dark:text-gray-200">
-              <Paperclip size={11} className="shrink-0 text-slate-400" />
+              <Paperclip size={12} className="shrink-0 text-slate-400" />
               <span className="truncate">{f.name}</span>
               <button type="button" onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={`Remover ${f.name}`} className="rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-500 dark:hover:bg-gray-700"><X size={12} /></button>
             </li>
@@ -100,10 +100,10 @@ export function Composer({ onSend, placeholder = "Escreva uma mensagem…", send
       )}
       {error && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</p>}
       <div className="flex items-end gap-2">
-        <button type="button" onClick={() => picker.current?.click()} disabled={sending} aria-label="Anexar imagens ou documentos" title="Anexar imagens ou documentos (até 10)" className="btn-secondary !px-2.5"><Paperclip size={15} /></button>
+        <button type="button" onClick={() => picker.current?.click()} disabled={sending} aria-label="Anexar imagens ou documentos" title="Anexar imagens ou documentos (até 10)" className="btn-secondary !px-2.5"><Paperclip size={16} /></button>
         <input ref={picker} type="file" multiple accept={fileAccept("files")} className="hidden" aria-label={pickLabel} onChange={(e) => { addFiles([...e.target.files]); e.target.value = ""; }} />
         <textarea className="field-input min-h-[2.75rem] flex-1 resize-none text-sm" rows={2} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} />
-        <button className="btn-primary" disabled={sending || (!text.trim() && files.length === 0)} aria-label={sendLabel}>{sending ? <Spinner className="h-4 w-4 !text-white" /> : <Send size={15} />}</button>
+        <button className="btn-primary" disabled={sending || (!text.trim() && files.length === 0)} aria-label={sendLabel}>{sending ? <Spinner className="h-4 w-4 !text-white" /> : <Send size={16} />}</button>
       </div>
     </form>
   );
@@ -144,7 +144,7 @@ export default function RequestMessages({ code, id, canWrite, myId, statusKey, o
             <div key={m.id} className={`flex gap-2 ${mine ? "flex-row-reverse" : ""}`}>
               <Avatar name={m.author?.name} userId={m.author?.id} src={m.author?.photoUrl} size="lg" zoomable />
               <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${mine ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-800 dark:bg-gray-800 dark:text-gray-100"}`}>
-                <div className={`mb-0.5 text-[11px] ${mine ? "text-white/70" : "text-slate-400"}`}>{m.author?.name ?? "—"} · {fmtDateTime(m.createdAt)}</div>
+                <div className={`mb-0.5 text-micro ${mine ? "text-white/70" : "text-slate-400"}`}>{m.author?.name ?? "—"} · {fmtDateTime(m.createdAt)}</div>
                 {m.content && <div className="whitespace-pre-wrap break-words"><Linkify text={m.content} /></div>}
                 {m.files?.length > 0 && <Attachments code={code} id={id} files={m.files} mine={mine} onOpen={onOpen} />}
               </div>

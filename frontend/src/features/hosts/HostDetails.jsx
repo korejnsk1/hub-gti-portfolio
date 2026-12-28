@@ -22,7 +22,7 @@ const initials = (name) => name.split(/[\s.]+/).filter(Boolean).slice(0, 2).map(
 export function StatusPill({ status }) {
   const s = STATUS[status];
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${s.pill} ${s.text}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-micro font-medium ring-1 ring-inset ${s.pill} ${s.text}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} /> {s.label}
     </span>
   );
@@ -33,7 +33,7 @@ export function Row({ icon: Icon, label, children, mono }) {
     <div className="flex items-start gap-2.5 text-sm">
       <Icon size={14} className="mt-0.5 shrink-0 text-slate-400 dark:text-gray-500" />
       <span className="w-24 shrink-0 text-slate-500 dark:text-gray-400">{label}</span>
-      <span className={`min-w-0 flex-1 break-words text-slate-800 dark:text-gray-100 ${mono ? "font-mono text-[13px]" : ""}`}>{children ?? "—"}</span>
+      <span className={`min-w-0 flex-1 break-words text-slate-800 dark:text-gray-100 ${mono ? "font-mono text-xs" : ""}`}>{children ?? "—"}</span>
     </div>
   );
 }
@@ -42,7 +42,7 @@ export function Block({ title, children, action }) {
   return (
     <section className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">{title}</h3>
+        <h3 className="text-micro font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">{title}</h3>
         {action}
       </div>
       {children}
@@ -68,7 +68,7 @@ function MaintenanceBox({ os }) {
     <div className="space-y-1.5 rounded-xl bg-red-50 p-3 text-xs text-red-900 ring-1 ring-inset ring-red-200 dark:bg-red-900/20 dark:text-red-200 dark:ring-red-900">
       <div className="flex items-center gap-2 text-sm font-semibold">
         <MaintenanceBadge size={16} /> Em manutenção
-        <span className="ml-auto rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-medium dark:bg-black/20">{OS_STATUS_LABEL[os.status]}</span>
+        <span className="ml-auto rounded-full bg-white/70 px-2 py-0.5 text-micro font-medium dark:bg-black/20">{OS_STATUS_LABEL[os.status]}</span>
       </div>
       <p><span className="font-mono">OS {os.number}</span> · {os.tipo}</p>
       <p>{os.reason}</p>
@@ -87,13 +87,13 @@ function InfoTab({ host, signals, groups, people, onGroup, onOpenUser, onShowZab
       {signals.open.length > 0 && (
         <button type="button" onClick={onShowZabbix}
           className="flex w-full items-center gap-2 rounded-xl bg-amber-50 p-3 text-left text-xs text-amber-900 ring-1 ring-inset ring-amber-200 transition hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-200 dark:ring-amber-800 dark:hover:bg-amber-900/30">
-          <SecurityBadge size={18} />
+          <SecurityBadge size={20} />
           <span className="flex-1"><span className="font-semibold">{signals.open.length} aviso{signals.open.length > 1 ? "s" : ""} de segurança aberto{signals.open.length > 1 ? "s" : ""}</span> no Zabbix · pior: {SEVERITY[signals.worst].label}</span>
           <span className="font-medium underline-offset-2 hover:underline">Ver</span>
         </button>
       )}
       {host.alert && (
-        <div className="flex gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-gray-800/60 dark:text-gray-300 dark:ring-gray-700">
+        <div className="flex gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-700 ring-1 ring-inset ring-line dark:bg-gray-800/60 dark:text-gray-300">
           <AlertTriangle size={14} className="mt-px shrink-0 text-amber-500" /> {host.alert}
         </div>
       )}
@@ -101,7 +101,7 @@ function InfoTab({ host, signals, groups, people, onGroup, onOpenUser, onShowZab
       <Block title="Grupo no mapa">
         <div className="flex items-center gap-2">
           {current && <GroupDot color={current.color} size={12} />}
-          <select className="field-input py-1.5 text-sm" value={current?.id ?? ""} onChange={(e) => onGroup(e.target.value || null)} aria-label="Grupo do computador">
+          <select className="field-input field-sm text-sm" value={current?.id ?? ""} onChange={(e) => onGroup(e.target.value || null)} aria-label="Grupo do computador">
             <option value="">Sem grupo</option>
             {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
@@ -157,12 +157,12 @@ function InfoTab({ host, signals, groups, people, onGroup, onOpenUser, onShowZab
               const AIcon = ACCESSORY_ICON[a.type] ?? Usb;
               return (
                 <li key={i} className="flex items-center gap-2.5 rounded-lg bg-slate-50 px-2.5 py-2 dark:bg-gray-800/60">
-                  <AIcon size={15} className="shrink-0 text-slate-500 dark:text-gray-400" />
+                  <AIcon size={16} className="shrink-0 text-slate-500 dark:text-gray-400" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-slate-800 dark:text-gray-100">{ACCESSORY_LABEL[a.type] ?? a.type}</span>
                     <span className="block truncate text-xs text-slate-500 dark:text-gray-400">{a.model}</span>
                   </span>
-                  <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-[10.5px] text-slate-500 ring-1 ring-slate-200 dark:bg-gray-900 dark:text-gray-400 dark:ring-gray-700">{a.connection}</span>
+                  <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-micro text-slate-500 ring-1 ring-line dark:bg-gray-900 dark:text-gray-400">{a.connection}</span>
                 </li>
               );
             })}
@@ -179,8 +179,8 @@ export function ProfileButton({ person, onOpenUser }) {
   if (person?.id == null) return null;
   return (
     <button type="button" onClick={() => onOpenUser(person.id)} title={`Abrir o perfil de ${person.name} no HUB GTI`}
-      className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-md bg-brand-50 px-1.5 py-0.5 align-middle text-[11px] font-medium text-brand-700 ring-1 ring-inset ring-brand-200 transition hover:bg-brand-100 dark:bg-brand-900/30 dark:text-brand-300 dark:ring-brand-800 dark:hover:bg-brand-900/50">
-      <UserRound size={11} /> Ver perfil
+      className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-md bg-brand-50 px-1.5 py-0.5 align-middle text-micro font-medium text-brand-700 ring-1 ring-inset ring-brand-200 transition hover:bg-brand-100 dark:bg-brand-900/30 dark:text-brand-300 dark:ring-brand-800 dark:hover:bg-brand-900/50">
+      <UserRound size={12} /> Ver perfil
     </button>
   );
 }
@@ -205,7 +205,7 @@ function AccessTab({ host, people, onOpenUser }) {
       <Block title="Conectado agora">
         {host.user ? (
           <div className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5">
-            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[11px] font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
+            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-micro font-semibold text-brand-700 dark:bg-brand-900/40 dark:text-brand-300">
               {match ? initials(match.name) : <User size={14} />}
             </span>
             <span className="min-w-0 flex-1 text-sm">
@@ -227,8 +227,8 @@ function AccessTab({ host, people, onOpenUser }) {
           <p className="text-sm text-slate-500 dark:text-gray-400">Ninguém conectado no console (ou o Zabbix não informou).</p>
         )}
       </Block>
-      <p className="flex gap-1.5 rounded-lg bg-slate-50 px-2.5 py-2 text-[11px] text-slate-500 dark:bg-gray-800/60 dark:text-gray-400">
-        <Info size={13} className="mt-px shrink-0" />
+      <p className="flex gap-1.5 rounded-lg bg-slate-50 px-2.5 py-2 text-micro text-slate-500 dark:bg-gray-800/60 dark:text-gray-400">
+        <Info size={14} className="mt-px shrink-0" />
         O histórico de acessos ainda não é coletado. Ele depende dos eventos de logon do Windows (4624/4625) chegarem ao Zabbix.
       </p>
     </div>
@@ -240,11 +240,11 @@ function MitreLink({ id, name, kind }) {
   return (
     <a href={url} target="_blank" rel="noopener noreferrer"
       title={`Abrir ${id} no MITRE ATT&CK (nova aba)`}
-      className="inline-flex max-w-full items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700 transition hover:bg-slate-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">
+      className="inline-flex max-w-full items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-micro text-slate-700 transition hover:bg-slate-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">
       <span className="shrink-0 text-slate-400 dark:text-gray-500">{kind}</span>
       <span className="shrink-0 font-mono font-semibold">{id}</span>
       <span className="truncate">{name}</span>
-      <ExternalLink size={11} className="shrink-0 text-slate-400" />
+      <ExternalLink size={12} className="shrink-0 text-slate-400" />
     </a>
   );
 }
@@ -277,7 +277,7 @@ function ProblemsTab({ signals, onSeen }) {
   if (!signals.problems.length) {
     return (
       <div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-slate-500 dark:text-gray-400">
-        <ShieldAlert size={22} className="text-emerald-500" />
+        <ShieldAlert size={20} className="text-emerald-500" />
         Nenhum problema aberto no Zabbix para este computador.
       </div>
     );
@@ -300,15 +300,15 @@ function ProblemsTab({ signals, onSeen }) {
           const sev = SEVERITY[a.severity] ?? SEVERITY[0];
           const fresh = unseenIds.has(a.eventId);
           return (
-            <li key={a.eventId} className={`space-y-2 rounded-xl border-l-4 bg-slate-50 p-3 dark:bg-gray-800/60 ${fresh ? "ring-2 ring-red-400/70" : ""}`} style={{ borderLeftColor: sev.color }}>
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="rounded px-1.5 py-0.5 font-semibold text-slate-900" style={{ backgroundColor: sev.color }}>{sev.label}</span>
-                {fresh && <span className="rounded bg-red-600 px-1.5 py-0.5 font-bold text-white">Novo</span>}
-                {!fresh && flaggedIds.has(a.eventId) && <span className="rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-700 dark:bg-red-900/40 dark:text-red-300">Com aviso</span>}
+            <li key={a.eventId} className={`space-y-2 rounded-xl border bg-slate-50 p-3 dark:bg-gray-800/60 ${fresh ? "ring-2 ring-red-400/70" : ""}`} style={{ borderColor: `${sev.color}80` }}>
+              <div className="flex flex-wrap items-center gap-1.5 text-micro">
+                <span className="rounded-md px-1.5 py-0.5 font-semibold text-slate-900" style={{ backgroundColor: sev.color }}>{sev.label}</span>
+                {fresh && <span className="rounded-md bg-red-600 px-1.5 py-0.5 font-bold text-white">Novo</span>}
+                {!fresh && flaggedIds.has(a.eventId) && <span className="rounded-md bg-red-100 px-1.5 py-0.5 font-medium text-red-700 dark:bg-red-900/40 dark:text-red-300">Com aviso</span>}
                 {a.scopes?.map((sc) => (
-                  <span key={sc} className="rounded bg-white px-1.5 py-0.5 text-slate-600 ring-1 ring-inset ring-slate-200 dark:bg-gray-900 dark:text-gray-300 dark:ring-gray-700">{SCOPE_LABEL[sc] ?? sc}</span>
+                  <span key={sc} className="rounded-md bg-white px-1.5 py-0.5 text-slate-600 ring-1 ring-inset ring-line dark:bg-gray-900 dark:text-gray-300">{SCOPE_LABEL[sc] ?? sc}</span>
                 ))}
-                {a.acknowledged && <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300" title="Alguém já reconheceu no Zabbix">Reconhecido</span>}
+                {a.acknowledged && <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300" title="Alguém já reconheceu no Zabbix">Reconhecido</span>}
                 <time dateTime={a.at} title={fmtShort(a.at)} className="ml-auto tabular-nums text-slate-400 dark:text-gray-500">{ageOf(a.at)}</time>
               </div>
               <p className="text-sm font-medium text-slate-800 dark:text-gray-100">{a.name}</p>
@@ -318,7 +318,7 @@ function ProblemsTab({ signals, onSeen }) {
                   {a.technique && <MitreLink kind="Técnica" id={a.technique.id} name={a.technique.name} />}
                 </div>
               )}
-              <p className="text-[11px] text-slate-400 dark:text-gray-500">Evento #{a.eventId} · desde {fmtShort(a.at)}</p>
+              <p className="text-micro text-slate-400 dark:text-gray-500">Evento #{a.eventId} · desde {fmtShort(a.at)}</p>
             </li>
           );
         })}
@@ -334,25 +334,25 @@ export default function HostDetails({ host, signals, groups, people, onGroup, on
   return (
     <div className="space-y-4">
       <header className="flex items-start gap-3">
-        <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-gray-200"><Icon size={22} /></span>
+        <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-gray-200"><Icon size={20} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold text-slate-900 dark:text-gray-100">{host.hostname}</h2>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
             <span className="font-mono text-xs text-slate-500 dark:text-gray-400">{host.ip}</span>
             <StatusPill status={host.status} />
             {signals.maintenance && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-red-50 py-0.5 pl-0.5 pr-2 text-[11px] font-medium text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-900/20 dark:text-red-300 dark:ring-red-900">
+              <span className="inline-flex items-center gap-1 rounded-full bg-red-50 py-0.5 pl-0.5 pr-2 text-micro font-medium text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-900/20 dark:text-red-300 dark:ring-red-900">
                 <MaintenanceBadge size={14} /> Manutenção
               </span>
             )}
             {signals.open.length > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 py-0.5 pl-1 pr-2 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:ring-amber-800">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 py-0.5 pl-1 pr-2 text-micro font-medium text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-900/20 dark:text-amber-300 dark:ring-amber-800">
                 <SecurityBadge size={14} /> Segurança
               </span>
             )}
             {signals.flagged?.length > 0 && (
               <button type="button" onClick={() => setTab("zabbix")}
-                className={`inline-flex items-center gap-1 rounded-full py-0.5 pl-1 pr-2 text-[11px] font-medium ring-1 ring-inset ${signals.blink ? "host-blink-dot bg-red-600 text-white ring-red-600" : "bg-red-50 text-red-700 ring-red-200 dark:bg-red-900/20 dark:text-red-300 dark:ring-red-900"}`}>
+                className={`inline-flex items-center gap-1 rounded-full py-0.5 pl-1 pr-2 text-micro font-medium ring-1 ring-inset ${signals.blink ? "host-blink-dot bg-red-600 text-white ring-red-600" : "bg-red-50 text-red-700 ring-red-200 dark:bg-red-900/20 dark:text-red-300 dark:ring-red-900"}`}>
                 <ProblemBadge size={14} count={signals.flagged.length} severity={signals.worstFlagged} />
                 {signals.blink ? "Problema novo" : `${signals.flagged.length} problema${signals.flagged.length > 1 ? "s" : ""}`}
               </button>

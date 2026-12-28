@@ -36,7 +36,7 @@ function BrandName({ festive }) {
   return (
     <span className="flex flex-col leading-tight">
       <span className="text-sm font-semibold text-slate-800 dark:text-gray-100">HUB <span className="text-slate-400 dark:text-gray-500 font-normal">GTI</span></span>
-      {festive && <span className="season-greeting text-[10.5px] font-medium">Boas festas</span>}
+      {festive && <span className="season-greeting text-micro font-medium">Boas festas</span>}
     </span>
   );
 }
@@ -78,7 +78,7 @@ const isActiveSearch = (loc, path, search) => loc.pathname === path && loc.searc
 // ── Item de nav reutilizável (desktop expandido/colapsado + drawer mobile) ────
 // Módulo ainda em rascunho: só quem o monta vê o atalho, com este selo
 function DraftTag({ active }) {
-  return <span className={`shrink-0 rounded-full px-1.5 py-px text-[9.5px] font-semibold uppercase tracking-wide ${active ? "bg-white/20 text-white" : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"}`}>Rascunho</span>;
+  return <span className={`shrink-0 rounded-full px-1.5 py-px text-micro font-semibold uppercase tracking-wide ${active ? "bg-white/20 text-white" : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"}`}>Rascunho</span>;
 }
 
 function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = "red", tag, onNavigate }) {
@@ -93,7 +93,7 @@ function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = 
           : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-white/10"
       }`}
     >
-      <Icon size={18} className="shrink-0" />
+      <Icon size={20} className="shrink-0" />
       {expanded && <span className="flex-1 truncate">{label}</span>}
       {tag && expanded && <DraftTag active={active} />}
       {expanded && <CountPill n={badge} color={badgeColor} />}
@@ -107,7 +107,7 @@ function NavItem({ to, active, expanded, icon: Icon, label, badge, badgeColor = 
 function CountPill({ n, color = "red" }) {
   if (!(n > 0)) return null;
   return (
-    <span className={`flex h-5 min-w-[1.25rem] items-center justify-center rounded-full text-white text-[10px] font-bold px-1 ${color === "amber" ? "bg-amber-500" : "bg-red-500 animate-pulse"}`}>
+    <span className={`flex h-5 min-w-[1.25rem] items-center justify-center rounded-full text-white text-micro font-bold px-1 ${color === "amber" ? "bg-amber-500" : "bg-red-500 animate-pulse"}`}>
       {n > 99 ? "99+" : n}
     </span>
   );
@@ -134,7 +134,7 @@ function SidebarNavContent({
   useEffect(() => { if (configActive) setConfigOpen(true); }, [configActive]);
 
   const subLinkCls = (active) =>
-    `flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition ${
+    `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition ${
       active
         ? "bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 font-medium"
         : "text-slate-600 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-gray-100"
@@ -158,13 +158,13 @@ function SidebarNavContent({
   };
 
   const groupLabel = (text, top) => expanded && (
-    <div className={`flex items-center gap-1.5 px-3 pb-1 ${top ? "pt-0.5" : "pt-0"} text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500`}>{text}</div>
+    <div className={`flex items-center gap-1.5 px-3 pb-1 ${top ? "pt-0.5" : "pt-0"} text-micro font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500`}>{text}</div>
   );
   const divider = <div className="my-2 border-t border-slate-200 dark:border-white/10" />;
   const collapsedRule = <div className="mx-1 my-2 border-t border-slate-200 dark:border-white/10" />;
   // Recolhido, o rótulo do grupo vira um traço para os grupos continuarem separados
   const section = (text, first) => expanded
-    ? <div className={`px-3 pb-1 ${first ? "pt-1" : "pt-4"} text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500`}>{text}</div>
+    ? <div className={`px-3 pb-1 ${first ? "pt-1" : "pt-4"} text-micro font-semibold uppercase tracking-wider text-slate-400 dark:text-gray-500`}>{text}</div>
     : !first && collapsedRule;
 
   // Quem é de um módulo (lotado nele ou da equipe) vê as telas dele no topo, como itens próprios, e
@@ -331,7 +331,7 @@ function SidebarNavContent({
                 : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-gray-400 dark:hover:text-gray-100 dark:hover:bg-white/10"
             }`}
           >
-            <Settings size={18} className="shrink-0" />
+            <Settings size={20} className="shrink-0" />
             {expanded && <span className="flex-1 text-left truncate">Configurações</span>}
             {expanded && <ChevronDown size={14} className={`shrink-0 transition-transform duration-200 ${configOpen ? "rotate-180" : ""}`} />}
           </button>
@@ -359,7 +359,7 @@ function SidebarSearch({ expanded, onOpenSearch }) {
         className={`w-full flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:border-white/10 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-gray-100 transition ${expanded ? "" : "justify-center"}`}>
         <Search size={16} className="shrink-0" />
         {expanded && <span className="flex-1 text-left">Buscar chamado</span>}
-        {expanded && <kbd className="text-[10px] text-slate-400 dark:text-gray-500 border border-slate-200 dark:border-white/10 rounded px-1.5 py-0.5 font-mono">Ctrl K</kbd>}
+        {expanded && <kbd className="text-micro text-slate-400 dark:text-gray-500 border border-slate-200 dark:border-white/10 rounded-md px-1.5 py-0.5 font-mono">Ctrl K</kbd>}
       </button>
     </div>
   );
@@ -382,7 +382,7 @@ function SidebarFooter({ expanded, onNavigate, isStaff, season, showCollapseTogg
         <Link to="/perfil" onClick={onNavigate} title={isStaff ? `Meu perfil · ${connection}` : "Meu perfil e configurações"}
           className={`group flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 hover:bg-slate-100 dark:hover:bg-white/10 transition ${expanded ? "" : "justify-center"}`}>
           <span className="relative shrink-0">
-            <UserCircle size={18} className="text-slate-500 dark:text-gray-400" />
+            <UserCircle size={20} className="text-slate-500 dark:text-gray-400" />
             {isStaff && (
               <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-navy dark:ring-gray-900 ${socketConnected ? "bg-emerald-500" : "bg-red-400"}`}>
                 <span className="sr-only">{connection}</span>
@@ -393,9 +393,9 @@ function SidebarFooter({ expanded, onNavigate, isStaff, season, showCollapseTogg
             <div className="leading-tight min-w-0 flex-1">
               <div className="flex items-center gap-1 text-sm font-medium text-slate-800 dark:text-gray-100">
                 <span className="truncate">{user?.name?.split(" ")[0]}</span>
-                {isAdmin && <Crown size={11} className="text-amber-500 shrink-0" />}
+                {isAdmin && <Crown size={12} className="text-amber-500 shrink-0" />}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-gray-400 truncate">
+              <div className="text-micro text-slate-500 dark:text-gray-400 truncate">
                 {user?.role === "SECTOR_STAFF" ? (user.sectorInfo?.name ?? user.sector) : (ROLE_LABEL[user?.role] || user?.role)}
               </div>
             </div>
@@ -551,7 +551,7 @@ export default function AppSidebar({ collapsed, onToggleCollapse }) {
         <div className="flex items-center justify-between gap-2 h-14 px-4 border-b border-slate-200 dark:border-white/10 shrink-0">
           <div className="flex items-center gap-2"><LogoMark /><BrandName festive={xmas} /></div>
           <button onClick={() => setMobileOpen(false)} aria-label="Fechar menu" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/10">
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 

@@ -61,7 +61,7 @@ export default function TicketCard({ ticket: t, unreadMsgCount = 0, onClearUnrea
         </span>
         <div className="min-w-0">
           <p className="line-clamp-2 text-sm leading-snug text-slate-800 dark:text-gray-100">{title}</p>
-          <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-gray-500">
+          <p className="mt-0.5 truncate text-micro text-slate-500 dark:text-gray-500">
             {t.requesterName}{t.department ? ` · ${t.department}` : ""}
           </p>
         </div>
@@ -85,12 +85,12 @@ export default function TicketCard({ ticket: t, unreadMsgCount = 0, onClearUnrea
         <div className="flex min-w-0 items-center gap-1.5">
           <ServiceDot status={t.status} />
           <PriorityIcon priority={t.priority} />
-          <span className="font-mono text-[11px] text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
+          <span className="font-mono text-micro text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
           {t.approvalStatus === "PENDING" && (
-            <span title="Aguardando aprovação do chefe" className="text-amber-500"><Clock size={11} /></span>
+            <span title="Aguardando aprovação do chefe" className="text-amber-500"><Clock size={12} /></span>
           )}
           {unreadMsgCount > 0 && (
-            <span className="inline-flex h-4 min-w-4 animate-pulse items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white">
+            <span className="inline-flex h-4 min-w-4 animate-pulse items-center justify-center rounded-full bg-red-500 px-1 text-micro font-bold leading-none text-white">
               {unreadMsgCount > 9 ? "9+" : unreadMsgCount}
             </span>
           )}

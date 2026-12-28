@@ -12,7 +12,7 @@ function Toggle({ checked, onChange, children }) {
       onClick={() => onChange(!checked)}
       className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 transition hover:bg-slate-100 dark:text-gray-200 dark:hover:bg-gray-700"
     >
-      <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded ${checked ? "bg-brand-600 text-white" : "border border-slate-300 dark:border-gray-600"}`}>
+      <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded ${checked ? "bg-brand-600 text-white" : "border border-line-strong"}`}>
         {checked && <Check size={12} strokeWidth={3} />}
       </span>
       {children}
@@ -28,9 +28,9 @@ export default function CalendarFilters({ cal, isFullStaff, technicians }) {
   return (
     <div className="-m-2 space-y-3">
       <div>
-        <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Mostrar</p>
+        <p className="px-2 pb-1 text-micro font-semibold uppercase tracking-wide text-slate-400 dark:text-gray-500">Mostrar</p>
         <Toggle checked={filters.showReminders} onChange={(v) => setFilters((f) => ({ ...f, showReminders: v }))}>
-          <Bell size={13} className="shrink-0 text-slate-400" /> Lembretes
+          <Bell size={14} className="shrink-0 text-slate-400" /> Lembretes
         </Toggle>
         {isFullStaff && legend.map((t) => (
           <Toggle key={t.id} checked={!filters.hiddenTypes.includes(t.id)} onChange={(v) => toggleType(t.id, v)}>
@@ -43,7 +43,7 @@ export default function CalendarFilters({ cal, isFullStaff, technicians }) {
       {isFullStaff && (
         <div className="px-2">
           <label className="field-label" htmlFor="cal-tech">Técnico da OS</label>
-          <select id="cal-tech" className="field-input py-1.5 text-sm" value={filters.techId} onChange={(e) => setFilters((f) => ({ ...f, techId: e.target.value }))}>
+          <select id="cal-tech" className="field-input field-sm text-sm" value={filters.techId} onChange={(e) => setFilters((f) => ({ ...f, techId: e.target.value }))}>
             <option value="">Todos</option>
             {technicians.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>

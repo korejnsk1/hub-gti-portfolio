@@ -104,7 +104,7 @@ const RATING_COL = {
   text: (m) => (m ? `${fmtRating(m.avgRating)} (n=${m.count})` : "—"),
   render: (m) => (m ? (
     <span className={m.count < MIN_RATINGS ? "opacity-50" : ""} title={m.count < MIN_RATINGS ? "Poucas avaliações para uma média confiável" : undefined}>
-      {fmtRating(m.avgRating)} <span className="text-[10px] text-slate-400 dark:text-gray-500">(n={m.count})</span>
+      {fmtRating(m.avgRating)} <span className="text-micro text-slate-400 dark:text-gray-500">(n={m.count})</span>
     </span>
   ) : "—"),
 };
@@ -126,7 +126,7 @@ function CompareKpi({ label, a, b, fmt, lowerIsBetter, neutral, mode, hint, mont
         <span style={{ color: COLOR_A }}>●</span> {fmtMonth(monthA)}: {fmt(a)}
         {hint && <span className="ml-1.5">· {hint}</span>}
       </div>
-      <div className="text-[10px] text-slate-300 dark:text-gray-600 mt-0.5"><span style={{ color: COLOR_B }}>●</span> {fmtMonth(monthB)} em destaque</div>
+      <div className="text-micro text-slate-300 dark:text-gray-600 mt-0.5"><span style={{ color: COLOR_B }}>●</span> {fmtMonth(monthB)} em destaque</div>
     </div>
   );
 }
@@ -147,12 +147,12 @@ function CompareTable({ title, hint, rows, columns, labelHeader, months, onRowCl
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-[11px] uppercase tracking-wide text-slate-400 dark:text-gray-500">
+              <tr className="text-micro uppercase tracking-wide text-slate-400 dark:text-gray-500">
                 <th rowSpan={2} className="text-left font-medium pb-1 pr-2 w-6 align-bottom">#</th>
                 <th rowSpan={2} className="text-left font-medium pb-1 pr-3 align-bottom">{labelHeader}</th>
-                {columns.map((c) => <th key={c.label} colSpan={3} className="text-center font-medium pb-0.5 border-l border-slate-100 dark:border-gray-800">{c.label}</th>)}
+                {columns.map((c) => <th key={c.label} colSpan={3} className="text-center font-medium pb-0.5 border-l border-line-soft">{c.label}</th>)}
               </tr>
-              <tr className="text-[10px] text-slate-400 dark:text-gray-500 border-b border-slate-100 dark:border-gray-800">
+              <tr className="text-micro text-slate-400 dark:text-gray-500 border-b border-line-soft">
                 {columns.map((c) => (
                   <FragmentHeads key={c.label} monthA={months.a} monthB={months.b} />
                 ))}
@@ -168,7 +168,7 @@ function CompareTable({ title, hint, rows, columns, labelHeader, months, onRowCl
                   <td className="py-1.5 pr-2 text-xs text-slate-400 dark:text-gray-500">{i + 1}</td>
                   <td className="py-1.5 pr-3 text-slate-700 dark:text-gray-200">
                     <div className="truncate max-w-[260px]" title={row.label}>{row.label}</div>
-                    {row.category && <div className="text-[10px] text-slate-400 dark:text-gray-500 truncate max-w-[260px]">{row.category}</div>}
+                    {row.category && <div className="text-micro text-slate-400 dark:text-gray-500 truncate max-w-[260px]">{row.category}</div>}
                   </td>
                   {columns.map((c) => {
                     const delta = computeDelta(c.value(row.a), c.value(row.b), c.mode);
@@ -194,7 +194,7 @@ function CompareTable({ title, hint, rows, columns, labelHeader, months, onRowCl
           {showAll ? "Mostrar menos" : `Ver todos (${rows.length})`}
         </button>
       )}
-      {clickable && rows.length > 0 && <p className="mt-2 text-[10px] text-slate-300 dark:text-gray-600">Clique numa linha para ver os chamados.</p>}
+      {clickable && rows.length > 0 && <p className="mt-2 text-micro text-slate-300 dark:text-gray-600">Clique numa linha para ver os chamados.</p>}
     </div>
   );
 }
@@ -202,7 +202,7 @@ function CompareTable({ title, hint, rows, columns, labelHeader, months, onRowCl
 function FragmentHeads({ monthA, monthB }) {
   return (
     <>
-      <th className="font-medium py-1 px-2 text-right border-l border-slate-100 dark:border-gray-800" style={{ color: COLOR_A }}>{fmtMonth(monthA)}</th>
+      <th className="font-medium py-1 px-2 text-right border-l border-line-soft" style={{ color: COLOR_A }}>{fmtMonth(monthA)}</th>
       <th className="font-medium py-1 px-2 text-right" style={{ color: COLOR_B }}>{fmtMonth(monthB)}</th>
       <th className="font-medium py-1 px-2 text-right">Var.</th>
     </>
@@ -212,7 +212,7 @@ function FragmentHeads({ monthA, monthB }) {
 function FragmentCells({ a, b, delta, cls }) {
   return (
     <>
-      <td className="py-1.5 px-2 text-right tabular-nums text-slate-500 dark:text-gray-400 border-l border-slate-100 dark:border-gray-800">{a}</td>
+      <td className="py-1.5 px-2 text-right tabular-nums text-slate-500 dark:text-gray-400 border-l border-line-soft">{a}</td>
       <td className="py-1.5 px-2 text-right tabular-nums font-medium text-slate-800 dark:text-gray-100">{b}</td>
       <td className={`py-1.5 px-2 text-right tabular-nums text-xs ${cls}`}>{delta ? `${arrow(delta)}${delta.text}` : "—"}</td>
     </>
@@ -350,16 +350,16 @@ function MultiSelect({ options, value, onChange, placeholder, noun }) {
       </button>
 
       {open && (
-        <div className="absolute z-30 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg">
-          <div className="p-2 border-b border-slate-100 dark:border-gray-800">
+        <div className="absolute z-30 left-0 right-0 top-full mt-1 rounded-xl border border-line bg-white dark:bg-gray-900 shadow-lg">
+          <div className="p-2 border-b border-line-soft">
             <div className="relative">
-              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar..."
-                className="field-input pl-8 py-1.5 text-sm"
+                className="field-input field-sm pl-8 text-sm"
               />
             </div>
             <div className="mt-1.5 flex items-center justify-between text-xs">
@@ -383,8 +383,8 @@ function MultiSelect({ options, value, onChange, placeholder, noun }) {
                   onClick={() => toggle(o.id)}
                   className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-gray-800"
                 >
-                  <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${on ? "bg-brand-600 border-brand-600 text-white" : "border-slate-300 dark:border-gray-600"}`}>
-                    {on && <Check size={11} />}
+                  <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${on ? "bg-brand-600 border-brand-600 text-white" : "border-line-strong"}`}>
+                    {on && <Check size={12} />}
                   </span>
                   <span className="truncate text-slate-700 dark:text-gray-200">{o.label}</span>
                 </button>
@@ -424,7 +424,7 @@ function DrillModal({ drill, departmentIds, techId, months, onClose }) {
             <h3 className="font-semibold text-slate-900 dark:text-gray-100 truncate">{drill.row.label}</h3>
             <p className="text-xs text-slate-400 dark:text-gray-500">Chamados do mês, do mais recente ao mais antigo</p>
           </div>
-          <button onClick={onClose} aria-label="Fechar" className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-200"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Fechar" className="text-slate-400 hover:text-slate-600 dark:hover:text-gray-200"><X size={16} /></button>
         </div>
 
         <div className="flex gap-1.5">
@@ -435,7 +435,7 @@ function DrillModal({ drill, departmentIds, techId, months, onClose }) {
               className={`rounded-lg px-3 py-1 text-xs font-medium border transition ${
                 which === k
                   ? "border-brand-300 dark:border-brand-700 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300"
-                  : "border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-800"
+                  : "border-line text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-800"
               }`}
             >
               <span style={{ color: k === "a" ? COLOR_A : COLOR_B }}>●</span> {fmtMonth(months[k])}
@@ -453,7 +453,7 @@ function DrillModal({ drill, departmentIds, techId, months, onClose }) {
           ) : (
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-[11px] uppercase tracking-wide text-slate-400 dark:text-gray-500 text-left">
+                <tr className="text-micro uppercase tracking-wide text-slate-400 dark:text-gray-500 text-left">
                   <th className="font-medium pb-1">Nº</th>
                   <th className="font-medium pb-1">Status</th>
                   <th className="font-medium pb-1">Categoria</th>
@@ -464,10 +464,10 @@ function DrillModal({ drill, departmentIds, techId, months, onClose }) {
               </thead>
               <tbody>
                 {rows.map((t) => (
-                  <tr key={t.id} className="border-t border-slate-100 dark:border-gray-800">
+                  <tr key={t.id} className="border-t border-line-soft">
                     <td className="py-1.5 pr-2 whitespace-nowrap">
                       <Link to={`/painel/chamado/${t.id}`} target="_blank" className="inline-flex items-center gap-1 font-mono text-xs text-brand-600 dark:text-brand-400 hover:underline">
-                        {t.ticketNumber} <ExternalLink size={10} />
+                        {t.ticketNumber} <ExternalLink size={12} />
                       </Link>
                     </td>
                     <td className="py-1.5 pr-2 text-xs text-slate-600 dark:text-gray-300">{STATUS_LABEL[t.status] ?? t.status}</td>
@@ -481,7 +481,7 @@ function DrillModal({ drill, departmentIds, techId, months, onClose }) {
             </table>
           )}
         </div>
-        {rows?.length >= 300 && <p className="text-[10px] text-slate-400">Exibindo os 300 mais recentes.</p>}
+        {rows?.length >= 300 && <p className="text-micro text-slate-400">Exibindo os 300 mais recentes.</p>}
       </div>
     </div>
   );
@@ -721,7 +721,7 @@ export default function DepartmentComparePanel() {
         <button
           onClick={() => { setMonthA(monthB); setMonthB(monthA); }}
           title="Trocar A e B"
-          className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-gray-700 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-800 transition"
+          className="mb-0.5 flex h-9 w-9 items-center justify-center rounded-xl border border-line text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-800 transition"
         >
           <ArrowLeftRight size={14} />
         </button>
@@ -746,7 +746,7 @@ export default function DepartmentComparePanel() {
 
       {(inProgress(monthA) || inProgress(monthB)) && deptIds.length > 0 && (
         <p className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400">
-          <Info size={13} /> O mês corrente ainda está em andamento — a comparação com um mês fechado tende a mostrar números menores.
+          <Info size={14} /> O mês corrente ainda está em andamento — a comparação com um mês fechado tende a mostrar números menores.
         </p>
       )}
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}

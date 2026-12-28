@@ -80,15 +80,15 @@ export default function UserEditForm({ user, units, departments, onSave, onCance
       {user.role === "CHEFE_SETOR" && (
         <div>
           <span className="field-label text-xs">Setores sob chefia (aprovação)</span>
-          <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-gray-700">
+          <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-line p-2">
             {departments.map((d) => (
-              <label key={d.id} className="flex cursor-pointer select-none items-center gap-2 rounded px-1 py-0.5 text-sm text-slate-700 hover:bg-slate-50 dark:text-gray-300 dark:hover:bg-gray-800">
+              <label key={d.id} className="flex cursor-pointer select-none items-center gap-2 rounded-md px-1 py-0.5 text-sm text-slate-700 hover:bg-slate-50 dark:text-gray-300 dark:hover:bg-gray-800">
                 <input type="checkbox" className="h-3.5 w-3.5 rounded accent-brand-600" checked={f.chiefDeptIds.includes(d.id)} onChange={() => toggleChiefDept(d.id)} />
                 {d.name}
               </label>
             ))}
           </div>
-          <p className="mt-1 text-[11px] text-slate-400 dark:text-gray-500">Chamados que exigem aprovação nesses setores aparecem para este chefe.</p>
+          <p className="mt-1 text-micro text-slate-400 dark:text-gray-500">Chamados que exigem aprovação nesses setores aparecem para este chefe.</p>
         </div>
       )}
       <Field id="uf-unit" label="Núcleo">
@@ -108,10 +108,10 @@ export default function UserEditForm({ user, units, departments, onSave, onCance
       <Toggle checked={f.isChefe} onChange={set("isChefe")} label="Chefe de Setor" />
       <Toggle checked={f.isGtiChief} onChange={set("isGtiChief")} label="Chefe da GTI" />
       <div className="flex gap-2 pt-1">
-        <button type="submit" disabled={saving || !f.name.trim()} className="btn-primary flex items-center gap-1.5 px-4 py-2 text-sm disabled:opacity-50">
-          {saving ? <Spinner className="h-3.5 w-3.5" /> : <Check size={13} />} Salvar
+        <button type="submit" disabled={saving || !f.name.trim()} className="btn-primary btn-md flex items-center gap-1.5 disabled:opacity-50">
+          {saving ? <Spinner className="h-3.5 w-3.5" /> : <Check size={14} />} Salvar
         </button>
-        <button type="button" onClick={onCancel} className="btn-secondary px-4 py-2 text-sm">Cancelar</button>
+        <button type="button" onClick={onCancel} className="btn-secondary btn-md">Cancelar</button>
       </div>
     </form>
   );

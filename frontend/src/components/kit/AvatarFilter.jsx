@@ -36,7 +36,7 @@ export default function AvatarFilter({ avatars, value, onChange, label = "Filtra
             <button
               type="button"
               onClick={open}
-              className="flex h-8 min-w-8 items-center justify-center rounded-full bg-slate-100 px-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+              className="flex h-8 min-w-8 items-center justify-center rounded-full bg-slate-100 px-1.5 text-micro font-medium text-slate-600 hover:bg-slate-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
               title="Mais técnicos"
             >
               +{rest.length}

@@ -38,7 +38,7 @@ export default function QuickAssetModal({ onClose, onCreate }) {
           </select>
         </div>
         <div className="flex justify-end">
-          <button onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+          <button onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
         </div>
       </div>
     </div>

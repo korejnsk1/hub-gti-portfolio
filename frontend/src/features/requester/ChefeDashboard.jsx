@@ -21,8 +21,8 @@ import ModuleApprovals, { useModuleApprovals } from "../sector/ModuleApprovals";
 function SectionTitle({ icon: Icon, children, count }) {
   return (
     <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-gray-100">
-      <Icon size={15} className="text-slate-400 dark:text-gray-500" /> {children}
-      <span className="rounded-full bg-slate-200 px-2 text-[11px] font-semibold leading-5 text-slate-600 dark:bg-gray-700 dark:text-gray-300">{count}</span>
+      <Icon size={16} className="text-slate-400 dark:text-gray-500" /> {children}
+      <span className="rounded-full bg-slate-200 px-2 text-micro font-semibold leading-5 text-slate-600 dark:bg-gray-700 dark:text-gray-300">{count}</span>
     </h2>
   );
 }
@@ -39,7 +39,7 @@ function SectorRow({ t }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs text-slate-400 dark:text-gray-500">{t.ticketNumber}</span>
             <StatusBadge status={t.status} flag={t.pauseFlag} />
-            {own && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700 dark:bg-brand-900/30 dark:text-brand-400">Aberto por você</span>}
+            {own && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-micro font-medium text-brand-700 dark:bg-brand-900/30 dark:text-brand-400">Aberto por você</span>}
           </div>
           <p className="mt-0.5 truncate text-sm font-medium text-slate-800 dark:text-gray-100">{t.category?.name}{t.subcategory ? ` · ${t.subcategory.name}` : ""}</p>
           <p className="truncate text-xs text-slate-500 dark:text-gray-400">{t.requesterName}{t.technician ? ` · técnico: ${t.technician.name}` : ""}</p>
@@ -84,7 +84,7 @@ export default function ChefeDashboard() {
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => { data.reload(); tasks.reload(); modules.reload(); }} title="Atualizar" aria-label="Atualizar" className="rounded-xl p-2 text-slate-500 transition hover:bg-white hover:text-brand-600 dark:text-gray-400 dark:hover:bg-gray-800"><RefreshCw size={16} /></button>
-            <Link to="/novo-chamado" className="btn-primary px-4 py-2 text-sm"><Plus size={15} /> Abrir chamado</Link>
+            <Link to="/novo-chamado" className="btn-primary btn-md"><Plus size={16} /> Abrir chamado</Link>
           </div>
         </div>
 
@@ -125,7 +125,7 @@ export default function ChefeDashboard() {
             {data.open.length > 0 && (
               <div className="relative max-w-sm">
                 <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-gray-500" />
-                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Número, solicitante ou categoria" aria-label="Buscar chamado do setor" className="field-input rounded-full py-1.5 pl-8 pr-8 text-sm" />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Número, solicitante ou categoria" aria-label="Buscar chamado do setor" className="field-input field-sm rounded-full pl-8 pr-8 text-sm" />
                 {query && <button type="button" onClick={() => setQuery("")} aria-label="Limpar busca" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"><X size={14} /></button>}
               </div>
             )}
@@ -134,7 +134,7 @@ export default function ChefeDashboard() {
             ) : sector.length === 0 ? (
               <EmptyState icon={Search} title="Nenhum chamado encontrado" />
             ) : (
-              <ul className="card divide-y divide-slate-100 overflow-hidden dark:divide-gray-700/60">{sector.map((t) => <SectorRow key={t.id} t={t} />)}</ul>
+              <ul className="card divide-y divide-line-soft overflow-hidden">{sector.map((t) => <SectorRow key={t.id} t={t} />)}</ul>
             )}
           </div>
         )}

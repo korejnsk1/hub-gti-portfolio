@@ -34,15 +34,15 @@ export default function DynamicField({ field, value, onChange }) {
         <label className="field-label">{field.label}{field.required && " *"}</label>
         {val ? (
           <div className="relative inline-block">
-            <img src={val} alt={field.label} className="max-h-40 rounded-lg border border-slate-200 dark:border-gray-700 object-contain" />
+            <img src={val} alt={field.label} className="max-h-40 rounded-lg border border-line object-contain" />
             <button type="button" onClick={() => onChange("")}
               className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white transition">
               <X size={12} />
             </button>
           </div>
         ) : (
-          <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
-            <ImageIcon size={18} />
+          <label className="flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-line py-4 cursor-pointer hover:border-brand-400 dark:hover:border-brand-600 transition text-slate-400 dark:text-gray-500">
+            <ImageIcon size={20} />
             <span className="text-xs">Selecionar imagem</span>
             <input type="file" accept="image/*" className="sr-only" onChange={handleImageFile} />
           </label>
@@ -96,7 +96,7 @@ export default function DynamicField({ field, value, onChange }) {
               className={`text-xs rounded-full px-2.5 py-1 font-medium transition border ${
                 arr.includes(o)
                   ? "bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 border-brand-300 dark:border-brand-700"
-                  : "bg-white dark:bg-gray-900 text-slate-500 dark:text-gray-400 border-slate-200 dark:border-gray-700"
+                  : "bg-white dark:bg-gray-900 text-slate-500 dark:text-gray-400 border-line"
               }`}>
               {o}
             </button>

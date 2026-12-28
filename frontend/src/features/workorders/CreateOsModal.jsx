@@ -211,12 +211,12 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
             {selectedAssets.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mb-2">
                 {selectedAssets.map((a) => (
-                  <span key={a.id} className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-2.5 py-1.5">
+                  <span key={a.id} className="flex items-center gap-1.5 rounded-lg border border-line bg-slate-50 dark:bg-gray-800 px-2.5 py-1.5">
                     <Monitor size={12} className="text-brand-500 shrink-0" />
                     {a.tombo && <span className="text-xs font-mono text-slate-500 dark:text-gray-400">{a.tombo}</span>}
                     <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{a.hostname}</span>
                     <button type="button" onClick={() => setSelectedAssets((prev) => prev.filter((x) => x.id !== a.id))} className="text-slate-400 hover:text-red-500 transition">
-                      <X size={13} />
+                      <X size={14} />
                     </button>
                   </span>
                 ))}
@@ -254,7 +254,7 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
                 </div>
               )}
               {assetResults.filter((a) => !selectedAssets.some((s) => s.id === a.id)).length > 0 && (
-                <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+                <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-line bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
                   {assetResults.filter((a) => !selectedAssets.some((s) => s.id === a.id)).map((a) => (
                     <button
                       type="button"
@@ -280,7 +280,7 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
                   rel="noopener noreferrer"
                   className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5"
                 >
-                  <Plus size={11} /> Cadastrar no Parqueamento
+                  <Plus size={12} /> Cadastrar no Parqueamento
                 </a>
               </div>
             )}
@@ -292,7 +292,7 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
                 onClick={() => setShowQuickAsset(true)}
                 className="mt-1.5 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5"
               >
-                <Plus size={11} /> Cadastrar novo ativo
+                <Plus size={12} /> Cadastrar novo ativo
               </button>
             )}
           </div>
@@ -306,17 +306,17 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
               {(selectedUnits.length > 0 || selectedItems.length > 0) && (
                 <div className="flex flex-wrap gap-1.5 mb-2">
                   {selectedUnits.map((u) => (
-                    <span key={`unit-${u.id}`} className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-2.5 py-1.5">
+                    <span key={`unit-${u.id}`} className="flex items-center gap-1.5 rounded-lg border border-line bg-slate-50 dark:bg-gray-800 px-2.5 py-1.5">
                       <Package size={12} className="text-brand-500 shrink-0" />
                       {u.tombo && <span className="text-xs font-mono text-slate-500 dark:text-gray-400">{u.tombo}</span>}
                       <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{u.itemName}</span>
                       <button type="button" onClick={() => setSelectedUnits((prev) => prev.filter((x) => x.id !== u.id))} className="text-slate-400 hover:text-red-500 transition">
-                        <X size={13} />
+                        <X size={14} />
                       </button>
                     </span>
                   ))}
                   {selectedItems.map((it) => (
-                    <span key={`item-${it.itemId}`} className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-2.5 py-1.5">
+                    <span key={`item-${it.itemId}`} className="flex items-center gap-1.5 rounded-lg border border-line bg-slate-50 dark:bg-gray-800 px-2.5 py-1.5">
                       <Package size={12} className="text-brand-500 shrink-0" />
                       <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{it.itemName}</span>
                       <input
@@ -328,11 +328,11 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
                           const v = Math.max(1, Math.min(it.available, Number(e.target.value) || 1));
                           setSelectedItems((prev) => prev.map((x) => x.itemId === it.itemId ? { ...x, quantity: v } : x));
                         }}
-                        className="w-12 rounded border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-1 py-0.5 text-xs text-center"
+                        className="w-12 rounded-md border border-line bg-white dark:bg-gray-900 px-1 py-0.5 text-xs text-center"
                       />
                       <span className="text-xs text-slate-400 dark:text-gray-500">{it.unitMeasure}</span>
                       <button type="button" onClick={() => setSelectedItems((prev) => prev.filter((x) => x.itemId !== it.itemId))} className="text-slate-400 hover:text-red-500 transition">
-                        <X size={13} />
+                        <X size={14} />
                       </button>
                     </span>
                   ))}
@@ -360,7 +360,7 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
                   );
                   if (pending.length === 0) return null;
                   return (
-                    <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+                    <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-line bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
                       {pending.map((r) => (
                         <button
                           type="button"
@@ -396,7 +396,7 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
                     rel="noopener noreferrer"
                     className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline flex items-center gap-0.5"
                   >
-                    <Plus size={11} /> Ver Estoque
+                    <Plus size={12} /> Ver Estoque
                   </a>
                 </div>
               )}
@@ -408,7 +408,7 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
             <div>
               <label className="field-label flex items-center gap-1.5"><UserCheck size={12} /> Autorizador *</label>
               {selectedAuthorizer ? (
-                <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2">
+                <div className="flex items-center justify-between rounded-xl border border-line bg-slate-50 dark:bg-gray-800 px-3 py-2">
                   <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{selectedAuthorizer.name}</span>
                   <button type="button" onClick={() => setSelectedAuthorizer(null)} className="text-slate-400 hover:text-red-500 transition">
                     <X size={14} />
@@ -429,7 +429,7 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
                     </div>
                   )}
                   {authResults.length > 0 && (
-                    <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+                    <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-line bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
                       {authResults.map((u) => (
                         <button
                           type="button"
@@ -455,7 +455,7 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
             <div>
               <label className="field-label flex items-center gap-1.5"><PackageCheck size={12} /> Destinatário *</label>
               {selectedRecipient ? (
-                <div className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 px-3 py-2">
+                <div className="flex items-center justify-between rounded-xl border border-line bg-slate-50 dark:bg-gray-800 px-3 py-2">
                   <span className="text-sm font-medium text-slate-800 dark:text-gray-100">{selectedRecipient.name}</span>
                   <button type="button" onClick={() => setSelectedRecipient(null)} className="text-slate-400 hover:text-red-500 transition">
                     <X size={14} />
@@ -476,7 +476,7 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
                     </div>
                   )}
                   {recipientResults.length > 0 && (
-                    <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
+                    <div className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl border border-line bg-white dark:bg-gray-900 shadow-lg max-h-48 overflow-y-auto">
                       {recipientResults.map((u) => (
                         <button
                           type="button"
@@ -500,7 +500,7 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
           {/* Chamado vinculado (quando vindo de uma OS anterior) */}
           {preTicketId && (
             <div className="flex items-center gap-2 rounded-xl bg-brand-50 dark:bg-brand-900/20 border border-brand-200 dark:border-brand-800 px-3 py-2 text-xs text-brand-700 dark:text-brand-300">
-              <Check size={13} className="shrink-0" />
+              <Check size={14} className="shrink-0" />
               OS será vinculada ao chamado selecionado
             </div>
           )}
@@ -517,7 +517,7 @@ export default function CreateOsModal({ onClose, onCreate, units, types, preTick
           {err && <p className="text-xs text-red-600 dark:text-red-400">{err}</p>}
 
           <div className="flex gap-2 justify-end pt-1">
-            <button type="button" onClick={onClose} className="btn-secondary text-sm py-2 px-4">Cancelar</button>
+            <button type="button" onClick={onClose} className="btn-secondary btn-md">Cancelar</button>
             <button
               type="submit" disabled={saving || !tipoId || (selectedType?.requiresRecipientAuth && !selectedAuthorizer)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-sm font-semibold transition disabled:opacity-60"

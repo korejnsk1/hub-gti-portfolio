@@ -21,7 +21,7 @@ function Counter({ value, bad }) {
   return (
     <div className="mt-0.5 flex items-center justify-between">
       {bad ? <p className="text-xs text-red-500 dark:text-red-400">Não pode conter apenas espaços em branco</p> : <span />}
-      <span className="text-[11px] text-slate-400 dark:text-gray-500">{value.length} car.</span>
+      <span className="text-micro text-slate-400 dark:text-gray-500">{value.length} car.</span>
     </div>
   );
 }
@@ -48,7 +48,7 @@ export default function NextStepCard({
       {canTransition && DONE_STATUSES.includes(status) && (
         <>
           <Banner icon={status === "CANCELADO" ? Ban : CheckCircle2}>{status === "CANCELADO" ? "Chamado cancelado" : "Chamado concluído"}</Banner>
-          <button type="button" onClick={onReopen} disabled={loading} className="btn-secondary w-full justify-center py-2 text-sm"><RotateCcw size={14} /> Reabrir chamado</button>
+          <button type="button" onClick={onReopen} disabled={loading} className="btn-secondary btn-md w-full justify-center"><RotateCcw size={14} /> Reabrir chamado</button>
         </>
       )}
 
@@ -57,8 +57,8 @@ export default function NextStepCard({
           <Banner icon={Clock}>{status === "PAUSADO" ? (ticket.pauseFlag ? `Chamado pausado: ${ticket.pauseFlag.label}` : "Chamado pausado") : "Chamado em manutenção"}</Banner>
           {ticket.pauseNote && <p className="px-1 text-xs text-slate-500 dark:text-gray-400">{ticket.pauseNote}</p>}
           <div className="flex gap-2">
-            <button type="button" onClick={onResume} disabled={loading} className="btn-secondary flex-1 justify-center py-2 text-sm"><RotateCcw size={14} /> Retomar chamado</button>
-            {onChangeFlag && <button type="button" onClick={onChangeFlag} disabled={loading} className="btn-secondary justify-center px-3 py-2 text-sm"><Flag size={14} /> Trocar flag</button>}
+            <button type="button" onClick={onResume} disabled={loading} className="btn-secondary btn-md flex-1 justify-center"><RotateCcw size={14} /> Retomar chamado</button>
+            {onChangeFlag && <button type="button" onClick={onChangeFlag} disabled={loading} className="btn-secondary btn-md justify-center"><Flag size={14} /> Trocar flag</button>}
           </div>
         </>
       )}
@@ -87,7 +87,7 @@ export default function NextStepCard({
                   const self = String(form.assignedTechId) === String(userId);
                   const current = ticket.nucleoResponsavel ? NUCLEO_LABEL[ticket.nucleoResponsavel]?.split(" – ")[0] ?? ticket.nucleoResponsavel : null;
                   if (!target || !nucleoChange(ticket.nucleoResponsavel, target.nucleoResponsavel)) {
-                    return <p className="mt-1 text-[11px] text-slate-400 dark:text-gray-500">O chamado continua {current ? `no ${current}` : "no grupo em que foi criado"}.</p>;
+                    return <p className="mt-1 text-micro text-slate-400 dark:text-gray-500">O chamado continua {current ? `no ${current}` : "no grupo em que foi criado"}.</p>;
                   }
                   return (
                     <div className="mt-1.5 space-y-0.5">
@@ -97,7 +97,7 @@ export default function NextStepCard({
                         label={self ? "Levar para o meu núcleo" : "Transferir para o núcleo do técnico"}
                         nucleo={target.nucleoResponsavel}
                       />
-                      <p className="text-[11px] text-slate-400 dark:text-gray-500">
+                      <p className="text-micro text-slate-400 dark:text-gray-500">
                         {form.moveNucleo ? `O chamado vai do ${current ?? "GTI"} para o ${target.nucleoResponsavel}.` : `O chamado continua ${current ? `no ${current}` : "no grupo em que foi criado"}.`}
                       </p>
                     </div>
@@ -159,7 +159,7 @@ export default function NextStepCard({
             <div>
               <label className="field-label flex flex-wrap items-center gap-x-2 gap-y-1">
                 Mensagem de conclusão
-                <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-gray-700 dark:text-gray-400">VISÍVEL AO SOLICITANTE</span>
+                <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium text-slate-500 dark:bg-gray-700 dark:text-gray-400">VISÍVEL AO SOLICITANTE</span>
               </label>
               <textarea rows={2} className="field-input resize-none" placeholder="Ex.: Problema resolvido. Reinicie o computador caso necessário…" value={form.completionNote} onChange={(e) => set({ completionNote: e.target.value })} />
             </div>
@@ -171,17 +171,17 @@ export default function NextStepCard({
             <div>
               <label className="field-label flex flex-wrap items-center gap-x-2 gap-y-1">
                 Nota interna
-                <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium tracking-wide text-slate-500 dark:bg-gray-700 dark:text-gray-400">NÃO VISÍVEL AO SOLICITANTE</span>
+                <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-micro font-medium tracking-wide text-slate-500 dark:bg-gray-700 dark:text-gray-400">NÃO VISÍVEL AO SOLICITANTE</span>
               </label>
               <textarea rows={2} className="field-input resize-none" placeholder="Observações internas da equipe técnica…" value={form.internalNote} onChange={(e) => set({ internalNote: e.target.value })} />
               {form.internalNoteImage ? (
                 <div className="relative mt-2 inline-block">
-                  <img src={form.internalNoteImage} alt="Anexo da nota interna" className="h-20 w-20 rounded-lg border border-slate-200 object-cover dark:border-gray-700" />
-                  <button type="button" onClick={() => set({ internalNoteImage: null })} aria-label="Remover imagem" className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-slate-700 text-white transition hover:bg-red-600"><X size={11} /></button>
+                  <img src={form.internalNoteImage} alt="Anexo da nota interna" className="h-20 w-20 rounded-lg border border-line object-cover" />
+                  <button type="button" onClick={() => set({ internalNoteImage: null })} aria-label="Remover imagem" className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-slate-700 text-white transition hover:bg-red-600"><X size={12} /></button>
                 </div>
               ) : (
                 <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-500 transition hover:text-brand-600 dark:text-gray-400 dark:hover:text-brand-400">
-                  <ImageIcon size={13} /> Anexar imagem
+                  <ImageIcon size={14} /> Anexar imagem
                   <input type="file" accept="image/*" className="hidden" onChange={(e) => { onNoteImage(e.target.files[0]); e.target.value = ""; }} />
                 </label>
               )}
@@ -191,7 +191,7 @@ export default function NextStepCard({
 
           {isDirty && (
             <p className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-gray-800 dark:text-gray-300">
-              <AlertTriangle size={13} className="shrink-0 text-slate-400" /> Informações não salvas — use um dos botões abaixo para registrar.
+              <AlertTriangle size={14} className="shrink-0 text-slate-400" /> Informações não salvas — use um dos botões abaixo para registrar.
             </p>
           )}
           <Alert message={err} />
@@ -208,11 +208,11 @@ export default function NextStepCard({
                     onClick={() => onTransition(next)}
                     className={`${next === primary ? "btn-primary" : "btn-secondary"} w-full justify-center disabled:cursor-not-allowed disabled:opacity-50`}
                   >
-                    {loading ? <Spinner className="h-4 w-4 !text-current" /> : <CheckCircle2 size={15} />}
+                    {loading ? <Spinner className="h-4 w-4 !text-current" /> : <CheckCircle2 size={16} />}
                     {labels[next] || `→ ${STATUS_LABEL[next]}`}
                   </button>
-                  {missingCauseSol && <p className="mt-1 text-center text-[11px] text-slate-500 dark:text-gray-400">Preencha causa e solução para concluir</p>}
-                  {missingAssignment && <p className="mt-1 text-center text-[11px] text-slate-500 dark:text-gray-400">Selecione o técnico para visualizar</p>}
+                  {missingCauseSol && <p className="mt-1 text-center text-micro text-slate-500 dark:text-gray-400">Preencha causa e solução para concluir</p>}
+                  {missingAssignment && <p className="mt-1 text-center text-micro text-slate-500 dark:text-gray-400">Selecione o técnico para visualizar</p>}
                 </div>
               );
             })}

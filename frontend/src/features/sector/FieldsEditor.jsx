@@ -18,7 +18,7 @@ export const cleanFields = (fields) => fields.map(({ _id, _new, ...f }) => f);
 
 const chip = (on) => `rounded-full border px-2.5 py-1 text-xs font-medium transition ${on
   ? "border-brand-300 bg-brand-100 text-brand-700 dark:border-brand-700 dark:bg-brand-900/40 dark:text-brand-300"
-  : "border-slate-200 bg-white text-slate-500 hover:border-slate-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400"}`;
+  : "border-line bg-white text-slate-500 hover:border-slate-300 dark:bg-gray-900 dark:text-gray-400"}`;
 
 function OptionsInput({ options, onChange, disabled }) {
   const [text, setText] = useState((options ?? []).join("\n"));
@@ -62,7 +62,7 @@ function FieldCard({ field, index, total, list, usage, types, allowHighlight, se
               {fieldTypeLabel(field.type)}{flags.length ? ` · ${flags.join(" · ")}` : ""}{used ? ` · ${usage[field.key]} resposta(s)` : ""}
             </span>
           </span>
-          <ChevronDown size={15} className={`shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
+          <ChevronDown size={16} className={`shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
         </button>
         {!disabled && (
           <div className="flex shrink-0 items-center">
@@ -86,7 +86,7 @@ function FieldCard({ field, index, total, list, usage, types, allowHighlight, se
             <select className="field-input text-sm" value={field.type} disabled={used} onChange={(e) => onPatch({ type: e.target.value }, true)}>
               {FIELD_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
             </select>
-            {used && <p className="mt-1 text-[11px] text-slate-400">Já tem respostas: o tipo não muda.</p>}
+            {used && <p className="mt-1 text-micro text-slate-400">Já tem respostas: o tipo não muda.</p>}
           </div>
           <div className="sm:col-span-2">
             <label className="field-label">Ajuda</label>
@@ -109,7 +109,7 @@ function FieldCard({ field, index, total, list, usage, types, allowHighlight, se
             <div>
               <label className="field-label">Máximo de arquivos</label>
               <input type="number" min={1} max={10} className="field-input text-sm" value={field.maxFiles ?? 10} onChange={(e) => onPatch({ maxFiles: Number(e.target.value) || 1 })} />
-              <p className="mt-1 text-[11px] text-slate-400">{FILE_FIELDS[field.type].hint}.</p>
+              <p className="mt-1 text-micro text-slate-400">{FILE_FIELDS[field.type].hint}.</p>
             </div>
           )}
           {(field.type === "text" || field.type === "textarea") && (
@@ -128,7 +128,7 @@ function FieldCard({ field, index, total, list, usage, types, allowHighlight, se
                 <option value="">Nenhum</option>
                 {sems.map((s) => <option key={s.key} value={s.key} disabled={semanticTaken.has(s.key) && field.semantic !== s.key}>{s.label}{semanticTaken.has(s.key) && field.semantic !== s.key ? " (já usado)" : ""}</option>)}
               </select>
-              {field.semantic && <p className="mt-1 text-[11px] text-slate-400">{SEMANTICS.find((s) => s.key === field.semantic)?.help}</p>}
+              {field.semantic && <p className="mt-1 text-micro text-slate-400">{SEMANTICS.find((s) => s.key === field.semantic)?.help}</p>}
             </div>
           )}
 
@@ -140,7 +140,7 @@ function FieldCard({ field, index, total, list, usage, types, allowHighlight, se
             {allowHighlight && HIGHLIGHT_TYPES.includes(field.type) && (
               <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200" title="Aparece nos cartões do painel e vira filtro e gráfico nos relatórios">
                 <input type="checkbox" checked={!!field.highlight} disabled={!field.highlight && highlightCount >= MAX_HIGHLIGHTS} onChange={(e) => onPatch({ highlight: e.target.checked || undefined })} />
-                <Star size={13} className="text-amber-500" /> Destacar no painel {!field.highlight && highlightCount >= MAX_HIGHLIGHTS && <span className="text-xs text-slate-400">(máx. {MAX_HIGHLIGHTS})</span>}
+                <Star size={14} className="text-amber-500" /> Destacar no painel {!field.highlight && highlightCount >= MAX_HIGHLIGHTS && <span className="text-xs text-slate-400">(máx. {MAX_HIGHLIGHTS})</span>}
               </label>
             )}
           </div>
@@ -158,7 +158,7 @@ function FieldCard({ field, index, total, list, usage, types, allowHighlight, se
               </div>
             )}
             <div className="grid gap-2 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-start">
-              <select className="field-input py-1.5 text-sm" value={field.showWhen?.field ?? ""} aria-label="Depende da resposta de" onChange={(e) => setShowWhen({ field: e.target.value || undefined, values: [] })}>
+              <select className="field-input field-sm text-sm" value={field.showWhen?.field ?? ""} aria-label="Depende da resposta de" onChange={(e) => setShowWhen({ field: e.target.value || undefined, values: [] })}>
                 <option value="">Sempre (não depende de resposta)</option>
                 {earlier.map((f) => <option key={f.key} value={f.key}>Se “{f.label}” for…</option>)}
               </select>
@@ -171,7 +171,7 @@ function FieldCard({ field, index, total, list, usage, types, allowHighlight, se
                 </div>
               )}
             </div>
-            {!types && earlier.length === 0 && <p className="text-[11px] text-slate-400">Para condicionar a uma resposta, crie antes um campo de lista, múltipla escolha ou caixa de seleção.</p>}
+            {!types && earlier.length === 0 && <p className="text-micro text-slate-400">Para condicionar a uma resposta, crie antes um campo de lista, múltipla escolha ou caixa de seleção.</p>}
           </div>
         </fieldset>
       )}
@@ -266,7 +266,7 @@ export default function FieldsEditor({
         <button type="button" onClick={add} className="btn-secondary w-full justify-center border-dashed text-sm"><Plus size={14} /> Adicionar campo</button>
       )}
       {archived.length > 0 && (
-        <details className="rounded-xl border border-slate-200 px-4 py-2 text-sm dark:border-gray-700">
+        <details className="rounded-xl border border-line px-4 py-2 text-sm">
           <summary className="cursor-pointer text-slate-500 dark:text-gray-400">Arquivados ({archived.length}) — já têm respostas, não aparecem mais no formulário</summary>
           <ul className="mt-2 space-y-1">
             {archived.map((f) => (

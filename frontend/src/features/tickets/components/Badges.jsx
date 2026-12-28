@@ -13,7 +13,7 @@ export function PriorityBadge({ priority }) {
   const p = PRIORITY_MAP[priority];
   if (!p) return null;
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${p.cls}`}>
+    <span className={`rounded-full px-2 py-0.5 text-micro font-medium ${p.cls}`}>
       {p.label}
     </span>
   );
@@ -22,15 +22,15 @@ export function PriorityBadge({ priority }) {
 export function ApprovalBadge({ approvalStatus, compact = false }) {
   if (approvalStatus === "PENDING") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 text-[10px] font-medium">
-        <Clock size={10} /> {compact ? "Pendente" : "Aguardando aprovação do chefe"}
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 px-2 py-0.5 text-micro font-medium">
+        <Clock size={12} /> {compact ? "Pendente" : "Aguardando aprovação do chefe"}
       </span>
     );
   }
   if (approvalStatus === "APPROVED") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 text-[10px] font-medium">
-        <ShieldCheck size={10} /> Aprovado
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 text-micro font-medium">
+        <ShieldCheck size={12} /> Aprovado
       </span>
     );
   }

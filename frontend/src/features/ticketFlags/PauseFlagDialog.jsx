@@ -16,7 +16,7 @@ export function FlagPicker({ options, value, onChange }) {
         return (
           <button
             key={o.key} type="button" role="radio" aria-checked={active} onClick={() => onChange(o.key)} title={o.description || undefined}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition ${active ? "" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-gray-700"}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition ${active ? "" : "bg-white text-slate-600 ring-line hover:bg-slate-50 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"}`}
             style={active ? { backgroundColor: `${o.color}1f`, color: o.color, boxShadow: `inset 0 0 0 1.5px ${o.color}` } : undefined}
           >
             {o.none
@@ -47,7 +47,7 @@ export default function PauseFlagDialog({ title, subtitle, initial = "pause", in
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="field-label !mb-0">Flag</span>
-            {user?.role === "ADMIN" && <Link to="/painel/flags" className="inline-flex items-center gap-1 text-[11px] text-brand-600 hover:underline dark:text-brand-400"><Settings2 size={11} /> Gerenciar flags</Link>}
+            {user?.role === "ADMIN" && <Link to="/painel/flags" className="inline-flex items-center gap-1 text-micro text-brand-600 hover:underline dark:text-brand-400"><Settings2 size={12} /> Gerenciar flags</Link>}
           </div>
           <FlagPicker options={options} value={option.key} onChange={setKey} />
           {option.description && <p className="text-xs text-slate-500 dark:text-gray-400">{option.description}</p>}
